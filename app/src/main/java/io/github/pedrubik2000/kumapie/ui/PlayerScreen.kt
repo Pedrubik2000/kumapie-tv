@@ -296,7 +296,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             },
             modifier = Modifier.fillMaxSize(),
         )
-        if ((!ctl.playing || picker.isOpen) && !options) BareTopBar(ctl, title = shortTitle(ctl.episode.show))
+        if ((!ctl.playing || picker.isOpen) && !options && !(picker.isOpen && picker.cardOpen)) BareTopBar(ctl, title = shortTitle(ctl.episode.show))
         Subtitles(ctl, picker, onAnchor = { anchor = it }, aboveBox = true, bottomGap = subtitleGap, bare = true)
         if (picker.isOpen && ctl.lang == Lang.JAPANESE) TvLookAheadEffect(settings, ctl, picker)
         if (picker.isOpen && picker.cardOpen) anchor?.let {

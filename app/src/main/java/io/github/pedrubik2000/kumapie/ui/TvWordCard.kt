@@ -202,7 +202,7 @@ private var dictionaryStep: ((Int) -> Boolean)? = null
 
 fun scrollTvDictionaries(dir: Int): Boolean = dictionaryStep?.invoke(dir) ?: false
 
-private val CardBg = Color(0xFF14171D)
+private val CardBg = Color(0xFF07090D)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -279,7 +279,7 @@ class StreamActivity : ComponentActivity() {
                 val backend = remember { io.github.pedrubik2000.kumapie.ui.TvMining.backend(context, settings, ready.lang) }
                 androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view) }
                 TopNote(note?.takeIf { it == notReady() })
-            } else AlonePlain(live.line, if (reconnecting) tr("Reconnecting…") else note ?: label, buffering, io.github.pedrubik2000.kumapie.ui.rememberSubtitleGap(p), settings.japaneseFont)
+            } else io.github.pedrubik2000.kumapie.ui.AlonePlain(live.line, if (reconnecting) tr("Reconnecting…") else note ?: label, buffering, io.github.pedrubik2000.kumapie.ui.rememberSubtitleGap(p), settings.japaneseFont)
             io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live) { buffering = it }
         }
     }
@@ -313,19 +313,6 @@ class StreamActivity : ComponentActivity() {
             (io.github.pedrubik2000.kumapie.lang.AloneStream.fitNote(live) ?: if (live.offset == live.fitted) tr("fitted") else null).let { if (it == null) "" else " · $it" } + " · ▲▼"
     }
 
-    @Composable
-    private fun AlonePlain(line: String?, top: String?, buffering: Boolean, gap: androidx.compose.ui.unit.Dp, font: String) {
-        Box(Modifier.fillMaxSize()) {
-            line?.let {
-                Text(it, color = Color.White, fontSize = 34.sp, lineHeight = 41.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    fontFamily = io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(font), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = gap).widthIn(max = 900.dp).background(Color(0xB3000000), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(28.dp, 14.dp))
-            }
-            top?.takeIf { !buffering }?.let {
-                Text(it, color = Color.White, fontSize = 16.sp, modifier = Modifier.align(Alignment.TopCenter).padding(24.dp)
-                    .background(Color(0x99000000)).padding(12.dp, 6.dp))
-            }
-        }
-    }
 
     private suspend fun playNext(settings: Settings, query: Map<String, String>, durationMs: Long, say: (String) -> Unit) {
         val addons = io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs)

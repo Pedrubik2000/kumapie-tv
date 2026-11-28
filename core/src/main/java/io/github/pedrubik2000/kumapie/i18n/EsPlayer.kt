@@ -10,6 +10,8 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Back" to "Volver",
     "↺ line" to "↺ línea",
     "primed" to "preparado",
+    "new word" to "palabra nueva",
+    "due" to "para repasar",
     "no pause after each line" to "sin pausa después de cada línea",
     "plays on" to "sigue",
     "line %d" to "línea %d",

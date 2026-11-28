@@ -311,21 +311,6 @@ fun KeyHints(bindings: Collection<Binding>, modifier: Modifier = Modifier, color
 /** One slab of the [HintBar]: a button ([key]) and what it does; [on] = the chosen one (accent). */
 class Hint(val label: String, val on: Boolean = false, val key: (@Composable () -> Unit)? = null)
 
-/** What the buttons do now, along the bottom of the screen. */
-@Composable
-fun HintBar(hints: List<Hint>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(42.dp).background(Arcade.band)
-        .drawBehind { drawRect(Arcade.accent, size = Size(size.width, 2.5.dp.toPx())) }.padding(start = 40.dp, top = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        hints.forEach { h ->
-            Row(Modifier.height(30.dp).background(if (h.on) Arcade.accent else Arcade.slab, Slab).padding(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                h.key?.invoke()
-                Text(h.label, color = if (h.on) Arcade.background else Colors.text, fontSize = 13.sp, style = Arcade.label, maxLines = 1)
-            }
-        }
-    }
-}
 
 private val NO_GROW = CardDefaults.scale(focusedScale = 1.001f)
 

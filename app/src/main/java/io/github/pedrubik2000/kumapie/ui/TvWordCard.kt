@@ -120,13 +120,13 @@ fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: WordPicker,
     var hw by remember(picker.line, picker.seg) { mutableStateOf<Headword?>(null) }
     var sections by remember(picker.line, picker.seg) { mutableStateOf<List<DictSection>?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
-    Row(Modifier.width(860.dp).height(height.dp)) {
-        Column(Modifier.width(230.dp).fillMaxHeight().padding(end = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().height(height.dp)) {
+        Column(Modifier.width(220.dp).fillMaxHeight().padding(end = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val kana = hw?.reading?.takeIf { it.isNotBlank() } ?: word.reading
             val expression = hw?.expression ?: word.lemma.ifBlank { segment.text }
             if (kana.isNotBlank() && kana != expression) PitchReading(kana, hw?.pitches?.flatMap { it.second }?.firstOrNull())
             if (TvReading.several(picker)) Text(tr("· %d readings", TvReading.readings.size), color = Colors.dim, fontSize = 14.sp)
-            Text(expression, color = Colors.text, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(expression, color = Colors.text, fontSize = 48.sp, lineHeight = 54.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             if (segment.text != expression) Text(segment.text, color = Colors.dim, fontSize = 16.sp)
             (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Colors.text, fontSize = 19.sp, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

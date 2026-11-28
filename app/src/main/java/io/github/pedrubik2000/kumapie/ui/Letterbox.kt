@@ -24,7 +24,7 @@ internal fun rememberSubtitleGap(player: Player): Dp {
     }
     val screen = LocalConfiguration.current
     return letterboxGap(screen.screenWidthDp.toFloat(), screen.screenHeightDp.toFloat(),
-        size.width * size.pixelWidthHeightRatio, size.height.toFloat()).dp
+        size.width * size.pixelWidthHeightRatio, size.height.toFloat()).coerceAtLeast(58f).dp
 }
 
 internal fun letterboxGap(screenW: Float, screenH: Float, videoW: Float, videoH: Float): Float {

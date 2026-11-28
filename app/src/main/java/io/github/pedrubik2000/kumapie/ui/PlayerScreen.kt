@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
@@ -298,21 +296,18 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             },
             modifier = Modifier.fillMaxSize(),
         )
-        if ((!ctl.playing || picker.isOpen) && !options) TopBar(ctl, title = shortTitle(ctl.episode.show))
-        Subtitles(ctl, picker, onAnchor = { anchor = it }, aboveBox = true, bottomGap = subtitleGap)
+        if ((!ctl.playing || picker.isOpen) && !options) BareTopBar(ctl, title = shortTitle(ctl.episode.show))
+        Subtitles(ctl, picker, onAnchor = { anchor = it }, aboveBox = true, bottomGap = subtitleGap, bare = true)
         if (picker.isOpen && ctl.lang == Lang.JAPANESE) TvLookAheadEffect(settings, ctl, picker)
         if (picker.isOpen && picker.cardOpen) anchor?.let {
             val japanese = ctl.lang == Lang.JAPANESE
-            // Japanese: the wide two-column card over the room above the picked line, less the screen margin and the
-            // card's padding (~70 dp), so the line stays visible.
-            val room = with(androidx.compose.ui.platform.LocalDensity.current) { it.top.toDp().value.toInt() } - 70
+            val room = with(androidx.compose.ui.platform.LocalDensity.current) { it.top.toDp().value.toInt() } - 56
             JapaneseText(japanese) {
-                if (japanese) MeaningCard(ctl, picker, it, maxWidth = 940.dp, ownMeaning = false, container = Modifier.arcadeCard(),
-                    footer = {
-                        TvJapaneseCard(settings, ctl, picker, room.coerceIn(220, 460) - if (rating.open) 84 else 0)
-                        if (rating.open) RateRow()
-                    })
-                else MeaningCard(ctl, picker, it, container = Modifier.arcadeCard(), heading = Arcade.label, footer = if (rating.open) ({ RateRow() }) else null)
+                if (!japanese) MeaningCard(ctl, picker, it, container = Modifier.arcadeCard(), heading = Arcade.label, footer = if (rating.open) ({ RateRow() }) else null)
+                else if (picker.selected?.word != null) TopSheet {
+                    TvJapaneseCard(settings, ctl, picker, (room - if (rating.open) 84 else 0).coerceIn(160, 252))
+                    if (rating.open) RateRow()
+                }
             }
         }
         if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
@@ -329,32 +324,6 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
-/** Show, scene n/N with its level, and the modes. */
-@Composable
-private fun TopBar(ctl: SceneController, title: String) {
-    val scene = ctl.scene
-    Row(
-        Modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xF0000000), Color(0x99000000), Color.Transparent)))
-            .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // One line, cut with "…": a long title must not push the counter and level away (item 13d).
-        Text(ctl.episode.title.let { if (it.startsWith(title, ignoreCase = true)) it else "$title · $it" }, color = Colors.text, fontSize = 20.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 24.dp))
-        val modes = listOfNotNull(
-            if (ctl.pauseAtSceneEnd) tr("pauses after each line") else tr("no pause after each line"),
-            if (ctl.pauseAtSceneEnd && ctl.playThroughKnown) tr("i+0 plays through") else null,
-            if (ctl.slow) "0.75x" else null,
-        ).joinToString(" · ")
-        Text(modes, color = Colors.text.copy(alpha = 0.8f), fontSize = 16.sp, modifier = Modifier.padding(end = 24.dp))
-        Text(tr("Line %1\$d / %2\$d", scene.index + 1, ctl.scenes.size), color = Colors.text, fontSize = 20.sp)
-        // No badge where the PC doesn't know the person's words (everything comes as known: a parent's episode).
-        val coloured = remember(ctl.episode) { ctl.episode.words.values.any { it.status != "k" } }
-        if (coloured) LevelBadge(ctl.levelOf(scene), Modifier.padding(start = 16.dp))
-    }
-}
-
 /**
  * The hint bar for where the player is: the buttons as they are set (Settings > Change buttons), on the input used
  * last.
@@ -363,29 +332,27 @@ private fun TopBar(ctl: SceneController, title: String) {
 private fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRating, watch: Map<Binding, Action>,
                         pick: Map<Binding, Action>, modifier: Modifier) {
     fun hint(keys: Map<Binding, Action>, action: Action, label: String, on: Boolean = false): Hint? =
-        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label), on) { KeyHint(b, if (on) Arcade.background else Colors.text) } }
-    fun move(label: String, arrows: String) = Hint(tr(label)) { if (Pad.on) Glyph(DPAD) else KeyCap(arrows) }
+        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label), on) { KeyHint(b, Colors.text) } }
     fun line() = hint(pick, Action.PICK_READING, if (TvReading.several(picker)) "Reading" else "Line") ?: hint(pick, Action.PICK_REPLAY_LINE, "Line")
-    fun back(label: String) = Hint(tr(label)) { if (Pad.on) Glyph(android.view.KeyEvent.KEYCODE_BUTTON_B) else KeyCap(tr("Back")) }
     val card = pickedCard(ctl, picker)
     val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
     val hints: List<Hint?> = when {
-        rating.open -> listOf(move("Rate", "← ↓ → ↑"), back("Cancel"))
-        picker.isOpen && picker.inDef -> listOf(move("Word", "←→"), hint(pick, Action.PICK_DOWN, "Back to the line"),
-            hint(pick, Action.PICK_AUDIO, "Hear"), hint(pick, Action.PICK_MARK_KNOWN, "Known"), back("Close"))
+        rating.open -> listOf(moveHint("Rate", "← ↓ → ↑"), backHint("Cancel"))
+        picker.isOpen && picker.inDef -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_DOWN, "Back to the line"),
+            hint(pick, Action.PICK_AUDIO, "Hear"), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         // A due word with its meaning shown: the "hear" button rates (the pad hears with its own button).
-        picker.isOpen && picker.cardOpen && card?.second in RATEABLE -> listOf(move("Word", "←→"), hint(pick, Action.PICK_AUDIO, "Rate card", on = true),
-            hint(pick, Action.PICK_HEAR, "Hear"), line(), hint(pick, Action.PICK_MARK_KNOWN, "Known"), back("Close"))
-        picker.isOpen -> listOf(move("Word", "←→"), hint(pick, Action.PICK_AUDIO, if (picker.cardOpen) "Hear" else "Meaning"),
+        picker.isOpen && picker.cardOpen && card?.second in RATEABLE -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, "Rate card", on = true),
+            hint(pick, Action.PICK_HEAR, "Hear"), line(), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
+        picker.isOpen -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, if (picker.cardOpen) "Hear" else "Meaning"),
             line(), hint(pick, Action.PICK_MINE, if (rating.fresh) "Undo" else if (ctl.episode.srs || own) "Add to reviews" else "Add to Anki"),
-            hint(pick, Action.PICK_MARK_KNOWN, "Known"), back("Close"))
+            hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         ctl.atSceneEnd -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.REPLAY_LINE, "Line"),
             hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, "Previous"))
         !ctl.playing -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.WORD_PICKER, "Pick a word"),
             hint(watch, Action.REPLAY_LINE, "Line"), hint(watch, Action.OPTIONS, "Options"))
         else -> emptyList()
     }
-    hints.filterNotNull().takeIf { it.isNotEmpty() }?.let { HintBar(it, modifier) }
+    hints.filterNotNull().takeIf { it.isNotEmpty() }?.let { BareHints(it, modifier) }
 }
 
 /** "Did you know it before looking?" and the four ratings, each on its arrow: the bottom of a due word's card. */
@@ -426,44 +393,8 @@ fun LevelBadge(level: Int?, modifier: Modifier = Modifier) {
         level == 1 -> "i+1" to Colors.levelOne
         else -> "i+$level" to Colors.unknown
     }
-    Text(text, color = Color.Black, fontSize = 18.sp,
-        modifier = modifier.background(color, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 2.dp))
-}
-
-/** The player's modes, saved on the TV. Back or Close returns to the video. */
-@Composable
-private fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: () -> Unit) {
-    val first = remember { FocusRequester() }
-    BackHandler(onBack = onClose)
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).onBackKey(onBack = onClose), contentAlignment = Alignment.CenterEnd) {
-        Column(
-            // Scrolls if the seven buttons ever outgrow the screen (focus brings each into view); 20 dp margins fit a 540 dp TV.
-            Modifier.padding(horizontal = 48.dp, vertical = 20.dp).width(520.dp).arcadePanel()
-                .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Title(tr("Options"), fontSize = 26.sp)
-            Button(onClick = ctl::togglePauseAtSceneEnd, modifier = Modifier.fillMaxWidth().focusRequester(first)) {
-                Text(tr("After each line: %s", if (ctl.pauseAtSceneEnd) tr("pause") else tr("play on")))
-            }
-            Button(onClick = ctl::togglePlayThroughKnown, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("i+0 lines (no new or due word): %s", if (ctl.playThroughKnown) tr("play through") else tr("pause")).replace("I+0", "i+0"))
-            }
-            Button(onClick = ctl::togglePlainWords, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Word colours: %s", if (ctl.plainWords) tr("off (lookup only)") else tr("on")))
-            }
-            Button(onClick = ctl::toggleSlow, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Speed: %s", if (ctl.slow) "0.75x" else tr("normal")))
-            }
-            Button(onClick = { ctl.changeSubtitles(ctl.subtitles.next()) }, modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Subtitles: %s", ctl.subtitles.label(ctl.lang)))
-            }
-            if (ctl.episode.id.startsWith("alone:")) SyncNudge(ctl)
-            Button(onClick = onHelp, modifier = Modifier.fillMaxWidth()) { Text(tr("Help: the buttons")) }
-            Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(tr("Close")) }
-        }
-    }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    Text(text, color = Color.Black, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        modifier = modifier.background(color, RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 1.dp))
 }
 
 /**

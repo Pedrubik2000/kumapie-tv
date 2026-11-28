@@ -65,16 +65,19 @@ internal fun bareOutline(text: AnnotatedString): AnnotatedString = buildAnnotate
 internal fun Modifier.underlined(marks: () -> List<Underline>, layout: () -> TextLayoutResult?): Modifier = drawBehind {
     val l = layout() ?: return@drawBehind
     val width = 3.dp.toPx()
-    val dot = floatArrayOf(0.01f, width * 2f)
+    val ring = 1.dp.toPx()
+    val dot = floatArrayOf(0.01f, width * 2.4f)
     for (m in marks()) {
         if (m.range.last >= l.layoutInput.text.length) continue
         m.range.groupBy { l.getLineForOffset(it) }.forEach { (line, chars) ->
-            val y = l.getLineBottom(line) - 3.dp.toPx()
-            val from = Offset(l.getBoundingBox(chars.first()).left, y)
-            val to = Offset(l.getBoundingBox(chars.last()).right, y)
-            drawLine(Color.Black, from, to, width + 2.dp.toPx())
-            if (m.dotted) drawLine(m.color, from, to, width, StrokeCap.Round, PathEffect.dashPathEffect(dot))
-            else drawLine(m.color, from, to, width)
+            val y = l.getLineBottom(line) - 1.dp.toPx()
+            val left = l.getBoundingBox(chars.first()).left
+            val right = l.getBoundingBox(chars.last()).right
+            val from = Offset(left + width / 2, y)
+            val to = Offset(right - width / 2, y)
+            val effect = if (m.dotted) PathEffect.dashPathEffect(dot) else null
+            drawLine(Color.Black.copy(alpha = m.color.alpha), from, to, width + ring * 2, StrokeCap.Round, effect)
+            drawLine(m.color, from, to, width, StrokeCap.Round, effect)
         }
     }
 }

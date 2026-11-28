@@ -23,6 +23,9 @@ class JimakuTest {
         Jimaku.rank(listOf("[Coalgirls]_Eden_of_the_East_02_(1920x1080_Blu-Ray_FLAC)_[2C4E5B11].ass", "[gg]_Higashi_no_Eden_-_02_[5A2E6B7C].ass").map { it to "" },
             2, "[bonkai77] Eden of the East - 02 [1080p] [DUAL-AUDIO] [x265] [HEVC].mkv", "[gg]_Higashi_no_Eden_-_01_[1F3D9A20].ass").map { it.first })
 
+    @Test fun aWebVideoTakesTheWebFileBeforeTheBroadcastOne() = assertEquals(listOf("Baby Steps.S01E01.WEBRip.Netflix.ja.srt", "Baby Steps - E01 - [TV].srt"),
+        Jimaku.rank(listOf("Baby Steps - E01 - [TV].srt", "Baby Steps.S01E01.WEBRip.Netflix.ja.srt").map { it to "" }, 1, "[HorribleSubs] Baby Steps - 01 [1080p].mkv").map { it.first })
+
     @Test fun episodeNumbers() = assertEquals(listOf(1 to 7, null to 7, null to 12, null to null),
         listOf("Show.S01E07.mkv", "[Group] Show - 07 [1080p].ass", "Show EP12.srt", "Show.srt").map(Jimaku::numbers))
 

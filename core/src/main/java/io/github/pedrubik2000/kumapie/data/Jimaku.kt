@@ -135,19 +135,22 @@ object Jimaku {
     /**
      * Jimaku files for [episode], best first: its own files (else packs), subtitles over archives, a name tagged Chinese
      * last (bilingual "[CHS, JPN]" before it), then the most words
-     * shared with [release] (a file of the show that fitted before, [keep]), then with the video's name, .srt first.
+     * shared with [release] (a file of the show that fitted before, [keep]), then a file cut as the video is (web, disc
+     * or broadcast: a broadcast file ran 23 s off a web video after its first break, Baby Steps 1, 2026-11-28), then the
+     * most words shared with the video's name, .srt first.
      * The phone's jimaku.py has no [release] (its episodes are built once, not streamed).
      */
     fun rank(files: List<Pair<String, String>>, episode: Int?, videoName: String = "", release: String = ""): List<Pair<String, String>> {
         fun wordsOf(s: String) = Regex("[a-z0-9]+").findAll(s.lowercase()).map { it.value }.toSet()
         val words = wordsOf(videoName)
         val released = wordsOf(release.substringBeforeLast('.'))
+        val cut = cutOf(words)
         fun score(name: String): List<Int> {
             val n = name.lowercase()
             val zh = ZH_TAG.containsMatchIn(n)
             return listOf(if (episode == null || numbers(n).second == episode) 1 else 0, if (SUB_EXT.any(n::endsWith)) 1 else 0,
                 if (!zh) 2 else if (JA_TAG.containsMatchIn(n)) 1 else 0,
-                wordsOf(n.substringBeforeLast('.')).intersect(released).size,
+                wordsOf(n.substringBeforeLast('.')).intersect(released).size, if (cut != null && cutOf(wordsOf(n)) == cut) 1 else 0,
                 wordsOf(n).intersect(words).size, if (n.endsWith(".srt")) 1 else 0)
         }
         return files.filter { (n, _) -> n.lowercase().let { l -> l.endsWith(".zip") || (SUB_EXT.any(l::endsWith) && (episode == null || numbers(n).second == episode)) } }
@@ -168,6 +171,11 @@ object Jimaku {
     // main thread in the first 3 s (2026-11-19).
     private val CHINESE_STYLE by lazy { Regex("""CN|CHS|CHT|ZH|[中简繁]|(?i:(?:^|[\W_])(?:cn|chs|cht|zh|chi)(?:$|[\W_]))""") }
     private val SONG_OR_SIGN by lazy { Regex("""sign|\bop\d*\b|\bed\d*\b|opening|ending|song|karaoke|kfx|lyric|\brom|romaji|kanji|title|insert|typeset|\bts\b|credit|staff""", RegexOption.IGNORE_CASE) }
+    private val CUT_WORDS = listOf(setOf("web", "webrip", "webdl", "netflix", "nf", "amzn", "amazon", "cr", "crunchyroll", "hidive", "dsnp", "abema", "unext", "horriblesubs", "subsplease", "erai"),
+        setOf("bd", "bdrip", "bdremux", "bdmv", "bluray", "blu"), setOf("tv", "tvrip", "hdtv", "atx", "bs11"))
+
+    private fun cutOf(words: Set<String>): Int? = CUT_WORDS.indexOfFirst { c -> words.any(c::contains) }.takeIf { it != -1 }
+
     private val ZH_TAG by lazy { Regex("""(?:^|[^a-z])(?:zh|chs|cht|chi|sc|tc|big5)(?:[^a-z]|$)|[简繁]|中文""") }
     private val JA_TAG by lazy { Regex("""(?:^|[^a-z])(?:ja|jp|jpn|japanese)(?:[^a-z]|$)|日本語""") }
     private val KANA by lazy { Regex("[ぁ-ヿ]") }

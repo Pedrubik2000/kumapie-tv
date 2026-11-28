@@ -53,7 +53,7 @@ object Restart {
         AppScope.launch(Dispatchers.Main) { latch.countDown() }
     }
 
-    fun wanted(settings: Settings): Boolean = Playable.narrow || BuildConfig.DEBUG && settings.prefs.getBoolean(FORCE, false)
+    fun wanted(settings: Settings): Boolean = BuildConfig.DEBUG && settings.prefs.getBoolean(FORCE, false)
 
     @Volatile var owed = false
     @Volatile var homeSaved = true

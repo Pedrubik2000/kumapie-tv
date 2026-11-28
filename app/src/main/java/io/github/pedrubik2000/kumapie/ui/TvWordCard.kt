@@ -53,6 +53,7 @@ import io.github.pedrubik2000.kumapie.lang.JapaneseLookup
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -68,6 +69,40 @@ internal object TvReading {
         word = found?.expression.orEmpty()
         shown = found?.reading.orEmpty()
         at = spot
+    }
+}
+
+internal object TvLookAhead {
+    const val REST_MS = 150L
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private var spot: List<Any?>? = null
+    private var job: kotlinx.coroutines.Deferred<Headword?>? = null
+
+    @Synchronized fun of(ctl: SceneController, line: Int, seg: Int): kotlinx.coroutines.Deferred<Headword?>? {
+        val cue = ctl.scene.cues.getOrNull(line) ?: return null
+        val segment = cue.segments.getOrNull(seg) ?: return null
+        val key = segment.word ?: return null
+        val now = listOf(System.identityHashCode(ctl.scene), line, seg, TvReading.version)
+        job?.takeIf { spot == now }?.let { return it }
+        val word = ctl.words[key]
+        val lemma = ctl.scene.def(line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() }
+        val text = cue.text
+        val offset = cue.segments.take(seg).sumOf { it.text.length }
+        spot = now
+        return scope.async {
+            runCatching { io.github.pedrubik2000.kumapie.lang.WordCard.japaneseHeadwords(TvMining.languages.japanese, text, offset, segment.text, lemma ?: key, word?.reading.orEmpty()).firstOrNull() }
+                .onFailure { android.util.Log.w("kumapie", "word lookup failed: $it") }.getOrNull()
+        }.also { job = it }
+    }
+}
+
+@Composable
+fun TvLookAheadEffect(settings: Settings, ctl: SceneController, picker: WordPicker) {
+    val context = LocalContext.current
+    LaunchedEffect(picker.line, picker.seg, ctl.scene, TvReading.version) {
+        delay(TvLookAhead.REST_MS)
+        TvMining.languages(context, settings)
+        if (TvMining.fetching == null && TvMining.yomitan.of(Lang.JAPANESE).isNotEmpty()) TvLookAhead.of(ctl, picker.line, picker.seg)
     }
 }
 
@@ -116,11 +151,7 @@ fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: WordPicker,
         if (y.of(Lang.JAPANESE).isEmpty()) TvMining.fetchJapanese(context, settings)
         while (TvMining.fetching != null) { status = TvMining.fetching; delay(2_000) }
         status = null
-        val cue = ctl.scene.cues.getOrNull(picker.line) ?: return@LaunchedEffect
-        val offset = cue.segments.take(picker.seg).sumOf { it.text.length }
-        val word = ctl.words[key]
-        val lemma = ctl.scene.def(picker.line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() }
-        val found = withContext(Dispatchers.IO) { io.github.pedrubik2000.kumapie.lang.WordCard.japaneseHeadwords(TvMining.languages.japanese, cue.text, offset, segment.text, lemma ?: key, word?.reading.orEmpty()).firstOrNull() }
+        val found = (TvLookAhead.of(ctl, picker.line, picker.seg) ?: return@LaunchedEffect).await()
         hw = found
         val tFound = android.os.SystemClock.elapsedRealtime()
         TvReading.show(found, picker.line to picker.seg)

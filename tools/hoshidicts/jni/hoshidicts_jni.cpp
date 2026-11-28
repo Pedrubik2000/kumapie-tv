@@ -172,16 +172,25 @@ JNIEXPORT jlong JNICALL FN(nativeOpen)(JNIEnv*, jclass) { return reinterpret_cas
 
 JNIEXPORT void JNICALL FN(nativeClose)(JNIEnv*, jclass, jlong p) { delete h(p); }
 
+// A 32-bit process has about 4 GB of addresses and a TV's app starts with 2.4 GB of them taken: 1.8 GB of mapped
+// dictionaries did not fit (bedroom TV, 2026-11-28: pthread_create failed, VmSize 4.17 GB). There the entries and the
+// media are read on demand through the library's page cache; the hash index stays mapped.
+#if __SIZEOF_POINTER__ == 4
+constexpr DictionaryStorage kStorage = DictionaryStorage::Paged;
+#else
+constexpr DictionaryStorage kStorage = DictionaryStorage::Mapped;
+#endif
+
 // kind: 0 term, 1 frequency, 2 pitch, 3 kanji
 JNIEXPORT jboolean JNICALL FN(nativeAdd)(JNIEnv* env, jclass, jlong p, jstring path, jint kind) {
   try {
     std::string dir = str(env, path);
     auto& q = h(p)->query;
     switch (kind) {
-      case 0: return q.add_term_dict(dir);
-      case 1: return q.add_freq_dict(dir);
-      case 2: return q.add_pitch_dict(dir);
-      default: return q.add_kanji_dict(dir);
+      case 0: return q.add_term_dict(dir, kStorage);
+      case 1: return q.add_freq_dict(dir, kStorage);
+      case 2: return q.add_pitch_dict(dir, kStorage);
+      default: return q.add_kanji_dict(dir, kStorage);
     }
   } catch (...) {
     return false;

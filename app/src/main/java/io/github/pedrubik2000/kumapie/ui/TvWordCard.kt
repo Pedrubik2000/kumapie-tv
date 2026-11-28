@@ -110,6 +110,7 @@ fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: WordPicker,
         else sections?.let { DictionaryNative(it, Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp)) }
     }
     LaunchedEffect(picker.line, picker.seg, TvReading.version) {
+        val t0 = android.os.SystemClock.elapsedRealtime()
         TvMining.languages(context, settings)
         val y = TvMining.yomitan
         if (y.of(Lang.JAPANESE).isEmpty()) TvMining.fetchJapanese(context, settings)
@@ -121,7 +122,9 @@ fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: WordPicker,
         val lemma = ctl.scene.def(picker.line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() }
         val found = withContext(Dispatchers.IO) { io.github.pedrubik2000.kumapie.lang.WordCard.japaneseHeadwords(TvMining.languages.japanese, cue.text, offset, segment.text, lemma ?: key, word?.reading.orEmpty()).firstOrNull() }
         hw = found
+        val tFound = android.os.SystemClock.elapsedRealtime()
         TvReading.show(found, picker.line to picker.seg)
+        val tShown = android.os.SystemClock.elapsedRealtime()
         sections = if (found == null) emptyList() else withContext(Dispatchers.IO) {
             val byDict = LinkedHashMap<String, MutableList<String>>()
             for (t in found.terms) for (g in t.glossaries) byDict.getOrPut(g.dict) { ArrayList() }.let { if (g.raw !in it) it += g.raw }
@@ -130,6 +133,7 @@ fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: WordPicker,
                 .map { d -> DictSection(dictLabel(d), byDict.getValue(d).map { raw -> GlossaryNodes.build(raw, budget).map { Para(annotated(it), it.indent) } }.filter { it.isNotEmpty() }) }
                 .filter { it.entries.isNotEmpty() }
         }
+        android.util.Log.i("kumapie", "word card: found in ${tFound - t0} ms, readings ${tShown - tFound}, definition ${android.os.SystemClock.elapsedRealtime() - tShown}")
     }
 }
 

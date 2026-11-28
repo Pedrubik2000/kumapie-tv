@@ -57,7 +57,7 @@ object Jimaku {
     }
 
     private fun savedFile(show: String, season: Int?, episode: Int?, videoName: String) =
-        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName".hashCode().toUInt() + ".json") }
+        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|2".hashCode().toUInt() + ".json") }
 
     /** The show's release that fitted ([keep] `fitted`): a Jimaku file name. */
     private fun releaseFile(show: String) = cache?.let { java.io.File(it, "jimaku/release-" + show.hashCode().toUInt() + ".txt") }

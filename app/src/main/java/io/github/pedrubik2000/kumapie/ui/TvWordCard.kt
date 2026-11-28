@@ -10,8 +10,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.AnnotatedString
@@ -31,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -202,7 +206,6 @@ private var dictionaryStep: ((Int) -> Boolean)? = null
 
 fun scrollTvDictionaries(dir: Int): Boolean = dictionaryStep?.invoke(dir) ?: false
 
-private val CardBg = Color(0xFF07090D)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -238,7 +241,7 @@ private fun DictionaryNative(sections: List<DictSection>, modifier: Modifier) {
                             .padding(horizontal = 12.dp, vertical = 2.dp))
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(scroll)) {
+            Column(Modifier.weight(1f).fadeBottom(scroll.canScrollForward).verticalScroll(scroll)) {
                 sections.forEachIndexed { i, s ->
                     Column(Modifier.fillMaxWidth().onGloballyPositioned { tops[i] = it.positionInParent().y.toInt() }
                         .padding(top = 2.dp, bottom = if (i == sections.lastIndex) 40.dp else 14.dp)) {
@@ -252,10 +255,14 @@ private fun DictionaryNative(sections: List<DictSection>, modifier: Modifier) {
                 }
             }
         }
-        if (scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(36.dp)
-            .background(Brush.verticalGradient(listOf(CardBg.copy(alpha = 0f), CardBg))))
     }
 }
+
+private fun Modifier.fadeBottom(on: Boolean): Modifier = if (!on) this else
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - 36.dp.toPx(), endY = size.height), blendMode = BlendMode.DstIn)
+    }
 
 private fun annotated(b: GlossaryNodes.Block): AnnotatedString = buildAnnotatedString {
     for (r in b.runs) {

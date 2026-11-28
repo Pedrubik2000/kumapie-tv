@@ -68,7 +68,7 @@ internal fun backHint(label: String) = Hint(tr(label)) { if (Pad.on) Glyph(andro
 
 @Composable
 internal fun BoxScope.TopSheet(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0xF207090D), RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+    Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0xBF07090D), RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
         .padding(horizontal = 36.dp, vertical = 24.dp), content = content)
 }
 

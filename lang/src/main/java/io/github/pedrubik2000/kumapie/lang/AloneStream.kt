@@ -77,7 +77,8 @@ class AloneStream(
         built = live.offset - startNudge
         saveOffset()
         live.stopUnlessFitting()
-        android.util.Log.i("kumapie", "words ready: lines ${tLines - t0} ms after open, english ${tEnglish - tLines}, " +
+        val warm = LookupWarm.run(languages, ep)
+        android.util.Log.i("kumapie", "words ready: lookup warm $warm ms, lines ${tLines - t0} ms after open, english ${tEnglish - tLines}, " +
             "build ${android.os.SystemClock.elapsedRealtime() - tEnglish} (builder ${tBuilt - tEnglish}, colours ${android.os.SystemClock.elapsedRealtime() - tBuilt}; ${live.source}, ${live.lines.size} lines, ${if (live.canFit) "fit later" else "no track to fit"})")
         return ep.copy(video = video, resume = position())
     }

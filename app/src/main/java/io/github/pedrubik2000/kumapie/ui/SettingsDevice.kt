@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,10 +98,12 @@ private fun DataRows(settings: Settings) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     io.github.pedrubik2000.kumapie.lang.DeviceFiles(context, tvLanguages(context, Settings(context)).all).export()
                 }
-            }.fold({ it.line() }, { tr("Couldn't export: %s", it.message) })
+            }.fold({ it.line().replace(context.getExternalFilesDir(null)?.path.orEmpty() + "/", "") }, { tr("Couldn't export: %s", it.message) })
         }
     }
-    if (status.isNotEmpty()) SetStatus(status)
+    val shown = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    if (status.isNotEmpty()) SetStatus(status, Modifier.bringIntoViewRequester(shown))
+    androidx.compose.runtime.LaunchedEffect(status) { if (status.isNotEmpty()) runCatching { shown.bringIntoView() } }
     val usbHere = remember { CardMedia.usbDir(context) != null }
     var onUsb by remember { mutableStateOf(settings.prefs.getBoolean(CardMedia.USB, false)) }
     if (!usbHere) SetStatus(tr("Card pictures and audio: kept on this TV (no USB drive plugged in)"))

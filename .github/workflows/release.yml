@@ -15,6 +15,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,7 +44,7 @@ jobs:
           KUMAPIE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KUMAPIE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease :mobile:assembleRelease --console=plain -PversionName="${GITHUB_REF_NAME#v}"
+          ./gradlew -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" :app:assembleRelease :mobile:assembleRelease --console=plain -PversionName="${GITHUB_REF_NAME#v}"
           cp app/build/outputs/apk/release/app-release.apk "kumapie-tv-${GITHUB_REF_NAME}.apk"
           cp mobile/build/outputs/apk/release/mobile-release.apk "kumapie-${GITHUB_REF_NAME}-mobile.apk"
 

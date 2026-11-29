@@ -12,12 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.layout.layout
@@ -38,48 +34,18 @@ import kotlin.math.roundToInt
 
 internal val BARE_PICKED_TEXT = Color(0xFF07090D)
 
-internal class Underline(val range: IntRange, val color: Color, val dotted: Boolean)
-
 internal fun bareState(seg: Segment, words: Map<String, Word>): String? = seg.word?.let { words[it]?.shownFor(seg.text) ?: "u" }
-
-internal fun underlineOf(seg: Segment, words: Map<String, Word>, range: IntRange, dim: Boolean): Underline? {
-    val fade = if (dim) 0.7f else 1f
-    return when (bareState(seg, words)) {
-        "u", "l" -> Underline(range, Colors.unknown.copy(alpha = fade), false)
-        "d" -> Underline(range, Colors.due.copy(alpha = fade), true)
-        else -> null
-    }
-}
 
 internal fun tagOf(state: String?): Pair<String, Color>? = when (state) {
     "u", "l" -> io.github.pedrubik2000.kumapie.i18n.tr("new word") to Colors.unknown
     "d" -> io.github.pedrubik2000.kumapie.i18n.tr("due") to Colors.due
+    "b" -> io.github.pedrubik2000.kumapie.i18n.tr("mined") to Colors.mined
     else -> null
 }
 
 internal fun bareOutline(text: AnnotatedString): AnnotatedString = buildAnnotatedString {
     append(text.text)
     text.getStringAnnotations(0, text.length).forEach { addStringAnnotation(it.tag, it.item, it.start, it.end) }
-}
-
-internal fun Modifier.underlined(marks: () -> List<Underline>, layout: () -> TextLayoutResult?): Modifier = drawBehind {
-    val l = layout() ?: return@drawBehind
-    val width = 3.dp.toPx()
-    val ring = 1.dp.toPx()
-    val dot = floatArrayOf(0.01f, width * 2.4f)
-    for (m in marks()) {
-        if (m.range.last >= l.layoutInput.text.length) continue
-        m.range.groupBy { l.getLineForOffset(it) }.forEach { (line, chars) ->
-            val y = l.getLineBottom(line) - 1.dp.toPx()
-            val left = l.getBoundingBox(chars.first()).left
-            val right = l.getBoundingBox(chars.last()).right
-            val from = Offset(left + width / 2, y)
-            val to = Offset(right - width / 2, y)
-            val effect = if (m.dotted) PathEffect.dashPathEffect(dot) else null
-            drawLine(Color.Black.copy(alpha = m.color.alpha), from, to, width + ring * 2, StrokeCap.Round, effect)
-            drawLine(m.color, from, to, width, StrokeCap.Round, effect)
-        }
-    }
 }
 
 @Composable

@@ -108,7 +108,6 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
     var selectedRange: IntRange? = null
     // Where each word is in the German text, for taps: character range -> (line, segment).
     val wordRanges = mutableListOf<Pair<IntRange, SubtitleTap.Word>>()
-    val marks = mutableListOf<Underline>()
     var pickTag: Pair<String, Color>? = null
     // Characters being selected in the German text (first touched, finger now).
     var selecting by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -124,7 +123,6 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
             cue.segments.forEachIndexed { s, seg ->
                 if (seg.word in faces) at++
                 if (seg.word != null) wordRanges += (at until at + seg.text.length) to SubtitleTap.Word(lineIndex, s)
-                if (bare && !ctl.plainWords) underlineOf(seg, ctl.words, at until at + seg.text.length, paused && cue != current)?.let { marks += it }
                 at += seg.text.length
             }
             append(colored(cue, ctl.words, dim = paused && cue != current, selected = selectedSeg, faces = faces.keys, plain = ctl.plainWords, bare = bare))
@@ -145,7 +143,6 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val range by rememberUpdatedState(selectedRange)
-    val underlines by rememberUpdatedState(marks.toList())
     val ranges by rememberUpdatedState(wordRanges.toList())
     val tapHandler by rememberUpdatedState(onTap)
     val hoverHandler by rememberUpdatedState(onHover)
@@ -215,7 +212,6 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                     style = germanStyle(size), color = Colors.text,
                     onTextLayout = { layout = it }, inlineContent = faceContent,
                     modifier = Modifier
-                        .then(if (bare && shadow == null) Modifier.underlined({ underlines }, { layout }) else Modifier)
                         // The box moves when its size changes (opening the picker shrinks the text): report the
                         // word's place again whenever the text is placed, not only when the cursor moves.
                         .onGloballyPositioned { coords = it; onAnchor(anchored(anchorOf(it, layout, range))) }

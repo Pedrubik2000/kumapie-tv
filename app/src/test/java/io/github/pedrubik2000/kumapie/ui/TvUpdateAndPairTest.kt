@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasImeAction
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -52,13 +54,15 @@ class TvUpdateAndPairTest {
         assertEquals("Update", focused())
     }
 
-    @Test fun downAndRightFromTheAddressFieldReachPair() {
+    @Test fun pairByAddressOpensItsFieldOnOkAndPairIsNextToIt() {
         rule.setContent { androidx.compose.foundation.layout.Column { TvSync(Settings(LocalContext.current)) } }
-        rule.onNode(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).requestFocus()
-        press(Key.DirectionRight)
-        assertEquals("Pair", focused())
-        rule.onNode(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).requestFocus()
-        press(Key.DirectionDown)
-        assertEquals("Pair", focused())
+        rule.onNodeWithText("Pair by address", substring = true).requestFocus()
+        press(Key.DirectionCenter)
+        rule.waitUntil(5_000) { rule.onAllNodes(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).assertIsFocused()
+        rule.onNodeWithText("Pair").assertExists()
+        rule.onNode(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).performImeAction()
+        rule.waitForIdle()
+        assertEquals("Pair by address", focused())
     }
 }

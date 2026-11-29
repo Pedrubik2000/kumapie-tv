@@ -85,12 +85,13 @@ private fun imeVisible() = WindowInsets.isImeVisible
 
 /** A one-line text field that shows a ring when the D-pad is on it (OK opens the TV keyboard). */
 @Composable
-fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "") {
+fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "", autoEdit: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
     // Read-only until OK: a TV opens its keyboard on any focused editable field, so scrolling Settings past the
     // server field popped the keyboard up and took the D-pad.
     var editing by remember { mutableStateOf(false) }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(focused) { if (autoEdit && focused) { editing = true; keyboard?.show() } }
     val focusManager = LocalFocusManager.current
     val imeOpen = imeVisible()
     var imeWasOpen by remember { mutableStateOf(false) }

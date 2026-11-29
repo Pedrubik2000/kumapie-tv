@@ -117,16 +117,16 @@ class TvOnboardingTest {
         rule.setContent {
             activity = LocalContext.current as androidx.activity.ComponentActivity
             androidx.compose.foundation.layout.Column {
-                TvDictionaries(Settings(LocalContext.current))
+                SetDictionaries(Settings(LocalContext.current))
                 Button(onClick = {}) { androidx.tv.material3.Text("Start watching") }
             }
             androidx.activity.compose.BackHandler { backs++ }
         }
-        rule.onNodeWithText("Japanese dictionaries").assertExists()
+        rule.onNodeWithText("JAPANESE DICTIONARIES").assertExists()
         rule.onNodeWithText("Free on this TV:", substring = true).assertExists()
         rule.onNodeWithText("Start watching").requestFocus()
         rule.press(Key.DirectionUp)
-        assertEquals("Add a dictionary from your phone (QR code)", rule.focusedTitle())
+        assertEquals("Add a dictionary", rule.focusedTitle())
         rule.press(Key.DirectionCenter)
         rule.onNodeWithText("Hide the QR code").assertExists()
         rule.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
@@ -136,11 +136,11 @@ class TvOnboardingTest {
 
     @Test fun settingsHaveTheDictionariesEntryUnderTheFont() {
         rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
-        rule.onNodeWithText("Japanese dictionaries").assertExists()
+        rule.onNodeWithText("JAPANESE DICTIONARIES").assertExists()
         rule.onNodeWithText("Free on this TV:", substring = true).assertExists()
-        rule.onNodeWithText("Font").requestFocus()
-        rule.press(Key.DirectionDown)
-        assertEquals("Add a dictionary from your phone (QR code)", rule.focusedTitle())
+        rule.onNodeWithText("Japanese subtitle font").requestFocus()
+        repeat(3) { rule.press(Key.DirectionDown) }
+        assertEquals("Add a dictionary", rule.focusedTitle())
         rule.press(Key.DirectionCenter)
         rule.onNodeWithText("Hide the QR code").assertExists()
     }

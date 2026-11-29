@@ -42,6 +42,60 @@ class TvAniListTest {
 
     private fun open() = rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
 
+    private fun toRows(downs: Int) {
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        repeat(downs) { press(Key.DirectionDown) }
+        press(Key.DirectionRight)
+    }
+
+    @Test fun theGroupColumnSwitchesPagesAndRightEntersTheRows() {
+        open()
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        rule.onNodeWithText("Japanese subtitle font", substring = true).assertExists()
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        assertEquals("Sources", focused())
+        rule.onNodeWithText("Add an addon", substring = true).assertExists()
+        press(Key.DirectionRight)
+        assertEquals("AniList", focused())
+        press(Key.DirectionLeft)
+        assertEquals("Sources", focused())
+    }
+
+    private fun openAddonField() {
+        open()
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        rule.onNodeWithText("Add an addon", substring = true).requestFocus()
+        press(Key.DirectionCenter)
+        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun backFromAnOpenFieldReachesTheColumnInOnePress() {
+        openAddonField()
+        press(Key.Back)
+        assertEquals("Sources", focused())
+    }
+
+    @Test fun downFromAnOpenFieldGoesToTheNextRowAndStaysThere() {
+        openAddonField()
+        press(Key.DirectionDown)
+        assertEquals("Stream torrents without Real-Debrid", focused())
+        rule.waitForIdle()
+        assertEquals("Stream torrents without Real-Debrid", focused())
+    }
+
+    @Test fun leftFromAButtonInAPageReturnsToItsGroupAndThePageDoesNotChange() {
+        io.github.pedrubik2000.kumapie.ui.PickStore(settings.prefs).notForMe(1, "A")
+        open()
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        rule.onNodeWithText("Not for me: 1 titles").requestFocus()
+        press(Key.DirectionLeft)
+        assertEquals("Watching", focused())
+        rule.onNodeWithText("Japanese subtitle font", substring = true).assertExists()
+    }
+
     @Test fun stateLineSaysLoggedInLoggedOutOrExpired() {
         assertEquals("Not logged in", AniListAccount.summary("", "", false))
         assertEquals("Login expired: log in again", AniListAccount.summary("", "pedro", true))
@@ -53,17 +107,16 @@ class TvAniListTest {
 
     @Test fun theSectionIsFirstAndLogInIsWhereTheFocusStarts() {
         open()
-        rule.waitUntil(5_000) { focused() == "Log in with AniList" }
-        rule.onNodeWithText("Not logged in").assertExists()
-        rule.onNodeWithText(AniListAccount.why()).assertExists()
+        toRows(2)
+        assertEquals("AniList", focused())
+        rule.onNodeWithText("Not logged in", substring = true).assertExists()
         val top = { t: String -> rule.onNodeWithText(t).fetchSemanticsNode().boundsInRoot.top }
-        assertTrue(top("AniList") < top("Server"))
         assertTrue(top("SETTINGS") < top("AniList"))
     }
 
     @Test fun logInShowsTheQrPageWithOnlyTheAniListPart() {
         open()
-        rule.waitUntil(5_000) { focused() == "Log in with AniList" }
+        toRows(2)
         press(Key.DirectionCenter)
         rule.onNodeWithText("Hide the QR code").assertExists()
         rule.onNodeWithText("Log in to AniList from your phone").assertExists()
@@ -74,6 +127,7 @@ class TvAniListTest {
     @Test fun expiredLoginSaysSo() {
         settings.prefs.edit().putBoolean("anilist_logged_out", true).commit()
         open()
+        toRows(2)
         rule.onNodeWithText("Login expired: log in again").assertExists()
     }
 
@@ -81,15 +135,15 @@ class TvAniListTest {
         settings.anilist = "pedro"
         settings.anilistToken = "t"
         open()
-        rule.onNodeWithText("Logged in as pedro").assertExists()
-        rule.waitUntil(5_000) { focused() == "Log out" }
+        toRows(2)
+        rule.onNodeWithText("Logged in as pedro", substring = true).assertExists()
         press(Key.DirectionCenter)
         rule.onNodeWithText("Yes, log out").assertExists()
         rule.onNodeWithText("Keep me logged in").assertExists()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Your AniList stays as it is.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("t", settings.anilistToken)
-        press(Key.DirectionRight)
-        assertEquals("Keep me logged in", focused())
+        press(Key.DirectionDown)
+        assertEquals("Stay logged in", focused())
         press(Key.DirectionCenter)
         rule.onNodeWithText("Log out").assertExists()
         rule.onNodeWithText("Logged in as pedro").assertExists()
@@ -114,7 +168,8 @@ class TvAniListTest {
             if (inButtons.value) Button(onClick = { inButtons.value = false }) { androidx.tv.material3.Text("Back from buttons") }
             else SettingsScreen(Settings(context), testApi(Settings(context)), NO_NAV, onSaved = {}, onUpdate = {}, onButtons = { inButtons.value = true })
         }
-        rule.waitUntil(5_000) { focused() == "Log in with AniList" }
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        press(Key.DirectionDown)
         rule.onNodeWithText("Change buttons").requestFocus()
         press(Key.DirectionCenter)
         rule.onNodeWithText("Back from buttons").assertExists()

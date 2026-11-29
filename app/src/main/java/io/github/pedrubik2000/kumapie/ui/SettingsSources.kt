@@ -1,0 +1,57 @@
+package io.github.pedrubik2000.kumapie.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import io.github.pedrubik2000.kumapie.data.Addons
+import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.i18n.tr
+
+internal fun maskKey(key: String): String = if (key.isEmpty()) "" else "••••••••" + key.takeLast(3).takeIf { key.length > 6 }.orEmpty()
+
+@Composable
+internal fun SourcesGroup(settings: Settings, first: FocusRequester) {
+    TvAniList(settings, Modifier.focusRequester(first))
+    if (settings.server.isEmpty()) AloneSources(settings)
+}
+
+@Composable
+private fun AloneSources(settings: Settings) {
+    var addons by remember { mutableStateOf(settings.addons) }
+    var names by remember { mutableStateOf<List<String>>(emptyList()) }
+    var adding by remember { mutableStateOf("") }
+    val add = remember { FocusRequester() }
+    LaunchedEffect(addons) { names = runCatching { Addons(addons, settings.prefs).names() }.getOrDefault(emptyList()) }
+    SetHeading(tr("Stremio addons"))
+    SetNote(tr("Titles (Cinemeta, Kitsu), links (a torrent addon with your debrid key) or subtitles (OpenSubtitles v3)."))
+    addons.forEachIndexed { i, a ->
+        ActionRow(names.getOrNull(i).orEmpty().ifEmpty { tr("(no answer)") }, Addons.base(a).substringAfter("//").substringBefore('/'), tr("Remove")) {
+            addons = addons - a; settings.addons = addons
+            runCatching { add.requestFocus() }
+        }
+    }
+    TextRow(tr("Add an addon"), tr("Paste an address (…/manifest.json)"), adding, { adding = it }, tr("Add"), Modifier.focusRequester(add)) {
+        if (adding.isNotBlank()) { addons = (addons + adding.trim()).distinct(); settings.addons = addons; adding = "" }
+    }
+    var torrents by remember { mutableStateOf(settings.torrents) }
+    SetHeading(tr("Streams and subtitles"))
+    ToggleRow(tr("Stream torrents without Real-Debrid"), tr("Your IP is visible: a VPN is wise"), torrents) { torrents = !torrents }
+    Debounced(torrents) { settings.streamTorrents(it); addons = settings.addons }
+    var key by remember { mutableStateOf("") }
+    var saved by remember { mutableStateOf(settings.jimakuKey) }
+    val jimaku = remember { FocusRequester() }
+    TextRow(tr("Jimaku key"), maskKey(saved).ifEmpty { tr("Not set: your free key from jimaku.cc") }, key, { key = it }, tr("Save"),
+        Modifier.focusRequester(jimaku)) {
+        if (key.isNotBlank()) { settings.jimakuKey = key.trim(); saved = settings.jimakuKey; key = "" }
+    }
+    if (saved.isNotEmpty()) ActionRow(tr("Forget the Jimaku key"), tr("Jimaku subtitles stop"), tr("Remove key")) {
+        settings.jimakuKey = ""; saved = ""
+        runCatching { jimaku.requestFocus() }
+    }
+}

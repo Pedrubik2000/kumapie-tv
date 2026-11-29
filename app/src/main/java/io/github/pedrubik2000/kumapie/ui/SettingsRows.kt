@@ -142,6 +142,14 @@ internal fun StepperRow(label: String, line: String, value: String, modifier: Mo
 internal fun ActionRow(label: String, line: String, pill: String, modifier: Modifier = Modifier, onOk: () -> Unit) =
     SetRow(label, line, modifier, RowHint.DO, onOk = onOk) { SetPill(pill, it) }
 
+@Composable
+internal fun ConfirmRow(label: String, line: String, pill: String, ask: String, yes: String, modifier: Modifier = Modifier, onOk: () -> Unit) {
+    var sure by remember { mutableStateOf(false) }
+    ActionRow(label, if (sure) ask else line, if (sure) yes else pill, modifier.onFocusChanged { if (!it.hasFocus) sure = false }) {
+        if (sure) { sure = false; onOk() } else sure = true
+    }
+}
+
 private val KEYBOARD_ROOM = 300.dp
 
 @Composable

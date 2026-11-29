@@ -51,7 +51,7 @@ private fun ServerRows(settings: Settings, first: FocusRequester, onSaved: () ->
     TextRow(tr("Server address"), status.ifEmpty { settings.server.ifEmpty { tr("Not set: this TV works alone") } }, server, { server = it }, tr("Save"),
         Modifier.focusRequester(first)) { save() }
     if (settings.server.isNotEmpty()) {
-        ActionRow(tr("Use without the PC"), tr("Keeps your words, cards and progress"), tr("Disconnect")) {
+        ConfirmRow(tr("Use without the PC"), tr("Keeps your words, cards and progress"), tr("Disconnect"), tr("Disconnect this TV from the PC?"), tr("Yes, disconnect")) {
             status = tr("Copying your words, cards and progress…")
             scope.launch {
                 runCatching {

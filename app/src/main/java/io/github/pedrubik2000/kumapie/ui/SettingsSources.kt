@@ -31,7 +31,7 @@ private fun AloneSources(settings: Settings) {
     SetHeading(tr("Stremio addons"))
     SetNote(tr("Titles (Cinemeta, Kitsu), links (a torrent addon with your debrid key) or subtitles (OpenSubtitles v3)."))
     addons.forEachIndexed { i, a ->
-        ActionRow(names.getOrNull(i).orEmpty().ifEmpty { tr("(no answer)") }, Addons.base(a).substringAfter("//").substringBefore('/'), tr("Remove")) {
+        ConfirmRow(names.getOrNull(i).orEmpty().ifEmpty { tr("(no answer)") }, Addons.base(a).substringAfter("//").substringBefore('/'), tr("Remove"), tr("Remove this addon?"), tr("Yes, remove")) {
             addons = addons - a; settings.addons = addons
             runCatching { add.requestFocus() }
         }
@@ -50,7 +50,7 @@ private fun AloneSources(settings: Settings) {
         Modifier.focusRequester(jimaku)) {
         if (key.isNotBlank()) { settings.jimakuKey = key.trim(); saved = settings.jimakuKey; key = "" }
     }
-    if (saved.isNotEmpty()) ActionRow(tr("Forget the Jimaku key"), tr("Jimaku subtitles stop"), tr("Remove key")) {
+    if (saved.isNotEmpty()) ConfirmRow(tr("Forget the Jimaku key"), tr("Jimaku subtitles stop"), tr("Remove key"), tr("Remove the Jimaku key?"), tr("Yes, remove")) {
         settings.jimakuKey = ""; saved = ""
         runCatching { jimaku.requestFocus() }
     }

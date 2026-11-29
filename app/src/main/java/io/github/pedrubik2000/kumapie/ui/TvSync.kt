@@ -39,7 +39,7 @@ internal fun TvSync(settings: Settings) {
     peer?.let { p ->
         SetStatus(tr("Syncs with %1\$s (%2\$s)", p.name, p.address))
         ActionRow(p.name, p.address, tr("Sync now")) { message = tr("Syncing…"); scope.launch { message = DeviceSync.syncNow(context) } }
-        ActionRow(tr("Forget this device"), tr("Stops syncing with it"), tr("Stop syncing")) {
+        ConfirmRow(tr("Forget this device"), tr("Stops syncing with it"), tr("Stop syncing"), tr("Stop syncing this device?"), tr("Yes, stop syncing")) {
             DeviceSync.forget(settings); peer = null
             runCatching { find.requestFocus() }
         }

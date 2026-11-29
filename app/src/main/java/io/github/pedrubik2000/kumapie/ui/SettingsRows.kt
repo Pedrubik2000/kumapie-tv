@@ -1,5 +1,9 @@
 package io.github.pedrubik2000.kumapie.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -138,6 +142,8 @@ internal fun StepperRow(label: String, line: String, value: String, modifier: Mo
 internal fun ActionRow(label: String, line: String, pill: String, modifier: Modifier = Modifier, onOk: () -> Unit) =
     SetRow(label, line, modifier, RowHint.DO, onOk = onOk) { SetPill(pill, it) }
 
+private val KEYBOARD_ROOM = 300.dp
+
 @Composable
 internal fun TextRow(label: String, line: String, value: String, onValue: (String) -> Unit, action: String, modifier: Modifier = Modifier,
                      placeholder: String = "", onDone: () -> Unit) {
@@ -146,17 +152,19 @@ internal fun TextRow(label: String, line: String, value: String, onValue: (Strin
     var held by remember { mutableStateOf(false) }
     val field = remember { FocusRequester() }
     val row = remember { FocusRequester() }
+    val above = remember { BringIntoViewRequester() }
     fun done() { onDone(); open = false; held = false }
     if (!open) SetRow(label, line, modifier.focusRequester(row), RowHint.TYPE, onOk = { open = true; wasOpen = true }) { SetPill(tr("Type"), it) }
-    else Column(Modifier.onFocusChanged { if (it.hasFocus) held = true else if (held) { held = false; wasOpen = false; open = false } }) {
+    else Column(Modifier.bringIntoViewRequester(above).onFocusChanged { if (it.hasFocus) held = true else if (held) { held = false; wasOpen = false; open = false } }) {
         Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             TvTextField(value, onValue, onDone = ::done, modifier = Modifier.weight(1f).focusRequester(field), placeholder = placeholder, autoEdit = true)
             Button(onClick = ::done) { Text(action) }
         }
+        Spacer(Modifier.height(KEYBOARD_ROOM))
     }
     LaunchedEffect(open) {
-        if (open) runCatching { field.requestFocus() } else if (wasOpen) { wasOpen = false; runCatching { row.requestFocus() } }
+        if (open) { runCatching { field.requestFocus() }; kotlinx.coroutines.delay(100); runCatching { above.bringIntoView() } } else if (wasOpen) { wasOpen = false; runCatching { row.requestFocus() } }
     }
 }
 

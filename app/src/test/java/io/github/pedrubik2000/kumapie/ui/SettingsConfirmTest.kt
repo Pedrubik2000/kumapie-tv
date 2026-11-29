@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
 class SettingsConfirmTest {
     @get:Rule val rule = createComposeRule()
-    @org.junit.Before fun resetFocusMemory() { SettingsFocus.returning = false }
+    @org.junit.Before fun resetFocusMemory() { SettingsFocus.returning = false; SettingsFocus.reopen = false }
 
     private val settings get() = Settings(RuntimeEnvironment.getApplication())
 
@@ -62,5 +62,14 @@ class SettingsConfirmTest {
         rule.onNodeWithText("Yes, remove").assertDoesNotExist()
         rule.onNodeWithText("Remove key").assertExists()
         assertEquals("abc123", settings.jimakuKey)
+    }
+
+    @Test fun aMenuLanguageRestartKeepsTheWayBackToSettings() {
+        SettingsFocus.reopen = true
+        SettingsFocus.returning = true
+        rule.setContent { io.github.pedrubik2000.kumapie.App(Settings(LocalContext.current)) }
+        rule.waitForIdle()
+        assertEquals(false, SettingsFocus.reopen)
+        assertEquals(true, SettingsFocus.returning)
     }
 }

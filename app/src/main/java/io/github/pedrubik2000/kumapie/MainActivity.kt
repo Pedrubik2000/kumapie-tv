@@ -121,12 +121,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(settings: Settings) {
-    remember { io.github.pedrubik2000.kumapie.ui.SettingsFocus.returning = false }
+    val reopen = remember { io.github.pedrubik2000.kumapie.ui.SettingsFocus.run { reopen.also { reopen = false; if (!it) returning = false } } }
     val context = androidx.compose.ui.platform.LocalContext.current
     var server by remember { mutableStateOf(settings.server) }
     var onboarded by remember { mutableStateOf(io.github.pedrubik2000.kumapie.data.Startup.onboarded(settings.prefs.all)) }
     LaunchedEffect(server, onboarded) { if (server.isEmpty() && onboarded) io.github.pedrubik2000.kumapie.ui.startJapaneseDictionaries(context, settings) }
-    val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+    val stack = remember { mutableStateListOf<Screen>(Screen.Home).apply { if (reopen) add(Screen.Settings) } }
     var update by remember { mutableStateOf<Updater.Release?>(null) }
 
     LaunchedEffect(Unit) {

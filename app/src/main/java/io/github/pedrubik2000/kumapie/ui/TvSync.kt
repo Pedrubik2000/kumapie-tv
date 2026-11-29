@@ -38,22 +38,22 @@ internal fun TvSync(settings: Settings) {
     SetNote(tr("Words known, marks, reviews, places and stats, over the home Wi-Fi. Each device keeps its own cards."))
     peer?.let { p ->
         SetStatus(tr("Syncs with %1\$s (%2\$s)", p.name, p.address))
-        ActionRow(p.name, p.address, tr("Sync now")) { message = tr("Syncing…"); scope.launch { message = DeviceSync.syncNow(context) } }
+        ActionRow(p.name, message.ifEmpty { p.address }, tr("Sync now")) { message = tr("Syncing…"); scope.launch { message = DeviceSync.syncNow(context) } }
         ConfirmRow(tr("Forget this device"), tr("Stops syncing with it"), tr("Stop syncing"), tr("Stop syncing this device?"), tr("Yes, stop syncing")) {
             DeviceSync.forget(settings); peer = null
             runCatching { find.requestFocus() }
         }
     }
-    if (last.isNotEmpty()) SetStatus(last)
-    SyncFind(::pair, Modifier.focusRequester(find))
+    if (last.isNotEmpty() && last != message) SetStatus(last)
+    SyncFind(::pair, peer?.address, Modifier.focusRequester(find))
     TextRow(tr("Pair by address"), tr("Or its address (192.168.1.20:%d)", DeviceSync.PORT), address, { address = it }, tr("Pair"),
         placeholder = tr("Or its address (192.168.1.20:%d)", DeviceSync.PORT)) { if (address.isNotBlank()) pair(address.trim()) }
-    if (message.isNotEmpty()) SetStatus(message)
+    if (message.isNotEmpty() && peer == null) SetStatus(message)
     SyncAnswers(settings)
 }
 
 @Composable
-private fun SyncFind(pair: (String) -> Unit, modifier: Modifier) {
+private fun SyncFind(pair: (String) -> Unit, paired: String?, modifier: Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var looking by remember { mutableStateOf(false) }
@@ -61,7 +61,7 @@ private fun SyncFind(pair: (String) -> Unit, modifier: Modifier) {
     ActionRow(tr("Other devices"), tr("Looks on the home Wi-Fi"), if (looking) tr("Looking on the Wi-Fi…") else tr("Find devices"), modifier) {
         if (!looking) { looking = true; scope.launch { DeviceSync.discover(context, 8_000); looking = false } }
     }
-    found.forEach { (name, a) -> ActionRow(name, a, tr("Pair")) { pair(a) } }
+    found.filter { it.second != paired }.forEach { (name, a) -> ActionRow(name, a, tr("Pair")) { pair(a) } }
 }
 
 @Composable

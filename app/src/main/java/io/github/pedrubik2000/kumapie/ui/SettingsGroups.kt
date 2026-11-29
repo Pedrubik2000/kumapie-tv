@@ -88,6 +88,7 @@ internal fun ButtonsGroup(settings: Settings, first: FocusRequester, buttons: Fo
         if (code == settings.menuLanguage) return@Debounced
         settings.menuLanguage = code
         if (code.isNotEmpty()) settings.speaks = code
+        SettingsFocus.returning = true; SettingsFocus.reopen = true
         activity?.recreate()
     }
 }

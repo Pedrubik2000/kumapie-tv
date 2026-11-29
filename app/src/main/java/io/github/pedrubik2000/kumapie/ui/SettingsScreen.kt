@@ -53,7 +53,7 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.update.Updater
 import kotlinx.coroutines.launch
 
-internal object SettingsFocus { var returning = false; var group = 0 }
+internal object SettingsFocus { var returning = false; var group = 0; var reopen = false }
 
 internal class SettingsActions(val onSaved: () -> Unit, val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit)
 
@@ -64,6 +64,7 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
                    onButtons: () -> Unit = {}) {
     val back = remember { SettingsFocus.returning.also { SettingsFocus.returning = false } }
     var group by remember { mutableIntStateOf(if (back) SettingsFocus.group else 0) }
+    SettingsFocus.group = group
     val groups = remember { List(groupNames().size) { FocusRequester() } }
     val first = remember { FocusRequester() }
     val buttons = remember { FocusRequester() }

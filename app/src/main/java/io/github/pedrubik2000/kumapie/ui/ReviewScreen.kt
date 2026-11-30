@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -94,7 +95,7 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
                 error != null -> ErrorBox(error!!, onRetry = { error = null; load() }, onSettings = null, server = server)
                 cards == null -> Text(tr("Loading…"), color = Colors.dim)
                 card == null -> { val ok = remember { FocusRequester() }
-                    EmptyState(androidx.compose.material.icons.Icons.Default.Style, tr("All done for now"), tr("Hold ↑ on a word while watching to add it here."), tr("Open Continue watching"), nav.onHome, Modifier.focusRequester(ok))
+                    LookEmpty(androidx.compose.material.icons.Icons.Default.Style, tr("All done for now"), tr("Hold ↑ on a word while watching to add it here."), tr("Open Continue watching"), nav.onHome, Modifier.focusRequester(ok))
                     LaunchedEffect(Unit) { ok.focusSoon() } }
                 else -> Front(card, shown, onShow = { shown = true }, onListen = ::play, onRate = ::rate)
             }
@@ -107,27 +108,28 @@ private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: (
     val first = remember(card.word, shown) { FocusRequester() }
     Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         CardPicture(card.image, Modifier.weight(1f, fill = false).padding(bottom = 20.dp).heightIn(max = 300.dp)) // own cards: the line's frame
-        Text(marked(card.sentence, card.word), fontSize = 34.sp, lineHeight = 46.sp, color = Colors.text, textAlign = TextAlign.Center)
+        Text(marked(card.sentence, card.word), fontSize = 34.sp, lineHeight = 46.sp, color = Colors.text, textAlign = TextAlign.Center,
+            fontFamily = lookFace(card.sentence), fontWeight = FontWeight.Bold)
         if (shown) {
-            Column(Modifier.padding(top = 28.dp).background(Arcade.slab).padding(horizontal = 32.dp, vertical = 18.dp),
+            Column(Modifier.padding(top = 28.dp).background(block(6)).padding(horizontal = 32.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(card.word, fontSize = 30.sp, color = Arcade.accent, style = Arcade.label)
-                if (card.meaning.isNotBlank()) Text(card.meaning, fontSize = 24.sp, color = Colors.text, textAlign = TextAlign.Center)
+                Text(card.word, fontSize = 30.sp, color = Colors.text, fontFamily = lookFace(card.word), fontWeight = FontWeight.Bold)
+                if (card.meaning.isNotBlank()) Text(card.meaning, fontSize = 24.sp, color = Colors.text, textAlign = TextAlign.Center, fontFamily = lookFace(card.meaning))
                 if (card.translation.isNotBlank()) Text(card.translation, fontSize = 20.sp, color = Colors.dim, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 10.dp))
             }
         }
         Row(Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!shown) {
-                Button(onClick = onShow, modifier = Modifier.focusRequester(first)) { Text(tr("Show")) }
-                if (card.audio.isNotEmpty()) Button(onClick = onListen) { Text(tr("Listen")) }
+                Button(onClick = onShow, modifier = Modifier.focusRequester(first)) { Caps(tr("Show")) }
+                if (card.audio.isNotEmpty()) Button(onClick = onListen) { Caps(tr("Listen")) }
             } else {
                 RATINGS.forEachIndexed { n, label ->
                     Button(onClick = { onRate(n + 1) }, modifier = if (n == 2) Modifier.focusRequester(first) else Modifier) {
-                        Text(tr(label))
+                        Caps(tr(label))
                     }
                 }
-                if (card.audio.isNotEmpty()) Button(onClick = onListen) { Text(tr("Listen")) }
+                if (card.audio.isNotEmpty()) Button(onClick = onListen) { Caps(tr("Listen")) }
             }
         }
     }
@@ -139,7 +141,7 @@ private fun marked(sentence: String, word: String) = buildAnnotatedString {
     var at = 0
     for (r in wordRanges(sentence, word)) {
         append(sentence.substring(at, r.first))
-        withStyle(SpanStyle(color = Color.Black, background = Arcade.accent)) { append(sentence.substring(r)) }
+        withStyle(SpanStyle(color = Color.Black, background = Colors.text)) { append(sentence.substring(r)) }
         at = r.last + 1
     }
     append(sentence.substring(at))

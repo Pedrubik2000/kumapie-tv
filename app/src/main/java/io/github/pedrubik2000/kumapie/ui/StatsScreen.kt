@@ -3,7 +3,6 @@ package io.github.pedrubik2000.kumapie.ui
 import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,9 +16,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -87,21 +86,21 @@ private fun StatsContent(s: Stats, first: FocusRequester) {
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
             Section {
-                Heading(tr("The last year"))
+                SectionCaps(tr("The last year"))
                 Heatmap(s.days, today, Modifier.padding(top = 10.dp))
-                Text(tr("A square is a day: the more minutes, the brighter. Weeks start on Monday."), fontSize = 13.sp,
+                Text(tr("A square is a day: the more minutes, the brighter. Weeks start on Monday."), fontSize = 13.sp, fontFamily = LookFonts.mono,
                     color = Colors.dim, modifier = Modifier.padding(top = 6.dp))
             }
         }
         item {
             Section {
-                Heading(tr("The last 30 days"))
+                SectionCaps(tr("The last 30 days"))
                 Bars(s.days, today, Modifier.padding(top = 10.dp))
             }
         }
         item {
             Section(scroll = false) {
-                Heading(tr("Lines and words"))
+                SectionCaps(tr("Lines and words"))
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Tile(tr("Lines heard"), tr("%1\$d of %2\$d", s.scenesSeen, s.scenesTotal))
                     Tile(tr("Words looked up"), "${s.wordsLookedUp} (${s.lookups}×)")
@@ -111,9 +110,9 @@ private fun StatsContent(s: Stats, first: FocusRequester) {
                     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         s.shows.forEach { sh ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(sh.title, color = Colors.text, fontSize = 16.sp, modifier = Modifier.width(360.dp))
+                                Text(sh.title, color = Colors.text, fontSize = 16.sp, fontFamily = lookFace(sh.title), modifier = Modifier.width(360.dp))
                                 ProgressBar(if (sh.scenes > 0) sh.seen.toFloat() / sh.scenes else 0f, Modifier.width(300.dp))
-                                Text("  " + tr("%1\$d / %2\$d lines", sh.seen, sh.scenes), color = Colors.dim, fontSize = 14.sp)
+                                Text("  " + tr("%1\$d / %2\$d lines", sh.seen, sh.scenes), color = Colors.dim, fontSize = 14.sp, fontFamily = LookFonts.mono)
                             }
                         }
                     }
@@ -123,15 +122,15 @@ private fun StatsContent(s: Stats, first: FocusRequester) {
         if (s.topLookups.isNotEmpty()) {
             item {
                 Section {
-                    Heading(tr("Looked up most"))
+                    SectionCaps(tr("Looked up most"))
                     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         s.topLookups.forEach { t ->
                             Row {
-                                Text("${t.times}×", color = Colors.learning, fontSize = 16.sp, modifier = Modifier.width(56.dp))
+                                Text("${t.times}×", color = Colors.dim, fontSize = 16.sp, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
                                 // The word, then its meaning: the meaning alone ("Este, esta.") hid which word it was.
-                                Text(t.word, color = Colors.text, fontSize = 16.sp, modifier = Modifier.width(200.dp), maxLines = 1,
+                                Text(t.word, color = Colors.text, fontSize = 16.sp, fontFamily = lookFace(t.word), modifier = Modifier.width(200.dp), maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                if (t.meaning.isNotBlank()) Text(t.meaning, color = Colors.dim, fontSize = 16.sp, maxLines = 1,
+                                if (t.meaning.isNotBlank()) Text(t.meaning, color = Colors.dim, fontSize = 16.sp, fontFamily = lookFace(t.meaning), maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
@@ -150,13 +149,17 @@ private fun Section(modifier: Modifier = Modifier, scroll: Boolean = true, conte
 
 @Composable
 private fun Tile(label: String, value: String, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
-    Column(modifier.onFocusChanged { focused = it.isFocused }.focusable().background(Arcade.band, RowSlab).border(1.dp, Arcade.line, RowSlab).tvOutline(focused, RowSlab)
+    val raw = remember { mutableStateOf(false) }
+    val focused by remember { derivedStateOf { raw.value } }
+    Column(modifier.onFocusChanged { raw.value = it.isFocused }.focusable().background(if (focused) Arcade.accent else block(6))
         .padding(horizontal = 26.dp, vertical = 12.dp)) {
-        Text(value, fontSize = 26.sp, color = Colors.accent, style = Arcade.label)
-        Text(label, fontSize = 13.sp, color = Colors.dim, style = Arcade.label)
+        Text(value, fontSize = 26.sp, color = if (focused) Color.Black else Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold)
+        Caps(label, color = if (focused) Color.Black else Colors.dim, fontSize = 13.sp, mono = true)
     }
 }
+
+@Composable
+private fun SectionCaps(text: String) = Caps(text, color = Colors.dim, fontSize = 20.sp, mono = true)
 
 /** 53 weeks × 7 days, Monday on top, today in the last column. */
 @Composable
@@ -173,7 +176,7 @@ private fun Heatmap(days: Map<String, Double>, today: LocalDate, modifier: Modif
     Column(modifier) {
         Box(Modifier.width((cell + gap) * 53).height(18.dp)) {
             months.forEach { (w, name) ->
-                Text(name, fontSize = 11.sp, color = Colors.dim, modifier = Modifier.padding(start = (cell + gap) * w))
+                Text(name, fontSize = 11.sp, color = Colors.dim, fontFamily = LookFonts.mono, modifier = Modifier.padding(start = (cell + gap) * w))
             }
         }
         Canvas(Modifier.width((cell + gap) * 53).height((cell + gap) * 7)) {
@@ -183,7 +186,7 @@ private fun Heatmap(days: Map<String, Double>, today: LocalDate, modifier: Modif
                 val day = start.plusDays((w * 7 + d).toLong())
                 if (day.isAfter(today)) continue
                 val secs = days[day.toString()] ?: 0.0
-                drawRoundRect(heat(secs), Offset(w * (c + g), d * (c + g)), Size(c, c), CornerRadius(2.dp.toPx()))
+                drawRect(if (secs < 60) block(6) else heat(secs), Offset(w * (c + g), d * (c + g)), Size(c, c))
             }
         }
     }
@@ -195,21 +198,20 @@ private fun Bars(days: Map<String, Double>, today: LocalDate, modifier: Modifier
     val values = (29 downTo 0).map { (days[today.minusDays(it.toLong()).toString()] ?: 0.0) / 60 }
     val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
     Column(modifier) {
-        Text(tr("most: %s", hoursMinutes(max * 60)), fontSize = 12.sp, color = Colors.dim)
+        Text(tr("most: %s", hoursMinutes(max * 60)), fontSize = 12.sp, color = Colors.dim, fontFamily = LookFonts.mono)
         Canvas(Modifier.width(840.dp).height(120.dp)) {
             val w = size.width / 30
             values.forEachIndexed { i, v ->
                 val h = (v / max * size.height).toFloat()
-                drawRoundRect(if (i == 29) Colors.learning else Colors.accent,
-                    Offset(i * w + w * 0.15f, size.height - h), Size(w * 0.7f, h.coerceAtLeast(if (v > 0) 2f else 0f)),
-                    CornerRadius(3.dp.toPx()))
+                drawRect(if (i == 29) Colors.text else Colors.accent,
+                    Offset(i * w + w * 0.15f, size.height - h), Size(w * 0.7f, h.coerceAtLeast(if (v > 0) 2f else 0f)))
             }
         }
         Row(Modifier.width(840.dp)) {
             Text(today.minusDays(29).let { "${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, menuLocale())}" },
-                fontSize = 12.sp, color = Colors.dim)
+                fontSize = 12.sp, color = Colors.dim, fontFamily = LookFonts.mono)
             Box(Modifier.weight(1f))
-            Text(tr("Today").lowercase(), fontSize = 12.sp, color = Colors.learning)
+            Text(tr("Today").lowercase(), fontSize = 12.sp, color = Colors.text, fontFamily = LookFonts.mono)
         }
     }
 }

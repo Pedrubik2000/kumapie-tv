@@ -44,6 +44,23 @@ enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH)
     }
 }
 
+enum class CardMove { LINE, OPEN, SCROLL_DOWN, SCROLL_UP }
+
+fun cardMove(action: Action, shown: Boolean, open: Boolean, more: Boolean): CardMove = when {
+    !shown -> CardMove.LINE
+    !open -> if (action == Action.PICK_DOWN && more) CardMove.OPEN else CardMove.LINE
+    action == Action.PICK_DOWN -> CardMove.SCROLL_DOWN
+    else -> CardMove.SCROLL_UP
+}
+
+fun ratingOf(action: Action): Int? = when (action) {
+    Action.PICK_LEFT -> 1
+    Action.PICK_DOWN -> 2
+    Action.PICK_RIGHT -> 3
+    Action.PICK_UP -> 4
+    else -> null
+}
+
 /** The context's title in the menu language. */
 val KeyContext.text: String get() = tr(label)
 

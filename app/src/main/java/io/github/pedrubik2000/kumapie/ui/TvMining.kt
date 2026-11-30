@@ -7,7 +7,12 @@ import android.os.Build
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.util.Log
-import android.widget.Toast
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.media3.ui.PlayerView
@@ -44,6 +49,7 @@ internal object TvMining {
     val yomitan: YomitanDictionaries get() = ready.yomitan
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val mined = HashMap<String, Long>()
+    var note by mutableStateOf<Pair<String, String?>?>(null)
     @Volatile var fetching: String? = null
     @Volatile var failed: Pair<String, Long>? = null
     @Volatile var unsupported: String? = null
@@ -144,7 +150,7 @@ internal fun flat(b: Bitmap): Boolean {
 }
 
 fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, ctl: SceneController, picker: WordPicker, scope: CoroutineScope, view: PlayerView?) {
-    fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    fun say(text: String, tail: String? = null) { TvMining.note = text to tail }
     val segment = picker.selected
     val key = segment?.word ?: return say(tr("Pick a word first"))
     if (ctl.episode.srs) return mineOnPc(context, api as Api, ctl, picker, scope, key)
@@ -190,7 +196,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
         }
             .onSuccess {
                 TvMining.mined[key] = miner.lastNote
-                say(if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) it else it + tr(" · hold ↑ again: see the card"))
+                if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) say(it) else say(it, tr(" · hold ↑ again: see the card").trim())
                 ctl.words[key]?.let { w -> ctl.words[key] = w.copy(card = "b") }
                 val language = TvMining.languages(context, settings).of(ctl.lang)
                 runCatching { language.known.mined(miner.lastNote, ctl, pcColours(ctl)) }.onFailure { Log.w("kumapie", "mined card not read: $it") }
@@ -259,4 +265,13 @@ internal fun pcColours(ctl: SceneController) = !ctl.episode.id.startsWith("alone
 suspend fun joinNames(context: Context, settings: Settings, episode: io.github.pedrubik2000.kumapie.data.EpisodeDetail): io.github.pedrubik2000.kumapie.data.EpisodeDetail {
     val language = TvMining.languages(context, settings).of(episode.lang)
     return withContext(Dispatchers.Default) { language.joinNames(episode) }
+}
+
+private const val NOTE_MS = 3_500L
+
+@Composable
+internal fun BoxScope.MinedNote() {
+    val note = TvMining.note
+    LaunchedEffect(note) { if (note != null) { delay(NOTE_MS); if (TvMining.note === note) TvMining.note = null } }
+    if (note != null) TopNote(note.first, error = false, tail = note.second)
 }

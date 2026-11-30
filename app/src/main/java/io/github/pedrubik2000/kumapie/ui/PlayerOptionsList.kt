@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -32,8 +34,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -50,38 +51,42 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
         OptionRow(tr("Help: the buttons"), null, onHelp)
         OptionRow(tr("Close"), null, onClose)
     }
-    Box(Modifier.fillMaxSize().background(Color(0xBD07090D)).onBackKey(onBack = onClose), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.padding(top = 22.dp).width(500.dp).verticalScroll(rememberScrollState())) {
-            OutlinedText(tr("Options").uppercase(), color = Colors.dim, fontSize = 11.sp, modifier = Modifier.padding(start = 14.dp, bottom = 8.dp),
-                style = TextStyle(fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp))
-            OptionRow(settingLabel("After each line: %s"), if (ctl.pauseAtSceneEnd) tr("pause") else tr("play on"), ctl::togglePauseAtSceneEnd,
-                { ctl.togglePauseAtSceneEnd() }, Modifier.focusRequester(first))
-            OptionRow(settingLabel("i+0 lines (no new or due word): %s").replace("I+0", "i+0"),
-                if (ctl.playThroughKnown) tr("play through") else tr("pause"), ctl::togglePlayThroughKnown, { ctl.togglePlayThroughKnown() })
-            OptionRow(settingLabel("Word colours: %s"), if (ctl.plainWords) tr("off (lookup only)") else tr("on"), ctl::togglePlainWords, { ctl.togglePlainWords() })
-            OptionRow(settingLabel("Speed: %s"), if (ctl.slow) "0.75x" else tr("normal"), ctl::toggleSlow, { ctl.toggleSlow() })
-            OptionRow(settingLabel("Subtitles: %s"), ctl.subtitles.label(ctl.lang), { ctl.changeSubtitles(ctl.subtitles.next()) },
-                { ctl.changeSubtitles(ctl.subtitles.next()) })
-            if (ctl.episode.id.startsWith("alone:")) SyncNudge(ctl, tail) else {
-                OptionsDivider()
-                tail()
+    Box(Modifier.fillMaxSize().onBackKey(onBack = onClose)) {
+        Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(PANEL_SHARE).background(Color.Black)) {
+            Box(Modifier.fillMaxHeight().width(1.dp).background(Arcade.accent))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp).verticalScroll(rememberScrollState())) {
+                Caps(tr("Options"), color = Colors.dim, fontSize = 11.sp, mono = true, modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 8.dp))
+                OptionRow(settingLabel("After each line: %s"), if (ctl.pauseAtSceneEnd) tr("pause") else tr("play on"), ctl::togglePauseAtSceneEnd,
+                    { ctl.togglePauseAtSceneEnd() }, Modifier.focusRequester(first))
+                OptionRow(settingLabel("i+0 lines (no new or due word): %s").replace("I+0", "i+0"),
+                    if (ctl.playThroughKnown) tr("play through") else tr("pause"), ctl::togglePlayThroughKnown, { ctl.togglePlayThroughKnown() })
+                OptionRow(settingLabel("Word colours: %s"), if (ctl.plainWords) tr("off (lookup only)") else tr("on"), ctl::togglePlainWords, { ctl.togglePlainWords() })
+                OptionRow(settingLabel("Speed: %s"), if (ctl.slow) "0.75x" else tr("normal"), ctl::toggleSlow, { ctl.toggleSlow() })
+                OptionRow(settingLabel("Subtitles: %s"), ctl.subtitles.label(ctl.lang), { ctl.changeSubtitles(ctl.subtitles.next()) },
+                    { ctl.changeSubtitles(ctl.subtitles.next()) })
+                if (ctl.episode.id.startsWith("alone:")) SyncNudge(ctl, tail) else {
+                    OptionsDivider()
+                    tail()
+                }
             }
         }
-        BareHints(listOf(moveHint("Choose", "↑↓"), moveHint("Change", "←→"), backHint("Close")), Modifier.align(Alignment.BottomCenter))
+        BareHints(listOf(moveHint("Choose", "↑↓"), moveHint("Change", "←→"), backHint("Close")), Modifier.align(Alignment.BottomStart).fillMaxWidth(1f - PANEL_SHARE))
     }
     LaunchedEffect(Unit) { first.requestFocus() }
 }
 
+private const val PANEL_SHARE = 0.45f
+
 @Composable
 internal fun OptionsDivider() {
-    Box(Modifier.padding(horizontal = 14.dp, vertical = 7.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.18f)))
+    Spacer(Modifier.height(8.dp))
 }
 
 @Composable
 internal fun OptionRow(label: String, value: String?, onOk: () -> Unit, onStep: ((Int) -> Unit)? = null, modifier: Modifier = Modifier, note: String? = null) {
     var focused by remember { mutableStateOf(false) }
-    val setting = value != null
-    Row(modifier.fillMaxWidth().heightIn(min = if (setting) 33.dp else 30.dp)
+    val ink = if (focused) Color.Black else Colors.text
+    Row(modifier.padding(bottom = 4.dp).fillMaxWidth().heightIn(min = 44.dp)
         .onFocusChanged { focused = it.isFocused }
         .onKeyEvent { e ->
             val by = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
@@ -90,20 +95,14 @@ internal fun OptionRow(label: String, value: String?, onOk: () -> Unit, onStep: 
                 true
             }
         }
-        .background(if (focused) Color.White else Color.Transparent, RowSlab)
+        .background(if (focused) Arcade.accent else block(6))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOk)
-        .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        val size = if (setting) 16.sp else 15.sp
+        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            RowText(label, focused, if (setting) Colors.text else Colors.text.copy(alpha = 0.85f), size, FontWeight.Normal, Modifier.weight(1f, fill = false))
-            note?.let { RowText("  $it", focused, Colors.dim, 11.sp, FontWeight.Normal) }
+            Text(label, color = ink, fontSize = 15.sp, fontFamily = LookFonts.ui, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            note?.let { Text("  $it", color = if (focused) Color.Black else Colors.dim, fontSize = 11.sp, fontFamily = LookFonts.mono) }
         }
-        if (value != null) RowText(if (focused) "‹  $value  ›" else value, focused, Arcade.accent, size, if (focused) FontWeight.Bold else FontWeight.SemiBold)
+        if (value != null) Text(if (focused) "‹ $value ›" else value, color = ink, fontSize = 13.sp, fontFamily = LookFonts.mono, maxLines = 1,
+            modifier = Modifier.padding(start = 12.dp))
     }
-}
-
-@Composable
-private fun RowText(text: String, focused: Boolean, color: Color, size: androidx.compose.ui.unit.TextUnit, weight: FontWeight, modifier: Modifier = Modifier) {
-    if (focused) Text(text, color = Color(0xFF07090D), fontSize = size, fontWeight = if (weight == FontWeight.SemiBold) FontWeight.Bold else weight, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = modifier)
-    else OutlinedText(text, modifier, color = color, fontSize = size, style = TextStyle(fontWeight = weight), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }

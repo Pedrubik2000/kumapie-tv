@@ -233,6 +233,9 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   - Closed (about 17 % of the screen, 660 px of 1920 wide): word + reading + state in the word colour, the
     first dictionary's tag and meanings (about 2 lines), then "<next dictionary> · N more meanings · ↓ opens".
   - Open: the card grows upward (900 px wide, bottom edge fixed) and shows every dictionary in full.
+  - Keys (his word, 2026-11-30): a short ↓ opens the rest when there is more, a short ↑ at the top closes it;
+    hold ↓ stays "Known", hold ↑ "Add to reviews". With nothing more to open, and at the end of the open list,
+    ↑ / ↓ change line as before. The state ("new in Anki · looked up 3×") has its own line under the word.
   - Due word: "Did you know it before looking?" and Again ← / Hard ↓ / Good → / Easy ↑ in the rating colours
     inside the card; the bottom bar shows only Back = Cancel.
   - Pictures: `kumapie-all-tv-6.png`; the four options he chose from: `kumapie-comp-tv-wordcard.png`
@@ -256,9 +259,6 @@ see-through panels over the video; the accent on or near subtitle words; a secon
 ## Not settled yet
 
 - Contrast of the 5-16 % blocks was never seen on a real OLED or on the bedroom TV's LCD.
-- TV word card keys: the mockup opens the rest with a short ↓ and closes with a short ↑, while hold ↓ stays
-  "Known" and hold ↑ "Add to reviews". That split is the designer's assumption; the help overlay does not list
-  it yet.
 - "Fix match" as a third button on every title page (also for a Discover title) is Pía's reading of "no
   difference"; so is dropping the phone's season chips and "Listen condensed" button from the page itself.
 - TV Review shows the rating buttons as neutral blocks with the focused one accent; phone and tablet use the

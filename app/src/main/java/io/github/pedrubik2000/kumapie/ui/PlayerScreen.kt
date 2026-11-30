@@ -8,16 +8,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,10 +51,10 @@ import io.github.pedrubik2000.kumapie.data.keys
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.player.Action
-import io.github.pedrubik2000.kumapie.player.Binding
 import io.github.pedrubik2000.kumapie.player.KeyHandler
 import io.github.pedrubik2000.kumapie.player.KeyContext
 import io.github.pedrubik2000.kumapie.player.keyMapOf
+import io.github.pedrubik2000.kumapie.player.ratingOf
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.delay
@@ -122,6 +116,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     remember(ctl) { tvLanguages(context, settings).of(ctl.lang).known.listen(ctl, settings) }
     // This TV's kuma3 colours the words it has cards for (a word mined here stays blue the next day, not red).
     val rating = remember { TvRating() }
+    val card = remember { TvCardState() }
     // Rated words' cards move to where they were rated when the player closes ([moveRated]), not at each scene: each
     // move cuts the line's audio from the same stream, and cutting while it played broke Dandadan 9 on the Chromecast
     // (ERROR_CODE_PARSING_CONTAINER_MALFORMED two seconds after the sixth cut, 2026-11-19).
@@ -156,14 +151,8 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
         KeyHandler({ if (picker.isOpen) pickerKeys else watchKeys }) { action ->
             // Rating a due word: one arrow rates it (← Again, ↓ Hard, → Good, ↑ Easy), Back cancels, nothing else acts.
             if (rating.open) {
-                when (action) {
-                    Action.PICK_LEFT -> rateWord(context, api, settings, ctl, picker, scope, rating, 1, playerView)
-                    Action.PICK_DOWN -> rateWord(context, api, settings, ctl, picker, scope, rating, 2, playerView)
-                    Action.PICK_RIGHT -> rateWord(context, api, settings, ctl, picker, scope, rating, 3, playerView)
-                    Action.PICK_UP -> rateWord(context, api, settings, ctl, picker, scope, rating, 4, playerView)
-                    Action.PICK_CLOSE -> rating.open = false
-                    else -> Unit
-                }
+                val ease = ratingOf(action)
+                if (ease != null) rateWord(context, api, settings, ctl, picker, scope, rating, ease, playerView) else if (action == Action.PICK_CLOSE) rating.open = false
                 return@KeyHandler
             }
             when (action) {
@@ -182,9 +171,8 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
                 Action.WORD_PICKER -> openPicker()
                 Action.PICK_LEFT -> picker.left()
                 Action.PICK_RIGHT -> picker.right()
-                // A Japanese card's dictionaries scroll first; at their end ↑↓ change line as before.
-                Action.PICK_UP -> if (!(picker.cardOpen && scrollTvDictionaries(-1))) picker.up()
-                Action.PICK_DOWN -> if (!(picker.cardOpen && scrollTvDictionaries(+1))) picker.down()
+                Action.PICK_UP -> card.press(action, picker.cardOpen && !picker.inDef && ctl.lang == Lang.JAPANESE, picker::up)
+                Action.PICK_DOWN -> card.press(action, picker.cardOpen && !picker.inDef && ctl.lang == Lang.JAPANESE, picker::down)
                 // A due word with its meaning shown: rate it (the pad hears with PICK_HEAR; any word once it is rated).
                 Action.PICK_AUDIO -> if (picker.cardOpen && !picker.inDef && pickedCard(ctl, picker)?.second in RATEABLE) rating.open = true
                     else picker.hearAgain()
@@ -296,128 +284,26 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             },
             modifier = Modifier.fillMaxSize(),
         )
-        if ((!ctl.playing || picker.isOpen) && !options && !(picker.isOpen && picker.cardOpen)) BareTopBar(ctl, title = shortTitle(ctl.episode.show))
+        if ((!ctl.playing || picker.isOpen) && TvMining.note == null) BareTopBar(ctl, title = shortTitle(ctl.episode.show))
         Subtitles(ctl, picker, onAnchor = { anchor = it }, aboveBox = true, bottomGap = subtitleGap, bare = true)
         if (picker.isOpen && ctl.lang == Lang.JAPANESE) TvLookAheadEffect(settings, ctl, picker)
         if (picker.isOpen && picker.cardOpen) anchor?.let {
             val japanese = ctl.lang == Lang.JAPANESE
-            val room = with(androidx.compose.ui.platform.LocalDensity.current) { it.top.toDp().value.toInt() } - 56
             JapaneseText(japanese) {
-                if (!japanese) MeaningCard(ctl, picker, it, container = Modifier.arcadeCard(), heading = Arcade.label, footer = if (rating.open) ({ RateRow() }) else null)
-                else if (picker.selected?.word != null) TopSheet {
-                    TvJapaneseCard(settings, ctl, picker, (room - if (rating.open) 84 else 0).coerceIn(160, 252))
-                    if (rating.open) RateRow()
-                }
+                if (!japanese) MeaningCard(ctl, picker, it, container = Modifier.background(Color.Black), heading = Arcade.label, footer = if (rating.open) ({ RateRow() }) else null)
+                else if (picker.selected?.word != null) TvJapaneseCard(settings, ctl, picker, it, card, rating)
             }
         }
         if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
             onHelp = { options = false; help = true; focus.requestFocus() })
         if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp))
         if ((settings.showHelp || rating.open) && !options && !help)
-            PlayerHints(ctl, picker, rating, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart))
+            PlayerHints(ctl, picker, rating, card, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart))
         if (help) HelpOverlay(settings, ctl.lang)
-        if (!picker.isOpen && !options && !help) (playError?.let { torrentStall() ?: tr("This TV can't play this video (%s).", it) } ?: if (reconnecting) tr("Reconnecting…") else null)?.let {
-            Text(it, color = Colors.text, fontSize = 24.sp,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 90.dp).background(Colors.surface, RoundedCornerShape(8.dp)).padding(24.dp))
-        }
+        MinedNote()
+        if (!picker.isOpen && !options && !help) TopNote(playError?.let { torrentStall() ?: tr("This TV can't play this video (%s).", it) } ?: if (reconnecting) tr("Reconnecting…") else null, error = playError != null)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
-}
-
-/**
- * The hint bar for where the player is: the buttons as they are set (Settings > Change buttons), on the input used
- * last.
- */
-@Composable
-private fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRating, watch: Map<Binding, Action>,
-                        pick: Map<Binding, Action>, modifier: Modifier) {
-    fun hint(keys: Map<Binding, Action>, action: Action, label: String, on: Boolean = false): Hint? =
-        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label), on) { KeyHint(b, Colors.text) } }
-    fun line() = hint(pick, Action.PICK_READING, if (TvReading.several(picker)) "Reading" else "Line") ?: hint(pick, Action.PICK_REPLAY_LINE, "Line")
-    val card = pickedCard(ctl, picker)
-    val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
-    val hints: List<Hint?> = when {
-        rating.open -> listOf(moveHint("Rate", "← ↓ → ↑"), backHint("Cancel"))
-        picker.isOpen && picker.inDef -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_DOWN, "Back to the line"),
-            hint(pick, Action.PICK_AUDIO, "Hear"), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
-        // A due word with its meaning shown: the "hear" button rates (the pad hears with its own button).
-        picker.isOpen && picker.cardOpen && card?.second in RATEABLE -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, "Rate card", on = true),
-            hint(pick, Action.PICK_HEAR, "Hear"), line(), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
-        picker.isOpen -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, if (picker.cardOpen) "Hear" else "Meaning"),
-            line(), hint(pick, Action.PICK_MINE, if (rating.fresh) "Undo" else if (ctl.episode.srs || own) "Add to reviews" else "Add to Anki"),
-            hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
-        ctl.atSceneEnd -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.REPLAY_LINE, "Line"),
-            hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, "Previous"))
-        !ctl.playing -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.WORD_PICKER, "Pick a word"),
-            hint(watch, Action.REPLAY_LINE, "Line"), hint(watch, Action.OPTIONS, "Options"))
-        else -> emptyList()
-    }
-    hints.filterNotNull().takeIf { it.isNotEmpty() }?.let { BareHints(it, modifier) }
-}
-
-/** "Did you know it before looking?" and the four ratings, each on its arrow: the bottom of a due word's card. */
-@Composable
-private fun RateRow() {
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(tr("Did you know it before looking?"), color = Arcade.accent, fontSize = 13.sp, style = Arcade.label)
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf(Colors.unknown, Color(0xFFB9B5C6), Colors.due, Colors.mined).forEachIndexed { i, color ->
-                Row(Modifier.width(160.dp).background(Arcade.slab, Slab).padding(vertical = 9.dp),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                    DpadArm(i, color)
-                    Text(tr(RATINGS[i]), color = color, fontSize = 17.sp, style = Arcade.label)
-                }
-            }
-        }
-    }
-}
-
-/** "GOOD 引き戸 · Undo" over the hint bar, while the rating can still be undone with the "add to Anki" button. */
-@Composable
-private fun RatedToast(rating: TvRating, pick: Map<Binding, Action>, modifier: Modifier) {
-    Row(modifier.background(Color(0xF50B0A10), Slab).padding(horizontal = 24.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(rating.said, color = Colors.due, fontSize = 15.sp, style = Arcade.label)
-        Text(rating.last?.first.orEmpty(), color = Colors.text, fontSize = 15.sp)
-        forInput(pick.filterValues { it == Action.PICK_MINE || it == Action.PICK_UNDO }.keys).firstOrNull()?.let { KeyHint(it) }
-        Text(tr("Undo"), color = Colors.text, fontSize = 13.sp, style = Arcade.label)
-        if (rating.today > 0) Text(tr("Reviewed from episodes today: %d", rating.today), color = Colors.dim, fontSize = 13.sp)
-    }
-}
-
-@Composable
-fun LevelBadge(level: Int?, modifier: Modifier = Modifier) {
-    val (text, color) = when {
-        level == null -> "♪" to Colors.dim
-        level == 0 -> "i+0" to Colors.levelZero
-        level == 1 -> "i+1" to Colors.levelOne
-        else -> "i+$level" to Colors.unknown
-    }
-    Text(text, color = Color.Black, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-        modifier = modifier.background(color, RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 1.dp))
-}
-
-/**
- * The display mode for a video of [fps]: among [modes] (id to refresh rate, all the current resolution) the one with
- * the highest refresh rate that is a whole multiple of [fps] (25 fps: 50 Hz over 25), null when [current] already is
- * one (30 fps at 60 Hz) or none is. Exact within 0.01 Hz: 24 fps on 23.976 Hz would skip a frame every 42 s.
- */
-fun modeForFrameRate(fps: Float, current: Int, modes: List<Pair<Int, Float>>): Int? {
-    fun fits(hz: Float) = Math.round(hz / fps).let { k -> k >= 1 && kotlin.math.abs(hz - k * fps) < 0.01f * k }
-    if (modes.firstOrNull { it.first == current }?.let { fits(it.second) } == true) return null
-    return modes.filter { fits(it.second) }.maxByOrNull { it.second }?.first
-}
-
-/**
- * Frames per second from frames' presentation [times] (µs, in the order shown): the mean gap over the gaps no longer
- * than 1.5× the median (a dropped frame or a seek doesn't count). Null when there are too few.
- */
-fun frameRateOf(times: List<Long>): Float? {
-    val gaps = times.zipWithNext { a, b -> b - a }.filter { it > 0 }
-    if (gaps.size < 10) return null
-    val med = gaps.sorted()[gaps.size / 2]
-    val kept = gaps.filter { it <= med * 3 / 2 }
-    return (1e6 * kept.size / kept.sum()).toFloat()
 }
 
 private fun torrentStall(): String? = io.github.pedrubik2000.kumapie.torrent.TorrentEngine.run {

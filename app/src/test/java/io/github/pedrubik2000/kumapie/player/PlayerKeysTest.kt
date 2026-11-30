@@ -86,4 +86,41 @@ class PlayerKeysTest {
         val own = old + (down to Action.SLOW)
         assertEquals(own, upgradedWatchKeys(own))
     }
+
+    private fun short(action: Action, shown: Boolean, open: Boolean, more: Boolean = true) =
+        cardMove(action, shown, open, more)
+
+    @Test fun shortDownWithTheCardClosedOpensIt() {
+        val got = press(KeyEvent.KEYCODE_DPAD_DOWN, held = false).single()
+        assertEquals(CardMove.OPEN, short(got, shown = true, open = false))
+        assertEquals(CardMove.LINE, short(got, shown = true, open = false, more = false))
+    }
+
+    @Test fun shortUpWithTheCardOpenClosesItAtItsTop() {
+        val got = press(KeyEvent.KEYCODE_DPAD_UP, held = false).single()
+        assertEquals(Action.PICK_UP, got)
+        assertEquals(CardMove.SCROLL_UP, short(got, shown = true, open = true))
+        assertEquals(CardMove.LINE, short(got, shown = true, open = false))
+        assertEquals(CardMove.SCROLL_DOWN, short(Action.PICK_DOWN, shown = true, open = true))
+    }
+
+    @Test fun downWithNoCardStillMovesToTheLaterLine() {
+        val got = press(KeyEvent.KEYCODE_DPAD_DOWN, held = false).single()
+        assertEquals(CardMove.LINE, short(got, shown = false, open = false))
+        assertEquals(CardMove.LINE, short(Action.PICK_UP, shown = false, open = false))
+    }
+
+    @Test fun holdDownIsKnownInEveryCardState() {
+        assertEquals(listOf(Action.PICK_MARK_KNOWN), press(KeyEvent.KEYCODE_DPAD_DOWN, held = true))
+        assertEquals(listOf(Action.PICK_MINE), press(KeyEvent.KEYCODE_DPAD_UP, held = true))
+    }
+
+    @Test fun inTheRatingStateDownRatesHard() {
+        val got = press(KeyEvent.KEYCODE_DPAD_DOWN, held = false).single()
+        assertEquals(2, ratingOf(got))
+        assertEquals(1, ratingOf(Action.PICK_LEFT))
+        assertEquals(3, ratingOf(Action.PICK_RIGHT))
+        assertEquals(4, ratingOf(Action.PICK_UP))
+        assertEquals(null, ratingOf(Action.PICK_AUDIO))
+    }
 }

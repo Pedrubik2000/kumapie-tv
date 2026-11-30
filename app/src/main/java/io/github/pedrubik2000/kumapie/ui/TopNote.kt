@@ -20,11 +20,11 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 
 @Composable
-fun BoxScope.TopNote(text: String?, error: Boolean = text == io.github.pedrubik2000.kumapie.data.notReady()) {
+fun BoxScope.TopNote(text: String?, error: Boolean = text == io.github.pedrubik2000.kumapie.data.notReady(), tail: String? = null) {
     if (text == null) return
     val cut = text.trimEnd().dropLast(1).lastIndexOf(". ") + 1
-    val message = if (cut > 0) text.substring(0, cut) else text
-    val rest = if (cut > 0) text.substring(cut).trim() else ""
+    val message = if (tail == null && cut > 0) text.substring(0, cut) else text
+    val rest = tail ?: if (cut > 0) text.substring(cut).trim() else ""
     Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black)) {
         Text(buildAnnotatedString {
             if (error) withStyle(SpanStyle(color = Colors.unknown)) { append("✕  ") }

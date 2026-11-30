@@ -136,4 +136,9 @@ internal val esAdd: Map<String, String> = mapOf(
     "Syncing with the PC" to "Sincronizando con la PC",
     "Sync with the PC" to "Sincronizar con la PC",
     "from the video" to "del video",
+    "More meanings" to "Más significados",
+    "Fewer meanings" to "Menos significados",
+    "%d more meanings" to "%d significados más",
+    "opens" to "abre",
+    "More meanings (word card)" to "Más significados (tarjeta de la palabra)",
 )

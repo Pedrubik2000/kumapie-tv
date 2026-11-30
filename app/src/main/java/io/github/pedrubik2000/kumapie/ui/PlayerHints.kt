@@ -1,0 +1,69 @@
+package io.github.pedrubik2000.kumapie.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.player.Action
+import io.github.pedrubik2000.kumapie.player.Binding
+import io.github.pedrubik2000.kumapie.player.SceneController
+import io.github.pedrubik2000.kumapie.player.WordPicker
+
+@Composable
+internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRating, card: TvCardState, watch: Map<Binding, Action>,
+                         pick: Map<Binding, Action>, modifier: Modifier) {
+    fun hint(keys: Map<Binding, Action>, action: Action, label: String, on: Boolean = false): Hint? =
+        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label), on) { KeyHint(b, Colors.text) } }
+    fun line() = hint(pick, Action.PICK_READING, if (TvReading.several(picker)) "Reading" else "Line") ?: hint(pick, Action.PICK_REPLAY_LINE, "Line")
+    val picked = pickedCard(ctl, picker)
+    val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
+    val shown = picker.isOpen && picker.cardOpen
+    val mine = if (rating.fresh) "Undo" else if (ctl.episode.srs || own) "Add to reviews" else "Add to Anki"
+    val bigger = when {
+        !shown -> null
+        card.open -> hint(pick, Action.PICK_UP, "Fewer meanings")
+        card.more -> hint(pick, Action.PICK_DOWN, "More meanings")
+        else -> null
+    }
+    val hints: List<Hint?> = when {
+        rating.open -> listOf(backHint("Cancel"))
+        picker.isOpen && picker.inDef -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_DOWN, "Back to the line"),
+            hint(pick, Action.PICK_AUDIO, "Hear"), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
+        shown && picked?.second in RATEABLE -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, "Rate card", on = true),
+            hint(pick, Action.PICK_HEAR, "Hear"), line(), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
+        shown -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, "Hear"),
+            line(), hint(pick, Action.PICK_MINE, mine),
+            hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
+        picker.isOpen -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, "Meaning"),
+            line(), hint(pick, Action.PICK_MINE, mine),
+            hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
+        ctl.atSceneEnd -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.REPLAY_LINE, "Line"),
+            hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, "Previous"))
+        !ctl.playing -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.WORD_PICKER, "Pick a word"),
+            hint(watch, Action.REPLAY_LINE, "Line"), hint(watch, Action.OPTIONS, "Options"))
+        else -> emptyList()
+    }
+    hints.filterNotNull().takeIf { it.isNotEmpty() }?.let { BareHints(it, modifier) }
+}
+
+@Composable
+internal fun RatedToast(rating: TvRating, pick: Map<Binding, Action>, modifier: Modifier) {
+    Row(modifier.background(Color.Black).padding(horizontal = 24.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Caps(rating.said, color = Colors.due, fontSize = 13.sp, mono = true)
+        Text(rating.last?.first.orEmpty(), color = Colors.text, fontSize = 15.sp)
+        forInput(pick.filterValues { it == Action.PICK_MINE || it == Action.PICK_UNDO }.keys).firstOrNull()?.let { KeyHint(it) }
+        Text(tr("Undo"), color = Colors.text, fontSize = 13.sp)
+        if (rating.today > 0) Text(tr("Reviewed from episodes today: %d", rating.today), color = Colors.dim, fontSize = 13.sp)
+    }
+}

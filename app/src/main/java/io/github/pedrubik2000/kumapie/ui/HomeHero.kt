@@ -141,13 +141,12 @@ internal const val LOGIN_START = "login"
 
 private val HERO_HEIGHT = 390.dp
 private const val PICTURE_DEBOUNCE_MS = 500L
-private fun eased(vararg alphas: Pair<Float, Float>) = alphas.map { (at, a) -> at to Arcade.background.copy(alpha = a) }.toTypedArray()
+internal fun eased(vararg alphas: Pair<Float, Float>) = alphas.map { (at, a) -> at to Arcade.background.copy(alpha = a) }.toTypedArray()
 private val FADE_TALL = Brush.verticalGradient(*eased(0.4f to 0f, 0.55f to 0.12f, 0.7f to 0.42f, 0.85f to 0.82f, 1f to 1f))
-private val HOME_FADE_SHORT = Brush.verticalGradient(*eased(0.3f to 0f, 0.45f to 0.12f, 0.6f to 0.42f, 0.75f to 0.82f, 0.9f to 1f))
-private val HOME_LEFT = Brush.horizontalGradient(*eased(0f to 1f, 0.2f to 0.94f, 0.4f to 0.78f, 0.6f to 0.48f, 0.8f to 0.2f, 1f to 0.08f))
-private val HOME_BOTTOM = Brush.verticalGradient(*eased(0.35f to 0f, 0.55f to 0.2f, 0.75f to 0.62f, 0.92f to 0.96f, 1f to 1f))
-private val HOME_TOP = Brush.verticalGradient(*eased(0f to 0.9f, 0.08f to 0.82f, 0.16f to 0.6f, 0.25f to 0.28f, 0.35f to 0f))
-internal val FADE_SHORT = Brush.verticalGradient(0.4f to Color.Transparent, 0.85f to Arcade.background)
+internal val HOME_FADE_SHORT = Brush.verticalGradient(*eased(0.3f to 0f, 0.45f to 0.12f, 0.6f to 0.42f, 0.75f to 0.82f, 0.9f to 1f))
+internal val HOME_LEFT = Brush.horizontalGradient(*eased(0f to 1f, 0.2f to 0.94f, 0.4f to 0.78f, 0.6f to 0.48f, 0.8f to 0.2f, 1f to 0.08f))
+internal val HOME_BOTTOM = Brush.verticalGradient(*eased(0.35f to 0f, 0.55f to 0.2f, 0.75f to 0.62f, 0.92f to 0.96f, 1f to 1f))
+internal val HOME_TOP = Brush.verticalGradient(*eased(0f to 0.9f, 0.08f to 0.82f, 0.16f to 0.6f, 0.25f to 0.28f, 0.35f to 0f))
 internal val SCRIM_LEFT = Brush.horizontalGradient(0f to Arcade.background, 0.24f to Arcade.background.copy(alpha = 0.93f), 0.5f to Arcade.background.copy(alpha = 0.66f),
     0.8f to Arcade.background.copy(alpha = 0.22f), 1f to Arcade.background.copy(alpha = 0.1f))
 internal val SCRIM_BOTTOM = Brush.verticalGradient(0.45f to Color.Transparent, 0.75f to Arcade.background.copy(alpha = 0.6f), 1f to Arcade.background)

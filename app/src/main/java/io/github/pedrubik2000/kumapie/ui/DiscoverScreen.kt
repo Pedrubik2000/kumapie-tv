@@ -119,7 +119,7 @@ private fun DiscoverBody(api: Discovery, settings: Settings, jiten: JitenQueue?,
             }
         }
         }
-        PageHeader(tr("Discover"), modifier = Modifier.padding(start = RAIL))
+        if (picking == null) LookCaption(tr("Discover"), Modifier.padding(start = RAIL))
         DiscoverRail(api, edges, RailAt.DISCOVER, rail, entry)
         HintBar()
     }

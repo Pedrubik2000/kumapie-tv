@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -49,7 +47,7 @@ internal fun ColumnScope.NextPicks(next: List<Mine>, levels: Levels?, sides: Mod
     next.forEachIndexed { i, m ->
         key(i) {
             FlatButton({ onPick(m) }, sides.hint(HintKind.NEXT)) {
-                Cover(m.cover, "", Modifier.width(32.dp).height(48.dp).clip(RoundedCornerShape(6.dp)), showTitle = false, description = null)
+                Cover(m.cover, "", Modifier.width(32.dp).height(48.dp), showTitle = false, description = null)
                 Column(Modifier.padding(start = 10.dp)) {
                     Text(m.shown(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     levels?.of(m.kitsuId)?.let { DifficultyTag(it, Modifier) }
@@ -65,13 +63,13 @@ internal fun ColumnScope.BrowseFilterRows(state: BrowseState, loggedIn: Boolean,
     TvTextField(state.text, { state.text = it }, onDone = { state.pick(f.copy(query = state.text.trim())) },
         sides.onFocusChanged { if (!it.isFocused && state.text.trim() != f.query) state.pick(f.copy(query = state.text.trim())) }, placeholder = tr("Search all anime"))
     Section(tr("Filters").uppercase())
-    StepRow(tr("Sort"), f.sort.label(), sides, { by -> state.pick(f.copy(sort = f.sort.step(by))) }, {}, flat = true)
-    StepRow(tr("Genres"), picksLabel(f.genres), sides.focusRequester(state.links.genres), {}, {}, flat = true, onOpen = { state.links.open(PickerKind.GENRES) })
-    StepRow(tr("Tags"), picksLabel(f.tags), sides.focusRequester(state.links.tags), {}, {}, flat = true, onOpen = { state.links.open(PickerKind.TAGS) })
-    StepRow(tr("Format"), f.format.label(), sides, { by -> state.pick(f.copy(format = f.format.step(by))) }, {}, flat = true)
-    StepRow(tr("Year"), f.year.label(), sides, { by -> state.pick(f.copy(year = f.year.step(by))) }, {}, flat = true)
-    StepRow(tr("Airing"), f.airing.label(), sides, { by -> state.pick(f.copy(airing = f.airing.step(by))) }, {}, flat = true)
-    StepRow(tr("Episodes"), f.episodes.label(), sides, { by -> state.pick(f.copy(episodes = f.episodes.step(by))) }, {}, flat = true)
-    if (loggedIn) StepRow(tr("My list"), f.mine.label(), sides, { by -> state.pick(f.copy(mine = f.mine.step(by, true))) }, {}, flat = true)
-    StepRow(tr("Difficulty"), limitLabel(f.limit), sides, { by -> state.pick(f.copy(limit = (f.limit + by).coerceIn(0, LIMIT_MAX))) }, {}, flat = true)
+    FilterRow(tr("Sort"), f.sort.label(), sides, { by -> state.pick(f.copy(sort = f.sort.step(by))) })
+    FilterRow(tr("Genres"), picksLabel(f.genres), sides.focusRequester(state.links.genres), {}, onOpen = { state.links.open(PickerKind.GENRES) })
+    FilterRow(tr("Tags"), picksLabel(f.tags), sides.focusRequester(state.links.tags), {}, onOpen = { state.links.open(PickerKind.TAGS) })
+    FilterRow(tr("Format"), f.format.label(), sides, { by -> state.pick(f.copy(format = f.format.step(by))) })
+    FilterRow(tr("Year"), f.year.label(), sides, { by -> state.pick(f.copy(year = f.year.step(by))) })
+    FilterRow(tr("Airing"), f.airing.label(), sides, { by -> state.pick(f.copy(airing = f.airing.step(by))) })
+    FilterRow(tr("Episodes"), f.episodes.label(), sides, { by -> state.pick(f.copy(episodes = f.episodes.step(by))) })
+    if (loggedIn) FilterRow(tr("My list"), f.mine.label(), sides, { by -> state.pick(f.copy(mine = f.mine.step(by, true))) })
+    FilterRow(tr("Difficulty"), limitLabel(f.limit), sides, { by -> state.pick(f.copy(limit = (f.limit + by).coerceIn(0, LIMIT_MAX))) })
 }

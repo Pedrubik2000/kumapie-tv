@@ -143,7 +143,7 @@ class TvDiscoverFocusTest {
 
     private fun hasCard(t: String) = rule.onAllNodesWithContentDescription(t).fetchSemanticsNodes().isNotEmpty()
 
-    private fun hasRound(n: Int) = hasText("Round $n of 3 · last one standing is your pick")
+    private fun hasRound(n: Int) = hasText("Round $n of 3")
 
     private fun prefs() = Settings(RuntimeEnvironment.getApplication()).prefs
 
@@ -177,7 +177,7 @@ class TvDiscoverFocusTest {
         assertEquals("OK Select · ▶ Titles", Hints.line())
         press(RIGHT)
         assertEquals("OK Choose · ▲ Title", Hints.line())
-        press(LEFT, DOWN, OK)
+        press(LEFT, LEFT, DOWN, OK)
         rule.waitUntil(5_000) { hasText("Keep one") }
         press(RIGHT)
         assertEquals("◀▶ Choose · OK Keep", Hints.line())
@@ -191,10 +191,35 @@ class TvDiscoverFocusTest {
         assertTrue(focused()?.startsWith("Browse") == true)
         press(UP, RIGHT)
         assertEquals("▶ Watch", focused())
-        press(LEFT)
+        press(LEFT, LEFT)
         assertTrue(focused()?.startsWith("Pick for me") == true)
         press(DOWN, OK)
         rule.waitUntil(5_000) { hasText("Keep one") }
+    }
+
+    private fun focusLeft(): Float = rule.onAllNodes(isFocused()).fetchSemanticsNodes().first().boundsInRoot.left
+
+    @Test fun theDpadFollowsThePickLayoutPosterLeftTitleRightButtonsBelow() {
+        openPick()
+        press(RIGHT)
+        assertEquals("▶ Watch", focused())
+        val watch = focusLeft()
+        press(LEFT)
+        val poster = focusLeft()
+        assertTrue(poster < watch)
+        press(RIGHT)
+        val title = focusLeft()
+        assertTrue(title > poster)
+        press(RIGHT)
+        assertEquals(title, focusLeft(), 0.5f)
+        press(LEFT)
+        assertEquals(poster, focusLeft(), 0.5f)
+        press(LEFT)
+        assertTrue(focused()?.startsWith("Pick for me") == true)
+        press(RIGHT, RIGHT, RIGHT)
+        assertEquals("» Skip", focused())
+        press(RIGHT)
+        assertEquals("» Skip", focused())
     }
 
     @Test fun opensOnPickForMeWhenLoggedInWithAPlanningList() {
@@ -270,7 +295,7 @@ class TvDiscoverFocusTest {
         openPick()
         press(RIGHT, RIGHT, OK)
         assertEquals("↶ Undo", focused())
-        press(RIGHT, RIGHT, OK)
+        press(LEFT, LEFT, OK)
         rule.waitUntil(5_000) { focused()?.startsWith("▶") == true }
         press(Key.Back.keyCode)
         rule.waitUntil(5_000) { focused() != null && focused()?.startsWith("▶") != true }
@@ -676,7 +701,7 @@ class TvDiscoverFocusTest {
         assertEquals("▶ Watch", focused())
         refreshWithZed()
         assertTrue(hasText("Dandadan") && !hasText("Zed"))
-        press(LEFT)
+        press(LEFT, LEFT)
         rule.waitUntil(5_000) { hasText("Zed") }
     }
 

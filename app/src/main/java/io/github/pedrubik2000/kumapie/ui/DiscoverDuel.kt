@@ -5,14 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,12 +22,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.BestForYou
 import io.github.pedrubik2000.kumapie.data.Mine
@@ -76,7 +77,7 @@ private fun Bracket(env: DiscoverEnv, field: List<Mine>, ranked: Ranked, state: 
     val pair = game.pair
     val winner = game.winner?.let { byId[it] }
     Box(Modifier.fillMaxSize().onBackKey { runCatching { env.entry.requestFocus() } }) {
-        Column(Modifier.padding(start = CONTENT_START, top = 40.dp, end = 28.dp)) {
+        Column(Modifier.padding(start = CONTENT_START, top = 72.dp, end = 28.dp)) {
             if (pair != null) Duel(env, game, pair, byId, reasons) { first ->
                 val next = game.choose(first)
                 game = next
@@ -88,44 +89,51 @@ private fun Bracket(env: DiscoverEnv, field: List<Mine>, ranked: Ranked, state: 
                 game = Knockout(fieldIds)
                 scope.launch { env.link.to.focusSoon() }
             })
-            Strip(game, byId)
+            Strip(game)
         }
     }
 }
+
+private val DUEL_ORIGIN = TransformOrigin(0.5f, 0f)
+private val DUEL_WIDTH = 190.dp
 
 @Composable
 private fun Duel(env: DiscoverEnv, game: Knockout, pair: Pair<Int, Int>, byId: Map<Int, Mine>, reasons: Map<Int, String>, onChoose: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(tr("Keep one"), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text(tr("Round %1\$d of %2\$d", game.round, game.rounds) + " · " + tr("last one standing is your pick"), color = Colors.dim, fontSize = 18.sp)
+    val dim = remember { RowDim() }
+    val round = tr("Round %1\$d of %2\$d", game.round, game.rounds)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Caps(tr("This or that"), color = Colors.dim, fontSize = 14.sp, mono = true)
+        Text("·", color = Colors.dim, fontSize = 14.sp, modifier = Modifier.clearAndSetSemantics {})
+        Caps(tr("Keep one"), color = Colors.dim, fontSize = 14.sp, mono = true)
+        Text(round, color = Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(start = 14.dp))
     }
-    Row(Modifier.padding(top = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.padding(top = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         listOf(pair.first, pair.second).forEachIndexed { i, id ->
             val m = byId[id] ?: return@forEachIndexed
-            DuelCard(m, env.levels?.of(m.kitsuId), reasons[id],
-                (if (i == 0) Modifier.focusRequester(env.link.to).focusProperties { left = env.entry; up = MissingKeyLine.up(env.link.to) } else Modifier).weight(1f)) { onChoose(i == 0) }
-            if (i == 0) Box(Modifier.size(44.dp).background(Arcade.band, CircleShape), contentAlignment = Alignment.Center) {
-                Text(tr("OR"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            }
+            DuelCard(m, dim, env.levels?.of(m.kitsuId), reasons[id],
+                if (i == 0) Modifier.focusRequester(env.link.to).focusProperties { left = env.entry; up = MissingKeyLine.up(env.link.to) } else Modifier) { onChoose(i == 0) }
+            if (i == 0) Text(tr("OR"), color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
     }
 }
 
 @Composable
-private fun DuelCard(m: Mine, level: TitleDifficulty?, reason: String?, modifier: Modifier, onClick: () -> Unit) {
-    Card(scale = noGrow(), onClick = onClick, shape = arcadeCardShape(RowSlab), border = arcadeCardBorder(RowSlab), colors = arcadeCardColors(), modifier = modifier.hint(HintKind.DUEL).height(336.dp).semantics { contentDescription = m.shown() }) {
-        Column(Modifier.fillMaxSize().background(Arcade.slab)) {
-            Cover(m.banner.ifEmpty { m.cover }, "", Modifier.fillMaxWidth().height(110.dp), showTitle = false, alignment = Alignment.TopCenter, description = null)
-            Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Cover(m.cover, "", Modifier.width(60.dp).height(90.dp).clip(PosterSlab), showTitle = false, description = null)
-                FitTitle(m.shown(), 24, 2, Modifier.weight(1f))
-            }
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
-                Text(duelFacts(m), color = WHITE_DIM, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                level?.let { Box(Modifier.padding(top = 4.dp)) { DifficultyLine(it) } }
-                reason?.let { Text("✓  $it", color = Color.White, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)) }
+private fun DuelCard(m: Mine, dim: RowDim, level: TitleDifficulty?, reason: String?, modifier: Modifier, onClick: () -> Unit) {
+    val lift = remember(dim) { FocusLift(dim, 1.05f, DUEL_ORIGIN) }
+    DisposableEffect(lift) { onDispose { lift.release() } }
+    val on by lift.onState()
+    Column(Modifier.width(DUEL_WIDTH).then(lift.lift())) {
+        Card(scale = noGrow(), onClick = onClick, shape = arcadeCardShape(PosterSlab), border = CardDefaults.border(), colors = arcadeCardColors(),
+            modifier = modifier.hint(HintKind.DUEL).then(lift.track()).fillMaxWidth().aspectRatio(2f / 3f).semantics { contentDescription = m.shown() }) {
+            Box(Modifier.fillMaxSize()) {
+                Cover(m.cover, "", Modifier.fillMaxSize(), showTitle = false, description = null)
+                level?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
             }
         }
+        FitTitle(m.shown(), 22, 2, Modifier.padding(top = 12.dp).background(if (on) Arcade.accent else Color.Transparent).padding(horizontal = 6.dp, vertical = 2.dp),
+            color = if (on) Color.Black else Colors.text, look = true)
+        Text(duelFacts(m), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+        reason?.let { Text("✓  $it", color = Colors.dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, top = 4.dp)) }
     }
 }
 
@@ -136,32 +144,33 @@ private fun Winner(env: DiscoverEnv, m: Mine, onAgain: () -> Unit) {
         if (env.hold.take(DiscoverMode.DUEL) == "open") env.link.to.focusSoon()
         env.hold.restoring = false
     }
-    Text(tr("Last one standing"), color = WHITE_DIM, fontSize = 14.sp, letterSpacing = 3.sp, style = Arcade.label)
+    Caps(tr("Last one standing"), color = Arcade.accent, fontSize = 14.sp, mono = true)
     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Cover(m.cover, m.shown(), Modifier.width(120.dp).height(180.dp).clip(PosterSlab), fontSize = 13.sp, description = null)
+        Box(Modifier.width(140.dp).height(210.dp)) {
+            Cover(m.cover, m.shown(), Modifier.fillMaxSize(), fontSize = 13.sp, description = null)
+            env.levels?.of(m.kitsuId)?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
+        }
         Column {
-            Text(m.shown(), color = Color.White, fontSize = 40.sp, lineHeight = 46.sp, style = Arcade.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(pickFacts(m), color = WHITE_DIM, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-            env.levels?.of(m.kitsuId)?.let { Box(Modifier.padding(top = 8.dp)) { DifficultyLine(it) } }
+            Text(m.shown(), color = Colors.text, fontSize = 40.sp, lineHeight = 46.sp, fontFamily = lookFace(m.shown()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(pickFacts(m), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { env.open(found, "open") },
                     modifier = Modifier.hint(HintKind.CHOOSE).focusRequester(env.link.to).focusProperties { left = env.entry; up = MissingKeyLine.up(env.link.to) }) {
-                    Text("▶ " + tr("Watch"))
+                    Caps("▶ " + tr("Watch"))
                 }
-                Button(onClick = onAgain, modifier = Modifier.hint(HintKind.CHOOSE)) { Text(tr("Again")) }
+                Button(onClick = onAgain, modifier = Modifier.hint(HintKind.CHOOSE)) { Caps(tr("Again")) }
             }
         }
     }
 }
 
 @Composable
-private fun Strip(game: Knockout, byId: Map<Int, Mine>) {
-    Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("%1\$d titles · %2\$d left", game.entrants.size, game.left), color = Colors.dim, fontSize = 16.sp)
-        val dropped = game.dropped
-        game.entrants.forEach { id ->
-            val m = byId[id] ?: return@forEach
-            Cover(m.cover, "", Modifier.size(36.dp).clip(CircleShape).alpha(if (id in dropped) 0.3f else 1f), showTitle = false, description = null)
+private fun Strip(game: Knockout) {
+    Column(Modifier.padding(top = 24.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("%1\$d titles · %2\$d left", game.entrants.size, game.left), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
+            Text("· " + tr("last one standing is your pick"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
         }
+        ProgressBar(game.dropped.size.toFloat() / (game.entrants.size - 1).coerceAtLeast(1), Modifier.fillMaxWidth().padding(top = 8.dp))
     }
 }

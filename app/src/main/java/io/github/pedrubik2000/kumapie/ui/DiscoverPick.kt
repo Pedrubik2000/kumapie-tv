@@ -1,8 +1,8 @@
 package io.github.pedrubik2000.kumapie.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,18 +19,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Text
@@ -66,41 +70,46 @@ internal fun PickContent(env: DiscoverEnv, picks: Picks?, ranked: Ranked?, state
 
 @Composable
 private fun EmptyPick(env: DiscoverEnv, undo: Undo?, state: PickState) {
-    EmptyState(androidx.compose.material.icons.Icons.Default.Explore, tr("Nothing left to pick right now. Add titles to your Planning list on AniList, or open Browse."), button = if (undo != null) "↶ " + tr("Undo") else null,
-        onButton = { state.toHome = state.undoLast() }, buttonModifier = Modifier.hint(HintKind.CHOOSE).focusRequester(env.link.to).focusProperties { left = env.entry },
-        modifier = Modifier.padding(start = CONTENT_START, top = 100.dp))
+    LookEmpty(androidx.compose.material.icons.Icons.Default.Explore, tr("Pick for me"), tr("Nothing left to pick right now. Add titles to your Planning list on AniList, or open Browse."),
+        button = if (undo != null) "↶ " + tr("Undo") else null, onButton = { state.toHome = state.undoLast() },
+        buttonModifier = Modifier.hint(HintKind.CHOOSE).focusRequester(env.link.to).focusProperties { left = env.entry },
+        modifier = Modifier.padding(start = CONTENT_START, top = PAGE_BODY))
     if (undo != null) LaunchedEffect(Unit) { env.link.to.focusSoon() }
 }
 
 @Composable
 internal fun LoginPrompt(env: DiscoverEnv) =
-    EmptyState(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("Log in with AniList to see your lists here"), button = tr("Log in"), onButton = env.onSettings,
-        buttonModifier = Modifier.focusRequester(env.link.to).focusProperties { left = env.entry }, modifier = Modifier.padding(start = CONTENT_START, top = 100.dp))
+    LookEmpty(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("Discover"), tr("Log in with AniList to see your lists here"), button = tr("Log in"), onButton = env.onSettings,
+        buttonModifier = Modifier.focusRequester(env.link.to).focusProperties { left = env.entry }, modifier = Modifier.padding(start = CONTENT_START, top = PAGE_BODY))
 
 @Composable
 private fun PickBig(env: DiscoverEnv, m: Mine, ranked: Ranked?, state: PickState) {
-    val target = remember(m) { ListTarget(m) }
     val cover = remember { FocusRequester() }
+    val title = remember { FocusRequester() }
+    var coverOn by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().onBackKey { runCatching { env.entry.requestFocus() } }) {
-        HeroBackdrop(heroPicture(target, env.api), { FADE_SHORT }, Modifier.fillMaxWidth().height(460.dp))
-        Row(Modifier.fillMaxWidth().padding(start = CONTENT_START, top = 56.dp, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            PickText(env, m, ranked, state, cover, Modifier.weight(1f))
-            Card(scale = noGrow(), onClick = { env.open(m.found(), "cover") }, shape = arcadeCardShape(PosterSlab), border = arcadeCardBorder(PosterSlab), colors = arcadeCardColors(),
-                modifier = Modifier.hint(HintKind.COVER).width(140.dp).aspectRatio(2f / 3f).focusRequester(cover).focusProperties { left = env.link.to; up = MissingKeyLine.up(cover) }) {
-                Cover(m.cover, m.shown(), Modifier.fillMaxSize(), fontSize = 13.sp, description = m.shown())
+        Row(Modifier.fillMaxWidth().padding(start = CONTENT_START, top = 64.dp, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Card(scale = CardDefaults.scale(focusedScale = 1.06f), onClick = { env.open(m.found(), "cover") }, shape = arcadeCardShape(PosterSlab), border = CardDefaults.border(), colors = arcadeCardColors(),
+                modifier = Modifier.hint(HintKind.COVER).width(140.dp).aspectRatio(2f / 3f).focusRequester(cover).focusProperties { right = title; left = env.entry; up = MissingKeyLine.up(cover) }
+                    .onFocusChanged { coverOn = it.isFocused }) {
+                Box(Modifier.fillMaxSize()) {
+                    Cover(m.cover, m.shown(), Modifier.fillMaxSize(), fontSize = 13.sp, description = m.shown())
+                    env.levels?.of(m.kitsuId)?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
+                    if (coverOn) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(Arcade.accent))
+                }
             }
+            PickText(env, m, ranked, state, cover, title, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun PickText(env: DiscoverEnv, m: Mine, ranked: Ranked?, state: PickState, cover: FocusRequester, modifier: Modifier) {
+private fun PickText(env: DiscoverEnv, m: Mine, ranked: Ranked?, state: PickState, cover: FocusRequester, title: FocusRequester, modifier: Modifier) {
     val why by produceState(emptyList<String>(), m.anilistId, ranked) {
         value = ranked?.let { r ->
             withContext(Dispatchers.Default) { whyLines(m, BestForYou.why(r.items, m.anilistId), scaleTo10(env.settings.anilistFormat)) }
         }.orEmpty()
     }
-    val title = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         when (env.hold.take(DiscoverMode.PICK)) {
             "title" -> title.focusSoon()
@@ -110,27 +119,35 @@ private fun PickText(env: DiscoverEnv, m: Mine, ranked: Ranked?, state: PickStat
         env.hold.restoring = false
     }
     Column(modifier) {
-        Eyebrow((tr("Pick for me") + " · " + tr("From your Planning list")).uppercase())
-        Card(onClick = { env.open(m.found(), "title") }, shape = arcadeCardShape(RowSlab), border = CardDefaults.border(border = Border.None, focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = RowSlab)),
-            colors = arcadeCardColors(), scale = CardDefaults.scale(focusedScale = 1f),
-            modifier = Modifier.hint(HintKind.COVER).fillMaxWidth().focusRequester(title).focusProperties { left = env.entry; right = cover; down = env.link.to; up = MissingKeyLine.up(title) }) {
-            Text(m.shown(), color = Color.White, fontSize = 40.sp, lineHeight = 46.sp, style = Arcade.label, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 8.dp))
-        }
-        Text(pickFacts(m), color = WHITE_DIM, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp, start = 8.dp))
-        env.levels?.of(m.kitsuId)?.let { Box(Modifier.padding(top = 8.dp, start = 8.dp)) { DifficultyLine(it) } }
+        Caps(tr("Pick for me") + " · " + tr("From your Planning list"), color = Colors.dim, fontSize = 14.sp, mono = true)
+        PickTitle(env, m, title, cover)
+        Text(pickFacts(m), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 8.dp))
+        env.levels?.of(m.kitsuId)?.let { Box(Modifier.padding(top = 4.dp, start = 8.dp)) { DifficultyLine(it) } }
         if (why.isNotEmpty()) Why(why)
         PickButtons(env, m, state, title, cover)
     }
 }
 
 @Composable
+private fun PickTitle(env: DiscoverEnv, m: Mine, title: FocusRequester, cover: FocusRequester) {
+    var on by remember { mutableStateOf(false) }
+    val name = m.shown()
+    Card(onClick = { env.open(m.found(), "title") }, shape = arcadeCardShape(RowSlab), border = CardDefaults.border(),
+        colors = CardDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Arcade.accent, pressedContainerColor = Arcade.accent), scale = CardDefaults.scale(focusedScale = 1f),
+        modifier = Modifier.hint(HintKind.COVER).fillMaxWidth().focusRequester(title).onFocusChanged { on = it.isFocused }
+            .focusProperties { left = cover; right = FocusRequester.Cancel; down = env.link.to; up = MissingKeyLine.up(title) }) {
+        Text(name, color = if (on) Color.Black else Colors.text, fontSize = 40.sp, lineHeight = 46.sp, fontFamily = lookFace(name), fontWeight = FontWeight.Bold, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))
+    }
+}
+
+@Composable
 private fun Why(lines: List<String>) {
-    Text(tr("Why this one").uppercase(), color = WHITE_DIM, fontSize = 14.sp, letterSpacing = 3.sp, style = Arcade.label, modifier = Modifier.padding(top = 18.dp, start = 8.dp))
-    lines.forEach {
-        Row(Modifier.padding(top = 6.dp, start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("✓", color = Arcade.accent, fontSize = 18.sp)
-            Text(it, color = Color.White, fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Caps(tr("Why this one"), color = Colors.dim, fontSize = 13.sp, mono = true, modifier = Modifier.padding(top = 18.dp, start = 8.dp))
+    lines.forEachIndexed { i, line ->
+        Row(Modifier.padding(top = 6.dp).fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("%02d".format(i + 1), color = Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.clearAndSetSemantics {})
+            Text(line, color = Colors.text, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -146,11 +163,11 @@ private fun PickButtons(env: DiscoverEnv, m: Mine, state: PickState, title: Focu
     }
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Button(onClick = { env.open(found, "watch") },
-            padding = BUTTON_PADDING, modifier = Modifier.hint(HintKind.PICK).focusRequester(env.link.to).focusProperties { left = env.entry; up = title; down = FocusRequester.Cancel }) { Text("▶ " + tr("Watch")) }
+            padding = BUTTON_PADDING, modifier = Modifier.hint(HintKind.PICK).focusRequester(env.link.to).focusProperties { left = cover; up = title; down = FocusRequester.Cancel }) { Caps("▶ " + tr("Watch")) }
         val undo = state.liveUndo()
         Button(onClick = { if (undo?.skip == false) state.undoLast() else state.notForMe(m.anilistId, m.shown()) }, padding = BUTTON_PADDING,
-            modifier = Modifier.hint(HintKind.PICK).focusProperties { down = FocusRequester.Cancel }) { Text(if (undo?.skip == false) "↶ " + tr("Undo") else "✕ " + tr("Not for me")) }
+            modifier = Modifier.hint(HintKind.PICK).focusProperties { down = FocusRequester.Cancel }) { Caps(if (undo?.skip == false) "↶ " + tr("Undo") else "✕ " + tr("Not for me")) }
         Button(onClick = { if (undo?.skip == true) state.undoLast() else state.skip(m.anilistId) }, padding = BUTTON_PADDING,
-            modifier = Modifier.hint(HintKind.PICK).focusProperties { right = cover; down = FocusRequester.Cancel }) { Text(if (undo?.skip == true) "↶ " + tr("Undo") else "» " + tr("Skip")) }
+            modifier = Modifier.hint(HintKind.PICK).focusProperties { right = FocusRequester.Cancel; down = FocusRequester.Cancel }) { Caps(if (undo?.skip == true) "↶ " + tr("Undo") else "» " + tr("Skip")) }
     }
 }

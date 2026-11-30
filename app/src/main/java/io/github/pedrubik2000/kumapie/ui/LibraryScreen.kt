@@ -53,7 +53,7 @@ fun LibraryScreen(api: Discovery, settings: Settings, onHome: () -> Unit, onDisc
             lists == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = CONTENT_START, top = 100.dp))
             else -> LibraryBody(lists, settings, entry, rail, api, jiten, live, back, onOpen)
         }
-        PageHeader(tr("Library"), modifier = Modifier.padding(start = RAIL))
+        if (!loggedIn || lists == null) LookCaption(tr("Library"), Modifier.padding(start = RAIL))
         DiscoverRail(api, RailNav(onHome, {}, onDiscover, onReview, onStats, onSettings), RailAt.LIBRARY, focus = rail, toRows = entry.takeIf { !loggedIn || all != null })
         HintBar()
     }
@@ -61,8 +61,8 @@ fun LibraryScreen(api: Discovery, settings: Settings, onHome: () -> Unit, onDisc
 
 @Composable
 private fun LoggedOut(onLogin: () -> Unit, entry: FocusRequester) {
-    EmptyState(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("Log in with AniList to see your lists here"), button = tr("Log in"), onButton = onLogin, buttonModifier = Modifier.focusRequester(entry),
-        modifier = Modifier.padding(start = RAIL, top = PAGE_BODY))
+    LookEmpty(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("Library"), tr("Log in with AniList to see your lists here"), button = tr("Log in"), onButton = onLogin,
+        buttonModifier = Modifier.focusRequester(entry), modifier = Modifier.padding(start = CONTENT_START, top = PAGE_BODY))
     LaunchedEffect(Unit) { entry.focusSoon() }
 }
 
@@ -96,12 +96,14 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
     Box(Modifier.fillMaxSize()) {
         LibraryHero(items, focus, api, levels)
         val open = picker
+        val line = display?.let { libraryLine(it.list, it.filters, it.view) }
         if (open != null) {
-            LibraryPicker(open, { picker = it; last = it }, librarySource(current, current.of(all), filters, apply), display?.let { libraryLine(it.list, it.filters, it.view) }, items.size.toString()) { picker = null }
+            LibraryPicker(open, { picker = it; last = it }, librarySource(current, current.of(all), filters, apply), line, items.size.toString()) { picker = null }
         } else {
             LibraryColumn(all, current, filters, entry, nav.grid.takeIf { items.isNotEmpty() }, { rail[tr("Library")] ?: FocusRequester.Default },
                 { l -> if (list != null || l != LibraryList.WATCHING) { list = l; LibraryMemory.list = l } }, apply, links, Modifier.padding(start = RAIL, top = PAGE_BODY, bottom = 16.dp))
             LibraryGrid(display, items, grid, focus, nav, entry, levels, settings, current, { inGrid = it }, onOpen)
+            LookCaption(tr("Library"), Modifier.padding(start = RAIL), line?.toString())
         }
     }
 }
@@ -109,9 +111,9 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
 @Composable
 private fun LibraryGrid(display: LibraryShown?, items: List<Mine>, grid: LazyGridState, focus: LibFocus, nav: GridNav, entry: FocusRequester, levels: Levels?,
                         settings: Settings, current: LibraryList, onInGrid: (Boolean) -> Unit, onOpen: (Found) -> Unit) {
+    val dim = remember { RowDim() }
     Column(Modifier.padding(start = CONTENT_START, end = 28.dp, top = HERO_BOTTOM)) {
         display?.let { d ->
-            Text(remember(d) { styled(libraryLine(d.list, d.filters, d.view), Colors.dim) }, fontSize = 14.sp)
             if (items.isEmpty()) Text(if (d.view.total == 0) tr("Nothing in this list yet. Pick another list on the left.") else tr("Nothing here with these filters. Change the filters on the left."), color = Colors.dim, modifier = Modifier.padding(top = 12.dp))
         }
         if (items.isNotEmpty()) CoverGrid(items, { it.anilistId }, grid,
@@ -119,7 +121,7 @@ private fun LibraryGrid(display: LibraryShown?, items: List<Mine>, grid: LazyGri
             focus, entry, nav, { FocusRequester.Cancel }) { m, card ->
             val d = display?.list ?: current
             val progress = m.episodes?.takeIf { it > 0 && m.progress > 0 && d != LibraryList.COMPLETED }?.let { m.progress.toFloat() / it }
-            Poster(m.cover, m.shown(), if (m.progress > 0) m.progressLine() else "", progress, card, level = levels?.of(m.kitsuId), width = 83.dp) {
+            Poster(m.cover, m.shown(), if (m.progress > 0) m.progressLine() else "", progress, card, level = levels?.of(m.kitsuId), width = 83.dp, dim = dim, titleLines = 2) {
                 LibraryMemory.open(m.anilistId, settings.anilist)
                 onOpen(m.found())
             }

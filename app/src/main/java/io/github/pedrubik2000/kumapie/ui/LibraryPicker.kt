@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,8 +27,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.tv.material3.ProvideTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
@@ -43,17 +46,8 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-internal val INCLUDE_GREEN = Color(0xFF4ADE80)
-internal val EXCLUDE_RED = Color(0xFFF87171)
 private const val TAGS_SHOWN = 40
 
-
-internal fun styled(line: LibraryLine, plain: Color): AnnotatedString = buildAnnotatedString {
-    withStyle(SpanStyle(color = plain)) { append(line.head) }
-    if (line.include.isNotEmpty()) { withStyle(SpanStyle(color = plain)) { append(" · ") }; withStyle(SpanStyle(color = INCLUDE_GREEN)) { append(line.include) } }
-    if (line.exclude.isNotEmpty()) { withStyle(SpanStyle(color = plain)) { append(" · ") }; withStyle(SpanStyle(color = EXCLUDE_RED)) { append(line.exclude) } }
-    if (line.tail.isNotEmpty()) withStyle(SpanStyle(color = plain)) { append(" · " + line.tail) }
-}
 
 internal fun picksOf(f: LibraryFilters, kind: PickerKind): ChipPicks = if (kind == PickerKind.GENRES) f.genres else f.tags
 
@@ -67,11 +61,11 @@ internal fun names(inList: List<Mine>, kind: PickerKind, picks: ChipPicks): List
     return base + missing
 }
 
-internal class PickerSource(val title: String, val caption: (PickerKind) -> String, val chips: (PickerKind) -> List<Pair<String, Int>>,
+internal class PickerSource(val page: String, val title: String, val caption: (PickerKind) -> String, val chips: (PickerKind) -> List<Pair<String, Int>>,
                             val picks: (PickerKind) -> ChipPicks, val onPicks: (PickerKind, ChipPicks) -> Unit)
 
 internal fun librarySource(list: LibraryList, inList: List<Mine>, filters: LibraryFilters, onFilters: (LibraryFilters) -> Unit) = PickerSource(
-    tr("Filter %s", list.label()),
+    tr("Library"), tr("Filter %s", list.label()),
     { k -> (if (k == PickerKind.GENRES) tr("Genres") else tr("Tags")).uppercase() + " · " + tr("counts from your %1\$d %2\$s titles", inList.size, list.label()) },
     { k -> names(inList, k, picksOf(filters, k)) }, { k -> picksOf(filters, k) }, { k, p -> onFilters(withPicks(filters, k, p)) })
 
@@ -93,48 +87,58 @@ internal fun LibraryPicker(kind: PickerKind, onKind: (PickerKind) -> Unit, sourc
         seen = chips.size
     }
     LaunchedEffect(kind, chips.isEmpty()) { (if (chips.isEmpty()) clear else first).focusSoon() }
-    val panel = Modifier.fillMaxSize().padding(start = RAIL, top = 28.dp, end = 28.dp, bottom = maxOf(28.dp, rememberHintRoom()))
+    val panel = Modifier.fillMaxSize().padding(start = RAIL, end = 28.dp, bottom = maxOf(28.dp, rememberHintRoom()))
     Column(panel.onBackKey { onClose() }.focusProperties { exit = { if (it == FocusDirection.Left) FocusRequester.Cancel else FocusRequester.Default } }
-        .onFocusChanged { inside = it.hasFocus }.focusGroup()
-        .arcadePanel().padding(24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Title(source.title, fontSize = 30.sp)
+        .onFocusChanged { inside = it.hasFocus }.focusGroup().arcadePanel()) {
+        LookCaption(source.page + " · " + tr("Filters"), right = source.caption(kind))
+        Title(source.title, fontSize = 30.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PickerKind.entries.forEach { k ->
-                FlatButton({ onKind(k) }, Modifier.hint(HintKind.CHOOSE), selected = k == kind) {
-                    Text(if (k == PickerKind.GENRES) tr("Genres") else tr("Tags"))
+                FlatButton({ onKind(k) }, Modifier.hint(HintKind.CHOOSE), current = k == kind, underline = true) {
+                    Caps(if (k == PickerKind.GENRES) tr("Genres") else tr("Tags"), fontSize = 14.sp)
                 }
             }
-            Text(tr("OK on a chip: off → ✓ include → ✕ exclude"), color = Colors.dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
         }
-        Section(source.caption(kind))
         if (chips.isEmpty()) Text(if (kind == PickerKind.TAGS) tr("No tags yet: they arrive with the next AniList refresh") else tr("Nothing to pick yet"), color = Colors.dim, modifier = Modifier.padding(top = 8.dp))
-        FlowRow(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chips.forEachIndexed { i, (name, count) ->
                 PickChip(name, count, picks, { source.onPicks(kind, picks.cycle(name)) },
                     (if (i == 0) Modifier.focusRequester(first) else Modifier).then(if (i == chips.lastIndex) Modifier.focusRequester(tail) else Modifier))
             }
         }
+        Text(tr("OK on a chip: off → ✓ include → ✕ exclude"), color = Colors.dim, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (line == null) AnnotatedString("") else styled(line, Colors.text), fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Button(onClick = { source.onPicks(kind, ChipPicks()) }, modifier = Modifier.hint(HintKind.CHOOSE).focusRequester(clear)) { Text(tr("Clear")) }
-            Button(onClick = onClose, modifier = Modifier.hint(HintKind.CHOOSE)) { Text(tr("Show %s titles", shown)) }
+            Text(line?.toString().orEmpty(), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Button(onClick = { source.onPicks(kind, ChipPicks()) }, modifier = Modifier.hint(HintKind.CHOOSE).focusRequester(clear)) { Caps(tr("Clear")) }
+            Button(onClick = onClose, modifier = Modifier.hint(HintKind.CHOOSE)) { Caps(tr("Show %s titles", shown)) }
         }
     }
 }
+
+private val CHIP_TEXT = TextStyle(fontFamily = LookFonts.ui, fontSize = 14.sp, fontWeight = FontWeight.Medium)
 
 @Composable
 private fun PickChip(name: String, count: Int, picks: ChipPicks, onClick: () -> Unit, modifier: Modifier) {
     val on = name in picks.include
     val off = name in picks.exclude
-    val tint = if (on) INCLUDE_GREEN else if (off) EXCLUDE_RED else Colors.text
     var focused by remember { mutableStateOf(false) }
-    androidx.tv.material3.Button(onClick = onClick, modifier = modifier.hint(HintKind.CHOOSE).onFocusChanged { focused = it.isFocused }, scale = ButtonDefaults.scale(focusedScale = 1f),
-        colors = ButtonDefaults.colors(containerColor = tint.copy(alpha = if (on || off) 0.14f else 0f), contentColor = tint,
-            focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-        shape = ButtonDefaults.shape(CircleShape), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-        border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, if (on || off) tint else Arcade.line)), focusedBorder = Border.None)) {
-        Text((if (on) "✓ " else if (off) "✕ " else "") + name, textDecoration = if (off) TextDecoration.LineThrough else null)
-        if (count >= 0) Text("  $count", color = (if (focused) Color.Black else tint).copy(alpha = 0.6f))
+    val ink = if (focused) Color.Black else Colors.text
+    androidx.tv.material3.Button(onClick = onClick, modifier = modifier.hint(HintKind.CHOOSE).onFocusChanged { focused = it.isFocused }.drawWithContent {
+        drawContent()
+        if (focused) drawRect(Color.Black, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
+    }, scale = ButtonDefaults.scale(focusedScale = 1f),
+        colors = ButtonDefaults.colors(containerColor = block(if (on) 22 else if (off) 5 else 10), contentColor = Colors.text,
+            focusedContainerColor = Arcade.accent, focusedContentColor = Color.Black, pressedContainerColor = Arcade.accent, pressedContentColor = Color.Black),
+        shape = ButtonDefaults.shape(Slab), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+        border = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None)) {
+        ProvideTextStyle(CHIP_TEXT) {
+            Text(buildAnnotatedString {
+                if (on) withStyle(SpanStyle(color = if (focused) Color.Black else Arcade.accent)) { append("✓ ") }
+                if (off) withStyle(SpanStyle(color = if (focused) Color.Black else Colors.dim)) { append("✕ ") }
+                withStyle(SpanStyle(color = if (off && !focused) Colors.dim else ink, textDecoration = if (off) TextDecoration.LineThrough else null)) { append(name) }
+            })
+            if (count >= 0) Text("  $count", color = (if (focused) Color.Black else Colors.dim).copy(alpha = 0.6f), fontFamily = LookFonts.mono, fontSize = 12.sp)
+        }
     }
 }

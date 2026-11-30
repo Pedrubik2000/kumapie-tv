@@ -76,11 +76,12 @@ private fun BrowseBody(env: DiscoverEnv, state: BrowseState, display: BrowseShow
                        inGrid: (Boolean) -> Unit) {
     val error = state.error
     val retry = remember { FocusRequester() }
+    val dim = remember { RowDim() }
     when {
         error != null -> ErrorBox(error, onRetry = state::retry, onSettings = null, server = env.api is Api)
         display == null -> Text(if (state.waiting) waitLine(state.waitS) else tr("Loading…"), color = Colors.dim)
         else -> {
-            Text(remember(display, state.total, state.expired) { styled(browseLine(display.filters, state.total, display.view, state.expired), Colors.dim) }, fontSize = 14.sp)
+            Text(remember(display, state.total, state.expired) { browseLine(display.filters, state.total, display.view, state.expired).toString() }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
             if (items.isEmpty()) Text(state.emptyNote ?: emptyLine(display.filters), color = Colors.dim, modifier = Modifier.padding(top = 12.dp))
         }
     }
@@ -88,7 +89,7 @@ private fun BrowseBody(env: DiscoverEnv, state: BrowseState, display: BrowseShow
         Modifier.focusRequester(nav.grid).onBackKey { backFromGrid(state, env.entry) }.onFocusChanged { inGrid(it.hasFocus) }.focusRestorer(nav.enter),
         focus, env.entry, nav, { MissingKeyLine.up(nav.grid) }, (if (state.moreError != null || state.waiting) ({ MoreFooter(state.moreError, state.waitS, { state.retryMore(); runCatching { nav.grid.requestFocus() } }, retry) }) else null),
         if (state.moreError != null && !state.waiting) retry else FocusRequester.Cancel) { m, card ->
-        Poster(m.cover, m.shown(), m.year.takeIf { it > 0 }?.toString().orEmpty(), null, card, level = env.levels?.of(m.kitsuId), width = 83.dp) {
+        Poster(m.cover, m.shown(), m.year.takeIf { it > 0 }?.toString().orEmpty(), null, card, level = env.levels?.of(m.kitsuId), width = 83.dp, dim = dim, titleLines = 2) {
             env.open(m.found(), m.anilistId)
         }
     }
@@ -138,7 +139,7 @@ private fun BrowseAsks(levels: Levels?, all: List<Mine>, needed: Boolean, grid: 
 @Composable
 internal fun BrowsePicker(state: BrowseState, kind: PickerKind) {
     val f = state.filters
-    val source = PickerSource(tr("Filter anime"),
+    val source = PickerSource(tr("Discover"), tr("Filter anime"),
         { k -> (if (k == PickerKind.GENRES) tr("Genres") else tr("Tags")).uppercase() + if (k == PickerKind.TAGS) " · " + tr("most frequent in these results") else "" },
         { k ->
             val picks = if (k == PickerKind.GENRES) f.genres else f.tags
@@ -157,7 +158,7 @@ private fun MoreFooter(message: String?, waitS: Int, onRetry: () -> Unit, focus:
     }
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(tr("Couldn't load more: %s", message), color = Colors.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Button(onClick = onRetry, modifier = Modifier.hint(HintKind.CHOOSE).focusRequester(focus)) { Text(tr("Try again")) }
+        Button(onClick = onRetry, modifier = Modifier.hint(HintKind.CHOOSE).focusRequester(focus)) { Caps(tr("Try again")) }
     }
 }
 

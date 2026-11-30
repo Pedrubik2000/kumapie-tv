@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -22,19 +23,22 @@ internal fun splitsAWord(text: String, lineEnds: List<Int>): Boolean = lineEnds.
 }
 
 @Composable
-internal fun FitTitle(text: String, size: Int, maxLines: Int, modifier: Modifier = Modifier) {
+internal fun FitTitle(text: String, size: Int, maxLines: Int, modifier: Modifier = Modifier, color: Color = Color.White, look: Boolean = false) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val width = constraints.maxWidth
-        val px = remember(text, width, size, maxLines) {
+        val px = remember(text, width, size, maxLines, look) {
             val floor = size * FIT_FLOOR_PERCENT / 100
             (size downTo floor step FIT_STEP).firstOrNull { s ->
-                val r = measurer.measure(text, titleStyle(s), overflow = TextOverflow.Ellipsis, softWrap = maxLines > 1, maxLines = maxLines, constraints = Constraints(maxWidth = width))
+                val r = measurer.measure(text, titleStyle(s, text, look), overflow = TextOverflow.Ellipsis, softWrap = maxLines > 1, maxLines = maxLines, constraints = Constraints(maxWidth = width))
                 !r.hasVisualOverflow && !splitsAWord(text, (0 until r.lineCount - 1).map { r.getLineEnd(it, visibleEnd = true) })
             } ?: floor
         }
-        Text(text, color = Color.White, style = titleStyle(px), maxLines = maxLines, softWrap = maxLines > 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = color, style = titleStyle(px, text, look), maxLines = maxLines, softWrap = maxLines > 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-private fun titleStyle(px: Int): TextStyle = Arcade.label.copy(fontSize = px.sp, lineHeight = (px * 9 / 8).sp)
+private fun titleStyle(px: Int, text: String, look: Boolean): TextStyle {
+    val base = Arcade.label.copy(fontSize = px.sp, lineHeight = (px * 9 / 8).sp)
+    return if (look) base.copy(fontFamily = lookFace(text), fontWeight = FontWeight.Bold) else base
+}

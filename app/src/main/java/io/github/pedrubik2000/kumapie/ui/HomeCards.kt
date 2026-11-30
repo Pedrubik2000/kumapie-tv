@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +71,9 @@ private val DIMMED = Color.Black.copy(alpha = 0.5f)
 private val CARD_ORIGIN = TransformOrigin(0f, 0.4f)
 private val POSTER_ORIGIN = TransformOrigin(0.5f, 0f)
 
+@Composable
+internal fun FocusLift.onState(): State<Boolean> = remember(this) { derivedStateOf { on } }
+
 internal fun lookFace(text: String): FontFamily = if (text.any { it.code >= 0x3000 }) LookFonts.jp else LookFonts.ui
 
 @Composable
@@ -87,7 +92,7 @@ internal fun Shelf(title: String, inset: Dp = 16.dp, state: LazyListState = reme
 
 @Composable
 internal fun Poster(image: String, title: String, line: String, progress: Float?, modifier: Modifier, level: TitleDifficulty? = null, width: Dp = 110.dp,
-                    dim: RowDim? = null, onClick: () -> Unit) {
+                    dim: RowDim? = null, titleLines: Int = 1, onClick: () -> Unit) {
     val lift = dim?.let { remember(it) { FocusLift(it, 1.06f, POSTER_ORIGIN) } }
     lift?.let { l -> DisposableEffect(l) { onDispose { l.release() } } }
     Column(Modifier.width(width).then(lift?.lift() ?: Modifier)) {
@@ -98,9 +103,10 @@ internal fun Poster(image: String, title: String, line: String, progress: Float?
                 level?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
             }
         }
-        val on = lift?.on == true
-        Text(title, color = if (on) Color.Black else Colors.text, style = MaterialTheme.typography.bodyMedium.merge(Arcade.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 12.dp).background(if (on) Arcade.accent else Color.Transparent).padding(horizontal = 6.dp, vertical = 2.dp))
+        val on = lift?.onState()?.value == true
+        val caption = if (titleLines > 1) MaterialTheme.typography.bodyMedium.merge(Arcade.label).copy(fontSize = 12.sp, lineHeight = 15.sp) else MaterialTheme.typography.bodyMedium.merge(Arcade.label)
+        Text(title, color = if (on) Color.Black else Colors.text, style = caption, maxLines = titleLines, minLines = titleLines, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 12.dp).background(if (on) Arcade.accent else Color.Transparent).padding(horizontal = if (titleLines > 1) 4.dp else 6.dp, vertical = 2.dp))
         Text(line, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
         if (progress != null) ProgressBar(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
     }
@@ -115,13 +121,14 @@ internal fun DifficultyTag(level: TitleDifficulty, modifier: Modifier) =
 internal fun ResumeCard(s: Show, e: Episode, index: Int, dim: RowDim, modifier: Modifier, width: Dp, picture: String? = null, airs: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val lift = remember(dim) { FocusLift(dim, 1.05f, CARD_ORIGIN) }
     DisposableEffect(lift) { onDispose { lift.release() } }
+    val on by lift.onState()
     Column(Modifier.width(width).then(lift.lift())) {
         Card(scale = noGrow(), onClick = onClick, onLongClick = onLongClick, shape = arcadeCardShape(RowSlab), border = CardDefaults.border(), colors = arcadeCardColors(),
             modifier = modifier.hint(HintKind.CONTINUE).then(lift.track()).fillMaxWidth().aspectRatio(16f / 9f)) {
             Box(Modifier.fillMaxSize()) {
                 Cover(picture ?: s.poster, s.title, Modifier.fillMaxSize(), showTitle = false, alignment = Alignment.TopCenter)
-                Text("%02d".format(index + 1), color = if (lift.on) Color.Black else Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    modifier = Modifier.align(Alignment.TopStart).clearAndSetSemantics {}.background(if (lift.on) Arcade.accent else Color.Black).padding(horizontal = 8.dp, vertical = 3.dp))
+                Text("%02d".format(index + 1), color = if (on) Color.Black else Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                    modifier = Modifier.align(Alignment.TopStart).clearAndSetSemantics {}.background(if (on) Arcade.accent else Color.Black).padding(horizontal = 8.dp, vertical = 3.dp))
                 if (e.duration > 0) ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth())
             }
         }

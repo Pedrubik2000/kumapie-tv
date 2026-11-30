@@ -92,7 +92,8 @@ components:
 phone, tablet and TV follows it. Later mockups vary layout and behaviour only, never colours, fonts or component
 style (one look per app). The look before it (violet night, bear brown, rounded cards) is retired: `git log -- DESIGN.md`.
 
-**Status: mockups only.** Nothing of this is in the app yet (plan 6a in `C:\dojo\code\plans\kumapie_plan.md`).
+**Status: being built on the branch `look`**, TV first (plan 6a in `C:\dojo\code\plans\kumapie_plan.md`): the
+foundation, Home + rail and Settings are in; nothing is released.
 
 Every screen drawn in this look (open the HTML, or the PNG in `C:\dojo\state\oficina\files\pia\`):
 `C:\dojo\code\plans\mockups\kumapie-whole-app-look\all-phone-1..9.html` (+ `1b`), `all-tablet-1..5.html` (+ `2b`),
@@ -213,6 +214,15 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
 - **A focused picture has no outline.** A poster grows about 6 % (downward, so it does not hit the line above),
   its caption becomes an accent block and the other posters dim to 50 %. A wide card grows 5 % and its index tab
   turns accent. A colour swatch grows 15 % and the others dim.
+- **Focus never relies on colour alone where "selected" is the light fill.** The Paper accent is almost the
+  light colour, so a focused chip or checkbox also carries a 3 dp black bar on its bottom edge, and a focused
+  selected chip a black tick before its label. Chips: unselected 10 % block, selected full light with black
+  text, focused accent.
+- **The accent colour row** (Settings > Buttons and language) is the one row that is not filled when focused:
+  it keeps its 6 % block with an accent bar on its left edge so the swatches stay readable; Left / Right
+  changes the accent and the whole app recolours at once.
+- **Rail.** The current page is an 8 % block with the accent bar and an accent icon; the focused item is the
+  accent fill with a black icon. Group menus inside a screen have no tint: accent bar + light text.
 - **Keyboard.** No frame; keys 10 % blocks, the OK key 16 %, the focused key accent.
 - **Key hints** sit directly on the bottom shade: the key as a 12 % block (16 % black on an accent fill), the
   action beside it.

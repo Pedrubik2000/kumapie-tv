@@ -52,7 +52,7 @@ private fun ServerRows(settings: Settings, first: FocusRequester, onSaved: () ->
     TextRow(tr("Server address"), status.ifEmpty { settings.server.ifEmpty { tr("Not set: this TV works alone") } }, server, { server = it }, tr("Save"),
         Modifier.focusRequester(first)) { save() }
     if (settings.server.isNotEmpty()) {
-        ConfirmRow(tr("Use without the PC"), tr("Keeps your words, cards and progress"), tr("Disconnect"), tr("Disconnect this TV from the PC?"), tr("Yes, disconnect")) {
+        ConfirmRow(tr("Use without the main kumapie"), tr("Keeps your words, cards and progress"), tr("Disconnect"), tr("Disconnect this TV from the main kumapie?"), tr("Yes, disconnect")) {
             status = tr("Copying your words, cards and progress…")
             scope.launch {
                 runCatching {
@@ -75,7 +75,7 @@ private fun CheckSetupRow(settings: Settings) {
     ActionRow(tr("Setup"), tr("Checks that this TV is set up"), if (checking) tr("Checking…") else tr("Check setup")) {
         if (!checking) { checking = true; scope.launch { lines = SetupCheck.run(settings); checking = false } }
     }
-    lines?.forEach { SetupLine(it) }
+    lines?.forEachIndexed { i, l -> SetupLine(l, i % 2 == 0) }
 }
 
 @Composable

@@ -139,8 +139,8 @@ internal val esOther: Map<String, String> = mapOf(
         "Sin clave: los streams no tienen subtítulos en japonés. Tu clave gratis: jimaku.cc > Account.",
     "Videos to stream" to "Videos para ver",
     "Answers: %d episodes." to "Responde: %d episodios.",
-    "Doesn't answer (%s). Is the PC on, and Tailscale connected on this device?" to
-        "No responde (%s). ¿Está encendido el PC, y Tailscale conectado en este dispositivo?",
+    "Doesn't answer (%s). Is the main kumapie on, and Tailscale connected on this device?" to
+        "No responde (%s). ¿Está encendido el kumapie principal, y Tailscale conectado en este dispositivo?",
     "None: kumapie works on this device alone." to "Ninguno: kumapie funciona solo en este dispositivo.",
     "%1\$s accepted the key (%2\$s)." to "%1\$s aceptó la clave (%2\$s).",
     "Couldn't reach %s. Is this device online?" to "No se pudo conectar con %s. ¿Tiene internet este dispositivo?",

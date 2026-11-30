@@ -5,16 +5,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,38 +73,31 @@ internal fun TvColourSources(settings: Settings, language: Language) {
     LaunchedEffect(focusImport) { if (focusImport > 0) runCatching { importFocus.requestFocus() } }
     LaunchedEffect(focusCheck) { if (focusCheck > 0) runCatching { checkFocus.requestFocus() } }
     fun expand(key: String) { open = if (open == key) null else key }
-    val shape = RoundedCornerShape(12.dp)
-    Column(Modifier.fillMaxWidth().background(Arcade.slab, shape).border(1.dp, Arcade.line, shape)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (jiten != null) {
             TvJitenRow(jiten, open == JITEN, importFocus, checkFocus, onConfirmed = { focusCheck++ }, onTick = {
                 open = JITEN
                 if (jiten.tick()) focusImport++
             }, onExpand = { expand(JITEN) })
-            TvDivider()
         }
         if (ColourDevice.kumahonPaired(settings)) {
-            TvSourceRow("熊", Colors.accent, "kumahon", tr("Known words and marks come from the sync"), checked = true, expanded = open == KUMAHON,
+            TvSourceRow("kumahon", tr("Known words and marks come from the sync"), checked = true, expanded = open == KUMAHON,
                 count = tr("via sync"), canTick = false, onTick = {}, onExpand = { expand(KUMAHON) }) {
                 Text(tr("Words and marks arrive when kumahon syncs with this device."), color = Colors.dim, fontSize = 14.sp)
             }
-            TvDivider()
         }
         val allow = { askFor(sources.select(sources.choice)) }
         TvAnkiRow(sources, settings, AnkiSource.KUMA3, open == AnkiSource.KUMA3, { askFor(sources.toggle(AnkiSource.KUMA3)) }, allow) { expand(AnkiSource.KUMA3) }
-        TvDivider()
         TvAnkiRow(sources, settings, AnkiSource.ANKIDROID, open == AnkiSource.ANKIDROID, { askFor(sources.toggle(AnkiSource.ANKIDROID)) }, allow) { expand(AnkiSource.ANKIDROID) }
     }
     if (sources.said.isNotEmpty()) Text(sources.said, color = Colors.text, fontSize = 14.sp)
     if (sources.blocked) TvOpenSettings()
 }
 
-@Composable
-private fun TvDivider() = Column(Modifier.fillMaxWidth().height(1.dp).background(Arcade.line)) {}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TvJitenRow(jiten: ColourJiten, expanded: Boolean, importFocus: FocusRequester, checkFocus: FocusRequester, onConfirmed: () -> Unit, onTick: () -> Unit, onExpand: () -> Unit) {
-    TvSourceRow("辞", Arcade.accent.copy(alpha = 0.35f), tr("Most common words (Jiten)"), jiten.subtitle, checked = jiten.on, expanded = expanded, checkModifier = Modifier.focusRequester(checkFocus),
+    TvSourceRow(tr("Most common words (Jiten)"), jiten.subtitle, checked = jiten.on, expanded = expanded, checkModifier = Modifier.focusRequester(checkFocus),
         onTick = { onTick() }, onExpand = onExpand) {
         if (jiten.confirming) {
             Text(tr("Remove %d imported words on every synced device?", jiten.imported), color = Colors.text, fontSize = 14.sp)
@@ -149,8 +138,7 @@ private fun TvAnkiRow(sources: ColourSources, settings: Settings, which: String,
         active -> tr("On this device · deck %1\$s · field %2\$s", settings.ankiDecks(first).joinToString(", "), settings.ankiWordField(first))
         else -> tr("On this device")
     }
-    val colour = if (kuma3) Colors.mined.copy(alpha = 0.55f) else Colors.due.copy(alpha = 0.55f)
-    TvSourceRow(if (kuma3) "k3" else "A", colour, if (kuma3) "kuma3" else "AnkiDroid", subtitle, checked = if (kuma3) sources.kuma3On else sources.ankiDroidOn,
+    TvSourceRow(if (kuma3) "kuma3" else "AnkiDroid", subtitle, checked = if (kuma3) sources.kuma3On else sources.ankiDroidOn,
         expanded = expanded, count = if (pkg == null) null else if (active) tr("%s known", "%,d".format(total)) else tr("Not used"),
         dimCount = !active, onTick = { onTick() }, onExpand = onExpand) {
         when {

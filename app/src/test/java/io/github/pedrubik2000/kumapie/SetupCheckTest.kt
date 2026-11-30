@@ -27,17 +27,17 @@ class SetupCheckTest {
         }
         try {
             val s = settings().apply { prefs.edit().putString("server", "http://127.0.0.1:${pc.address.port}").commit() }
-            assertEquals(listOf("The PC" to Verdict.OK), verdicts(s)) // with a PC, no Jimaku / addon lines
+            assertEquals(listOf("Main kumapie" to Verdict.OK), verdicts(s)) // with a PC, no Jimaku / addon lines
         } finally { pc.stop(0) }
     }
 
     @Test fun aPcThatDoesntAnswerFails() {
         val s = settings().apply { prefs.edit().putString("server", "http://127.0.0.1:9").commit() } // nothing listens on 9
-        assertEquals(listOf("The PC" to Verdict.FAIL), verdicts(s))
+        assertEquals(listOf("Main kumapie" to Verdict.FAIL), verdicts(s))
     }
 
     @Test fun noPcAndNothingSetSaysWhatToAdd() {
         val s = settings()
-        assertEquals(listOf("The PC" to Verdict.OK, "Jimaku" to Verdict.WARN, "Stremio addons" to Verdict.FAIL), verdicts(s))
+        assertEquals(listOf("Main kumapie" to Verdict.OK, "Jimaku" to Verdict.WARN, "Stremio addons" to Verdict.FAIL), verdicts(s))
     }
 }

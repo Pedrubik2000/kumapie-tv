@@ -1,12 +1,15 @@
 package io.github.pedrubik2000.kumapie.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 /** The app's colours. The bear's brown is the accent (focus rings, progress). The TV sets its own (its `KumapieTheme`). */
 object Colors {
     var background = Color(0xFF1D1B26)
     var surface = Color(0xFF2A2734)
-    var accent = Color(0xFFC98A4B)
+    var accent by mutableStateOf(Color(0xFFC98A4B))
     /** The picked word's background; null = the word's own colour (the phone). */
     var picked: Color? = null
     /** The picked word keeps its colour on a soft white box (the phone/tablet Glass look); false = black on [picked]. */

@@ -40,7 +40,7 @@ import androidx.tv.material3.darkColorScheme
 @Composable
 fun KumapieTheme(content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    Colors.accent = accentPreset(remember(context) { io.github.pedrubik2000.kumapie.data.Settings(context).accent }).color
+    remember(context) { Colors.accent = accentPreset(io.github.pedrubik2000.kumapie.data.Settings(context).accent).color }
     Colors.text = Color(0xFFF2F2EF)
     Colors.dim = Color(0xFF8D8D88)
     Colors.levelOne = Color(0xFFE8C547)

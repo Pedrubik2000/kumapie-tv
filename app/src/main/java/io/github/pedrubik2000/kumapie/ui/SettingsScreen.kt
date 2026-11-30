@@ -7,14 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,7 +58,7 @@ internal object SettingsFocus { var returning = false; var group = 0; var reopen
 
 internal class SettingsActions(val onSaved: () -> Unit, val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit)
 
-private fun groupNames() = listOf(tr("Watching"), tr("Buttons and language"), tr("Sources"), tr("This TV and the PC"), tr("About"))
+private fun groupNames() = listOf(tr("Watching"), tr("Buttons and language"), tr("Sources"), tr("This TV and the main kumapie"), tr("About"))
 
 @Composable
 internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kumapie.data.Discovery, nav: RailNav, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit,
@@ -85,7 +86,7 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
             LocalRowHint provides { hint.value = it }) {
             Row(Modifier.fillMaxSize().padding(end = 32.dp, top = 8.dp)) {
                 GroupColumn(group, groups, first, hint.value, help.value) { group = it; hint.value = RowHint.GROUPS; scope.launch { scroll.scrollTo(0) } }
-                Box(Modifier.padding(horizontal = 20.dp).width(1.dp).fillMaxHeight().background(Arcade.line))
+                Spacer(Modifier.width(32.dp))
                 SettingsPage(group, settings, FocusTargets(first, buttons, colour, groups[group]), scroll, help, actions)
             }
         }
@@ -113,7 +114,7 @@ private fun GroupColumn(group: Int, groups: List<FocusRequester>, first: FocusRe
 @Composable
 private fun GroupItem(name: String, current: Boolean, me: FocusRequester, first: FocusRequester, onFocus: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(44.dp).focusRequester(me)
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).height(IntrinsicSize.Min).focusRequester(me)
         .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
         .onKeyEvent {
             val enter = it.key == Key.DirectionRight || it.key == Key.DirectionCenter || it.key == Key.Enter
@@ -122,10 +123,10 @@ private fun GroupItem(name: String, current: Boolean, me: FocusRequester, first:
         }
         .semantics(mergeDescendants = true) {}
         .focusable()
-        .background(if (focused) Color.White else Color.Transparent, RoundedCornerShape(22.dp)), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(3.dp).height(28.dp).background(if (current && !focused) Arcade.accent else Color.Transparent))
-        Text(name, color = if (focused) Color(0xFF07090D) else if (current) Arcade.accent else Color.White, fontSize = 16.sp,
-            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(start = 17.dp))
+        .background(if (focused) Arcade.accent else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(5.dp).fillMaxHeight().background(if (current && !focused) Arcade.accent else Color.Transparent))
+        Text(name, color = if (focused) Color.Black else if (current) Colors.text else Colors.dim, fontSize = 16.sp, fontFamily = LookFonts.ui,
+            fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 2, modifier = Modifier.padding(start = 15.dp, top = 8.dp, bottom = 8.dp))
     }
 }
 
@@ -141,7 +142,7 @@ private fun SettingsHints(kind: RowHint) {
     Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         keys.forEach { (k, word) ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                KeyCap(k, WHITE_DIM)
+                KeyCap(k)
                 Text(word, color = Colors.dim, fontSize = 14.sp)
             }
         }
@@ -163,8 +164,8 @@ private fun SettingsPage(group: Int, settings: Settings, t: FocusTargets, scroll
     }) {
         Column(Modifier.fillMaxSize().onBackKey { toGroups() }
             .focusProperties { exit = { when (it) { FocusDirection.Left -> t.column; FocusDirection.Up, FocusDirection.Down, FocusDirection.Right -> FocusRequester.Cancel; else -> FocusRequester.Default } } }
-            .focusGroup().verticalScroll(scroll).padding(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(groupNames()[group], color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            .focusGroup().verticalScroll(scroll).padding(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(groupNames()[group], color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.ui, modifier = Modifier.padding(bottom = 4.dp))
             when (group) {
                 0 -> WatchingGroup(settings, t.first, t.colour, actions.onColouring)
                 1 -> ButtonsGroup(settings, t.first, t.buttons, help, actions.onButtons)
@@ -193,16 +194,18 @@ internal fun UpdateRow(modifier: Modifier, onUpdate: (Updater.Release) -> Unit) 
 const val ISSUES = "https://github.com/Pedrubik2000/kumapie-tv/issues"
 
 @Composable
-internal fun SetupLine(l: io.github.pedrubik2000.kumapie.data.SetupCheck.Line) {
+internal fun SetupLine(l: io.github.pedrubik2000.kumapie.data.SetupCheck.Line, shaded: Boolean = false) {
     val (mark, colour) = when (l.verdict) {
-        io.github.pedrubik2000.kumapie.data.SetupCheck.Verdict.OK -> "✓" to Colors.due
+        io.github.pedrubik2000.kumapie.data.SetupCheck.Verdict.OK -> "✓" to Colors.text
         io.github.pedrubik2000.kumapie.data.SetupCheck.Verdict.WARN -> "!" to Colors.levelOne
-        io.github.pedrubik2000.kumapie.data.SetupCheck.Verdict.FAIL -> "✗" to Colors.unknown
+        io.github.pedrubik2000.kumapie.data.SetupCheck.Verdict.FAIL -> "✕" to Colors.unknown
     }
-    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().background(if (shaded) block(6) else Color.Transparent).padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(mark, color = colour, modifier = Modifier.width(24.dp))
         Text(l.what, color = Colors.text, modifier = Modifier.width(220.dp))
-        Text(l.say, color = if (l.verdict == io.github.pedrubik2000.kumapie.data.SetupCheck.Verdict.OK) Colors.dim else colour)
+        Text(l.say, color = if (l.verdict == io.github.pedrubik2000.kumapie.data.SetupCheck.Verdict.OK) Colors.dim else colour, maxLines = 2,
+            modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -37,6 +38,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,8 +54,9 @@ internal val LocalToGroups = staticCompositionLocalOf<() -> Unit> { {} }
 
 internal val LocalRowHint = staticCompositionLocalOf<(RowHint) -> Unit> { {} }
 
-private val ROW_SHAPE = RoundedCornerShape(22.dp)
-private val DARK = Color(0xFF07090D)
+private val BLACK_BLOCK = Color.Black.copy(alpha = 0.16f)
+private val BLACK_LINE = Color.Black.copy(alpha = 0.6f)
+private val BAR = 5.dp
 
 private fun isOk(k: Key) = k == Key.DirectionCenter || k == Key.Enter || k == Key.NumPadEnter
 
@@ -67,68 +72,71 @@ private fun rowKey(e: KeyEvent, onStep: ((Int) -> Unit)?, onOk: (() -> Unit)?, t
     }
 }
 
+private fun Modifier.leftBar(on: Boolean): Modifier = if (!on) this else drawBehind { drawRect(Colors.accent, size = Size(BAR.toPx(), size.height)) }
+
 @Composable
 internal fun SetRow(label: String, line: String, modifier: Modifier = Modifier, hint: RowHint = RowHint.DO, onStep: ((Int) -> Unit)? = null,
-                    onOk: (() -> Unit)? = null, control: @Composable (Boolean) -> Unit) {
+                    onOk: (() -> Unit)? = null, keepBlock: Boolean = false, control: @Composable (Boolean) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val toGroups = LocalToGroups.current
     val setHint = LocalRowHint.current
+    val fill = focused && !keepBlock
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp)
         .onFocusChanged { focused = it.isFocused; if (it.isFocused) setHint(hint) }
         .onKeyEvent { rowKey(it, onStep, onOk, toGroups) }
         .semantics(mergeDescendants = true) {}
         .focusable()
-        .background(if (focused) Color.White else Arcade.slab, ROW_SHAPE)
-        .border(1.dp, if (focused) Color.White else Arcade.line, ROW_SHAPE)
+        .background(if (fill) Arcade.accent else block(6))
+        .leftBar(focused && keepBlock)
         .padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (focused) DARK else Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(line, color = if (focused) DARK.copy(alpha = 0.7f) else Colors.dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = if (fill) Color.Black else Colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line, color = if (fill) BLACK_LINE else Colors.dim, fontSize = 13.sp, fontFamily = LookFonts.ui, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        control(focused)
+        control(fill)
     }
 }
 
 @Composable
 internal fun SetPill(text: String, focused: Boolean) =
-    Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-        modifier = Modifier.padding(start = 12.dp)
-            .background(if (focused) DARK else Color.Transparent, CircleShape)
-            .border(1.dp, if (focused) DARK else Color.White.copy(alpha = 0.7f), CircleShape)
-            .padding(horizontal = 16.dp, vertical = 6.dp))
+    Box(Modifier.padding(start = 12.dp).clearAndSetSemantics { this.text = AnnotatedString(text) }.background(if (focused) BLACK_BLOCK else block(14)).padding(horizontal = 14.dp, vertical = 7.dp)) {
+        Text(text.uppercase(), color = if (focused) Color.Black else Colors.text, fontSize = 12.sp, style = Arcade.label, maxLines = 1)
+    }
 
 @Composable
 internal fun SetValue(value: String, focused: Boolean) =
-    Text(value, color = if (focused) DARK else Arcade.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+    Text(value, color = if (focused) Color.Black else Colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui, maxLines = 1, softWrap = false,
         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
 
 @Composable
 internal fun SetSwitch(on: Boolean, focused: Boolean) {
-    Box(Modifier.padding(start = 12.dp).size(width = 52.dp, height = 28.dp)
-        .background(if (on) Arcade.accent else (if (focused) DARK else Color.White).copy(alpha = 0.25f), CircleShape).padding(3.dp),
-        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-        Box(Modifier.size(22.dp).background(if (on || focused) DARK else Color.White, CircleShape))
+    val track = when { focused -> if (on) Color.Black else BLACK_BLOCK; on -> Colors.text; else -> block(16) }
+    val knob = when { focused -> if (on) Colors.text else Color.Black.copy(alpha = 0.5f); on -> Color.Black; else -> Colors.dim }
+    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 40.dp, height = 22.dp).background(track).padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.size(16.dp).background(knob))
+        }
+        Text(if (on) tr("On") else tr("Off"), color = if (focused) Color.Black else Colors.dim, fontSize = 12.sp, fontFamily = LookFonts.mono, maxLines = 1, softWrap = false,
+            modifier = Modifier.width(44.dp).padding(start = 8.dp).clearAndSetSemantics {})
     }
 }
 
 @Composable
 internal fun SetHeading(text: String, modifier: Modifier = Modifier) =
-    Text(text.uppercase(), color = Colors.dim, fontSize = 13.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium,
-        modifier = modifier.padding(start = 4.dp, top = 12.dp))
+    Text(text.uppercase(), color = Colors.dim, fontSize = 12.sp, letterSpacing = 0.2.em, fontWeight = FontWeight.Medium, fontFamily = LookFonts.ui,
+        modifier = modifier.padding(start = 16.dp, top = 14.dp, bottom = 2.dp))
 
 @Composable
 internal fun SetPlain(left: String, right: String) =
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(left, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(left, color = Colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(right, color = Colors.dim, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
     }
 
 @Composable
 internal fun SetStatus(text: String, modifier: Modifier = Modifier) =
-    Row(modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).background(Colors.due, CircleShape))
-        Text(text, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
-    }
+    Text(text, color = Colors.dim, fontSize = 13.sp, fontFamily = LookFonts.mono, modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
 @Composable
 internal fun ToggleRow(label: String, line: String, on: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) =
@@ -164,7 +172,7 @@ internal fun TextRow(label: String, line: String, value: String, onValue: (Strin
     fun done() { onDone(); open = false; held = false }
     if (!open) SetRow(label, line, modifier.focusRequester(row), RowHint.TYPE, onOk = { open = true; wasOpen = true }) { SetPill(tr("Type"), it) }
     else Column(Modifier.bringIntoViewRequester(above).onFocusChanged { if (it.hasFocus) held = true else if (held) { held = false; wasOpen = false; open = false } }) {
-        Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
+        Text(label, color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             TvTextField(value, onValue, onDone = ::done, modifier = Modifier.weight(1f).focusRequester(field), placeholder = placeholder, autoEdit = true)
             Button(onClick = ::done) { Text(action) }

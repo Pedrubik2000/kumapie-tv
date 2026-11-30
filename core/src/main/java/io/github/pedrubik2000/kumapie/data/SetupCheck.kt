@@ -57,9 +57,9 @@ object SetupCheck {
 
     private suspend fun pc(settings: Settings): Line = when {
         settings.server.isNotEmpty() -> runCatching { Api(settings.server).info() }.fold(
-            { Line(tr("The PC"), Verdict.OK, tr("Answers: %d episodes.", it.episodes)) },
-            { Line(tr("The PC"), Verdict.FAIL, tr("Doesn't answer (%s). Is the PC on, and Tailscale connected on this device?", it.message ?: it.toString())) })
-        else -> Line(tr("The PC"), Verdict.OK, tr("None: kumapie works on this device alone."))
+            { Line(tr("Main kumapie"), Verdict.OK, tr("Answers: %d episodes.", it.episodes)) },
+            { Line(tr("Main kumapie"), Verdict.FAIL, tr("Doesn't answer (%s). Is the main kumapie on, and Tailscale connected on this device?", it.message ?: it.toString())) })
+        else -> Line(tr("Main kumapie"), Verdict.OK, tr("None: kumapie works on this device alone."))
     }
 
     private suspend fun key(s: KeyService, key: String, what: String): Line = when (val r = checkKey(s, key)) {

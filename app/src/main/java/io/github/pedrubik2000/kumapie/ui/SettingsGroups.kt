@@ -78,6 +78,7 @@ internal fun ButtonsGroup(settings: Settings, first: FocusRequester, buttons: Fo
         SetPill(tr("Open"), it)
     }
     ToggleRow(tr("Help screen and key hints"), tr("Shown on every screen"), help.value) { help.value = !help.value; settings.showHelp = help.value }
+    AccentRow(settings)
     val activity = LocalContext.current as? android.app.Activity
     val menus = listOf("" to tr("The TV's language"), "en" to "English", "es" to "Español")
     var menu by remember { mutableStateOf(settings.menuLanguage) }

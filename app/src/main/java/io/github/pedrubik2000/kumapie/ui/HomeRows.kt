@@ -2,17 +2,13 @@ package io.github.pedrubik2000.kumapie.ui
 
 import android.view.KeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -46,10 +42,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,10 +184,10 @@ private fun RowHead(label: String, nav: RowNav?, focus: HomeFocus, first: Boolea
     val reserve = if ((rememberHintRoom() > 0.dp || railNamed) && inBand) HINT_PILL_WIDTH else 0.dp
     Row(Modifier.onGloballyPositioned { (it.positionInRoot().y < pillLine).let { b -> if (b != inBand) inBand = b } }.padding(start = RAIL, top = 8.dp, end = reserve),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-        Heading(label, maxLines = 1)
+        HeadingCaps(label)
         nav?.let { n ->
             Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-                Text(n.position, color = Arcade.accent, fontSize = 16.sp, style = Arcade.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(n.position, color = Arcade.accent, fontSize = 16.sp, fontFamily = LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 n.up?.let { Text("▲ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 n.down?.let { Text("▼ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
@@ -203,16 +197,16 @@ private fun RowHead(label: String, nav: RowNav?, focus: HomeFocus, first: Boolea
 
 private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going") {
     val going = c.d.going
+    val dim = remember { RowDim() }
     WithTvScroll { Column {
         RowHead(tr("Continue watching"), nav, c.focus, true)
         LazyRow(state = remember(going) { LazyListState().also { c.focus.rows[0] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
             itemsIndexed(going, key = { _, p -> p.second.id }) { i, (s, e) ->
                 val target = { ContinueTarget(s, e, i, going.size, c.d.mineFor(s, e)) }
                 val at = c.d.soon[s.id]
-                val where = remember { arrayOfNulls<LayoutCoordinates>(1) }
-                val hold = rememberOpenOnRelease { c.onMenu(ContinueMenu(s, e, i, where[0]?.positionInRoot()?.x ?: 0f, where[0]?.positionInRoot()?.y ?: 0f)) }
+                val hold = rememberOpenOnRelease { c.onMenu(ContinueMenu(s, e, i)) }
                 val card = @Composable {
-                    ResumeCard(s, e, c.card(0, i, s.id, target).onPlaced { where[0] = it }.then(hold.key), width = 220.dp, picture = titlePicture(s, e, c.api),
+                    ResumeCard(s, e, i, dim, c.card(0, i, s.id, target).then(hold.key), width = 220.dp, picture = titlePicture(s, e, c.api),
                         airs = at?.let { ContinueHidden.airsText(it, c.d.now) },
                         onLongClick = hold::arm) { c.open(s, e, i) }
                 }
@@ -224,22 +218,20 @@ private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going"
 
 @Composable
 private fun SoonDivider(card: @Composable () -> Unit) = Box {
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Spacer(Modifier.width(2.dp).height(124.dp).background(Arcade.line))
-        card()
-    }
+    card()
     Text(tr("Coming soon").uppercase(), color = Colors.dim, fontSize = 12.sp, style = Arcade.label, letterSpacing = 3.sp, maxLines = 1, softWrap = false,
-        modifier = Modifier.align(Alignment.TopStart).offset(x = 26.dp, y = (-16).dp))
+        modifier = Modifier.align(Alignment.TopStart).offset(y = (-16).dp))
 }
 
 private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: Int, mines: List<io.github.pedrubik2000.kumapie.data.Mine>, watching: Boolean) = item(key = key) {
+    val dim = remember { RowDim() }
     WithTvScroll { Column {
         RowHead(label, rowNav(c.d.names, row), c.focus, row == 0)
         LazyRow(state = remember(mines) { LazyListState().also { c.focus.rows[row] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
             itemsIndexed(mines, key = { _, m -> m.anilistId }) { i, m ->
                 val progress = m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }
                 Poster(m.cover, m.shown(), if (watching) m.progressLine() else "", progress, c.card(row, i, m.anilistId) { ListTarget(m) },
-                    level = c.levels?.of(m.kitsuId)) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
+                    level = c.levels?.of(m.kitsuId), dim = dim) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
             }
         }
     } }
@@ -254,8 +246,8 @@ private fun LazyListScope.loginRow(c: RowCtx) = item(key = "login") {
 @Composable
 internal fun LoginLine(modifier: Modifier, button: Modifier, onLogin: () -> Unit) =
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("Log in with AniList to see your lists here"), color = Colors.dim)
-        Button(onClick = onLogin, modifier = button) { Text(tr("Log in")) }
+        Text(tr("Log in with AniList to see your lists here"), color = Colors.text, fontSize = 20.sp)
+        Button(onClick = onLogin, modifier = button) { Text(tr("Log in").uppercase()) }
     }
 
 private fun LazyListScope.libraryRows(c: RowCtx) {
@@ -265,12 +257,13 @@ private fun LazyListScope.libraryRows(c: RowCtx) {
             val row = c.d.names.size + r
             val at = row + if (c.d.loggedIn) 0 else 1
             val state = remember(list) { LazyListState().also { c.focus.rows[at] = it } }
+            val dim = remember { RowDim() }
             WithTvScroll { Shelf(label, inset = RAIL, state = state) {
                 itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
                     val start = c.d.names.isEmpty() && c.d.loggedIn && r == 0 && i == 0
                     Poster(s.poster, shortTitle(s.shown), levelLine(s), null,
                         (if (start) Modifier.focusRequester(c.below) else Modifier).onFocusChanged { if (it.isFocused) { c.focus.row = row; c.scrollTo(at) } }
-                            .then(c.focus.card(at, s.id)).then(if (i == 0) c.focus.start(label) else Modifier)) { c.focus.leaving(at, i, s.id); c.onShow(s) }
+                            .then(c.focus.card(at, s.id)).then(if (i == 0) c.focus.start(label) else Modifier), dim = dim) { c.focus.leaving(at, i, s.id); c.onShow(s) }
                 }
             } }
         }

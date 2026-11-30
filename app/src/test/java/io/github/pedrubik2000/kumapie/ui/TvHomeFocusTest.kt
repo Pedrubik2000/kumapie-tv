@@ -285,8 +285,8 @@ class TvHomeFocusTest {
     @Test fun downFromResumeShowsThatTitleInTheHeroWithoutButtons() {
         openHome()
         press(DOWN)
-        rule.onNodeWithText("▶  Resume").assertDoesNotExist()
-        rule.onNodeWithText("Episodes").assertDoesNotExist()
+        rule.onNodeWithText("▶  RESUME").assertDoesNotExist()
+        rule.onNodeWithText("EPISODES").assertDoesNotExist()
         rule.onNodeWithText("CONTINUE WATCHING · 1 OF 2").assertExists()
         press(RIGHT)
         assertEquals("Beta", focused())
@@ -297,8 +297,8 @@ class TvHomeFocusTest {
         openHome()
         press(DOWN, RIGHT, UP)
         assertEquals(RESUME, focused())
-        rule.onNodeWithText("Episodes").assertExists()
-        rule.onNodeWithText("CONTINUE WATCHING").assertExists()
+        rule.onNodeWithText("EPISODES").assertExists()
+        assertEquals(2, rule.onAllNodesWithText("CONTINUE WATCHING").fetchSemanticsNodes().size)
     }
 
     @Test fun downAgainLandsInWatchingOnAniListWithTheFactChips() {
@@ -307,11 +307,11 @@ class TvHomeFocusTest {
         waitForCard("Frieren")
         press(DOWN, DOWN)
         assertEquals("Frieren", focused())
-        rule.onNodeWithText("WATCHING ON ANILIST").assertExists()
+        assertEquals(2, rule.onAllNodesWithText("WATCHING ON ANILIST").fetchSemanticsNodes().size)
         rule.onNodeWithText("On AniList: Watching").assertExists()
         assert(rule.onAllNodesWithText("Ep 11 of 28").fetchSemanticsNodes().size >= 2)
         rule.onNodeWithText("AniList 90").assertExists()
-        rule.onNodeWithText("▶  Resume").assertDoesNotExist()
+        rule.onNodeWithText("▶  RESUME").assertDoesNotExist()
         press(DOWN)
         assertEquals("Dandadan", focused())
         rule.onNodeWithText("PLANNING ON ANILIST · NOT STARTED").assertExists()
@@ -336,10 +336,10 @@ class TvHomeFocusTest {
         press(DOWN, DOWN)
         rule.waitForIdle()
         val heroBottom = 250 * 2f
-        rule.onNodeWithText("Watching on AniList").fetchSemanticsNode().boundsInRoot.let { assert(it.top >= heroBottom) { "heading at ${it.top}" } }
+        rule.onAllNodesWithText("WATCHING ON ANILIST").fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot.let { assert(it.top >= heroBottom) { "heading at ${it.top}" } }
         press(DOWN)
         rule.waitForIdle()
-        rule.onNodeWithText("Planning on AniList").fetchSemanticsNode().boundsInRoot.let { assert(it.top >= heroBottom) { "heading at ${it.top}" } }
+        rule.onAllNodesWithText("PLANNING ON ANILIST").fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot.let { assert(it.top >= heroBottom) { "heading at ${it.top}" } }
     }
 
     @Test fun withNothingInProgressTheFirstFocusIsFindSomethingToWatchAndOkOpensDiscover() {
@@ -348,7 +348,7 @@ class TvHomeFocusTest {
             HomeScreen(Api("http://127.0.0.1:${server.address.port}"), Settings(LocalContext.current), "p", onShow = {}, onPlay = { _, _ -> },
                 onSettings = {}, onStats = {}, onDiscover = { discoverCalls++ }, lists = { null })
         }
-        rule.waitUntil(5_000) { focused() == "Find something to watch" }
+        rule.waitUntil(5_000) { focused() == "FIND SOMETHING TO WATCH" }
         press(OK)
         assertEquals(1, discoverCalls)
     }
@@ -373,15 +373,15 @@ class TvHomeFocusTest {
     @Test fun theLoginRowAndTheFirstLibraryPosterEachComeBackFromTheRailAndTheLayoutStays() {
         openHome()
         press(DOWN, DOWN)
-        assertEquals("Log in", focused())
+        assertEquals("LOG IN", focused())
         val top = loginTop()
         press(Key.DirectionLeft.keyCode)
         press(RIGHT)
-        assertEquals("Log in", focused())
+        assertEquals("LOG IN", focused())
         assertEquals(top, loginTop(), 0.5f)
         press(DOWN)
         var first = focused()
-        assert(first != "Log in" && first !in RAIL_LABELS) { "$first" }
+        assert(first != "LOG IN" && first !in RAIL_LABELS) { "$first" }
         repeat(6) {
             press(Key.DirectionLeft.keyCode)
             val now = focused()
@@ -424,7 +424,7 @@ class TvHomeFocusTest {
         press(RIGHT)
         rule.waitUntil(5_000) { focused() == RESUME }
         rule.waitUntil(5_000) { hasCard("Alpha") }
-        assert(rule.onNodeWithText("Continue watching").fetchSemanticsNode().boundsInRoot.top >= 500f)
+        assert(rule.onAllNodesWithText("CONTINUE WATCHING").fetchSemanticsNodes().maxOf { it.boundsInRoot.top } >= 500f)
     }
 
     @Test fun withNoContinueRowAnEmptiedHomeLeavesRightOnFindSomethingToWatch() {
@@ -436,7 +436,7 @@ class TvHomeFocusTest {
         swapTo("other")
         rule.waitUntil(5_000) { !hasCard("Frieren") }
         press(RIGHT)
-        rule.waitUntil(5_000) { focused() == "Find something to watch" }
+        rule.waitUntil(5_000) { focused() == "FIND SOMETHING TO WATCH" }
     }
 
     @Test fun onlyJapaneseShowsSoThereIsNoHeaderLanguageButton() {
@@ -510,36 +510,36 @@ class TvHomeFocusTest {
             HomeScreen(Api("http://127.0.0.1:${server.address.port}"), Settings(LocalContext.current), "p", onShow = {}, onPlay = { _, _ -> },
                 onSettings = {}, onStats = {}, onDiscover = { discoverCalls++ }, lists = { null })
         }
-        rule.waitUntil(5_000) { focused() == "Find something to watch" }
+        rule.waitUntil(5_000) { focused() == "FIND SOMETHING TO WATCH" }
     }
 
     @Test fun downFromFindSomethingToWatchReachesTheLoginButtonWhenLoggedOut() {
         openEmptyHome()
         press(DOWN)
-        rule.waitUntil(5_000) { focused() == "Log in" }
+        rule.waitUntil(5_000) { focused() == "LOG IN" }
     }
 
     @Test fun downFromFindSomethingToWatchReachesTheRowBelowWhenLoggedIn() {
         Settings(RuntimeEnvironment.getApplication()).prefs.edit().putString("anilist_token", "t").putString("anilist_user", "pedro").commit()
         openEmptyHome()
         press(DOWN)
-        rule.waitUntil(5_000) { focused().let { it != null && it != "Find something to watch" } }
+        rule.waitUntil(5_000) { focused().let { it != null && it != "FIND SOMETHING TO WATCH" } }
     }
 
     @Test fun theLoginLineSitsBelowTheHeroWhenFocused() {
         openHome()
         press(DOWN, DOWN)
         rule.waitForIdle()
-        assertEquals("Log in", focused())
+        assertEquals("LOG IN", focused())
         rule.onNodeWithText("Log in with AniList to see your lists here").fetchSemanticsNode().boundsInRoot.let { assert(it.top >= 250 * 2f) { "line at ${it.top}" } }
     }
 
     @Test fun withoutATokenTheLoginLineTakesTheAniListRows() {
         openHome()
         rule.onNodeWithText("Log in with AniList to see your lists here").assertExists()
-        rule.onNodeWithText("Log in").assertExists()
-        rule.onAllNodesWithText("Watching on AniList").fetchSemanticsNodes().let { assertEquals(0, it.size) }
-        rule.onAllNodesWithText("Planning on AniList").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+        rule.onNodeWithText("LOG IN").assertExists()
+        rule.onAllNodesWithText("WATCHING ON ANILIST").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+        rule.onAllNodesWithText("PLANNING ON ANILIST").fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }
 
     @Test fun theLibraryRoundButtonOpensItsScreen() {
@@ -602,7 +602,7 @@ class TvHomeFocusTest {
     @Test fun holdingOkOnAContinueCardOpensTheMenuWithRemoveFocused() {
         openRemoveMenu(DOWN, RIGHT, card = "Beta")
         rule.onNodeWithText("Cancel").assertExists()
-        rule.onNodeWithText("▶  Open title page").assertExists()
+        rule.onNodeWithText("Open title page").assertExists()
     }
 
     @Test fun backInTheMenuCancelsAndFocusStaysOnTheCard() {
@@ -712,7 +712,7 @@ class TvHomeFocusTest {
     }
 
     private companion object {
-        const val RESUME = "▶  Resume"
+        const val RESUME = "▶  RESUME"
         val RAIL_LABELS = setOf("Home", "Library", "Review", "Stats", "Pedro", "Settings")
         val DOWN = Key.DirectionDown.keyCode; val UP = Key.DirectionUp.keyCode; val RIGHT = Key.DirectionRight.keyCode
         val BACK = Key.Back.keyCode; val OK = Key.DirectionCenter.keyCode

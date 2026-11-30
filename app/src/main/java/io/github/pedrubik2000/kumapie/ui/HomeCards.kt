@@ -14,20 +14,31 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.lang.TitleDifficulty
@@ -37,27 +48,60 @@ import io.github.pedrubik2000.kumapie.data.resumeLine
 import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.data.shown
 
+@Stable
+internal class RowDim {
+    var focused by mutableStateOf<Any?>(null)
+}
+
+@Stable
+internal class FocusLift(private val row: RowDim, private val grow: Float, private val origin: TransformOrigin) {
+    val on: Boolean get() = row.focused === this
+
+    fun track(): Modifier = Modifier.onFocusChanged { if (it.isFocused) row.focused = this else release() }
+
+    fun release() { if (row.focused === this) row.focused = null }
+
+    fun lift(): Modifier = Modifier.graphicsLayer { scaleX = if (on) grow else 1f; scaleY = scaleX; transformOrigin = origin }
+        .drawWithContent { drawContent(); if (row.focused.let { f -> f != null && f !== this@FocusLift }) drawRect(DIMMED) }
+}
+
+private val DIMMED = Color.Black.copy(alpha = 0.5f)
+private val CARD_ORIGIN = TransformOrigin(0f, 0.4f)
+private val POSTER_ORIGIN = TransformOrigin(0.5f, 0f)
+
+internal fun lookFace(text: String): FontFamily = if (text.any { it.code >= 0x3000 }) LookFonts.jp else LookFonts.ui
+
+@Composable
+internal fun HeadingCaps(text: String, modifier: Modifier = Modifier) =
+    Text(text.uppercase(), color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.em, maxLines = 1,
+        overflow = TextOverflow.Ellipsis, modifier = modifier)
+
 @Composable
 internal fun Shelf(title: String, inset: Dp = 16.dp, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     Column {
-        Heading(title, Modifier.padding(start = inset))
+        HeadingCaps(title, Modifier.padding(start = inset))
         LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(24.dp),
             contentPadding = PaddingValues(horizontal = inset, vertical = 12.dp), content = content)
     }
 }
 
 @Composable
-internal fun Poster(image: String, title: String, line: String, progress: Float?, modifier: Modifier, level: TitleDifficulty? = null, width: Dp = 110.dp, onClick: () -> Unit) {
-    Column(Modifier.width(width)) {
-        Card(scale = noGrow(), onClick = onClick, shape = arcadeCardShape(PosterSlab), border = arcadeCardBorder(PosterSlab), colors = arcadeCardColors(), modifier = modifier.hint(HintKind.COVER).fillMaxWidth().aspectRatio(2f / 3f)) {
+internal fun Poster(image: String, title: String, line: String, progress: Float?, modifier: Modifier, level: TitleDifficulty? = null, width: Dp = 110.dp,
+                    dim: RowDim? = null, onClick: () -> Unit) {
+    val lift = dim?.let { remember(it) { FocusLift(it, 1.06f, POSTER_ORIGIN) } }
+    lift?.let { l -> DisposableEffect(l) { onDispose { l.release() } } }
+    Column(Modifier.width(width).then(lift?.lift() ?: Modifier)) {
+        Card(scale = noGrow(), onClick = onClick, shape = arcadeCardShape(PosterSlab), border = if (lift == null) arcadeCardBorder(PosterSlab) else CardDefaults.border(),
+            colors = arcadeCardColors(), modifier = modifier.hint(HintKind.COVER).then(lift?.track() ?: Modifier).fillMaxWidth().aspectRatio(2f / 3f)) {
             Box(Modifier.fillMaxSize()) {
                 Cover(image, title.replace('.', ' ').replace('_', ' '), Modifier.fillMaxSize(), fontSize = 13.sp, description = title)
                 level?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
             }
         }
-        Text(title, color = Colors.text, style = MaterialTheme.typography.bodyMedium.merge(Arcade.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 16.dp))
-        Text(line, color = Colors.dim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val on = lift?.on == true
+        Text(title, color = if (on) Color.Black else Colors.text, style = MaterialTheme.typography.bodyMedium.merge(Arcade.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 12.dp).background(if (on) Arcade.accent else Color.Transparent).padding(horizontal = 6.dp, vertical = 2.dp))
+        Text(line, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
         if (progress != null) ProgressBar(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
     }
 }
@@ -65,23 +109,27 @@ internal fun Poster(image: String, title: String, line: String, progress: Float?
 @Composable
 internal fun DifficultyTag(level: TitleDifficulty, modifier: Modifier) =
     Text("${level.percent}%", color = Color.White, fontSize = 14.sp, style = Arcade.label,
-        modifier = modifier.background(difficultyColour(level), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
-
-private val CARD_FADE = Brush.verticalGradient(0.5f to Color.Transparent, 1f to Arcade.background.copy(alpha = 0.85f))
+        modifier = modifier.background(difficultyColour(level)).padding(horizontal = 6.dp, vertical = 2.dp))
 
 @Composable
-internal fun ResumeCard(s: Show, e: Episode, modifier: Modifier, width: Dp, picture: String? = null, airs: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Column(Modifier.width(width)) {
-        Card(scale = noGrow(), onClick = onClick, onLongClick = onLongClick, shape = arcadeCardShape(RowSlab), border = arcadeCardBorder(RowSlab), colors = arcadeCardColors(), modifier = modifier.hint(HintKind.CONTINUE).fillMaxWidth().aspectRatio(16f / 9f)) {
+internal fun ResumeCard(s: Show, e: Episode, index: Int, dim: RowDim, modifier: Modifier, width: Dp, picture: String? = null, airs: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    val lift = remember(dim) { FocusLift(dim, 1.05f, CARD_ORIGIN) }
+    DisposableEffect(lift) { onDispose { lift.release() } }
+    Column(Modifier.width(width).then(lift.lift())) {
+        Card(scale = noGrow(), onClick = onClick, onLongClick = onLongClick, shape = arcadeCardShape(RowSlab), border = CardDefaults.border(), colors = arcadeCardColors(),
+            modifier = modifier.hint(HintKind.CONTINUE).then(lift.track()).fillMaxWidth().aspectRatio(16f / 9f)) {
             Box(Modifier.fillMaxSize()) {
                 Cover(picture ?: s.poster, s.title, Modifier.fillMaxSize(), showTitle = false, alignment = Alignment.TopCenter)
-                Box(Modifier.fillMaxSize().background(CARD_FADE))
-                if (e.duration > 0) ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp))
+                Text("%02d".format(index + 1), color = if (lift.on) Color.Black else Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                    modifier = Modifier.align(Alignment.TopStart).clearAndSetSemantics {}.background(if (lift.on) Arcade.accent else Color.Black).padding(horizontal = 8.dp, vertical = 3.dp))
+                if (e.duration > 0) ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth())
             }
         }
-        Text(shortTitle(s.shown), color = Colors.text, style = MaterialTheme.typography.titleMedium.merge(Arcade.label), maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 18.dp))
-        Text("${e.title} · ${airs ?: resumeLine(e)}", color = if (airs == null) Colors.dim else Colors.dim.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val name = shortTitle(s.shown)
+        Text(name, color = Colors.text, fontFamily = lookFace(name), fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp))
+        Text("${e.title} · ${airs ?: resumeLine(e)}", color = if (airs == null) Colors.dim else Colors.dim.copy(alpha = 0.6f), fontFamily = LookFonts.mono, fontSize = 12.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,16 +109,16 @@ internal fun BoxScope.HintBar(top: androidx.compose.ui.unit.Dp? = null) {
     val kind = Hints.shown ?: return
     val context = LocalContext.current
     if (!kind.isRail && !remember { Settings(context).showHelp }) return
-    Row((if (top == null) Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 10.dp) else Modifier.align(Alignment.TopEnd).padding(end = 32.dp, top = top)).background(Arcade.band.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
+    Row((if (top == null) Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 10.dp) else Modifier.align(Alignment.TopEnd).padding(end = 32.dp, top = top)).then(if (top == null) Modifier.background(Arcade.band.copy(alpha = 0.85f)) else Modifier)
         .padding(horizontal = 14.dp, vertical = 6.dp).testTag("hints"), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (kind.isRail) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (kind == HintKind.RAIL) KeyCap("OK", WHITE_DIM)
-            Text(Hints.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            if (kind == HintKind.RAIL) KeyCap("OK")
+            Text(Hints.name, color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = RAIL_NAME_WIDTH))
         }
         else hintOf(kind).forEach { (keys, word) ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                KeyCap(keys, WHITE_DIM)
+                KeyCap(keys)
                 Text(word, color = Colors.dim, fontSize = 14.sp)
             }
         }

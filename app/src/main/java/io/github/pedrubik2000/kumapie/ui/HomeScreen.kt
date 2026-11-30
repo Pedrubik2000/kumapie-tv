@@ -10,9 +10,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -139,11 +146,22 @@ private fun HomeHeader(totals: LangTotal?, langs: List<String>, lang: String?, o
     Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 32.dp, top = 20.dp)) {
         Image(painterResource(R.drawable.bear), "kumapie", Modifier.align(Alignment.TopStart).size(64.dp))
         Row(Modifier.align(Alignment.TopEnd).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            totals?.let { Text(statsLine(it), color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp) }
+            totals?.let { Text(remember(it) { statsText(statsLine(it)) }, fontFamily = LookFonts.mono, fontSize = 14.sp) }
             if (langs.size > 1) Button(padding = TAB, onClick = { onLang(langs[(langs.indexOf(lang) + 1) % langs.size]) }) {
                 Text((lang?.let { Lang.of(it).displayName } ?: "") + "  ▾")
             }
         }
+    }
+}
+
+private val STAT_NUMBER = Regex("""^[\d.,]+(?: h(?: \d+ min)?| min)?""")
+
+private fun statsText(line: String) = buildAnnotatedString {
+    line.split(" · ").forEachIndexed { i, part ->
+        if (i > 0) withStyle(SpanStyle(color = Colors.dim)) { append(" · ") }
+        val num = STAT_NUMBER.find(part)?.value.orEmpty()
+        withStyle(SpanStyle(color = Colors.text, fontWeight = FontWeight.Bold)) { append(num) }
+        withStyle(SpanStyle(color = Colors.dim)) { append(part.removePrefix(num)) }
     }
 }
 
@@ -167,9 +185,11 @@ internal fun Rail(items: List<RailItem>, focus: MutableMap<String, FocusRequeste
         enter = { if (it == FocusDirection.Up || it == FocusDirection.Down) FocusRequester.Cancel else FocusRequester.Default }
     }.focusGroup(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         items.forEach { item -> androidx.compose.runtime.key(item.label) {
-            Box {
+            Box(Modifier.size(56.dp)) {
                 androidx.tv.material3.IconButton(onClick = { railLast = item.label.takeIf { item.back && !item.selected }; item.onClick() },
-                    modifier = Modifier.size(56.dp).focusRequester(focus.getOrPut(item.label) { FocusRequester() })
+                    shape = androidx.tv.material3.IconButtonDefaults.shape(RectangleShape),
+                    scale = androidx.tv.material3.IconButtonDefaults.scale(focusedScale = 1f),
+                    modifier = Modifier.fillMaxSize().focusRequester(focus.getOrPut(item.label) { FocusRequester() })
                         .hint(if (item.selected) HintKind.RAIL_HERE else HintKind.RAIL, item.label)
                         .onFocusChanged {
                             if (it.isFocused) {
@@ -181,15 +201,15 @@ internal fun Rail(items: List<RailItem>, focus: MutableMap<String, FocusRequeste
                             }
                         }.focusProperties { toRows?.let { right = it } },
                     colors = androidx.tv.material3.IconButtonDefaults.colors(
-                        containerColor = Colors.background.copy(alpha = 0.55f), contentColor = if (item.selected) Arcade.accent else Color.White,
-                        focusedContainerColor = Color.White, focusedContentColor = Color.Black),
-                    border = androidx.tv.material3.IconButtonDefaults.border(border = androidx.tv.material3.Border(
-                        if (item.selected) androidx.compose.foundation.BorderStroke(2.dp, Arcade.accent)
-                        else androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))))) {
+                        containerColor = if (item.selected) block(8) else Color.Transparent, contentColor = if (item.selected) Arcade.accent else Colors.dim,
+                        focusedContainerColor = Arcade.accent, focusedContentColor = Color.Black,
+                        pressedContainerColor = Arcade.accent, pressedContentColor = Color.Black),
+                    border = androidx.tv.material3.IconButtonDefaults.border()) {
                     androidx.tv.material3.Icon(item.icon, item.label, Modifier.size(26.dp))
                 }
-                if (item.badge > 0) Text(if (item.badge > 99) "99+" else "${item.badge}", color = Color.White, fontSize = 11.sp,
-                    modifier = Modifier.zIndex(2f).align(Alignment.TopEnd).background(Colors.unknown, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 5.dp))
+                if (item.selected) Box(Modifier.align(Alignment.CenterStart).width(4.dp).fillMaxHeight().background(Arcade.accent))
+                if (item.badge > 0) Text(if (item.badge > 99) "99+" else "${item.badge}", color = Color.Black, fontSize = 11.sp, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.zIndex(2f).align(Alignment.TopEnd).background(Arcade.accent).padding(horizontal = 4.dp))
             }
         } }
     }

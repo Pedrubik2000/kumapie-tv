@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +36,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Text
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
@@ -125,7 +124,7 @@ internal class StepNav(val settings: Settings, val step: () -> String, val set: 
 @Composable
 private fun SetupList(items: List<Onboarding.Item>, current: String, onOpen: (String) -> Unit) {
     Column(Modifier.width(300.dp).fillMaxHeight().background(Arcade.band).padding(horizontal = 20.dp, vertical = 28.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(tr("Setup"), color = Colors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp, start = 12.dp))
+        Caps(tr("Setup"), color = Colors.text, fontSize = 22.sp, modifier = Modifier.padding(bottom = 12.dp, start = 12.dp))
         items.forEach { SetupRow(it, it.step == current, onOpen) }
     }
 }
@@ -133,31 +132,34 @@ private fun SetupList(items: List<Onboarding.Item>, current: String, onOpen: (St
 @Composable
 private fun SetupRow(item: Onboarding.Item, here: Boolean, onOpen: (String) -> Unit) {
     val settled = item.state == Onboarding.State.DONE || item.state == Onboarding.State.COPIED
-    val shape = RoundedCornerShape(14.dp)
     val source = remember(item.step) { MutableInteractionSource() }
-    Row(Modifier.fillMaxWidth().then(if (here) Modifier.background(Color.White, shape) else Modifier)
-        .then(if (settled && !here) Modifier.hint(HintKind.CHOOSE).tvRing(shape, source).clickable(interactionSource = source, indication = null, role = Role.Button) { onOpen(item.step) } else Modifier)
+    var raw by remember(here) { mutableStateOf(false) }
+    val focused = raw && settled && !here
+    Row(Modifier.fillMaxWidth()
+        .then(if (settled && !here) Modifier.hint(HintKind.CHOOSE).tvFocus { raw = it }.clickable(interactionSource = source, indication = null, role = Role.Button) { onOpen(item.step) } else Modifier)
+        .background(if (focused) Arcade.accent else Color.Transparent)
+        .then(if (here) Modifier.drawBehind { drawRect(Colors.accent, size = Size(5.dp.toPx(), size.height)) } else Modifier)
         .padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (here) "●" else if (settled) "✓" else "○", color = if (here) Color.Black else if (item.state == Onboarding.State.PC) Colors.dim else Colors.accent, fontSize = 18.sp)
+        Text(if (here) "●" else if (settled) "✓" else "○", color = if (focused) Color.Black else if (item.state == Onboarding.State.PC) Colors.dim else Colors.accent, fontSize = 18.sp)
         Column {
-            Text(item.label, color = if (here) Color.Black else if (item.state == Onboarding.State.PC) Colors.dim else Colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(item.sub, color = if (here) Color.Black.copy(alpha = 0.7f) else Colors.dim, fontSize = 14.sp, maxLines = 1)
+            Text(item.label, color = if (focused) Color.Black else if (item.state == Onboarding.State.PC) Colors.dim else Colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(item.sub, color = if (focused) Color.Black.copy(alpha = 0.7f) else Colors.dim, fontSize = 14.sp, maxLines = 1)
         }
     }
 }
 
 @Composable
 internal fun TvContinue(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    Button(onClick = onClick, modifier = modifier.hint(HintKind.CHOOSE),
-        colors = ButtonDefaults.colors(containerColor = Color.White, contentColor = Color.Black, focusedContainerColor = Arcade.accent, focusedContentColor = Color.Black)) { Text(label) }
+    PrimaryButton(onClick = onClick, modifier = modifier.hint(HintKind.CHOOSE)) { Caps(label) }
 
 @Composable
 internal fun TvLink(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
     val source = remember { MutableInteractionSource() }
-    Text(text, color = Colors.text, fontSize = 16.sp, textDecoration = TextDecoration.Underline,
-        modifier = modifier.hint(HintKind.CHOOSE).tvRing(shape, source)
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 3.dp))
+    var focused by remember { mutableStateOf(false) }
+    Text(text, color = if (focused) Color.Black else Colors.text, fontSize = 16.sp, textDecoration = TextDecoration.Underline,
+        modifier = modifier.hint(HintKind.CHOOSE).tvFocus { focused = it }
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+            .background(if (focused) Arcade.accent else Color.Transparent).padding(horizontal = 4.dp, vertical = 3.dp))
 }
 
 @Composable
@@ -187,6 +189,10 @@ private fun LanguageStep(settings: Settings, lang: String, onLang: (String) -> U
         settings.menuLanguage = code
         if (code.isNotEmpty()) settings.speaks = code
     }, onLeave = {}, valueMax = 240.dp, wrap = true)
+    val accentHint = remember { Any() }
+    key(lang) {
+        Box(Modifier.width(640.dp).onFocusChanged { if (it.hasFocus) Hints.focus(accentHint, HintKind.VALUE) else Hints.blur(accentHint) }) { AccentRow(settings) }
+    }
     TvContinue(tr("Continue") + " ›", onClick = onContinue)
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }
@@ -195,11 +201,10 @@ private fun LanguageStep(settings: Settings, lang: String, onLang: (String) -> U
 private fun DoneStep(settings: Settings, nav: StepNav, step: String, copied: Boolean) {
     val peer = DeviceSync.with(settings)?.name.orEmpty()
     val item = nav.items(step).first { it.step == step }
-    val shape = RoundedCornerShape(16.dp)
     val focus = remember { FocusRequester() }
     val what = settings.anilist.takeIf { step == Onboarding.ANILIST && it.isNotBlank() } ?: item.label
     TvStepHeader(if (step == Onboarding.MAIN) null else caption(nav, step, item.state != Onboarding.State.OPTIONAL), item.label)
-    Column(Modifier.fillMaxWidth().background(Arcade.slab, shape).border(1.dp, Arcade.line, shape).padding(20.dp)) {
+    Column(Modifier.fillMaxWidth().background(block(6)).padding(20.dp)) {
         Text(if (copied) tr("%s · copied from %s", what, peer) else if (peer.isNotEmpty()) tr("Paired with %s", peer) else tr("this is my first device"),
             color = Colors.text, fontSize = 20.sp)
     }

@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -171,9 +168,8 @@ private fun MainStatus(phase: Phase) {
 
 @Composable
 private fun MainTicks(phase: Phase, ticked: Set<String>, onTicked: (Set<String>) -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
     val ready = phase as? Phase.Ready
-    Column(Modifier.fillMaxWidth().background(Arcade.slab, shape).border(1.dp, Arcade.line, shape)) {
+    Column(Modifier.fillMaxWidth().background(block(6))) {
         ROWS.forEach { part ->
             val enabled = available(phase, part)
             val label = when (part) {
@@ -205,20 +201,20 @@ private fun hubSub(hub: Hub) = tr("%1\$s · main server · found on this network
 
 @Composable
 private fun HubCard(title: String, sub: String, selected: Boolean, code: String?, modifier: Modifier = Modifier, onSelect: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
     val source = remember { MutableInteractionSource() }
-    Row(modifier.fillMaxWidth().hint(HintKind.CHOOSE).tvRing(shape, source)
-        .background(if (selected) Arcade.band else Arcade.slab, shape).border(if (selected) 1.5.dp else 1.dp, if (selected) Color.White else Arcade.line, shape)
+    var focused by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().hint(HintKind.CHOOSE).tvFocus { focused = it }
+        .background(if (focused) Arcade.accent else block(if (selected) 14 else 6))
         .selectable(selected, interactionSource = source, indication = null, role = Role.RadioButton, onClick = onSelect).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).background(Color(0xFF6CC47C), CircleShape))
+        Box(Modifier.size(10.dp).background(Color(0xFF6CC47C)))
         Column(Modifier.weight(1f)) {
-            Text(title, color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = Colors.dim, fontSize = 14.sp)
+            Text(title, color = if (focused) Color.Black else Colors.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = if (focused) Color.Black.copy(alpha = 0.7f) else Colors.dim, fontSize = 14.sp)
         }
         code?.forEach { digit ->
-            Box(Modifier.size(width = 44.dp, height = 52.dp).background(Arcade.band, RoundedCornerShape(10.dp)).border(1.dp, Arcade.line, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                Text(digit.toString(), color = Colors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(width = 44.dp, height = 52.dp).background(if (focused) Color.Black.copy(alpha = 0.16f) else block(14)), contentAlignment = Alignment.Center) {
+                Text(digit.toString(), color = if (focused) Color.Black else Colors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

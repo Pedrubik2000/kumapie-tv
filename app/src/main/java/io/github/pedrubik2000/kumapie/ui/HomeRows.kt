@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -186,10 +187,10 @@ private fun RowHead(label: String, nav: RowNav?, focus: HomeFocus, first: Boolea
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
         HeadingCaps(label)
         nav?.let { n ->
-            Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Bottom) {
                 Text(n.position, color = Arcade.accent, fontSize = 16.sp, fontFamily = LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                n.up?.let { Text("▲ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                n.down?.let { Text("▼ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                n.up?.let { Text("▲ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.dropIfTooWide().padding(start = 16.dp)) }
+                n.down?.let { Text("▼ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.dropIfTooWide().padding(start = 16.dp)) }
             }
         }
     }
@@ -278,3 +279,8 @@ private val HeadingFirst = object : BringIntoViewSpec {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WithTvScroll(content: @Composable () -> Unit) = CompositionLocalProvider(LocalBringIntoViewSpec provides TvScroll, content = content)
+
+private fun Modifier.dropIfTooWide(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(Constraints(maxHeight = constraints.maxHeight))
+    if (placeable.width > constraints.maxWidth) layout(0, 0) {} else layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}

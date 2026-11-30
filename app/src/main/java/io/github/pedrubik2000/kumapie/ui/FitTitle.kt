@@ -23,22 +23,22 @@ internal fun splitsAWord(text: String, lineEnds: List<Int>): Boolean = lineEnds.
 }
 
 @Composable
-internal fun FitTitle(text: String, size: Int, maxLines: Int, modifier: Modifier = Modifier, color: Color = Color.White, look: Boolean = false) {
+internal fun FitTitle(text: String, size: Int, maxLines: Int, modifier: Modifier = Modifier, color: Color = Color.White, look: Boolean = false, tight: Boolean = false) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val width = constraints.maxWidth
-        val px = remember(text, width, size, maxLines, look) {
+        val px = remember(text, width, size, maxLines, look, tight) {
             val floor = size * FIT_FLOOR_PERCENT / 100
             (size downTo floor step FIT_STEP).firstOrNull { s ->
-                val r = measurer.measure(text, titleStyle(s, text, look), overflow = TextOverflow.Ellipsis, softWrap = maxLines > 1, maxLines = maxLines, constraints = Constraints(maxWidth = width))
+                val r = measurer.measure(text, titleStyle(s, text, look, tight), overflow = TextOverflow.Ellipsis, softWrap = maxLines > 1, maxLines = maxLines, constraints = Constraints(maxWidth = width))
                 !r.hasVisualOverflow && !splitsAWord(text, (0 until r.lineCount - 1).map { r.getLineEnd(it, visibleEnd = true) })
             } ?: floor
         }
-        Text(text, color = color, style = titleStyle(px, text, look), maxLines = maxLines, softWrap = maxLines > 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = color, style = titleStyle(px, text, look, tight), maxLines = maxLines, softWrap = maxLines > 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-private fun titleStyle(px: Int, text: String, look: Boolean): TextStyle {
+private fun titleStyle(px: Int, text: String, look: Boolean, tight: Boolean): TextStyle {
     val base = Arcade.label.copy(fontSize = px.sp, lineHeight = (px * 9 / 8).sp)
-    return if (look) base.copy(fontFamily = lookFace(text), fontWeight = FontWeight.Bold) else base
+    return if (look) base.copy(fontFamily = lookFace(text), fontWeight = FontWeight.Bold, letterSpacing = if (tight) 0.sp else base.letterSpacing) else base
 }

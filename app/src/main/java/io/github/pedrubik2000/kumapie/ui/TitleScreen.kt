@@ -1,20 +1,15 @@
 package io.github.pedrubik2000.kumapie.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,37 +31,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Card
 import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.StreamActivity
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.AniListLists
 import io.github.pedrubik2000.kumapie.data.AniListSync
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Backdrops
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.SavedMeta
 import io.github.pedrubik2000.kumapie.data.Settings
-import io.github.pedrubik2000.kumapie.data.StreamFacts
 import io.github.pedrubik2000.kumapie.data.TitlePage
-import io.github.pedrubik2000.kumapie.data.streamFacts
 import io.github.pedrubik2000.kumapie.data.partway
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.JitenQueue
@@ -128,14 +112,10 @@ private fun TitleBackdrop(api: Discovery, title: Found) {
     val context = LocalContext.current
     var picture by remember(title.id) { mutableStateOf(Backdrops.saved(context, title.id) ?: title.background.ifEmpty { title.poster }) }
     LaunchedEffect(title.id) { Backdrops.get(context, api, title.type, title.id)?.let { picture = it } }
-    Box(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-        Cover(picture, "", Modifier.fillMaxSize(), showTitle = false, alignment = Alignment.TopCenter, description = null)
-        Box(Modifier.fillMaxSize().background(SCRIM_LEFT))
-        Box(Modifier.fillMaxSize().background(SCRIM_BOTTOM))
-        Box(Modifier.fillMaxSize().background(SCRIM_TOP))
-    }
+    HeroBackdrop(picture, { HOME_FADE_SHORT }, Modifier.fillMaxWidth().fillMaxHeight(ART_HEIGHT), HOME_LEFT, HOME_BOTTOM, HOME_TOP)
 }
 
+private const val ART_HEIGHT = 0.7f
 
 @Composable
 private fun OnReturn(action: () -> Unit) {
@@ -196,11 +176,11 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
     val play: (JSONObject?) -> Unit = { e -> page.play(e)?.let { context.startActivity(StreamActivity.intent(context, it)) } }
     Box(Modifier.fillMaxSize().recoverFocus(canAdd, focus.main).onPreviewKeyEvent { touched = true; if (it.type == KeyEventType.KeyDown && it.key != androidx.compose.ui.input.key.Key.DirectionCenter) focus.retried = false; false }.onBackKey(page.picking != null) { page.closeFiles() }) {
         TitleBackdrop(api, title)
-        Row(Modifier.fillMaxSize().padding(start = RAIL, top = 40.dp, end = 32.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = RAIL, top = 40.dp, end = 32.dp, bottom = 24.dp + if (side && settings.showHelp) HINT_ROOM else 0.dp)) {
             TitleInfo(page, ani.mine, rememberLevels(rememberQueue(jiten)), kitsu, finished, side, cardOn && (ani.phase == AniPhase.READY || ani.phase == AniPhase.FAILED), focus, play, canAdd) {
                 writer.added(title.id); added = true; ani.retry()
             }
-            if (side) TitleSide(api, page, focus, onSettings, Modifier.weight(1f))
+            if (side) TitleSide(api, page, focus, onSettings, Modifier.weight(1f).padding(top = 28.dp))
         }
         if (cardOn) AniListCard(ani, edits, finished, page.next?.optInt("number")?.takeIf { it > 0 }, focus,
             Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 32.dp), syncState)
@@ -218,17 +198,17 @@ private fun TitleInfo(page: TitlePage, mine: Mine?, levels: Levels?, kitsu: Stri
     val next = page.next
     LaunchedEffect(levels, kitsu) { if (kitsu != null) withContext(Dispatchers.Default) { levels?.ask(listOf(kitsu), true) } }
     val cardRight = if (!side && toCard) focus.status else FocusRequester.Default
-    Column(Modifier.width(if (side) 360.dp else 520.dp)) {
-        Eyebrow(factLine(kindText(mine), (mine?.year?.takeIf { it > 0 }?.toString() ?: t.year).ifEmpty { null },
-            episodesText(mine?.episodes ?: page.episodes.size)).uppercase())
-        TitleLogo(t)
-        Text(factLine(capGenres(t.genres).ifEmpty { mine?.genres?.take(GENRES_SHOWN)?.joinToString(", ") }), color = WHITE_DIM, fontSize = 18.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-        levels?.of(kitsu)?.let { Box(Modifier.padding(top = 10.dp)) { DifficultyLine(it) } }
+    Column(Modifier.width(520.dp)) {
+        HeroLabel(factLine(kindText(mine), (mine?.year?.takeIf { it > 0 }?.toString() ?: t.year).ifEmpty { null },
+            episodesText(mine?.episodes ?: page.episodes.size)))
+        FitTitle(t.shownName, 52, 1, Modifier.padding(top = 4.dp), Colors.text, look = true, tight = true)
+        Text(factLine(capGenres(t.genres).ifEmpty { mine?.genres?.take(GENRES_SHOWN)?.joinToString(", ") }), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        levels?.of(kitsu)?.let { Box(Modifier.padding(top = 4.dp)) { DifficultyLine(it) } }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (page.meta != null) Button(onClick = { onPlay(next) }, modifier = Modifier.focusRequester(focus.main)
-                .focusProperties { if (!side) down = focus.row; if (!canAdd) right = cardRight }) { Text("▶ " + playLabel(page, next, finished)) }
-            if (canAdd) Button(onClick = onAdd, modifier = Modifier.focusProperties { if (!side) down = focus.row; right = cardRight }) { Text("+ AniList") }
+                .focusProperties { if (!side) down = focus.row; if (!canAdd) right = cardRight }) { Caps("▶ " + playLabel(page, next, finished)) }
+            if (canAdd) Button(onClick = onAdd, modifier = Modifier.focusProperties { if (!side) down = focus.row; right = cardRight }) { Caps("+ AniList") }
         }
     }
 }
@@ -243,83 +223,6 @@ private fun playLabel(page: TitlePage, next: JSONObject?, finished: Boolean): St
         going -> tr("Resume Ep %d", n)
         else -> tr("Episode %1\$d", n) + (if (next.optBoolean("ready") && next.optString("source").isNotEmpty()) " · " + next.optString("source") else "")
     }
-}
-
-@Composable
-private fun TitleSide(api: Discovery, page: TitlePage, focus: TitleFocus, onSettings: (() -> Unit)?, modifier: Modifier) {
-    val scope = rememberCoroutineScope()
-    val pick = page.picking
-    Box(modifier.focusProperties {
-        onExit = { if (requestedFocusDirection == FocusDirection.Left && page.meta != null) { cancelFocusChange(); focus.main.requestFocus() } }
-    }.focusGroup().arcadePanel().padding(16.dp)) {
-        when {
-            page.error != null -> ErrorBox(page.error.orEmpty(), onRetry = { scope.launch { page.retry() } }, onSettings = onSettings, server = api is Api,
-                settingsLabel = tr("Addons in Settings"), hint = tr("Add or fix an addon in Settings, then try again.").takeIf { page.error == tr("None of your addons knows this title") })
-            page.meta == null -> Text(tr("Loading…"), color = Colors.dim)
-            pick != null -> PickFiles(api, page, pick)
-        }
-    }
-}
-
-@Composable
-private fun PickFiles(api: Discovery, page: TitlePage, pick: Pair<String, String>) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val groups = remember(page.files) { page.files?.let { page.fileGroups(it) } }
-    val count = groups?.sumOf { it.second.size } ?: 0
-    Column {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Heading(pick.second.removePrefix(page.title.name).trim().toIntOrNull()?.let { tr("Episode %1\$d", it) } ?: pick.second, Modifier.weight(1f), maxLines = 1)
-            if (count > 0) Text(if (count == 1) tr("1 file") else tr("%1\$d files", count), color = Colors.dim, fontSize = 14.sp)
-        }
-        when {
-            groups == null -> Text(if (api is Api) tr("Asking Torrentio…") else tr("Asking your addons…"), color = Colors.dim)
-            groups.isEmpty() -> Text(tr("No files found for this"), color = Colors.dim)
-            else -> {
-                val first = groups.first().second.first()
-                val list = rememberLazyListState()
-                LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp, horizontal = 4.dp)) {
-                    groups.forEachIndexed { g, (heading, rows) ->
-                        if (heading.isNotEmpty()) item { Box(Modifier.padding(top = if (g == 0) 0.dp else 16.dp)) { Eyebrow(heading.uppercase()) } }
-                        items(rows) { r -> FileLine(r === first, r, { scope.launch { list.animateScrollToItem(0) } }) { scope.launch { context.startActivity(StreamActivity.intent(context, page.pick(pick, r.f))) } } }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private class FileRow(val f: JSONObject, val facts: StreamFacts, val missing: List<String>)
-
-private fun TitlePage.fileGroups(files: List<JSONObject>): List<Pair<String, List<FileRow>>> {
-    val rows = files.map { f -> FileRow(f, streamFacts(f.optString("label"), f.optString("about"), f.optString("file"), if (f.has("now")) f.optBoolean("now") else null), missing(f)) }.groupBy { it.facts.instant }
-    return listOf(true to tr("Instant"), false to tr("Download first"), null to "")
-        .mapNotNull { (k, h) -> rows[k]?.let { r -> (if (rows.size == 1 && k == null) "" else h) to r.sortedBy { it.missing.isNotEmpty() } } }
-}
-
-@Composable
-private fun FileLine(first: Boolean, r: FileRow, onFirstFocus: () -> Unit, onClick: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    val facts = r.facts
-    Card(scale = noGrow(), onClick = onClick, shape = arcadeCardShape(RowSlab), border = arcadeCardBorder(RowSlab),
-        modifier = Modifier.fillMaxWidth().then(if (first) Modifier.focusRequester(focus).onFocusChanged { if (it.isFocused) onFirstFocus() } else Modifier)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(facts.quality, color = if (r.missing.isEmpty()) Colors.text else Colors.dim, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, modifier = Modifier.width(76.dp))
-            Column {
-                Text(buildAnnotatedString {
-                    append(facts.title)
-                    withStyle(SpanStyle(Colors.dim, fontWeight = FontWeight.Normal)) { facts.tags.forEach { append(" · $it") } }
-                }, color = Colors.text, fontSize = 20.sp, style = Arcade.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val peers = facts.seeders?.let { if (it == 1) tr("1 peer") else tr("%d peers", it) }
-                val line = listOfNotNull(facts.size.ifEmpty { null }, peers, facts.site.ifEmpty { null }).joinToString(" · ")
-                if (line.isNotEmpty()) Text(line, color = Colors.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                if (facts.file.isNotEmpty()) Text(facts.file, color = Colors.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (r.missing.isNotEmpty()) Text("✗ " + tr("May not play here: %1\$s", r.missing.joinToString(", ")), color = Colors.unknown, fontSize = 14.sp)
-            }
-        }
-    }
-    if (first) LaunchedEffect(Unit) { focus.focusSoon() }
 }
 
 @Composable

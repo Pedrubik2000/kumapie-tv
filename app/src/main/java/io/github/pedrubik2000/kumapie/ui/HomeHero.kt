@@ -151,7 +151,6 @@ internal val SCRIM_LEFT = Brush.horizontalGradient(0f to Arcade.background, 0.24
     0.8f to Arcade.background.copy(alpha = 0.22f), 1f to Arcade.background.copy(alpha = 0.1f))
 internal val SCRIM_BOTTOM = Brush.verticalGradient(0.45f to Color.Transparent, 0.75f to Arcade.background.copy(alpha = 0.6f), 1f to Arcade.background)
 internal val SCRIM_TOP = Brush.verticalGradient(0f to Arcade.background.copy(alpha = 0.85f), 0.22f to Color.Transparent)
-internal val WHITE_DIM = Color.White.copy(alpha = 0.85f)
 
 @Composable
 internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discovery, levels: Levels?, first: FocusRequester, below: FocusRequester,
@@ -207,10 +206,6 @@ internal fun heroPicture(target: HeroTarget?, api: Discovery): String {
     }
     return picture
 }
-
-@Composable
-internal fun Eyebrow(text: String) =
-    Text(text, color = WHITE_DIM, fontSize = 14.sp, letterSpacing = 3.sp, style = Arcade.label)
 
 @Composable
 internal fun HeroLabel(text: String) =

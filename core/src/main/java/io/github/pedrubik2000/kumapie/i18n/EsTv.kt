@@ -388,6 +388,7 @@ internal val esTv: Map<String, String> = mapOf(
     "Finishing Ep %d marks it Completed on AniList." to "Al terminar el ep %d se marca como Completado en AniList.",
     "Play Ep %d moves it to Watching on AniList." to "Al ver el ep %d pasa a Viendo en AniList.",
     "Watched" to "Visto",
+    "%d watched" to "%d vistos",
     "%d min" to "%d min",
     "Next up" to "Siguiente",
     "Resume Ep %d" to "Continuar ep %d",

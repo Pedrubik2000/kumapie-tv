@@ -24,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
@@ -44,6 +43,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -63,42 +64,30 @@ import io.github.pedrubik2000.kumapie.player.Binding
 import io.github.pedrubik2000.kumapie.player.keyLabel
 import kotlin.math.tan
 
-/**
- * The TV's look: the phone's "Glass" (user 2026-11-17: "the phone style and look in the TV version"; tokens from
- * `mobile/ui/MobileTheme.kt` `Glass`): the #07090D page, white text, ice-blue accent, white-glass surfaces with a thin
- * white line, pill buttons (focused: filled white, black text), rounded pictures. The names stay from the old "Arcade"
- * look (yellow slabs, 2026-11-09) so the screens didn't change. A hint bar of PS5 glyphs or remote names along the bottom.
- */
 object Arcade {
-    val accent = Color(0xFF9CC9FF)   // ice blue: ticks, numbers, the selected choice
-    val background = Color(0xFF07090D) // the page
-    val band = Color(0xFF14171D)
-    // Glass fill. The phone's is white 12 % over a blurred, dimmed picture; a TV has no blur and its backdrops are bright,
-    // where white glass left white text unreadable (the title page, 2026-11-17): dark glass, the page at 55 %.
-    val slab = Color(0xFF07090D).copy(alpha = 0.55f)
-    val line = Color.White.copy(alpha = 0.18f) // glass edge
-    val label = TextStyle(fontWeight = FontWeight.SemiBold)
+    val accent get() = Colors.accent
+    val background = Color.Black
+    val band = Color.Black
+    val slab = Color.Black
+    val line = Color.Transparent
+    val label = TextStyle(fontFamily = LookFonts.ui, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.em)
 }
 
-/** Rounded corners of [radius] dp (the old slanted slabs' names, kept for the screens). */
-fun slab(radius: Float) = RoundedCornerShape(radius.dp)
-val Slab = RoundedCornerShape(24.dp)       // buttons: pills
-val RowSlab = RoundedCornerShape(16.dp)    // list rows, tiles
-val PosterSlab = RoundedCornerShape(14.dp) // posters
-val EpisodeSlab = RoundedCornerShape(16.dp) // an episode's row
+@Suppress("UNUSED_PARAMETER")
+fun slab(radius: Float): Shape = RectangleShape
+val Slab: Shape = RectangleShape
+val RowSlab: Shape = RectangleShape
+val PosterSlab: Shape = RectangleShape
+val EpisodeSlab: Shape = RectangleShape
 
-/** A menu or dialog over the screen: opaque glass with its thin white edge. */
-fun Modifier.arcadePanel(): Modifier = background(Arcade.band, RoundedCornerShape(22.dp)).border(1.dp, Arcade.line, RoundedCornerShape(22.dp))
+fun Modifier.arcadePanel(): Modifier = background(Arcade.band)
 
 @Composable fun arcadeCardShape(shape: Shape) = CardDefaults.shape(shape)
-/** Cards: a thin glass edge, white when focused. */
 @Composable fun arcadeCardBorder(shape: Shape) = CardDefaults.border(
-    border = Border(BorderStroke(1.dp, Arcade.line), shape = shape),
-    focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape))
+    border = Border.None,
+    focusedBorder = Border(BorderStroke(3.dp, Colors.accent), shape = shape))
 
-/** The word card: opaque glass, rounded as the phone's popup. */
-fun Modifier.arcadeCard(): Modifier = clip(RoundedCornerShape(22.dp)).background(Arcade.band)
-    .border(1.dp, Arcade.line, RoundedCornerShape(22.dp)).padding(start = 16.dp, end = 24.dp)
+fun Modifier.arcadeCard(): Modifier = background(Arcade.band).padding(start = 16.dp, end = 24.dp)
 
 /**
  * How lists follow the focus on a TV (user 2026-11-18, "add the animation"): a 300 ms glide. The list stays put
@@ -173,30 +162,26 @@ private fun HeroPicture(model: Any?, alignment: Alignment, modifier: Modifier) {
 
 @Composable
 fun arcadeButtonColors(selected: Boolean = false): ButtonColors = ButtonDefaults.colors(
-    // Glass; the selected choice in ice blue; focused = filled white with black text (the phone's current menu button).
-    containerColor = Arcade.slab, contentColor = if (selected) Arcade.accent else Colors.text,
-    focusedContainerColor = Color.White, focusedContentColor = Color.Black)
+    containerColor = block(if (selected) 22 else 14), contentColor = Colors.text,
+    focusedContainerColor = Arcade.accent, focusedContentColor = Color.Black,
+    pressedContainerColor = Arcade.accent, pressedContentColor = Color.Black,
+    disabledContainerColor = block(5), disabledContentColor = Colors.dim)
 
-/** The TV's button: a glass pill with a thin edge; filled white with black text when focused. Screens use it in place of tv-material's. */
 @Composable
 fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
            scale: ButtonScale = ButtonDefaults.scale(focusedScale = 1.05f), colors: ButtonColors = arcadeButtonColors(),
            padding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
            content: @Composable RowScope.() -> Unit) =
     androidx.tv.material3.Button(onClick = onClick, modifier = modifier, enabled = enabled, scale = scale, colors = colors,
-        shape = ButtonDefaults.shape(Slab), contentPadding = padding,
-        border = ButtonDefaults.border(border = Border(BorderStroke(1.dp, Arcade.line), shape = Slab),
-            focusedBorder = Border(BorderStroke(1.dp, Color.White), shape = Slab))) {
+        shape = ButtonDefaults.shape(Slab), contentPadding = padding, border = ButtonDefaults.border()) {
         ProvideTextStyle(Arcade.label) { content() }
     }
 
-/** A screen's title in two tones: kumapie's name white, a second part ice blue. */
 @Composable
 fun Title(white: String, yellow: String = "", fontSize: TextUnit = 34.sp, modifier: Modifier = Modifier) =
     Text(buildAnnotatedString { append(white); withStyle(SpanStyle(Arcade.accent)) { append(yellow) } },
         color = Colors.text, fontSize = fontSize, fontWeight = FontWeight.Bold, modifier = modifier)
 
-/** A section heading: white, semibold (the phone's row titles). */
 @Composable
 fun Heading(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
     Text(text, color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
@@ -291,7 +276,7 @@ fun DpadArm(arm: Int, color: Color, dp: Dp = 26.dp) = Canvas(Modifier.size(dp)) 
 /** A remote button's name in a key cap. */
 @Composable
 fun KeyCap(name: String, color: Color = Colors.text) = Text(name, color = color, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-    modifier = Modifier.border(1.5.dp, color.copy(alpha = 0.6f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 1.dp))
+    modifier = Modifier.background(block(12)).padding(horizontal = 7.dp, vertical = 1.dp))
 
 /** One button: its PS5 glyph, or its name on the remote; a small dim "hold" before a long press. */
 @Composable
@@ -316,4 +301,4 @@ private val NO_GROW = CardDefaults.scale(focusedScale = 1.001f)
 
 fun noGrow() = NO_GROW
 
-fun Modifier.dialogPanel(): Modifier = background(Arcade.band, RoundedCornerShape(24.dp)).border(1.dp, Arcade.line, RoundedCornerShape(24.dp))
+fun Modifier.dialogPanel(): Modifier = background(Arcade.band)

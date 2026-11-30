@@ -12,6 +12,10 @@ class Settings(context: Context) {
         Lang.speaker = speaks
     }
 
+    var accent: String
+        get() = prefs.getString("accent", "orange").orEmpty()
+        set(value) = prefs.edit().putString("accent", value).apply()
+
     /** Whose device this is ("pedro", "giovanna", "jackson"; "" = no sync): its episodes go to that person's PC library. */
     var owner: String
         get() = prefs.getString("owner", "") ?: ""

@@ -78,7 +78,7 @@ internal fun TvSwitch(on: Boolean, description: String, modifier: Modifier = Mod
     val source = remember { MutableInteractionSource() }
     Box(modifier.size(width = 44.dp, height = 26.dp).hint(HintKind.CHECK).tvRing(shape, source).semantics { contentDescription = description }
         .toggleable(value = on, interactionSource = source, indication = null, role = Role.Switch, onValueChange = onChange)
-        .background(if (on) Color.White else Arcade.line, shape).padding(3.dp),
+        .background(if (on) Color.White else block(16), shape).padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
         Box(Modifier.size(20.dp).background(if (on) Color.Black else Color.White, CircleShape))
     }

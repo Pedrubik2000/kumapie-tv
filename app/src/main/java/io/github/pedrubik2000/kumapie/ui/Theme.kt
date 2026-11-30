@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,24 +39,36 @@ import androidx.tv.material3.darkColorScheme
 
 @Composable
 fun KumapieTheme(content: @Composable () -> Unit) {
-    // The TV's Glass look (Arcade.kt); core's Colors is shared with the phone, which keeps its own.
-    Colors.accent = Arcade.accent
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Colors.accent = accentPreset(remember(context) { io.github.pedrubik2000.kumapie.data.Settings(context).accent }).color
+    Colors.text = Color(0xFFF2F2EF)
+    Colors.dim = Color(0xFF8D8D88)
+    Colors.levelOne = Color(0xFFE8C547)
+    uiFont = LookFonts.ui
     Colors.background = Arcade.background
     Colors.surface = Arcade.slab
-    Colors.picked = androidx.compose.ui.graphics.Color.White // the picked word: black on white
+    Colors.picked = Colors.text
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Colors.accent,
             background = Colors.background,
             surface = Colors.surface,
-            surfaceVariant = Arcade.slab, // tv-material cards (rows, episodes, files): glass, not grey
+            surfaceVariant = Arcade.slab,
             onSurfaceVariant = Colors.text,
             onSurface = Colors.text,
             onBackground = Colors.text,
-            border = androidx.compose.ui.graphics.Color.White,
+            border = Color.Transparent,
         ),
+        typography = lookTypography(),
         content = content,
     )
+}
+
+private fun lookTypography() = androidx.tv.material3.Typography().run {
+    fun TextStyle.l() = copy(fontFamily = LookFonts.ui)
+    androidx.tv.material3.Typography(displayLarge.l(), displayMedium.l(), displaySmall.l(), headlineLarge.l(), headlineMedium.l(),
+        headlineSmall.l(), titleLarge.l(), titleMedium.l(), titleSmall.l(), bodyLarge.l(), bodyMedium.l(), bodySmall.l(),
+        labelLarge.l(), labelMedium.l(), labelSmall.l())
 }
 
 /**
@@ -71,11 +82,10 @@ fun Modifier.onBackKey(enabled: Boolean = true, onBack: () -> Unit): Modifier = 
     true
 }
 
-/** A thin bar: how much of an episode was watched. */
 @Composable
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
-    Box(modifier.height(4.dp).background(Colors.surface, RoundedCornerShape(2.dp))) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(Colors.accent, RoundedCornerShape(2.dp)))
+    Box(modifier.height(4.dp).background(block(12))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(Colors.accent))
     }
 }
 
@@ -83,7 +93,6 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
 @Composable
 private fun imeVisible() = WindowInsets.isImeVisible
 
-/** A one-line text field that shows a ring when the D-pad is on it (OK opens the TV keyboard). */
 @Composable
 fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "", autoEdit: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
@@ -101,7 +110,7 @@ fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Un
         onValueChange = onValueChange,
         readOnly = !editing,
         singleLine = true,
-        textStyle = TextStyle(color = Colors.text, fontSize = 16.sp),
+        textStyle = TextStyle(color = Colors.text, fontSize = 16.sp, fontFamily = LookFonts.ui),
         cursorBrush = SolidColor(Colors.accent),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { editing = false; onDone() }, onGo = { editing = false; onDone() }),
@@ -119,8 +128,7 @@ fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Un
                     else -> false
                 }
             }
-            .background(Arcade.band, RoundedCornerShape(12.dp))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Arcade.line, RoundedCornerShape(12.dp))
+            .background(block(if (focused) 14 else 8))
             .padding(horizontal = 16.dp, vertical = 10.dp),
         decorationBox = { inner ->
             androidx.compose.foundation.layout.Box {
@@ -140,6 +148,6 @@ object DifficultyColours {
     val purple = Color(0xFF8A47C9)
 }
 
-fun Modifier.tvOutline(focused: Boolean, shape: androidx.compose.ui.graphics.Shape): Modifier = border(3.dp, if (focused) Color.White else Color.Transparent, shape)
+fun Modifier.tvOutline(focused: Boolean, shape: androidx.compose.ui.graphics.Shape): Modifier = border(3.dp, if (focused) Colors.accent else Color.Transparent, shape)
 
-fun Modifier.sideColumn(): Modifier = background(Arcade.slab, RoundedCornerShape(22.dp))
+fun Modifier.sideColumn(): Modifier = background(Arcade.slab)

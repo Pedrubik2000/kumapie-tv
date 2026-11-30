@@ -2,18 +2,14 @@ package io.github.pedrubik2000.kumapie.ui
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -27,7 +23,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -50,6 +45,8 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.SimilarPick
 import io.github.pedrubik2000.kumapie.data.SimilarPicks
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.torrent.TorrentStatus
+import io.github.pedrubik2000.kumapie.torrent.WaitText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -135,51 +132,50 @@ internal fun androidx.compose.ui.input.key.KeyEvent.pressedNext(): Boolean = typ
     key in setOf(Key.DirectionRight, Key.MediaNext, Key.MediaPlay, Key.MediaPlayPause, Key.MediaFastForward)
 
 @Composable
-internal fun SimilarPanel(state: SimilarState, info: WaitInfo, modifier: Modifier) {
-    val pick = state.current ?: return
-    Box(modifier.background(GLASS, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 16.dp)) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(tr("If you like %s…", info.show), color = Colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(tr("A pick from AniList while it loads"), color = Colors.dim, fontSize = 14.sp, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
-            PickBody(pick, state)
-        }
-        PickFooter(state, Modifier.align(Alignment.BottomStart))
+internal fun SimilarPage(state: SimilarState, pick: SimilarPick, info: WaitInfo, status: TorrentStatus, text: WaitText) {
+    Column(Modifier.fillMaxSize().padding(horizontal = PAGE_SIDE, vertical = 32.dp)) {
+        Caps(tr("If you like %s…", info.show), color = Arcade.accent, fontSize = 13.sp, mono = true, modifier = Modifier.padding(top = 24.dp))
+        Text(tr("A pick from AniList while it loads"), color = Colors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        PickBody(pick, state)
+        Box(Modifier.weight(1f))
+        WaitProgress(status, text)
     }
 }
 
 @Composable
 private fun PickBody(pick: SimilarPick, state: SimilarState) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        coil3.compose.AsyncImage(model = pick.cover, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(104.dp, 156.dp).clip(RoundedCornerShape(10.dp)).background(Colors.surface))
-        Column(Modifier.weight(1f)) {
-            Text(pick.native.ifEmpty { pick.romaji }, color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (pick.native.isNotEmpty()) Text(pick.romaji, color = Colors.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(SimilarPicks.stats(pick), color = Colors.text, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-            pick.reasons.forEach { Text("✓  $it", color = Colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)) }
+    val name = pick.native.ifEmpty { pick.romaji }
+    val meta = listOf(SimilarPicks.stats(pick), pick.genres.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" · ")
+    Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        coil3.compose.AsyncImage(model = pick.cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(150.dp, 225.dp).background(block(6)))
+        Column(Modifier.weight(1f).padding(top = 8.dp)) {
+            Text(name, color = Colors.text, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, fontFamily = lookFace(name), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(meta, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+            if (pick.reasons.isNotEmpty()) Text(pick.reasons.joinToString(" · "), color = Colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 12.dp))
+            PickButtons(pick, state)
+            PickCountdown(state)
         }
     }
-    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        pick.genres.forEach {
-            Text(it, color = Colors.dim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.border(1.dp, Arcade.line, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp))
-        }
-    }
-    PlanButton(pick, state)
+}
+
+private fun Modifier.upToRoot(state: SimilarState) = onPreviewKeyEvent {
+    val up = it.type == KeyEventType.KeyDown && it.key == Key.DirectionUp
+    if (up) runCatching { state.root?.requestFocus() }
+    up
 }
 
 @Composable
-private fun PlanButton(pick: SimilarPick, state: SimilarState) {
+private fun PickButtons(pick: SimilarPick, state: SimilarState) {
     val listed = state.listed(pick)
-    Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         when {
             listed.isNotEmpty() -> Text("✓ " + tr("On your list · %s", statusLabel(listed)), color = Colors.due, fontSize = 14.sp,
-                modifier = Modifier.border(1.dp, Colors.due, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp))
+                modifier = Modifier.background(block(10)).padding(horizontal = 12.dp, vertical = 8.dp))
             state.canAdd -> {
-                Button(onClick = { state.add(pick) }, modifier = Modifier.focusRequester(state.button).onFocusChanged { state.buttonFocused = it.isFocused }.onPreviewKeyEvent {
-                    val up = it.type == KeyEventType.KeyDown && it.key == Key.DirectionUp
-                    if (up) runCatching { state.root?.requestFocus() }
-                    up
-                }) { Text("＋ " + tr("Plan to watch")) }
+                PrimaryButton({ state.add(pick) }, Modifier.focusRequester(state.button).onFocusChanged { state.buttonFocused = it.isFocused }.upToRoot(state)) {
+                    Caps("＋ " + tr("Plan to watch"))
+                }
                 if (state.buttonFocused) KeyCap("OK")
             }
         }
@@ -188,23 +184,12 @@ private fun PlanButton(pick: SimilarPick, state: SimilarState) {
 }
 
 @Composable
-private fun PickFooter(state: SimilarState, modifier: Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            state.picks.indices.forEach { i ->
-                Box(Modifier.height(6.dp).width(if (i == state.index) 22.dp else 6.dp).background(if (i == state.index) Colors.text else Colors.text.copy(alpha = 0.3f), RoundedCornerShape(50)))
-            }
-            if (state.picks.size > 1 && !state.buttonFocused) Text(tr("next in %d s", state.left), color = Colors.dim, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                KeyCap("▶")
-                Text(tr("next pick"), color = Colors.dim, fontSize = 14.sp)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                KeyCap("BACK")
-                Text(tr("cancels the stream"), color = Colors.dim, fontSize = 14.sp)
-            }
-        }
+private fun PickCountdown(state: SimilarState) {
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (state.picks.size > 1 && !state.buttonFocused) Text(tr("next in %d s", state.left), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
+        KeyCap("▶")
+        Text(tr("next pick"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
+        KeyCap("BACK")
+        Text(tr("cancels the stream"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
     }
 }

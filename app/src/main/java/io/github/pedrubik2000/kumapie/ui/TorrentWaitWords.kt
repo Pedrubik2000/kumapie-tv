@@ -2,15 +2,12 @@ package io.github.pedrubik2000.kumapie.ui
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -119,59 +116,61 @@ private const val KEEP_AFTER_MS = 20_000L
 
 @Composable
 internal fun WhilePanel(extras: WaitExtras, current: Int?, modifier: Modifier) {
-    Column(modifier.background(GLASS, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) {
-        Text(tr("WHILE YOU WAIT"), color = Colors.dim, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Medium)
+    val from = extras.number
+    Column(modifier) {
+        Caps(tr("WHILE YOU WAIT"), color = Colors.dim, fontSize = 13.sp, mono = true)
         extras.total?.let { t ->
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Stat(hoursMinutes(t.today), tr("Today").lowercase())
-                Stat(hoursMinutes(t.week), tr("Last 7 days").lowercase())
-                Stat("%,d".format(t.known), tr("Words known").lowercase())
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Stat(hoursMinutes(t.today), tr("Today"), Modifier.weight(1f))
+                Stat(hoursMinutes(t.week), tr("Last 7 days"), Modifier.weight(1f))
+                Stat("%,d".format(t.known), tr("Words known"), Modifier.weight(1f))
             }
         }
         if (extras.rows.isNotEmpty()) {
-            val from = extras.number
-            Text(if (from == null || from == current) tr("STILL TO LEARN") else tr("FROM EPISODE %d: STILL TO LEARN", from),
-                color = Colors.dim, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
-            extras.rows.forEach { WordRow(it) }
+            val own = from == null || from == current
+            Caps(if (own) tr("STILL TO LEARN") else tr("FROM EPISODE %d: STILL TO LEARN", from), color = Colors.dim, fontSize = 13.sp,
+                mono = true, modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
+            WordList(extras.rows)
         }
     }
 }
 
 @Composable
-private fun Stat(value: String, label: String) {
-    Column {
-        Text(value, color = Colors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, color = Colors.dim, fontSize = 12.sp, maxLines = 1)
+private fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier.background(block(6)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Text(value, color = Colors.text, fontFamily = LookFonts.mono, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Caps(label, color = Colors.dim, fontSize = 11.sp, mono = true, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
 @Composable
 internal fun WordsPanel(number: Int?, words: WaitWords?, noLines: Boolean, modifier: Modifier) {
-    Column(modifier.background(GLASS, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 16.dp)) {
-        Text(if (number != null) tr("Words you'll meet in episode %d", number) else tr("Words you'll meet in this video"),
-            color = Colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(io.github.pedrubik2000.kumapie.lang.waitSummary(words, noLines), color = Colors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp, bottom = 8.dp))
-        words?.rows?.forEach { WordRow(it) }
+    Column(modifier) {
+        Caps(if (number != null) tr("Words you'll meet in episode %d", number) else tr("Words you'll meet in this video"), color = Colors.dim, fontSize = 13.sp, mono = true)
+        Text(io.github.pedrubik2000.kumapie.lang.waitSummary(words, noLines), color = Colors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+        words?.rows?.let { WordList(it) }
     }
 }
 
 @Composable
-private fun WordRow(w: WaitWord) {
-    val color = wordColor(when (w.state) { WaitState.NEW -> "u"; WaitState.DUE -> "d"; WaitState.MINED -> "b" })
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(w.word, color = color, fontSize = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.width(92.dp))
+private fun WordList(rows: List<WaitWord>) = Column { rows.forEachIndexed { i, w -> WordRow(w, i) } }
+
+@Composable
+private fun WordRow(w: WaitWord, index: Int) {
+    Row(Modifier.fillMaxWidth().background(if (index % 2 == 0) block(6) else Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(w.word, color = Colors.text, fontFamily = LookFonts.jp, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(110.dp))
         Column(Modifier.weight(1f)) {
             if (w.reading.isNotEmpty()) Text(w.reading, color = Colors.dim, fontSize = 11.sp, maxLines = 1)
-            Text(w.gloss, color = Colors.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(w.gloss, color = Colors.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Pill(w.state, color)
+        Tag(w.state)
     }
 }
 
 @Composable
-private fun Pill(state: WaitState, color: Color) {
+private fun Tag(state: WaitState) {
     val label = when (state) { WaitState.NEW -> tr("new"); WaitState.DUE -> tr("due today"); WaitState.MINED -> tr("mined") }
-    Box(Modifier.border(1.dp, color, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-        Text(label, color = color, fontSize = 11.sp, maxLines = 1)
-    }
+    val color = wordColor(when (state) { WaitState.NEW -> "u"; WaitState.DUE -> "d"; WaitState.MINED -> "b" })
+    Text(label, color = color, fontFamily = LookFonts.mono, fontSize = 11.sp, maxLines = 1, modifier = Modifier.background(block(10)).padding(horizontal = 8.dp, vertical = 2.dp))
 }

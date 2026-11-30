@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,14 +28,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.tv.material3.ButtonDefaults
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,8 +58,6 @@ import io.github.pedrubik2000.kumapie.torrent.waitText
 
 data class WaitInfo(val id: String, val show: String, val number: Int?, val episode: String, val release: String, val backdrop: String?, val noSpoilers: Boolean = false)
 
-private val PAGE = Color(0xFF0C0B11)
-internal val GLASS = Color(0xFF2A2734).copy(alpha = 0.75f)
 private const val FOCUS_DELAY_MS = 200L
 
 @Composable
@@ -113,7 +112,7 @@ internal fun TorrentWait(
         }
         WaitScreen(info, status, words, similar, noLines, onBack, if (torrent && state != Player.STATE_READY) waitText(status) else io.github.pedrubik2000.kumapie.torrent.gettingReadyText(step), extras)
     } else if (showBuffer) {
-        BufferingOverlay(player, status, if (info.noSpoilers) "" else info.release)
+        BufferingOverlay(status, if (info.noSpoilers) "" else info.release)
     }
 }
 
@@ -125,7 +124,6 @@ private fun WaitScreen(info: WaitInfo, status: TorrentStatus, words: WaitWords?,
     similar.root = focus
     val pick = similar.current.takeIf { last == null }
     val extra = last ?: extras?.takeIf { words == null && it.total != null && !info.noSpoilers }
-    val panel = extra != null || !info.noSpoilers || pick != null
     val keys = Modifier.onKeyEvent {
         val down = it.type == KeyEventType.KeyDown
         when {
@@ -135,50 +133,57 @@ private fun WaitScreen(info: WaitInfo, status: TorrentStatus, words: WaitWords?,
             else -> false
         }
     }
-    Box(Modifier.fillMaxSize().background(PAGE).then(keys).focusRequester(focus).focusable(!text.failed)) {
-        WaitBackdrop(info.backdrop)
-        Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp), verticalAlignment = Alignment.Top) {
-            WaitLeft(info, status, text, if (panel) Modifier.weight(1f).wrapContentWidth(Alignment.Start).widthIn(max = 560.dp) else Modifier.widthIn(max = 560.dp), onBack)
-            if (panel) {
-                Spacer(Modifier.width(32.dp))
-                if (extra != null) WhilePanel(extra, info.number, Modifier.padding(top = 24.dp).width(400.dp).heightIn(max = 470.dp))
-                else if (info.noSpoilers) SimilarPanel(similar, info, Modifier.padding(top = 24.dp).width(440.dp).height(440.dp))
-                else WordsPanel(info.number, words, noLines, Modifier.padding(top = 24.dp).width(340.dp).heightIn(max = 460.dp))
+    Box(Modifier.fillMaxSize().background(Color.Black).then(keys).focusRequester(focus).focusable(!text.failed)) {
+        if (info.noSpoilers && extra == null && pick != null && !text.failed) {
+            SimilarPage(similar, pick, info, status, text)
+            return@Box
+        }
+        Row(Modifier.fillMaxSize().padding(horizontal = PAGE_SIDE, vertical = 32.dp), verticalAlignment = Alignment.Top) {
+            WaitLeft(info, status, text, Modifier.weight(1f), onBack)
+            if (extra != null || !info.noSpoilers) {
+                Spacer(Modifier.width(40.dp))
+                if (extra != null) WhilePanel(extra, info.number, Modifier.padding(top = 56.dp).width(480.dp).heightIn(max = 470.dp))
+                else WordsPanel(info.number, words, noLines, Modifier.padding(top = 56.dp).width(480.dp).heightIn(max = 460.dp))
             }
         }
+        Row(Modifier.align(Alignment.BottomEnd).padding(end = PAGE_SIDE, bottom = 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            KeyCap("BACK")
+            Text(tr("Cancel"), color = Colors.dim, fontSize = 16.sp)
+        }
     }
+}
+
+internal val PAGE_SIDE = 56.dp
+
+@Composable
+internal fun PrimaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Button(onClick = onClick,
+        colors = ButtonDefaults.colors(containerColor = Arcade.accent, contentColor = Color.Black, focusedContainerColor = Arcade.accent,
+            focusedContentColor = Color.Black, pressedContainerColor = Arcade.accent, pressedContentColor = Color.Black),
+        modifier = modifier.onFocusChanged { focused = it.isFocused }.drawWithContent {
+            drawContent()
+            if (focused) drawRect(Color.Black, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
+        }) { content() }
 }
 
 @Composable
 private fun WaitLeft(info: WaitInfo, status: TorrentStatus, text: WaitText, modifier: Modifier, onBack: () -> Unit) {
-    Column(modifier.padding(top = 120.dp)) {
+    Column(modifier.padding(top = 96.dp).widthIn(max = 520.dp)) {
         WaitHeader(info, text)
-        Spacer(Modifier.height(20.dp))
         if (text.failed) WaitFailure(text, onBack) else WaitProgress(status, text)
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            KeyCap("BACK")
-            Text(tr("Cancel"), color = Colors.dim, fontSize = 16.sp)
-        }
-        if (info.release.isNotEmpty() && !info.noSpoilers) Text(info.release, color = Colors.dim, fontSize = 13.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp))
+        if (info.release.isNotEmpty() && !info.noSpoilers) Text(info.release, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 20.dp))
     }
 }
 
 @Composable
-private fun WaitBackdrop(url: String?) {
-    if (url != null) coil3.compose.AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to PAGE.copy(alpha = 0.62f), 0.5f to PAGE.copy(alpha = 0.86f), 1f to PAGE.copy(alpha = 0.95f))))
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to PAGE.copy(alpha = 0.9f))))
-}
-
-@Composable
 private fun WaitHeader(info: WaitInfo, text: WaitText) {
-    Text(text.label, color = Colors.dim, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Medium)
-    Text(info.show, color = Colors.text, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 6.dp))
+    Caps(text.label, color = Arcade.accent, fontSize = 13.sp, mono = true)
+    Text(info.show, color = Colors.text, fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold, fontFamily = lookFace(info.show), maxLines = 2,
+        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
     val line = listOfNotNull(info.number?.let { tr("Episode %d", it) }, info.episode.takeIf { it.isNotBlank() }).joinToString(" · ")
-    if (line.isNotEmpty()) Text(line, color = Colors.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+    if (line.isNotEmpty()) Text(line, color = Colors.text, fontFamily = LookFonts.mono, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
 }
 
 private fun peersLine(status: TorrentStatus, text: WaitText): String = when {
@@ -186,20 +191,14 @@ private fun peersLine(status: TorrentStatus, text: WaitText): String = when {
     status.peers == 1 -> tr("1 peer found") + " · " + tr("looking for more")
     else -> tr("%d peers found", status.peers) + " · " + tr("looking for more")
 }
-
 @Composable
-private fun WaitProgress(status: TorrentStatus, text: WaitText) {
+internal fun WaitProgress(status: TorrentStatus, text: WaitText) {
     val finding = status.phase == TorrentPhase.PEERS
-    Column(Modifier.fillMaxWidth().background(GLASS, RowSlab).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (finding) peersLine(status, text) else text.headline, color = Colors.text, fontSize = if (finding) 20.sp else 28.sp, fontWeight = FontWeight.Bold)
-            if (!finding && text.detail.isNotEmpty()) Text(text.detail, color = Colors.dim, fontSize = 16.sp, modifier = Modifier.padding(bottom = 3.dp))
-        }
-        if (!finding) Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(4.dp).background(Colors.text.copy(alpha = 0.15f), RowSlab)) {
-            Box(Modifier.fillMaxWidth(status.percent / 100f).fillMaxHeight().background(Colors.accent, RowSlab))
-        }
-        Text(text.stats.ifEmpty { text.hint }, color = Colors.dim, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(top = if (finding) 8.dp else 0.dp))
-    }
+    if (!finding) ProgressBar(status.percent / 100f, Modifier.fillMaxWidth().padding(top = 20.dp))
+    val line = if (finding) peersLine(status, text) else text.headline + text.detail.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
+    Text(line, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
+    Text(text.stats.ifEmpty { text.hint }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable
@@ -210,9 +209,9 @@ private fun WaitFailure(text: WaitText, onBack: () -> Unit) {
         runCatching { focus.requestFocus() }
     }
     val detail = text.detail.takeIf { it.isNotEmpty() && !it.startsWith(text.headline) && it != text.headline }
-    Column(Modifier.fillMaxWidth().background(GLASS, RowSlab).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         Text(text.headline, color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         if (detail != null) Text(detail, color = Colors.dim, fontSize = 16.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 4.dp))
-        Button(onClick = onBack, modifier = Modifier.padding(top = 12.dp).focusRequester(focus)) { Text(tr("Other releases")) }
+        PrimaryButton(onBack, Modifier.padding(top = 20.dp).focusRequester(focus)) { Caps(tr("Other releases")) }
     }
 }

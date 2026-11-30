@@ -1,261 +1,256 @@
 ---
 name: kumapie
-description: Immersion player over your own library; every word coloured by your own Anki cards.
+description: Immersion player for Japanese; every subtitle word coloured by what you know. One look on phone, tablet and TV - "Full signal" on OLED black, light blocks, no outlines.
 colors:
-  violet-night: "#1D1B26"
-  dusk-surface: "#2A2734"
-  bear-brown: "#C98A4B"
-  pale-lilac-text: "#F2F0F7"
-  muted-lilac: "#A9A4B8"
-  word-learning-orange: "#FFAA4D"
+  ground-black: "#000000"
+  text: "#F2F2EF"
+  muted: "#8D8D88"
+  accent-signal-orange: "#FF7A1A"
+  accent-paper: "#EDE5D3"
+  accent-signal-pink: "#FF4FA0"
+  accent-amber: "#FFB020"
+  on-accent: "#000000"
   word-unknown-red: "#FF6B6B"
   word-due-green: "#7CC47F"
   word-mined-blue: "#6FA8FF"
+  word-known: "#F2F2EF"
   level-zero-green: "#7CC47F"
-  level-one-yellow: "#E6C463"
-  on-accent-black: "#000000"
+  level-one-yellow: "#E8C547"
+  level-two-red: "#FF6B6B"
+  rating-again: "#FF6B6B"
+  rating-hard: "#B9B5C6"
+  rating-good: "#7CC47F"
+  rating-easy: "#6FA8FF"
+  block-5: "rgba(242,242,239,0.05)"
+  block-6: "rgba(242,242,239,0.06)"
+  block-8: "rgba(242,242,239,0.08)"
+  block-10: "rgba(242,242,239,0.10)"
+  block-12: "rgba(242,242,239,0.12)"
+  block-14: "rgba(242,242,239,0.14)"
+  block-16: "rgba(242,242,239,0.16)"
 typography:
-  headline-tv:
-    fontFamily: "Platform default (Roboto on TV)"
-    fontSize: "32sp"
-    fontWeight: 400
-    lineHeight: "40sp"
-  title-large:
-    fontFamily: "Platform default"
-    fontSize: "22sp"
-    fontWeight: 400
-    lineHeight: "28sp"
-  title-medium:
-    fontFamily: "Platform default"
-    fontSize: "16sp"
+  ui:
+    fontFamily: "Space Grotesk"
+  numbers:
+    fontFamily: "Space Mono"
+  japanese:
+    fontFamily: "Zen Kaku Gothic New"
+  label-caps:
+    fontFamily: "Space Grotesk"
     fontWeight: 500
-    lineHeight: "24sp"
-  title-small:
-    fontFamily: "Platform default"
-    fontSize: "14sp"
-    fontWeight: 500
-    lineHeight: "20sp"
-  body-large:
-    fontFamily: "Platform default"
-    fontSize: "16sp"
-    fontWeight: 400
-    lineHeight: "24sp"
-  body-medium:
-    fontFamily: "Platform default"
-    fontSize: "14sp"
-    fontWeight: 400
-    lineHeight: "20sp"
-  body-small:
-    fontFamily: "Platform default"
-    fontSize: "12sp"
-    fontWeight: 400
-    lineHeight: "16sp"
+    letterSpacing: "0.2em"
+    textTransform: "uppercase"
+  button-caps:
+    fontFamily: "Space Grotesk"
+    fontWeight: 600
+    letterSpacing: "0.1em"
+    textTransform: "uppercase"
 rounded:
-  bar: "2dp"
-  thumb: "8dp"
-  poster: "10dp"
-  tile: "12dp"
-  card: "16dp"
-  full: "9999dp"
-spacing:
-  xs: "8dp"
-  sm: "12dp"
-  md: "16dp"
-  lg: "24dp"
-  tv-edge: "32dp"
+  all: "0dp"
 components:
-  resume-card:
-    backgroundColor: "{colors.dusk-surface}"
-    textColor: "{colors.pale-lilac-text}"
-    typography: "{typography.title-large}"
-    rounded: "{rounded.card}"
-    padding: "0 16dp 16dp"
-  play-button:
-    backgroundColor: "{colors.bear-brown}"
-    textColor: "{colors.on-accent-black}"
-    rounded: "{rounded.full}"
-    size: "64dp"
-  progress-tile:
-    backgroundColor: "{colors.dusk-surface}"
-    textColor: "{colors.pale-lilac-text}"
-    typography: "{typography.title-small}"
-    rounded: "{rounded.tile}"
-    padding: "8dp"
-  poster:
-    textColor: "{colors.pale-lilac-text}"
-    typography: "{typography.title-small}"
-    rounded: "{rounded.poster}"
-    width: "118dp"
-  progress-bar:
-    backgroundColor: "{colors.dusk-surface}"
-    rounded: "{rounded.bar}"
-    height: "4dp"
-  chip-language-selected:
-    backgroundColor: "{colors.bear-brown}"
-    textColor: "{colors.on-accent-black}"
-  chip-language:
-    textColor: "{colors.pale-lilac-text}"
-  tab-selected:
-    textColor: "{colors.bear-brown}"
-    typography: "{typography.title-small}"
-  tab:
-    textColor: "{colors.muted-lilac}"
-  nav-rail-add:
-    backgroundColor: "{colors.dusk-surface}"
-    textColor: "{colors.pale-lilac-text}"
-  tv-text-field:
-    backgroundColor: "{colors.dusk-surface}"
-    textColor: "{colors.pale-lilac-text}"
-    rounded: "{rounded.thumb}"
-    padding: "12dp 16dp"
+  button-primary:
+    backgroundColor: "{colors.accent-signal-orange}"
+    textColor: "{colors.on-accent}"
+    typography: "{typography.button-caps}"
+  button-secondary:
+    backgroundColor: "{colors.block-14}"
+    textColor: "{colors.text}"
+    typography: "{typography.button-caps}"
+  button-text:
+    textColor: "{colors.text}"
+    typography: "{typography.button-caps}"
+  button-disabled:
+    backgroundColor: "{colors.block-5}"
+    textColor: "{colors.muted}"
+  field:
+    backgroundColor: "{colors.block-8}"
+    textColor: "{colors.text}"
+  field-focused:
+    backgroundColor: "{colors.block-14}"
+  chip:
+    backgroundColor: "{colors.block-10}"
+    textColor: "{colors.text}"
+  chip-selected:
+    backgroundColor: "{colors.accent-signal-orange}"
+    textColor: "{colors.on-accent}"
+  row:
+    backgroundColor: "{colors.block-6}"
+  switch-track-off:
+    backgroundColor: "{colors.block-16}"
+  switch-track-on:
+    backgroundColor: "{colors.text}"
+  progress-track:
+    backgroundColor: "{colors.block-12}"
+  tv-focus:
+    backgroundColor: "{colors.accent-signal-orange}"
+    textColor: "{colors.on-accent}"
 ---
 
 # Design System: kumapie
 
-## Overview
+**The look Pedro picked on 2026-11-30**, option by option, over eleven rounds of mockups. Every kumapie screen on
+phone, tablet and TV follows it. Later mockups vary layout and behaviour only, never colours, fonts or component
+style (one look per app). The look before it (violet night, bear brown, rounded cards) is retired: `git log -- DESIGN.md`.
 
-**Creative North Star: "The Bear's Den at Night"**
+**Status: mockups only.** Nothing of this is in the app yet (plan 6a in `C:\dojo\code\plans\kumapie_plan.md`).
 
-A dark, quiet room where the show's own art is the only bright thing, and the bear's brown marks the one thing to do next. The ground is a violet-tinted near-black, cards sit one tonal step above it, and every bit of colour beyond the brown carries a fixed meaning about words and ease. The interface steps back so posters and scenes do the talking.
+Every screen drawn in this look (open the HTML, or the PNG in `C:\dojo\state\oficina\files\pia\`):
+`C:\dojo\code\plans\mockups\kumapie-whole-app-look\all-phone-1..9.html` (+ `1b`), `all-tablet-1..5.html` (+ `2b`),
+`all-tv-1..11.html`; PNGs `kumapie-all-<device>-<n>.png`. Generators: `gen-phone\`, `gen-tablet\`, `gen-tv\` in the
+same folder (their CSS is the reference implementation). The brief that led here: `FINAL-LOOK-BRIEF.md`.
 
-Density is calm on phone and tablet (Material 3 defaults, generous 16dp gutters) and lean-back on TV (32dp edges, a focused card that grows). One design spans three inputs: touch on phone and tablet, D-pad focus on TV, with the same colours, the same resume-first order and the same poster/neutral-poster pairing everywhere.
+## What he decided, in his order
 
-The system is plain on purpose: no custom typeface, no decorative ornament, no shadows. Material 3 on mobile and Compose for TV supply the components; kumapie supplies the palette, the radii and the rules about what may be brown or coloured.
+1. **"Full signal" on true black.** His TVs are OLED: the ground is `#000000`, never a dark grey.
+2. **One accent, chosen by the user in setup** (and in Settings): Signal orange `#FF7A1A` (default), Paper
+   `#EDE5D3`, Signal pink `#FF4FA0`, Amber `#FFB020`.
+3. **Fonts:** Space Grotesk (UI), Space Mono (numbers and meta lines), Zen Kaku Gothic New (Japanese in the UI).
+4. **Square corners.** Radius 0 everywhere.
+5. **Buttons: accent fill.** Primary = solid accent, black text. No white buttons.
+6. **Dialogs: no panel.** A true-black band cut off from the dimmed screen by one accent line.
+7. **Stats in the accent**, not white.
+8. **No outlines: light blocks.** Nothing has a line around it and rows have no dividers.
+9. **TV focus = accent fill**, also for a whole focused row (asked 2026-11-30: "right as it is").
+10. **One title page.** Opened from Home, Library or Discover it is the same page with the same parts
+    ("there should be no difference between both"); on the phone it is the one with episode pictures.
+11. **"Main kumapie", never "the PC".**
+12. **TV word card: compact and solid**, not a see-through sheet.
 
-**Key Characteristics:**
-- Violet-black ground, one-step-lighter surfaces, depth by tone only.
-- Bear brown is the single action/progress/selection accent on phone and tablet; the TV has its own palette (see "TV look").
-
-- Word and level colours are information, never decoration.
-- Show art carries the colour; missing art gets a muted name-hued neutral poster, never an episode frame.
-- Resume first: the last episode is the largest thing on Home on every device.
+He dislikes: white buttons, grey panels, outlines, boxed list rows, stat chips, see-through panels over the video.
 
 ## Colors
 
-A dark, desaturated violet field with one warm brown accent and a small, strictly semantic set of word colours.
+- **Ground** `#000000`. **Text** `#F2F2EF`. **Muted** `#8D8D88`. No hue in the darks, no large grey areas.
+- **Neutral things are the text colour at low opacity on black ("light blocks")**, like printed labels:
+  5 % disabled, 6 % rows / tiles / definition blocks, 8 % fields, 10 % chips and segments, 12 % tags / keys /
+  progress tracks, 14 % secondary buttons and focused fields, 16 % switch tracks and empty checkboxes.
+- **Accent** (default `#FF7A1A`): only on chrome. Primary buttons, the selected segment or chip, the current tab's
+  bar + icon + label, progress lines, index numbers (01, 02), small caps labels, count badges, the caret, the one
+  edge line of a dialog band, TV focus. Text on the accent is black.
+- **Semantic colours are fixed and never used as chrome:** unknown word red `#FF6B6B`, due green `#7CC47F`, mined
+  blue `#6FA8FF`, known = text colour; level badges i+0 green, i+1 yellow `#E8C547`, i+2+ red; ratings Again
+  `#FF6B6B`, Hard `#B9B5C6`, Good `#7CC47F`, Easy `#6FA8FF`, black text. (Hard is `#8A8696` in the phone code and
+  `#B9B5C6` in the TV code today: one value from now on, the lighter one. Pía's call, not asked.) Red is
+  otherwise only a real error.
 
-### Primary
-- **Bear Brown** (bear-brown): play buttons, progress fills, the selected language chip, the selected tab indicator and label, the selected nav item, text cursors and TV focus borders. Content on it is black.
+### Named rules
 
-### Neutral
-- **Violet Night** (violet-night): the screen ground on every device; also the TV resume card's scrim colour (at 85%).
-- **Dusk Surface** (dusk-surface): every container one step up: resume card, in-progress tiles, nav bar/rail containers, text fields, progress-bar tracks, tab dividers, the tablet rail's add button. All Material surfaceContainer roles map to it.
-- **Pale Lilac** (pale-lilac-text): primary text and icons.
-- **Muted Lilac** (muted-lilac): secondary lines (episode, time left, easy share), unselected tabs, Material onSurfaceVariant.
-
-### Tertiary (semantic only)
-- **Highlight Orange** (word-learning-orange): never a word colour (subtitle words are only white, red, green, blue; a learning word is red). Marks counts and "today" in stats and help.
-- **Unknown Red** (word-unknown-red): a never-studied word; also the i+2-and-up level badge.
-- **Due Green** (word-due-green): a word whose own card is due today.
-- **Mined Blue** (word-mined-blue): mined, never reviewed.
-- **Level Green / Level Yellow** (level-zero-green, level-one-yellow): i+0 and i+1 level badges.
-
-### Named Rules
-**The One Brown Rule.** Bear brown means "act here / you are here / how far along": play, progress, the current selection, focus. Nothing decorative is brown, and secondary actions (the tablet rail's "+") stay surface-coloured so play is the first brown on screen.
-
-**The Colour Means Something Rule.** Where words are shown (subtitles, word lists, cards, the i+N level badges), green, yellow, red and blue mean word state and level and nothing else; orange only marks counts and "today" in stats and help. Outside words, colour is free to carry other meaning: a title's difficulty badge has its own six-colour scale (blue, green, lime, orange, red, purple, easiest to hardest) that follows Jiten's label (Beginner, Easy, Average, Hard, Expert, Insane), never the percentage: 61% that says Hard is orange. The scale is used for nothing but difficulty. Colour is still never decoration or chrome.
-
-## TV look (as shipped, v0.44)
-
-The TV app does not use the violet/brown palette above. Everything on TV comes from Home and `Arcade.kt`:
-
-- **Ground:** #07090D on every screen, flat (no glow). Show art fades in only behind Home and Discover.
-- **Surface:** #14171D for tiles, menus, the hint bar and the dialog (24dp corners, 1dp white-18% edge). A glass pill is the ground at 55% with a 1dp white-18% edge.
-- **Accent:** ice blue #9CC9FF for progress, stats numbers and bars, and the current rail page. Orange #FFAA4D only for "today" and the difficulty percent.
-- **Focus, one language:** buttons, menu rows and steppers fill white with dark text; cards, posters and stat tiles get a 3dp white outline with no grow; rail circles fill white with a black icon. Only one thing looks focused at a time.
-- **Choices:** the `‹ value ›` stepper (`StepRow`) everywhere a value is picked, Settings included (Left/Right changes it, no popup).
-- **Pages:** the icon rail is on every top-level screen (Home, Library, Discover, Review, Stats, Settings) with the current page ringed in blue. A caps overline with the page name sits at the 124dp content edge with a meta line top-right (`PageHeader`). One empty state (`EmptyState`: circle icon, title, one line, one pill). Key hints bottom-right (`HintBar`). Rows scroll under the rail and fade out before its icons: the rail's backdrop is the ground colour, solid behind the circles (to 80dp) and gone by the 124dp content edge (`RailBackdrop`); nothing shows through the icons.
-- **Back:** page content -> rail -> Home -> exit; Left at the content's left edge also reaches the rail.
+- **The accent never comes near subtitle words.** Word colours carry meaning; the accent is furniture.
+- **Changing the accent changes nothing else.** Word, level and rating colours do not move.
+- "0 min today" and other big numbers are the text colour. Stats graphics (heatmap in five strengths, 30-day
+  bars) are the accent; today's bar is the text colour.
 
 ## Typography
 
-**Display Font:** none; platform default (Roboto on TV; the device's system font on phone and tablet)
-**Body Font:** platform default via Material 3 / TV Material type roles
+- **Space Grotesk**: all UI words. **CAPS with letter-spacing** on labels, section headings, buttons and tab
+  labels; sentence case for body text, descriptions and long settings lines.
+- **Space Mono**: numbers, counters and meta lines ("Episode 1 · 6 min left", "Line 37 / 323", "12 left · 3 done").
+- **Zen Kaku Gothic New**: Japanese in the UI and in titles (heavy for a title).
+- The subtitle line keeps the font the user chose and its own black outline.
 
-**Character:** Unbranded and legible; the posters carry the personality, type just reports.
+## Shapes, depth
 
-### Hierarchy
-- **Headline** (headline-tv): the "kumapie" wordmark on TV only.
-- **Title Large** (title-large): the resume card's show title (up to two lines), TV shelf headings, empty/error state titles.
-- **Title Medium** (title-medium): small TV resume cards' titles; the single-type heading when there is only one tab.
-- **Title Small** (title-small): poster titles (two lines), in-progress tile titles, tabs.
-- **Body Large** (body-large): TV poster titles and the big TV card's episode line.
-- **Body Medium** (body-medium): the resume card's episode and "N min left · NN% easy" lines; offline notice.
-- **Body Small** (body-small): poster sub-lines (easy share · left), tile episode and time lines.
-
-### Named Rules
-**The Material Roles Rule.** Use the Material type roles by name; never set raw sizes on Home text. The one raw size is the TV text field (16sp).
-
-## Layout
-
-Single scroll column on phone; a resume column beside the library on wide screens; horizontal shelves on TV.
-
-- **Navigation switch:** a bottom navigation bar under 600dp wide or under 560dp tall (a phone on its side keeps the bar); a navigation rail otherwise. The bar shows Home, Feed, i+1, Downloads and More (a bottom sheet with the rest); the rail lists everything, with short labels.
-- **Resume/library split:** only from 840dp wide. The resume column takes 42%, the library 58%, each scrolling on its own. On a short landscape screen the resume card narrows so its 16:9 art plus text fit the height.
-- **One column (under 840dp):** language chips, the resume card capped at 600dp wide, every other show in progress as tiles (also capped at 600dp), then tabs and the poster grid.
-- **Poster grid:** a flow grid with 16dp padding, 12dp horizontal and 16dp vertical gaps. Phone: at least three across (one more per 130dp), widths divided to fill. Rail layouts: fixed 112dp posters.
-- **Rhythm:** 16dp page gutters, 12dp between stacked cards, 8dp between tiles and between chips, 20dp before the tabs.
-- **TV:** 32dp outer padding; the resume row is a horizontal row of 16:9 cards (360dp for the last episode, 220dp for the others, bottom-aligned, 24dp gaps); then one shelf per media type of 110dp posters, 24dp apart. Rows carry padding so a focused card can grow 10% without clipping.
-
-## Elevation & Depth
-
-Flat. Depth comes from tone alone: Violet Night ground, Dusk Surface containers, and show art as the brightest layer. Art fades into its card through a vertical scrim (transparent at 45-50% to the card or ground colour at the bottom), so titles read as part of the card. TV focus is a white outline (cards) or a white fill (buttons, rows, rail), not a shadow; see "TV look".
-
-### Named Rules
-**The Tone-Not-Shadow Rule.** No drop shadows on Home surfaces; a container is one tonal step up from its ground, and focus is shown by scale and border.
-
-## Shapes
-
-Soft, rounded rectangles scaled to the object: 2dp on progress bars, 8dp on tile thumbnails and text fields, 10dp on posters, 12dp on in-progress tiles, 16dp on the resume card. Play buttons and chips are pill/circle shapes from Material. Art is always clipped to its container's radius; posters are 2:3, resume art is 16:9 cropped from the top.
+Radius 0. No shadows, no glow, no decorative gradients. Art fades into true black with long smooth gradients,
+no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
 
 ## Components
 
-### Resume Card (signature)
-The last episode, the largest thing on Home.
-- **Shape:** card radius (16dp), Dusk Surface, full width with 16dp side margins, max 600dp in one column.
-- **Art:** the show poster cropped 16:9 from the top over a neutral poster, scrimmed into the card.
-- **Play:** a 64dp brown circle (36dp black icon) straddling the art's bottom-right edge, 32dp below it; the whole card is also tappable.
-- **Text:** title in Title Large (two lines, clear of the button), then episode and "N min left · NN% easy" in Body Medium muted lilac, then a full-width progress bar.
-- **TV:** a focusable Card with the bar inside the art's bottom and the text under it; focused first.
+- **Buttons.** Primary: accent fill, black caps. Secondary: 14 % block, text-colour caps. Text button: caps, no
+  fill. Disabled: 5 % block, muted text, the reason beside it when there is one. One primary per screen or band.
+- **Text field.** 8 % block, caps label ABOVE it (never inside, never touching the block or the text above:
+  about 5 dp under the label, 28 dp above it). Focused: 14 % block, accent label, accent caret.
+- **Segments and chips.** 10 % blocks side by side with a 3 dp gap; selected = accent fill, black text.
+  TV genre chips: included = 22 % + accent check, excluded = 5 % struck through, focused = accent.
+- **Switch.** Square. Off: 16 % track, muted knob left. On: full light track, black knob right. The word ON / OFF
+  in mono beside it. Never accent.
+- **Checkbox / radio.** 16 % square / circle; ticked or selected = full light with a black check / dot.
+- **Lists** (settings rows, numbered lists, episode and file lists, menus). No dividers. Many rows: zebra, odd
+  rows 6 %. Few rows: 6 % blocks with a small black gap (6 dp on the TV). An ordered list has an accent mono
+  index (01, 02, 03). Side menus and the rail are navigation: no tint, the current item keeps an accent bar on
+  its edge.
+- **Tiles and tags.** Stat tiles 6 % blocks; parts of speech, dictionary names, key hints 10-12 % blocks. Word
+  state tags ("new word", "due", "mined") are the word colour as a fill with black text over the picked word,
+  coloured text on a 10 % block inside lists.
+- **Count badge.** Small accent square, black mono digits.
+- **Progress.** Thin accent line on a 12 % track. A slider is the same line with a small light thumb.
+- **Current tab** (phone bottom bar, tablet rail, TV rail). Accent bar on its edge, accent icon and label; the
+  others muted. No line above or beside the bar.
+- **Dialogs, sheets, prompts, snackbars: no box.** Phone and tablet: the lower part of the screen in true black,
+  full width, cut off from the screen above (dimmed with a ~80 % black scrim) by ONE accent line; content left
+  aligned: title, body, then buttons in a row (text buttons, then the primary). A sheet is the same band with a
+  short square grab bar. Snackbar: a black band above the tab bar under one accent line. TV: a dialog is a
+  full-width band at the bottom, a prompt or note a band at the top; the Options panel is a black panel on the
+  right with the accent line on its left edge. That accent line is the edge of the band, not an outline.
+- **Empty state.** A caps line, one sentence, at most one primary button. The only empty Home is "not logged in
+  to AniList". There is no "main kumapie offline" state and no Japanese dictionary screen on phone or tablet.
+- **Accent picker.** A row of square swatches in setup (Language step) and in Settings; the chosen one carries a
+  black check and its name is marked (phone: light underline; TV: accent caption block).
 
-### In-Progress Tile
-Every other show in progress, one row each.
-- 12dp radius Dusk Surface, 8dp padding, a 48dp-wide 2:3 thumbnail (8dp radius), Title Small title, two Body Small muted lines, a progress bar. One tap plays.
-- **TV:** a 220dp 16:9 card in the same row as the big one, one D-pad step right.
+## Screens that are decided
 
-### Poster
-- 2:3 art, 10dp radius, title (Title Small, two lines) and an easy line (Body Small, muted) beneath. A neutral poster (the title on a name-derived hue at 35% saturation, 32% value) sits under the image and shows when art is missing. Never an episode frame.
-- **TV:** 110dp Card, title on one line; focus is the 3dp white outline, no grow.
+- **Home (phone).** Hero art from the very top fading into black, small accent label CONTINUE WATCHING, big
+  title, mono meta line, progress line, RESUME + EPISODES, one-line stats, then the numbered list.
+- **Home (tablet, TV).** Full-width hero art fading left and down, the same hero block, then the row of wide
+  cards with index tags; left rail (the tablet's rail has no "+": Add an episode is in More).
+- **Title page: ONE page** for a show, whether opened from Home, Library or Discover: art, title, facts line
+  (year · score · minutes · genres · difficulty), the play button for the next episode, the AniList entry,
+  Fix match, the description, then the episodes as a row of pictures (watched = check tab, next = accent play
+  tab, unwatched blurred when "no spoilers" is on), each with where it comes from ("On this device", "Torrentio").
+  Per-episode actions (mark watched, delete, other files) are on a long press. Boards: phone 2, tablet 1 and 2b.
+  (The TV title page, board 4, already is one page; its "All episodes" list is a second screen.)
+- **Discover (phone, tablet).** Pick for me / This or that / Search.
+- **Player.** White outlined subtitle text, NO underlines; the picked word sits on a light box with its small
+  state tag above it. Phone and tablet word card: a true-black panel, definitions on 6 % blocks, the current
+  dictionary tab accent, rating cells in the rating colours.
+- **Review.** The word in the sentence sits on the same light box (front and back); rating cells in the rating
+  colours on phone and tablet. (Today's code marks the word with the accent: change it with the restyle.)
 
-### Progress Bar
-- 4dp tall, 2dp radius, Dusk Surface track, brown fill. Used for episode progress everywhere.
+## TV
 
-### Chips
-- **Language:** Material filter chips, outlined when unselected; selected fills brown with black label. Shown only when the library has two or more languages.
-- **TV:** the language switch is a glass pill that fills white with dark text when focused.
+- **Focus is the accent fill with black text**: the focused button, key, chip, tile, and the WHOLE focused row
+  of a list or of Settings (its texts black; a button inside it becomes a 16 % black block; its switch a black
+  track). The current-but-not-focused item of a column keeps the accent bar with light text.
+- **A focused picture has no outline.** A poster grows about 6 % (downward, so it does not hit the line above),
+  its caption becomes an accent block and the other posters dim to 50 %. A wide card grows 5 % and its index tab
+  turns accent. A colour swatch grows 15 % and the others dim.
+- **Keyboard.** No frame; keys 10 % blocks, the OK key 16 %, the focused key accent.
+- **Key hints** sit directly on the bottom shade: the key as a 12 % block (16 % black on an accent fill), the
+  action beside it.
+- **Word card (player): compact and solid** (his pick D of four, 2026-11-30; board 6). A small true-black card
+  anchored just above the picked word, with one accent line on its bottom edge. It never covers the subtitle
+  line or its tag, and the video stays visible around it. In the app it must follow the picked word and stay on
+  screen at the edges.
+  - Closed (about 17 % of the screen, 660 px of 1920 wide): word + reading + state in the word colour, the
+    first dictionary's tag and meanings (about 2 lines), then "<next dictionary> · N more meanings · ↓ opens".
+  - Open: the card grows upward (900 px wide, bottom edge fixed) and shows every dictionary in full.
+  - Due word: "Did you know it before looking?" and Again ← / Hard ↓ / Good → / Easy ↑ in the rating colours
+    inside the card; the bottom bar shows only Back = Cancel.
+  - Pictures: `kumapie-all-tv-6.png`; the four options he chose from: `kumapie-comp-tv-wordcard.png`
+    (`comp-tv-wordcard.html`; A side panel, B bottom band, C dictionary page, D compact card).
 
-### Tabs
-- Material primary scrollable tab row on a transparent container: brown indicator and label when selected, muted lilac otherwise, a Dusk Surface divider. Media types in a fixed order (Anime, Shows, Movies, YouTube, Visual novels, Other), only those with shows.
+## Words
 
-### Navigation
-- **Bottom bar:** Material navigation bar on Dusk Surface; the selected item gets a brown label and indicator pill. Download jobs show as a Badge.
-- **Rail:** Material navigation rail with an add FAB in its header, Dusk Surface container and Pale Lilac icon.
-- **Top bar:** "kumapie" title, add (phone only) and refresh actions.
-- **TV:** a header row of buttons (profile, Stats, Settings) right of the wordmark.
+- English texts are the app's `tr("...")` strings; Spanish menus stay.
+- The other kumapie a device sets up from or syncs with is **"main kumapie"** ("Asking the main kumapie…",
+  "This TV and the main kumapie", "Use without a main kumapie"), never "the PC".
+- Phone setup never offers typing a server address (the QR code or pairing sets everything); the TV may.
 
-### Inputs / Fields
-- **TV text field:** #14171D surface, 12dp radius, 1dp line; a 2dp white outline when focused (ice-blue cursor).
+## Do / Don't
 
-## Do's and Don'ts
+Do: true black; light blocks for everything neutral; one accent line per band; mono for every number; a caps
+label above each field; one primary button per screen.
 
-### Do:
-- **Do** put the last episode first and largest on every device, with its play control in bear brown.
-- **Do** use Dusk Surface for every container and keep secondary actions on it, so brown stays for play, progress and selection.
-- **Do** draw a neutral poster under every poster image.
-- **Do** switch to the rail only at 600dp wide and 560dp tall, and split resume/library only from 840dp.
+Don't: outlines, borders or hairline dividers; grey panels or cards; rounded corners; white buttons; shadows;
+see-through panels over the video; the accent on or near subtitle words; a second accent; stat chips.
 
-### Don't:
-- **Don't** give green, yellow, red or blue another meaning where words are shown, use orange as a word colour, or use any of them as decoration.
-- **Don't** show an episode frame where a poster is missing; unseen episode pictures stay blurred.
-- **Don't** add drop shadows; depth is tonal.
-- **Don't** let the resume card grow past 600dp wide in one column.
+## Not settled yet
+
+- Contrast of the 5-16 % blocks was never seen on a real OLED or on the bedroom TV's LCD.
+- TV word card keys: the mockup opens the rest with a short ↓ and closes with a short ↑, while hold ↓ stays
+  "Known" and hold ↑ "Add to reviews". That split is the designer's assumption; the help overlay does not list
+  it yet.
+- "Fix match" as a third button on every title page (also for a Discover title) is Pía's reading of "no
+  difference"; so is dropping the phone's season chips and "Listen condensed" button from the page itself.
+- TV Review shows the rating buttons as neutral blocks with the focused one accent; phone and tablet use the
+  rating colours. Decide when Review is restyled.
+- Setup step counts differ (phone and tablet "of 5", TV "of 6": the TV counts Language).

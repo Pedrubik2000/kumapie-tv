@@ -109,8 +109,18 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("server")?.let { settings.server = it; any = true }
         intent?.getStringExtra("addon")?.let { a -> settings.addons = if (a.isBlank()) emptyList() else (settings.addons + a.trim()).distinct(); any = true }
         intent?.getStringExtra("jimaku")?.let { settings.jimakuKey = it; any = true }
+        intent?.getStringExtra("dropcard")?.let { word -> intent.removeExtra("dropcard"); Thread { dropUnreviewed(applicationContext, word) }.start() }
         if (BuildConfig.DEBUG) intent?.getStringExtra("narrow")?.let { settings.prefs.edit().putBoolean(Restart.FORCE, it == "1").commit(); any = true }
         return any
+    }
+
+    private fun dropUnreviewed(context: android.content.Context, word: String) {
+        val srs = io.github.pedrubik2000.kumapie.lang.Cards.get(context).srs
+        val s = srs.store(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) ?: return android.util.Log.w("kumapie", "dropcard: no store").let { }
+        val c = s.cardId(word)?.let(s::card) ?: return android.util.Log.i("kumapie", "dropcard: no card '$word'").let { }
+        if (c.stability != null || s.counts(listOf(c.id)).isNotEmpty()) return android.util.Log.w("kumapie", "dropcard: '$word' was reviewed, kept").let { }
+        val done = srs.update(c.note, emptyMap(), (c.tags + " " + io.github.pedrubik2000.kumapie.lang.Srs.DELETED).trim())
+        android.util.Log.i("kumapie", "dropcard: '$word' card ${c.id} note ${c.note} deleted: $done")
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {

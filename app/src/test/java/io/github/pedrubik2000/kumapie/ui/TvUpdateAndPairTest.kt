@@ -54,15 +54,15 @@ class TvUpdateAndPairTest {
         assertEquals("Update", focused())
     }
 
-    @Test fun pairByAddressOpensItsFieldOnOkAndPairIsNextToIt() {
-        rule.setContent { androidx.compose.foundation.layout.Column { TvSync(Settings(LocalContext.current)) } }
-        rule.onNodeWithText("Pair by address", substring = true).requestFocus()
+    @Test fun typeItsAddressOpensItsFieldOnOkAndConnectIsNextToIt() {
+        rule.setContent { androidx.compose.foundation.layout.Column { SyncSetup(Settings(LocalContext.current), androidx.compose.ui.focus.FocusRequester(), "", {}, {}, {}) } }
+        rule.onNodeWithText("Type its address", substring = true).requestFocus()
         press(Key.DirectionCenter)
         rule.waitUntil(5_000) { rule.onAllNodes(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).assertIsFocused()
-        rule.onNodeWithText("Pair").assertExists()
+        rule.onNodeWithText("Connect").assertExists()
         rule.onNode(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).performImeAction()
         rule.waitForIdle()
-        assertEquals("Pair by address", focused())
+        assertEquals("Type its address", focused())
     }
 }

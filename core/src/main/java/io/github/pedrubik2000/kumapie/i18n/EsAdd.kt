@@ -152,7 +152,6 @@ internal val esAdd: Map<String, String> = mapOf(
     "Everything stays on this TV" to "Todo se queda en esta TV",
     "Set up sync" to "Configurar la sincronización",
     "Set up sync again" to "Configurar la sincronización de nuevo",
-    "Sync with a main hub" to "Sincronizar con un centro principal",
     "Make this TV the main hub" to "Hacer de esta TV el centro principal",
     "Pick another hub, or stop syncing" to "Elige otro centro, o deja de sincronizar",
     "Find your main hub on the Wi-Fi" to "Busca tu centro principal en la Wi-Fi",

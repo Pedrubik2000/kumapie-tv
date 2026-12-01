@@ -19,31 +19,25 @@ import io.github.pedrubik2000.kumapie.lang.CardMedia
 import io.github.pedrubik2000.kumapie.profile
 import kotlinx.coroutines.launch
 
-@Composable
-internal fun ServerRows(settings: Settings, status: String, onStatus: (String) -> Unit, onSaved: () -> Unit, modifier: Modifier = Modifier) {
-    val scope = rememberCoroutineScope()
-    var server by remember { mutableStateOf(settings.server) }
-    fun save() {
-        val url = Settings.normalizeServer(server)
-        onStatus(tr("Connecting…"))
-        scope.launch {
-            runCatching { Api(url).info() }
-                .onSuccess {
-                    settings.server = url
-                    onStatus(tr("Connected: %d episodes", it.episodes))
-                    onSaved()
-                }
-                .onFailure { onStatus(tr("Can't reach %1\$s (%2\$s)", url, it.message)) }
-        }
-    }
-    TextRow(tr("Server address"), status.ifEmpty { settings.server.ifEmpty { tr("Not set: this TV works alone") } }, server, { server = it }, tr("Save"), modifier) { save() }
+internal suspend fun connectPc(settings: Settings, address: String, onStatus: (String) -> Unit, onSaved: () -> Unit): Boolean {
+    val url = Settings.normalizeServer(address)
+    onStatus(tr("Connecting…"))
+    return runCatching { Api(url).info() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.fold({
+        settings.server = url
+        onStatus(tr("Connected: %d episodes", it.episodes))
+        onSaved()
+        true
+    }, {
+        onStatus(tr("Can't reach %1\$s (%2\$s)", url, it.message))
+        false
+    })
 }
 
 @Composable
 internal fun LeaveServerRow(settings: Settings, onStatus: (String) -> Unit, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    ConfirmRow(tr("Stop syncing"), tr("Keeps your words, cards and progress"), tr("Disconnect"), tr("Disconnect this TV from the main kumapie?"), tr("Yes, disconnect")) {
+    ConfirmRow(tr("Stop syncing"), tr("Your words stay on this TV"), tr("Disconnect"), tr("Disconnect this TV from the main kumapie?"), tr("Yes, disconnect")) {
         onStatus(tr("Copying your words, cards and progress…"))
         scope.launch {
             runCatching {

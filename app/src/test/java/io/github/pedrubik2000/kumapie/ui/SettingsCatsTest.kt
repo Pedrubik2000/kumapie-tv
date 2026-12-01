@@ -116,12 +116,12 @@ class SettingsCatsTest {
     @Test fun withAServerTheSetupPageHasNoFindPairOrHubRows() {
         settings.server = "http://pc:8769"
         openSetup()
-        rule.onNodeWithText("Server address").assertExists()
+        rule.onNodeWithText("Type its address").assertExists()
         rule.onNodeWithText("Stop syncing").assertExists()
         rule.onNodeWithText("Find devices").assertDoesNotExist()
         rule.onNodeWithText("Pair by address", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Make this TV the main hub").assertDoesNotExist()
-        assertEquals("Server address", focused())
+        assertEquals("Type its address", focused())
     }
 
     @Test fun aHubWithAPairedDeviceAlsoShowsSyncNow() {

@@ -119,9 +119,8 @@ object DeviceSync {
     private fun peers(prefs: SharedPreferences) = runCatching { JSONObject(prefs.getString(PEERS, "{}").orEmpty()) }.getOrDefault(JSONObject())
 
     private fun files(context: Context) = DeviceFiles(context, LangKit.get(context, Settings(context)).languages.all)
-
     private fun now() = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-
+    private val EMULATOR = android.os.Build.HARDWARE in setOf("ranchu", "goldfish") // proof runs: test ratings must never reach a real store
     private fun say(settings: Settings, line: String) {
         last.value = line
         settings.prefs.edit().putString(LAST, line).apply()
@@ -279,7 +278,7 @@ object DeviceSync {
     suspend fun share(context: Context) = withContext(Dispatchers.IO) { lock.withLock { runCatching { files(context).share() } } } // can't race a /sync apply (RateFlow)
     suspend fun syncNow(context: Context): String = withContext(Dispatchers.IO) {
         val settings = Settings(context)
-        if (settings.server.isNotEmpty()) return@withContext ""
+        if (settings.server.isNotEmpty() || EMULATOR) return@withContext ""
         val peer = with(settings) ?: return@withContext lock.withLock { runCatching { files(context).share() }; "" }
         val line = runCatching {
             lock.withLock {
@@ -312,6 +311,7 @@ object DeviceSync {
 
     internal fun answer(context: Context, path: String, device: String?, sig: String?, body: ByteArray): Answer {
         val settings = Settings(context)
+        if (EMULATOR) return Answer(409, "emulator: device sync off".toByteArray())
         if (settings.server.isNotEmpty()) return Answer(409, tr("This device syncs with its PC.").toByteArray())
         val secret = device?.let { peers(settings.prefs).optString(it).ifEmpty { null } }
         return when (path) {

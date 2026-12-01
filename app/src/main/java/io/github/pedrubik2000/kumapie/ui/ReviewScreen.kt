@@ -37,6 +37,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,14 +120,15 @@ private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: (
     Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         CardPicture(card.image, Modifier.weight(1f, fill = false).padding(bottom = 20.dp).heightIn(max = 300.dp)) // own cards: the line's frame
         Text(marked(card.sentence, card.word), fontSize = 34.sp, lineHeight = 46.sp, color = Colors.text, textAlign = TextAlign.Center,
-            fontFamily = subtitles?.takeIf { face == LookFonts.jp } ?: face, fontWeight = FontWeight.Bold)
+            fontFamily = subtitles?.takeIf { face == LookFonts.jp } ?: face, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (shown) {
             Column(Modifier.padding(top = 28.dp).background(block(6)).padding(horizontal = 32.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(card.word, fontSize = 30.sp, color = Colors.text, fontFamily = lookFace(card.word), fontWeight = FontWeight.Bold)
-                if (card.meaning.isNotBlank()) Text(card.meaning, fontSize = 24.sp, color = Colors.text, textAlign = TextAlign.Center, fontFamily = lookFace(card.meaning))
+                if (card.meaning.isNotBlank()) Text(card.meaning, fontSize = 24.sp, color = Colors.text, textAlign = TextAlign.Center, fontFamily = lookFace(card.meaning),
+                    maxLines = 4, overflow = TextOverflow.Ellipsis)
                 if (card.translation.isNotBlank()) Text(card.translation, fontSize = 20.sp, color = Colors.dim, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 10.dp))
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
             }
         }
         if (shown) RateKeys(first, card.audio.isNotEmpty(), onListen, onRate)

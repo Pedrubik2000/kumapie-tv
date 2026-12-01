@@ -199,7 +199,7 @@ class TvReviewTest {
         val picture = tmp.newFile("frame.png")
         picture.outputStream().use { android.graphics.Bitmap.createBitmap(1280, 720, android.graphics.Bitmap.Config.ARGB_8888)
             .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        val card = io.github.pedrubik2000.kumapie.data.SrsCard("師匠", "フランメ「師匠」", "", "ししょう · master", "new", "", 1,
+        val card = io.github.pedrubik2000.kumapie.data.SrsCard("師匠", "フランメ「師匠」", "", "ししょう · master ".repeat(120), "new", "", 1,
             android.net.Uri.fromFile(picture).toString())
         val rated = mutableListOf<Int>()
         rule.setContent { ReviewScreen(io.github.pedrubik2000.kumapie.lang.ReviewSource({ listOf(card) }, { _, r -> rated += r }), testApi(Settings(LocalContext.current)), NO_NAV, "ja", server = false) }

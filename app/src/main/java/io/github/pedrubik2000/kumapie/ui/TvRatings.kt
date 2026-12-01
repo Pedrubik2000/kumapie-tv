@@ -16,6 +16,8 @@ import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 val RATINGS = listOf("Again", "Hard", "Good", "Easy")
 
@@ -31,6 +33,7 @@ class TvRating {
     var said by mutableStateOf("")
     var since = 0L
     var busy = false
+    val writes = Mutex()
     var today by mutableStateOf(0)
         private set
     fun count(settings: Settings, n: Int) {
@@ -81,28 +84,27 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     val line = picker.line
     val surface = picker.selected?.text.orEmpty()
     val scene = ctl.scene
-    rating.busy = true
+    val watch = io.github.pedrubik2000.kumapie.lang.Srs.Watch(ctl.episode.id, ctl.scene.ms, settings.subtitles.name.lowercase(), null, ctl.speed.toDouble())
+    rating.said = tr(RATINGS[ease - 1])
+    rating.fresh = true
+    picker.right(coloured = true)
     scope.launch {
-        try {
-            val t0 = android.os.SystemClock.elapsedRealtime()
-            val frame = runCatching { screenFrame(view, context.cacheDir, "rated-${System.nanoTime()}.webp") }.getOrNull()
-            val tFrame = android.os.SystemClock.elapsedRealtime()
-            val done = rating.flow(context, settings, ctl.lang).rate(form, ease, ms, io.github.pedrubik2000.kumapie.lang.Srs.Watch(ctl.episode.id, ctl.scene.ms,
-                settings.subtitles.name.lowercase(), null, ctl.speed.toDouble()), Miner.Request(ctl.episode, scene, line, Miner.Word(surface, form, null, ""), frame))
-            android.util.Log.i("kumapie", "rate timing: $form: picture ${tFrame - t0} ms, rating ${android.os.SystemClock.elapsedRealtime() - tFrame} ms")
-            if (done == null) say(tr("The rating didn't go in."))
-            else {
-                rating.last = form to done
-                rating.said = tr(RATINGS[ease - 1])
-                rating.fresh = true
-                rating.count(settings, done.cards)
-                repaint(language, ctl)
-                picker.right(coloured = true)
+        rating.writes.withLock {
+            try {
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                val frame = runCatching { screenFrame(view, context.cacheDir, "rated-${System.nanoTime()}.webp") }.getOrNull()
+                val done = rating.flow(context, settings, ctl.lang).rate(form, ease, ms, watch,
+                    Miner.Request(ctl.episode, scene, line, Miner.Word(surface, form, null, ""), frame))
+                android.util.Log.i("kumapie", "rate timing: $form: written in the background in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+                if (done == null) say(tr("The rating of %s didn't go in.", form))
+                else {
+                    rating.last = form to done
+                    rating.count(settings, done.cards)
+                    repaint(language, ctl)
+                }
+            } catch (e: Exception) {
+                say(e.message ?: e.toString())
             }
-        } catch (e: Exception) {
-            say(e.message ?: e.toString())
-        } finally {
-            rating.busy = false
         }
     }
 }
@@ -110,9 +112,10 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
 fun undoRating(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, ctl: SceneController, scope: CoroutineScope, rating: TvRating) {
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     rating.open = false
-    val (form, rated) = rating.last ?: return say(tr("Nothing to undo"))
+    val last = rating.last
+    if (last == null && !rating.writes.isLocked) return say(tr("Nothing to undo"))
     if (rating.busy) return
-    if (rated.undoLabel == PC_CARDS) {
+    if (last?.second?.undoLabel == PC_CARDS) {
         rating.busy = true
         scope.launch {
             runCatching { (api as Api).srsUndo(scene = ctl.scene.source) }.onSuccess { (word, c) ->
@@ -130,13 +133,16 @@ fun undoRating(context: Context, api: io.github.pedrubik2000.kumapie.data.Backen
     rating.busy = true
     scope.launch {
         try {
-            if (rating.flow(context, settings, ctl.lang).undo(rated)) {
-                rating.last = null
-                rating.fresh = false
-                rating.count(settings, -rated.cards)
-                repaint(language, ctl)
-                say(tr("Undone: %s is due again", form))
-            } else say(tr("Couldn't undo it (something else was done since?)."))
+            rating.writes.withLock {
+                val (form, rated) = rating.last ?: return@withLock say(tr("Nothing to undo"))
+                if (rating.flow(context, settings, ctl.lang).undo(rated)) {
+                    rating.last = null
+                    rating.fresh = false
+                    rating.count(settings, -rated.cards)
+                    repaint(language, ctl)
+                    say(tr("Undone: %s is due again", form))
+                } else say(tr("Couldn't undo it (something else was done since?)."))
+            }
         } catch (e: Exception) {
             say(e.message ?: e.toString())
         } finally {

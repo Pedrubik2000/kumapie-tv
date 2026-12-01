@@ -236,6 +236,7 @@ internal val esTv: Map<String, String> = mapOf(
     "Undo the last rating" to "Deshacer la última respuesta",
     "Still reading your cards: try again in a moment" to "Aún leyendo tus tarjetas: prueba otra vez en un momento",
     "The rating didn't go in." to "La calificación no se guardó.",
+    "The rating of %s didn't go in." to "La calificación de %s no se guardó.",
     "Couldn't undo it (something else was done since?)." to "No se pudo deshacer (¿se hizo otra cosa desde entonces?).",
     "Adding the card…" to "Agregando la tarjeta…",
     "Downloading the Japanese dictionaries (once): hold ↑ again after" to "Descargando los diccionarios de japonés (una vez): mantén ↑ otra vez después",

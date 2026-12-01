@@ -15,7 +15,11 @@ import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.CoroutineScope
+import io.github.pedrubik2000.kumapie.lang.SensePick
+import io.github.pedrubik2000.kumapie.lang.WordCard
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -83,7 +87,12 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     val ms = System.currentTimeMillis() - rating.since
     val line = picker.line
     val surface = picker.selected?.text.orEmpty()
+    val key = picker.selected?.word ?: form
     val scene = ctl.scene
+    val cue = scene.cues[line]
+    val offset = cue.segments.take(picker.seg).sumOf { it.text.length }
+    val lemma = scene.def(line, key)?.lemma?.takeIf { it.isNotBlank() } ?: ctl.words[key]?.lemma?.takeIf { it.isNotBlank() } ?: key
+    val reading = ctl.words[key]?.reading.orEmpty()
     val watch = io.github.pedrubik2000.kumapie.lang.Srs.Watch(ctl.episode.id, ctl.scene.ms, settings.subtitles.name.lowercase(), null, ctl.speed.toDouble())
     rating.said = tr(RATINGS[ease - 1])
     rating.fresh = true
@@ -93,8 +102,10 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
             try {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 val frame = runCatching { screenFrame(view, context.cacheDir, "rated-${System.nanoTime()}.webp") }.getOrNull()
-                val done = rating.flow(context, settings, ctl.lang).rate(form, ease, ms, watch,
-                    Miner.Request(ctl.episode, scene, line, Miner.Word(surface, form, null, ""), frame))
+                val word = withContext(Dispatchers.IO) {
+                    WordCard.japaneseWord(TvMining.languages.japanese, cue.text, offset, surface, key, lemma, reading, SensePick.english(scene, line))
+                }
+                val done = rating.flow(context, settings, ctl.lang).rate(form, ease, ms, watch, Miner.Request(ctl.episode, scene, line, word, frame))
                 android.util.Log.i("kumapie", "rate timing: $form: written in the background in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
                 if (done == null) say(tr("The rating of %s didn't go in.", form))
                 else {

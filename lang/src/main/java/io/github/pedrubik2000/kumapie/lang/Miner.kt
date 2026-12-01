@@ -69,6 +69,8 @@ class Miner(
         val word: Word? = null,
         /** A picture already taken (the TV: the frame on screen), else one is cut from the video. */
         val picture: File? = null,
+        val lineAudio: File? = null,
+        val strict: Boolean = false,
     )
 
     /** A word card's word: as written, its morph key ("steht auf"), dictionary form, and the meaning picked. */
@@ -95,7 +97,9 @@ class Miner(
     /** Adds the card; answers a line for the user ("Added to Deutsch Mined"). */
     private var mediaTiming = ""
 
-    suspend fun mine(r: Request, progress: (String) -> Unit): String = lock.withLock { withContext(Dispatchers.IO) {
+    suspend fun mine(r: Request, progress: (String) -> Unit): String = mineCard(r, progress).first
+
+    suspend fun mineCard(r: Request, progress: (String) -> Unit): Pair<String, Long> = lock.withLock { withContext(Dispatchers.IO) {
         if (r.episode.lang != "ja") error(tr("Japanese only"))
         mineJapanese(r, languages.japanese, progress)
     } }
@@ -105,7 +109,7 @@ class Miner(
      * from the episode, a screenshot, the English, and for a word card `届く[とどく]:0-` (reading, pitch), the meaning
      * picked, a monolingual definition and the device voice saying the word. Into Japanese Mined.
      */
-    private suspend fun mineJapanese(r: Request, japanese: Japanese, progress: (String) -> Unit): String {
+    private suspend fun mineJapanese(r: Request, japanese: Japanese, progress: (String) -> Unit): Pair<String, Long> {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val ja = japanese.lang
         val knownJa = japanese.known
@@ -120,6 +124,8 @@ class Miner(
         // The word's own fields first: the sentence shows its reading in bold when written as in the dictionary (Kaishi: 私[わたし]).
         val reading = w?.let { japaneseWord(fields, it, japanese, pkg) }?.let { (expression, reading) -> reading?.takeIf { w.surface == expression } }
         val tWord = android.os.SystemClock.elapsedRealtime()
+        val done = tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")
+        if (r.strict && pkg == SrsCards.PKG) Cards.get(context).srs.existing(ja, fields)?.let { lastNote = it; return tr("Already in your reviews") to it }
         fields += cutScene(r, pkg, fieldNames, "Mined", reading, progress)
         val tScene = android.os.SystemClock.elapsedRealtime()
         w?.formOf?.let { fields["Notes"] = fields["Notes"].orEmpty() + "<br>" + esc("form of $it") }
@@ -128,7 +134,7 @@ class Miner(
         lastNote = anki.addNote(pkg, mid, fieldNames.map { fields[it] ?: "" }, tags, anki.deck(pkg, ja.deck))
         val tEnd = android.os.SystemClock.elapsedRealtime()
         Log.i("kumapie", "mine timing: ${w?.surface}: word fields ${tWord - t0} ms, scene ${tScene - tWord} ms ($mediaTiming), add ${tEnd - tScene} ms, total ${tEnd - t0} ms")
-        return tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")
+        return done to lastNote
     }
 
     /**
@@ -149,8 +155,7 @@ class Miner(
         val slug = slug(r.episode.show)
         dir.mkdirs()
         val fields = HashMap<String, String>()
-        val startMs = ((cues.first().start - 0.25).coerceAtLeast(0.0) * 1000).toLong()
-        val endMs = ((cues.last().end + 0.25) * 1000).toLong()
+        val (startMs, endMs) = lineMs(cues)
         if (pkg == SrsCards.PKG) ownMedia(r, fieldNames, slug, startMs, endMs, progress, fields)
         else {
         progress(tr("Cutting the line's audio…"))
@@ -201,21 +206,25 @@ class Miner(
         progress(tr("Cutting the line's audio…"))
         val t0 = android.os.SystemClock.elapsedRealtime()
         val lineFile = File(dir, "line.ogg").apply { delete() }
+        val played = r.lineAudio?.takeIf { it.exists() }?.let { wav ->
+            runCatching { audioClip(wav.path, 0, C.TIME_END_OF_SOURCE, lineFile, null, CardMedia.AUDIO_BITRATE) }.onFailure { Log.w("kumapie", "played audio: $it") }.isSuccess
+        } == true
         runCatching {
-            cutOnPc(r, startMs, endMs, lineFile) { audioClip(r.episode.video, startMs, endMs, lineFile, r.episode.lang, CardMedia.AUDIO_BITRATE) }
+            if (!played) cutOnPc(r, startMs, endMs, lineFile) { audioClip(r.episode.video, startMs, endMs, lineFile, r.episode.lang, CardMedia.AUDIO_BITRATE) }
             val name = anki.addMedia(pkg, lineFile, "${slug}_$startMs-$endMs")
             fields[if ("Sentence Audio" in fieldNames) "Sentence Audio" else "Video"] = "[audio:$name]"
-        }.onFailure { Log.w("kumapie", "card audio: $it") }
+        }.onFailure { Log.w("kumapie", "card audio: $it"); lineFile.delete(); if (asked.strict) throw it }
         lineFile.delete()
         val tAudio = android.os.SystemClock.elapsedRealtime()
         val shot = runCatching {
             r.picture?.takeIf { it.exists() } ?: r.scene.picAt((startMs + endMs) / 2000.0)?.let(::picture) ?: screenshot(r.episode.video, (startMs + endMs) / 2)
-        }.getOrNull()
+        }.onFailure { Log.w("kumapie", "card picture: $it") }.getOrNull()
+        if (shot == null) Log.w("kumapie", "card picture: none")
         val small = shot?.let { CardMedia.small(it, File(dir, "card.webp").apply { delete() }) }
         if (small != null && "Image" in fieldNames) fields["Image"] = "<img src=\"${anki.addMedia(pkg, small, "${slug}_$startMs")}\">"
         small?.delete()
         shot?.delete()
-        mediaTiming = "audio ${tAudio - t0} ms, picture ${android.os.SystemClock.elapsedRealtime() - tAudio} ms"
+        mediaTiming = "audio ${tAudio - t0} ms${if (played) " from played" else ""}, picture ${android.os.SystemClock.elapsedRealtime() - tAudio} ms"
     }
 
     /**
@@ -499,5 +508,8 @@ class Miner(
     companion object {
         /** The line [line] and its cue: Japanese lines are one sentence each. */
         fun sentence(scene: Scene, line: Int): Pair<String, List<Cue>> = scene.cues[line].text.trim() to listOf(scene.cues[line])
+
+        fun lineMs(cues: List<Cue>): Pair<Long, Long> =
+            ((cues.first().start - 0.25).coerceAtLeast(0.0) * 1000).toLong() to ((cues.last().end + 0.25) * 1000).toLong()
     }
 }

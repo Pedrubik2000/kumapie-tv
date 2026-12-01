@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -13,6 +14,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -39,11 +41,19 @@ fun videoPlayer(context: Context, lang: String?): ExoPlayer {
                     .let { if (format.sampleMimeType == MimeTypes.AUDIO_FLAC) maxOf(it, 1 shl 20) else it }
         }
     }
+
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
+        DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams).setAudioProcessors(arrayOf(PlayedTap())).build()
 }.setEnableDecoderFallback(true)).setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
     io.github.pedrubik2000.kumapie.torrent.torrentAware(context, owner))).setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
     .setTargetBufferBytes(BUFFER_BYTES).setPrioritizeTimeOverSizeThresholds(false).build()
 ).build().apply {
         io.github.pedrubik2000.kumapie.torrent.TorrentEngine.tie(this, owner)
+        PlayedAudio.now.clear()
+        addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = PlayedAudio.now.clear()
+        })
         if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) addAnalyticsListener(androidx.media3.exoplayer.util.EventLogger())
         if (lang != null) {
             trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredAudioLanguage(lang).build()

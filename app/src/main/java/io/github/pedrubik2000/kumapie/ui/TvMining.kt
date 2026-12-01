@@ -63,6 +63,7 @@ internal object TvMining {
     fun languages(context: Context, settings: Settings): Languages {
         if (kit == null) {
             kit = LangKit.get(context, settings)
+            MineQueue.drain(context, settings)
             if (yomitan.of(Lang.JAPANESE).isNotEmpty() && (settings.server.isNotEmpty() || yomitan.lacksRecommended(Lang.JAPANESE))) fetchJapanese(context, settings)
         }
         return languages
@@ -181,6 +182,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     val word = ctl.words[key]
     val def = scene.def(line, key)
     val lemma = def?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() }
+    if (japanese && pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) return MineQueue.press(context, settings, ctl, picker, view, key, lemma)
     say(if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) tr("Adding the card…") else tr("Adding to Anki…"))
     scope.launch {
         runCatching {
@@ -216,6 +218,7 @@ suspend fun paintCards(context: Context, settings: Settings, ctl: SceneControlle
 }
 
 suspend fun openCards(context: Context, settings: Settings, ctl: SceneController) {
+    MineQueue.current = java.lang.ref.WeakReference(ctl)
     val language = TvMining.languages(context, settings).of(ctl.lang)
     language.known.noiseWhite(ctl)
     if (ctl.episode.srs) return

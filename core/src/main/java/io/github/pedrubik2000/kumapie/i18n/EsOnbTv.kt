@@ -22,4 +22,6 @@ internal val esOnbTv: Map<String, String> = mapOf(
     "rare" to "rara",
     "Previous coloured word" to "Palabra coloreada anterior",
     "Next coloured word" to "Palabra coloreada siguiente",
+    "Couldn't add a card: %s" to "No se pudo agregar una tarjeta: %s",
+    "no card made" to "no se hizo la tarjeta",
 )

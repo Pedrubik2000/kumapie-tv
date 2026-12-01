@@ -19,6 +19,28 @@ class AloneStreamTest {
         assertEquals(600.0, AloneStream.place(600.0, 1420.0), 0.0)
     }
 
+    @Test fun aNewEpisodeStartsWithItsNeighboursOffset() {
+        val f = { n: Int -> "[HorribleSubs] Baby Steps - %02d [1080p].mkv".format(n) }
+        val all = mapOf<String, Any?>(
+            AloneStream.offKey("kitsu:8093:5", f(5)) to -1.1f, AloneStream.offKey("kitsu:8093:7", f(7)) to -1.0f,
+            AloneStream.offKey("kitsu:8093:7", f(7)) + "|nudge" to 0.4f, AloneStream.offKey("kitsu:8093:8", f(8)) to 0f,
+            AloneStream.offKey("kitsu:8093:9", "[Other] Baby Steps 09.mkv") to 12f, AloneStream.offKey("kitsu:1:7", f(7)) to 3f,
+            AloneStream.offKey("kitsu:8093:2", f(2)) to -0.3f)
+        assertEquals(-1.0, AloneStream.startOffset(all, "alone:kitsu:8093:8", f(8)), 1e-6)
+        assertEquals(-1.1, AloneStream.startOffset(all, "kitsu:8093:5", f(5)), 1e-6)
+        assertEquals(-0.3, AloneStream.startOffset(all, "kitsu:8093:1", f(1)), 1e-6)
+        assertEquals(0.0, AloneStream.startOffset(all, "kitsu:8093:8", "[Another] Baby Steps - 08.mkv"), 0.0)
+        assertEquals(0.0, AloneStream.startOffset(all, "kitsu:2:8", f(8)), 0.0)
+        assertEquals(0.0, AloneStream.startOffset(all, "tt0245429", "film.mkv"), 0.0)
+        assertEquals(-1.1, AloneStream.startOffset(all, "kitsu:8093:6", f(6)), 1e-6)
+        val fitted = all + (AloneStream.offKey("kitsu:8093:8", f(8)) + "|fit" to true) + (AloneStream.offKey("kitsu:80931:7", f(7)) to 9f)
+        assertEquals(0.0, AloneStream.startOffset(fitted, "kitsu:8093:8", f(8)), 0.0)
+        assertEquals(0.0, AloneStream.startOffset(fitted, "kitsu:8093:9", f(9)), 0.0)
+        assertEquals(0.0, AloneStream.startOffset(mapOf(AloneStream.offKey("kitsu:8092", "Movie 1.mkv") to 4f), "kitsu:8093", "Movie 2.mkv"), 0.0)
+        val crc = mapOf<String, Any?>(AloneStream.offKey("tt1:1:4", "[SubsPlease] X - 04 (1080p) [3F2A9C1B].mkv") to 0.7f)
+        assertEquals(0.7, AloneStream.startOffset(crc, "tt1:1:5", "[SubsPlease] X - 05 (1080p) [0B77AD2E].mkv"), 1e-6)
+    }
+
     @Test fun keysAndNumbersFromTheId() {
         assertEquals("alone_off_kitsu:46474:3", AloneStream.offKey("alone:kitsu:46474:3"))
         assertEquals("alone_off_kitsu:46474:3", AloneStream.offKey("kitsu:46474:3"))

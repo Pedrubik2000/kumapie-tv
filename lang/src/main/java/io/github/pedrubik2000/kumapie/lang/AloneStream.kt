@@ -17,6 +17,7 @@ class AloneStream(
     onError: (String?) -> Unit,
 ) {
     private var startNudge = 0.0
+    private var lent = false
     private val t0 = android.os.SystemClock.elapsedRealtime()
     private val sync = io.github.pedrubik2000.kumapie.data.AniListSync(prefs)
 
@@ -29,7 +30,8 @@ class AloneStream(
         cleanOffsets(prefs)
         prefs.edit().putString(fileKey(id), file).apply()
         startNudge = nudge(prefs, id)
-        it.offset = prefs.getFloat(offKey(id, file), 0f).toDouble() + startNudge
+        lent = ownOffset(prefs.all, id, file) == null
+        it.offset = startOffset(prefs.all, id, file) + startNudge
         it.guess = it.offset
         it.hand = { handed(prefs, id) }
     }
@@ -113,7 +115,10 @@ class AloneStream(
         moved = moves(live.pieces, moved, shift)
     }
 
-    private fun saveOffset() = prefs.edit().putFloat(offKey(id, file), (built ?: (live.offset - startNudge)).toFloat()).apply()
+    private fun saveOffset() {
+        if (lent && live.fitted == null) return
+        prefs.edit().putFloat(offKey(id, file), (built ?: (live.offset - startNudge)).toFloat()).putBoolean(offKey(id, file) + FIT, live.fitted != null).apply()
+    }
 
     private suspend fun duration(): Double? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
         kotlinx.coroutines.withTimeoutOrNull(DURATION_WAIT) {
@@ -232,6 +237,40 @@ class AloneStream(
         fun episodeNumber(id: String) = id.substringAfterLast(':').toIntOrNull()
 
         fun place(at: Double, length: Double) = if (at > length - 120) 0.0 else at
+
+        /**
+         * The episode's own saved offset: one a fit gave (marked "|fit", so a fitted 0 counts) or any other than 0 (older
+         * saves, a hand's); null when there is none: a 0 without the mark is written before any fit.
+         */
+        fun ownOffset(all: Map<String, *>, id: String, file: String): Double? =
+            (all[offKey(id, file)] as? Float)?.takeIf { it != 0f || isTrue(all[offKey(id, file) + FIT]) }?.toDouble()
+
+        /**
+         * Where an episode's lines start before its own fit lands: [ownOffset], else the offset of the nearest episode
+         * (the earlier one of two as near) of the same show whose video file has the same name but for its digits and
+         * its checksum (the same release: Baby Steps 5 to 9, HorribleSubs, are all -1.1 s against Jimaku's Netflix
+         * files, and each episode's fit needs about two minutes of lines when the file's index has no line starts).
+         * A borrowed offset is never saved as the episode's own ([saveOffset]), so it is not lent on.
+         */
+        fun startOffset(all: Map<String, *>, id: String, file: String): Double {
+            ownOffset(all, id, file)?.let { return it }
+            val bare = id.removePrefix("alone:")
+            if (bare.count { it == ':' } < 2 || file.isEmpty()) return 0.0
+            val episode = episodeNumber(bare) ?: return 0.0
+            val show = bare.substringBeforeLast(':')
+            return all.entries.mapNotNull { (k, v) ->
+                val rest = k.removePrefix("alone_off_$show:").takeIf { it != k } ?: return@mapNotNull null
+                val n = rest.substringBefore('|').toIntOrNull() ?: return@mapNotNull null
+                if (n == episode || v !is Float || shape(rest.substringAfter('|', "")) != shape(file)) return@mapNotNull null
+                if (v == 0f && !isTrue(all[k + FIT])) null else n to v.toDouble()
+            }.minWithOrNull(compareBy({ kotlin.math.abs(it.first - episode) }, { it.first }))?.second ?: 0.0
+        }
+
+        private const val FIT = "|fit"
+
+        private val CHECKSUM = Regex("""[\[(][0-9A-Fa-f]{8}[\])]""")
+
+        private fun shape(file: String) = file.replace(CHECKSUM, "").filterNot(Char::isDigit)
 
         fun lateShift(built: Double?, offset: Double, fitted: Double?): Double? =
             if (built == null || fitted == null) null else offset - built

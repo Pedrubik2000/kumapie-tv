@@ -84,7 +84,7 @@ private fun Modifier.bottomEdge(): Modifier = drawBehind { drawRect(Colors.accen
 internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: TvCardWord, message: String?, sections: List<DictSection>) {
     val wide = ui.open && !rating.open && message == null && sections.isNotEmpty()
     Column(Modifier.aboveWord(anchor, wide).background(Color.Black).bottomEdge().padding(start = 17.dp, end = 17.dp, top = 14.dp, bottom = 14.dp)) {
-        CardHead(word, wide || !ui.more)
+        CardHead(word)
         if (!rating.open) FrequencyLine(word.frequencies, word.frequencyStyle, word.expression.any { it in '一'..'鿿' || it == '々' })
         if (word.sense.isNotBlank()) Text(tr("In this line: %s", word.sense), color = Colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         when {
@@ -100,14 +100,13 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
 }
 
 @Composable
-private fun CardHead(word: TvCardWord, pitch: Boolean) {
+private fun CardHead(word: TvCardWord) {
     val font = JapaneseFonts.family(word.font)
     HeadLine {
         Text(word.expression, color = Colors.text, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, fontFamily = font, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
         if (word.reading.isNotBlank() && word.reading != word.expression) {
-            if (pitch) PitchReading(word.reading, word.pitch, font, Modifier)
-            else Text(word.reading, color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = font)
+            PitchReading(word.reading, word.pitch, font, Modifier)
         }
         if (word.readings > 1) Text(tr("· %d readings", word.readings), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp)
     }

@@ -17,12 +17,6 @@ internal fun maskKey(key: String): String = if (key.isEmpty()) "" else "••�
 
 @Composable
 internal fun SourcesGroup(settings: Settings, first: FocusRequester) {
-    TvAniList(settings, Modifier.focusRequester(first))
-    if (settings.server.isEmpty()) AloneSources(settings)
-}
-
-@Composable
-private fun AloneSources(settings: Settings) {
     var addons by remember { mutableStateOf(settings.addons) }
     var names by remember { mutableStateOf<List<String>>(emptyList()) }
     var adding by remember { mutableStateOf("") }
@@ -31,18 +25,24 @@ private fun AloneSources(settings: Settings) {
     SetHeading(tr("Stremio addons"))
     SetNote(tr("Titles (Cinemeta, Kitsu), links (a torrent addon with your debrid key) or subtitles (OpenSubtitles v3)."))
     addons.forEachIndexed { i, a ->
-        ConfirmRow(names.getOrNull(i).orEmpty().ifEmpty { tr("(no answer)") }, Addons.base(a).substringAfter("//").substringBefore('/'), tr("Remove"), tr("Remove this addon?"), tr("Yes, remove")) {
+        ConfirmRow(names.getOrNull(i).orEmpty().ifEmpty { tr("(no answer)") }, Addons.base(a).substringAfter("//").substringBefore('/'), tr("Remove"), tr("Remove this addon?"), tr("Yes, remove"),
+            if (i == 0) Modifier.focusRequester(first) else Modifier) {
             addons = addons - a; settings.addons = addons
             runCatching { add.requestFocus() }
         }
     }
-    TextRow(tr("Add an addon"), tr("Paste an address (…/manifest.json)"), adding, { adding = it }, tr("Add"), Modifier.focusRequester(add)) {
+    TextRow(tr("Add an addon"), tr("Paste an address (…/manifest.json)"), adding, { adding = it }, tr("Add"),
+        Modifier.focusRequester(add).then(if (addons.isEmpty()) Modifier.focusRequester(first) else Modifier)) {
         if (adding.isNotBlank()) { addons = (addons + adding.trim()).distinct(); settings.addons = addons; adding = "" }
     }
     var torrents by remember { mutableStateOf(settings.torrents) }
-    SetHeading(tr("Streams and subtitles"))
     ToggleRow(tr("Stream torrents without Real-Debrid"), tr("Your IP is visible: a VPN is wise"), torrents) { torrents = !torrents }
     Debounced(torrents) { settings.streamTorrents(it); addons = settings.addons }
+    PhoneRow(settings)
+}
+
+@Composable
+internal fun JimakuRows(settings: Settings) {
     var key by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(settings.jimakuKey) }
     val jimaku = remember { FocusRequester() }

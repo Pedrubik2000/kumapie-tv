@@ -30,22 +30,31 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.update.Updater
 
 @Composable
-internal fun WatchingGroup(settings: Settings, first: FocusRequester, colour: FocusRequester, onColouring: () -> Unit) {
+internal fun SubtitlesGroup(settings: Settings, first: FocusRequester) {
     var font by remember { mutableStateOf(settings.japaneseFont) }
-    SetHeading(tr("Subtitles"))
     StepperRow(tr("Japanese subtitle font"), tr("Shown in the line below"), JapaneseFonts.label(font), Modifier.focusRequester(first)) { by ->
         font = JapaneseFonts.NAMES[(JapaneseFonts.NAMES.indexOf(font) + by).mod(JapaneseFonts.NAMES.size)]
         settings.japaneseFont = font
     }
     Text(JapaneseFonts.SAMPLE, fontSize = 26.sp, color = Colors.text, fontFamily = JapaneseFonts.family(font), maxLines = 1, softWrap = false,
         modifier = Modifier.padding(horizontal = 16.dp))
-    SetRow(tr("Word colouring"), tr("Opens its own screen."), Modifier.focusRequester(colour), RowHint.OPEN, onOk = onColouring) {
+    if (settings.server.isEmpty()) JimakuRows(settings)
+}
+
+@Composable
+internal fun WordsGroup(settings: Settings, first: FocusRequester, colour: FocusRequester, onColouring: () -> Unit) {
+    SetRow(tr("Word colouring"), tr("Opens its own screen."), Modifier.focusRequester(first).focusRequester(colour), RowHint.OPEN, onOk = onColouring) {
         SetValue((if (settings.plainWords) tr("off (lookup only)") else tr("on")) + "  ›", it)
     }
+    SetDictionaries(settings)
+}
+
+@Composable
+internal fun ShowsGroup(settings: Settings, first: FocusRequester) {
+    TvAniList(settings, Modifier.focusRequester(first))
     var blur by remember { mutableStateOf(settings.blurUnwatched) }
     ToggleRow(tr("Blur episodes I haven't watched"), tr("No spoilers"), blur) { blur = !blur; settings.blurUnwatched = blur }
     TvNotForMe(settings)
-    SetDictionaries(settings)
 }
 
 @Composable
@@ -73,16 +82,19 @@ internal fun SetDictionaries(settings: Settings) {
 }
 
 @Composable
-internal fun ButtonsGroup(settings: Settings, first: FocusRequester, buttons: FocusRequester, help: MutableState<Boolean>, onButtons: () -> Unit) {
+internal fun RemoteGroup(settings: Settings, first: FocusRequester, buttons: FocusRequester, help: MutableState<Boolean>, onButtons: () -> Unit) {
     SetRow(tr("Change buttons"), tr("Choose what each button does"), Modifier.focusRequester(first).focusRequester(buttons), RowHint.OPEN, onOk = onButtons) {
         SetPill(tr("Open"), it)
     }
     ToggleRow(tr("Help screen and key hints"), tr("Shown on every screen"), help.value) { help.value = !help.value; settings.showHelp = help.value }
-    AccentRow(settings)
+}
+
+@Composable
+internal fun LanguageGroup(settings: Settings, first: FocusRequester) {
     val activity = LocalContext.current as? android.app.Activity
     val menus = listOf("" to tr("The TV's language"), "en" to "English", "es" to "Español")
     var menu by remember { mutableStateOf(settings.menuLanguage) }
-    StepperRow(tr("Menu language"), tr("Language of the menus"), (menus.firstOrNull { it.first == menu } ?: menus[0]).second) { by ->
+    StepperRow(tr("Menu language"), tr("Language of the menus"), (menus.firstOrNull { it.first == menu } ?: menus[0]).second, Modifier.focusRequester(first)) { by ->
         menu = menus[(menus.indexOfFirst { it.first == menu }.coerceAtLeast(0) + by).mod(menus.size)].first
     }
     Debounced(menu) { code ->
@@ -92,11 +104,14 @@ internal fun ButtonsGroup(settings: Settings, first: FocusRequester, buttons: Fo
         SettingsFocus.returning = true; SettingsFocus.reopen = true
         activity?.recreate()
     }
+    AccentRow(settings)
 }
 
 @Composable
-internal fun AboutGroup(settings: Settings, first: FocusRequester, onUpdate: (Updater.Release) -> Unit) {
-    UpdateRow(Modifier.focusRequester(first), onUpdate)
+internal fun ThisTvGroup(settings: Settings, first: FocusRequester, onUpdate: (Updater.Release) -> Unit) {
+    CheckSetupRow(settings, Modifier.focusRequester(first))
+    DataRows(settings)
+    UpdateRow(Modifier, onUpdate)
     SetHeading(tr("Ideas and bugs"))
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
         val code = remember { qr(ISSUES, 320) }

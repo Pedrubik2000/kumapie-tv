@@ -87,6 +87,8 @@ class TvWordColouringTest {
     }
 
     @Test fun backFromTheScreenReturnsToSettingsOnTheButton() {
+        SettingsFocus.returning = true
+        SettingsFocus.group = SettingsCat.WORDS.ordinal
         rule.setContent { SettingsScreen(Settings(RuntimeEnvironment.getApplication()), testApi(Settings(RuntimeEnvironment.getApplication())), NO_NAV, onSaved = {}, onUpdate = {}) }
         rule.onNodeWithText("Word colouring", substring = true).requestFocus()
         press(Key.DirectionCenter)

@@ -58,15 +58,32 @@ internal object SettingsFocus { var returning = false; var group = 0; var reopen
 
 internal class SettingsActions(val onSaved: () -> Unit, val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit)
 
-private fun groupNames() = listOf(tr("Watching"), tr("Buttons and language"), tr("Sources"), tr("This TV and the main kumapie"), tr("About"))
+internal enum class SettingsCat {
+    SUBTITLES, WORDS, SHOWS, SOURCES, REMOTE, LANGUAGE, SYNC, THIS_TV;
+
+    fun title(): String = when (this) {
+        SUBTITLES -> tr("Subtitles")
+        WORDS -> tr("Words")
+        SHOWS -> tr("Shows")
+        SOURCES -> tr("Video sources")
+        REMOTE -> tr("Remote")
+        LANGUAGE -> tr("Language and colour")
+        SYNC -> tr("Sync")
+        THIS_TV -> tr("This TV")
+    }
+}
+
+internal fun settingsCats(settings: Settings): List<SettingsCat> = SettingsCat.entries.filter { it != SettingsCat.SOURCES || settings.server.isEmpty() }
 
 @Composable
 internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kumapie.data.Discovery, nav: RailNav, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit,
                    onButtons: () -> Unit = {}) {
     val back = remember { SettingsFocus.returning.also { SettingsFocus.returning = false } }
-    var group by remember { mutableIntStateOf(if (back) SettingsFocus.group else 0) }
-    SettingsFocus.group = group
-    val groups = remember { List(groupNames().size) { FocusRequester() } }
+    val cats = settingsCats(settings)
+    var catAt by remember { mutableIntStateOf(if (back) SettingsFocus.group else 0) }
+    val group = cats.indexOfFirst { it.ordinal == catAt }.coerceAtLeast(0)
+    SettingsFocus.group = cats[group].ordinal
+    val groups = remember { List(SettingsCat.entries.size) { FocusRequester() } }
     val first = remember { FocusRequester() }
     val buttons = remember { FocusRequester() }
     val colour = remember { FocusRequester() }
@@ -80,14 +97,14 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
         colouring = false
         fromColouring = true
     })
-    val actions = SettingsActions(onSaved, onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.group = group; onButtons() })
+    val actions = SettingsActions(onSaved, onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.group = cats[group].ordinal; onButtons() })
     TvPage(api, RailAt.SETTINGS, nav, toContent = groups[group]) {
         CompositionLocalProvider(LocalToGroups provides { runCatching { groups[group].requestFocus() } },
             LocalRowHint provides { hint.value = it }) {
             Row(Modifier.fillMaxSize().padding(end = 32.dp, top = 8.dp)) {
-                GroupColumn(group, groups, first, hint.value, help.value) { group = it; hint.value = RowHint.GROUPS; scope.launch { scroll.scrollTo(0) } }
+                GroupColumn(cats, group, groups, first, hint.value, help.value) { catAt = cats[it].ordinal; hint.value = RowHint.GROUPS; scope.launch { scroll.scrollTo(0) } }
                 Spacer(Modifier.width(32.dp))
-                SettingsPage(group, settings, FocusTargets(first, buttons, colour, groups[group]), scroll, help, actions)
+                SettingsPage(cats[group], settings, FocusTargets(first, buttons, colour, groups[group]), scroll, help, actions)
             }
         }
     }
@@ -95,16 +112,16 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
         if (fromColouring) {
             fromColouring = false
             runCatching { colour.requestFocus() }
-        } else if (back) runCatching { buttons.requestFocus() }
+        } else if (back) runCatching { (if (cats[group] == SettingsCat.REMOTE) buttons else first).requestFocus() }
         else runCatching { groups[group].requestFocus() }
     }
 }
 
 @Composable
-private fun GroupColumn(group: Int, groups: List<FocusRequester>, first: FocusRequester, hint: RowHint, help: Boolean, onGroup: (Int) -> Unit) {
+private fun GroupColumn(cats: List<SettingsCat>, group: Int, groups: List<FocusRequester>, first: FocusRequester, hint: RowHint, help: Boolean, onGroup: (Int) -> Unit) {
     Column(Modifier.width(250.dp).fillMaxHeight()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            groupNames().forEachIndexed { i, name -> GroupItem(name, i == group, groups[i], first, { onGroup(i) }) }
+            cats.forEachIndexed { i, cat -> GroupItem(cat.title(), i == group, groups[i], first, { onGroup(i) }) }
         }
         Spacer(Modifier.weight(1f))
         if (help) SettingsHints(hint)
@@ -153,7 +170,7 @@ internal class FocusTargets(val first: FocusRequester, val buttons: FocusRequest
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun SettingsPage(group: Int, settings: Settings, t: FocusTargets, scroll: ScrollState, help: MutableState<Boolean>, actions: SettingsActions) {
+private fun SettingsPage(cat: SettingsCat, settings: Settings, t: FocusTargets, scroll: ScrollState, help: MutableState<Boolean>, actions: SettingsActions) {
     val toGroups = LocalToGroups.current
     val fade = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     Box(Modifier.fillMaxSize().drawWithContent {
@@ -165,13 +182,16 @@ private fun SettingsPage(group: Int, settings: Settings, t: FocusTargets, scroll
         Column(Modifier.fillMaxSize().onBackKey { toGroups() }
             .focusProperties { exit = { when (it) { FocusDirection.Left -> t.column; FocusDirection.Up, FocusDirection.Down, FocusDirection.Right -> FocusRequester.Cancel; else -> FocusRequester.Default } } }
             .focusGroup().verticalScroll(scroll).padding(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(groupNames()[group], color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.ui, modifier = Modifier.padding(bottom = 4.dp))
-            when (group) {
-                0 -> WatchingGroup(settings, t.first, t.colour, actions.onColouring)
-                1 -> ButtonsGroup(settings, t.first, t.buttons, help, actions.onButtons)
-                2 -> SourcesGroup(settings, t.first)
-                3 -> DeviceGroup(settings, t.first, actions.onSaved)
-                else -> AboutGroup(settings, t.first, actions.onUpdate)
+            Text(cat.title(), color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.ui, modifier = Modifier.padding(bottom = 4.dp))
+            when (cat) {
+                SettingsCat.SUBTITLES -> SubtitlesGroup(settings, t.first)
+                SettingsCat.WORDS -> WordsGroup(settings, t.first, t.colour, actions.onColouring)
+                SettingsCat.SHOWS -> ShowsGroup(settings, t.first)
+                SettingsCat.SOURCES -> SourcesGroup(settings, t.first)
+                SettingsCat.REMOTE -> RemoteGroup(settings, t.first, t.buttons, help, actions.onButtons)
+                SettingsCat.LANGUAGE -> LanguageGroup(settings, t.first)
+                SettingsCat.SYNC -> SyncGroup(settings, t.first, actions.onSaved)
+                SettingsCat.THIS_TV -> ThisTvGroup(settings, t.first, actions.onUpdate)
             }
         }
     }

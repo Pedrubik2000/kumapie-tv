@@ -30,7 +30,7 @@ class SettingsAccentTest {
 
     @org.junit.After fun restore() { Settings(RuntimeEnvironment.getApplication()).accent = "orange"; Colors.accent = savedAccent }
 
-    @org.junit.Before fun reset() { SettingsFocus.returning = false; SettingsFocus.reopen = false; SettingsFocus.group = 1 }
+    @org.junit.Before fun reset() { SettingsFocus.returning = false; SettingsFocus.reopen = false; SettingsFocus.group = SettingsCat.LANGUAGE.ordinal }
 
     private fun focused(): String? = rule.onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()?.config
         ?.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text

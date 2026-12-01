@@ -135,11 +135,13 @@ class TvOnboardingTest {
     }
 
     @Test fun settingsHaveTheDictionariesEntryUnderTheFont() {
+        SettingsFocus.returning = true
+        SettingsFocus.group = SettingsCat.WORDS.ordinal
         rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
         rule.onNodeWithText("JAPANESE DICTIONARIES").assertExists()
         rule.onNodeWithText("Free on this TV:", substring = true).assertExists()
-        rule.onNodeWithText("Japanese subtitle font").requestFocus()
-        repeat(3) { rule.press(Key.DirectionDown) }
+        rule.onNodeWithText("Word colouring").requestFocus()
+        rule.press(Key.DirectionDown)
         assertEquals("Add a dictionary", rule.focusedTitle())
         rule.press(Key.DirectionCenter)
         rule.onNodeWithText("Hide the QR code").assertExists()

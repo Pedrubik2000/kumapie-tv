@@ -43,30 +43,29 @@ class TvAniListTest {
     private fun open() = rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
 
     private fun toRows(downs: Int) {
-        rule.waitUntil(5_000) { focused() == "Watching" }
+        rule.waitUntil(5_000) { focused() == "Subtitles" }
         repeat(downs) { press(Key.DirectionDown) }
         press(Key.DirectionRight)
     }
 
     @Test fun theGroupColumnSwitchesPagesAndRightEntersTheRows() {
         open()
-        rule.waitUntil(5_000) { focused() == "Watching" }
+        rule.waitUntil(5_000) { focused() == "Subtitles" }
         rule.onNodeWithText("Japanese subtitle font", substring = true).assertExists()
         press(Key.DirectionDown)
         press(Key.DirectionDown)
-        assertEquals("Sources", focused())
-        rule.onNodeWithText("Add an addon", substring = true).assertExists()
+        assertEquals("Shows", focused())
+        rule.onNodeWithText("Blur episodes I haven't watched", substring = true).assertExists()
         press(Key.DirectionRight)
         assertEquals("AniList", focused())
         press(Key.DirectionLeft)
-        assertEquals("Sources", focused())
+        assertEquals("Shows", focused())
     }
 
     private fun openAddonField() {
         open()
-        rule.waitUntil(5_000) { focused() == "Watching" }
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
+        rule.waitUntil(5_000) { focused() == "Subtitles" }
+        repeat(3) { press(Key.DirectionDown) }
         rule.onNodeWithText("Add an addon", substring = true).requestFocus()
         press(Key.DirectionCenter)
         rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).fetchSemanticsNodes().isNotEmpty() }
@@ -75,7 +74,7 @@ class TvAniListTest {
     @Test fun backFromAnOpenFieldReachesTheColumnInOnePress() {
         openAddonField()
         press(Key.Back)
-        assertEquals("Sources", focused())
+        assertEquals("Video sources", focused())
     }
 
     @Test fun downFromAnOpenFieldGoesToTheNextRowAndStaysThere() {
@@ -89,11 +88,13 @@ class TvAniListTest {
     @Test fun leftFromAButtonInAPageReturnsToItsGroupAndThePageDoesNotChange() {
         io.github.pedrubik2000.kumapie.ui.PickStore(settings.prefs).notForMe(1, "A")
         open()
-        rule.waitUntil(5_000) { focused() == "Watching" }
+        rule.waitUntil(5_000) { focused() == "Subtitles" }
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
         rule.onNodeWithText("Not for me: 1 titles").requestFocus()
         press(Key.DirectionLeft)
-        assertEquals("Watching", focused())
-        rule.onNodeWithText("Japanese subtitle font", substring = true).assertExists()
+        assertEquals("Shows", focused())
+        rule.onNodeWithText("Blur episodes I haven't watched", substring = true).assertExists()
     }
 
     @Test fun stateLineSaysLoggedInLoggedOutOrExpired() {
@@ -168,8 +169,8 @@ class TvAniListTest {
             if (inButtons.value) Button(onClick = { inButtons.value = false }) { androidx.tv.material3.Text("Back from buttons") }
             else SettingsScreen(Settings(context), testApi(Settings(context)), NO_NAV, onSaved = {}, onUpdate = {}, onButtons = { inButtons.value = true })
         }
-        rule.waitUntil(5_000) { focused() == "Watching" }
-        press(Key.DirectionDown)
+        rule.waitUntil(5_000) { focused() == "Subtitles" }
+        repeat(4) { press(Key.DirectionDown) }
         rule.onNodeWithText("Change buttons").requestFocus()
         press(Key.DirectionCenter)
         rule.onNodeWithText("Back from buttons").assertExists()

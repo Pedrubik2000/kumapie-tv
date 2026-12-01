@@ -226,6 +226,13 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
 - **Keyboard.** No frame; keys 10 % blocks, the OK key 16 %, the focused key accent.
 - **Key hints** sit directly on the bottom shade: the key as a 12 % block (16 % black on an accent fill), the
   action beside it.
+- **TV Settings: eight categories, one job each** (his pick C of four, 2026-11-30, after an Intent check):
+  Subtitles / Words / Shows / Video sources / Remote / Language and colour / Sync / This TV. A category with no
+  rows in the current state is not shown; destructive rows are last in their category. No catch-all category.
+- **Sync is one thing: the main hub** (his words, 2026-11-30: "I only want to sync with the main hub"). The Sync
+  category is a status sentence ("Syncing with …", "This TV is the main hub", "Not syncing") and at most "Sync
+  now" and "Set up sync (again)"; every choice (find the hub, make this TV the hub, stop syncing) lives behind
+  "Set up sync". Words to avoid on screen: peer, pair by address, server.
 - **Word card (player): compact and solid** (his pick D of four, 2026-11-30; board 6). A small true-black card
   anchored just above the picked word, with one accent line on its bottom edge. It never covers the subtitle
   line or its tag, and the video stays visible around it. In the app it must follow the picked word and stay on

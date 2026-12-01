@@ -28,4 +28,10 @@ class GlossaryMeaningLinesTest {
         val raw = """[{"type":"structured-content","content":{"tag":"ruby","content":["食",{"tag":"rp","content":"("},{"tag":"rt","content":"た"},{"tag":"rp","content":")"},"べる"]}}]"""
         assertEquals(listOf("食べる"), GlossaryNodes.meaningLines(GlossaryNodes.build(raw)))
     }
+
+    @Test fun oldJmdictHeadwordAndTagsLeaveTheMeaning() {
+        assertEquals(listOf("psychologist"), GlossaryNodes.meaningLines(GlossaryNodes.build("しんりがくしゃ【心理学者】\n〔n〕\npsychologist")))
+        assertEquals(listOf("with no regard to appearances; without caring about how one looks."),
+            GlossaryNodes.meaningLines(GlossaryNodes.build("なりふりかまわず【なりふり構わず・形振り構わず】〔adv・exp〕\nwith no regard to appearances; without caring about how one looks.")))
+    }
 }

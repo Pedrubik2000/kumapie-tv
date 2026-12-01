@@ -18,9 +18,9 @@ import androidx.media3.ui.PlayerView
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
-fun StreamVideo(player: ExoPlayer, plain: Boolean, started: Boolean, buffering: Boolean, frameRate: Float?): PlayerView? {
+fun StreamVideo(player: ExoPlayer, plain: Boolean, started: Boolean, buffering: Boolean, frameRate: Float?, switch: DisplaySwitch? = null): PlayerView? {
     var view by remember { mutableStateOf<PlayerView?>(null) }
-    MatchFrameRate(player, frameRate)
+    MatchFrameRate(player, frameRate, switch)
     AndroidView(
         factory = {
             PlayerView(it).apply {
@@ -48,20 +48,27 @@ private fun gate(view: PlayerView, controls: Boolean, buffering: Boolean) {
 }
 
 @Composable
-fun rememberReady(player: ExoPlayer, torrent: Boolean, words: Boolean, said: Boolean): Boolean {
+fun rememberReady(player: ExoPlayer, torrent: Boolean, words: Boolean, said: Boolean, hold: Boolean = false): Boolean {
     val loaded = rememberStarted(player, true)
     var late by remember(player) { mutableStateOf(false) }
     var went by remember(player) { mutableStateOf(false) }
     LaunchedEffect(loaded) { if (loaded || !torrent) { kotlinx.coroutines.delay(WORDS_WAIT_MS); late = true } }
-    val ready = if (torrent) loaded && (words || said || late) else said || late || (loaded && words)
+    val ready = !hold && if (torrent) loaded && (words || said || late) else said || late || (loaded && words)
     LaunchedEffect(ready) { if (ready) { went = true; player.playWhenReady = true } }
     return went
 }
 
 private const val WORDS_WAIT_MS = 25_000L
+private const val SETTLE_MS = 2_000L
+private const val MAX_SWITCH_MS = 6_000L
+
+class DisplaySwitch {
+    var hz by mutableStateOf<Float?>(null)
+    var id by mutableStateOf<Int?>(null)
+}
 
 @Composable
-fun MatchFrameRate(player: ExoPlayer, hint: Float? = null) {
+fun MatchFrameRate(player: ExoPlayer, hint: Float? = null, switch: DisplaySwitch? = null) {
     val view = LocalView.current
     val matched = remember(player) { AtomicBoolean(false) }
     val window = remember(view) {
@@ -76,7 +83,9 @@ fun MatchFrameRate(player: ExoPlayer, hint: Float? = null) {
         if (said && id == null && modeForFrameRate(fps, -1, same) == null) return
         if (!matched.compareAndSet(false, true)) return
         android.util.Log.i("kumapie", "video $fps fps: display mode ${id ?: "kept"}")
-        if (id != null) window.attributes = window.attributes.apply { preferredDisplayModeId = id }
+        if (id == null) return
+        switch?.let { s -> s.hz = same.first { it.first == id }.second; s.id = id }
+        window.attributes = window.attributes.apply { preferredDisplayModeId = id }
     }
     LaunchedEffect(player, hint) { if (hint != null) match(hint, said = true) }
     DisposableEffect(player) {
@@ -93,5 +102,11 @@ fun MatchFrameRate(player: ExoPlayer, hint: Float? = null) {
             player.clearVideoFrameMetadataListener(meta)
             window?.let { it.attributes = it.attributes.apply { preferredDisplayModeId = 0 } }
         }
+    }
+    if (switch != null) LaunchedEffect(switch.id) {
+        val id = switch.id ?: return@LaunchedEffect
+        kotlinx.coroutines.withTimeoutOrNull(MAX_SWITCH_MS) { while (view.display?.mode?.modeId != id) kotlinx.coroutines.delay(100) }
+        kotlinx.coroutines.delay(SETTLE_MS)
+        switch.hz = null
     }
 }

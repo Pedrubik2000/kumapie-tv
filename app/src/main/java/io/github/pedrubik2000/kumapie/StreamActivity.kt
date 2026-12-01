@@ -216,7 +216,7 @@ class StreamActivity : ComponentActivity() {
         val show = link.getQueryParameter("show").orEmpty()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val p = rememberPlayer(start.url, start.resumeAt, "ja")
-        remember(p) { player = p }
+        val switch = remember(p) { player = p; io.github.pedrubik2000.kumapie.ui.DisplaySwitch() }
         val torrent = start.url.startsWith("${io.github.pedrubik2000.kumapie.torrent.TorrentRef.SCHEME}://")
         var shown by remember { mutableStateOf<io.github.pedrubik2000.kumapie.data.EpisodeDetail?>(null) }
         var note by remember { mutableStateOf<String?>(null) }
@@ -228,7 +228,7 @@ class StreamActivity : ComponentActivity() {
                 start.url, link.getQueryParameter("file").orEmpty()) { note = it }
         }
         val live = s.live
-        val started = io.github.pedrubik2000.kumapie.ui.rememberReady(p, torrent, shown != null || live.noLines, note != null)
+        val started = io.github.pedrubik2000.kumapie.ui.rememberReady(p, torrent, shown != null || live.noLines, note != null, switch.hz != null)
         val startedNow by rememberUpdatedState(started)
         androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { s.leave() }
         DisposableEffect(p) {
@@ -272,7 +272,7 @@ class StreamActivity : ComponentActivity() {
         val ready = shown?.takeIf { started }
         remember(live, started, buffering, ready) { alone = live.takeIf { started && !buffering && ready == null } }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            val view = io.github.pedrubik2000.kumapie.ui.StreamVideo(p, ready == null, started, buffering, s.frameRate.value)
+            val view = io.github.pedrubik2000.kumapie.ui.StreamVideo(p, ready == null, started, buffering, s.frameRate.value, switch)
             remember(view, ready) { aloneView = view.takeIf { ready == null } }
             if (ready != null && view != null) {
                 remember(ready) { alone = null; note = null }
@@ -280,7 +280,7 @@ class StreamActivity : ComponentActivity() {
                 androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view) }
                 TopNote(note?.takeIf { it == notReady() })
             } else io.github.pedrubik2000.kumapie.ui.AlonePlain(live.line, if (reconnecting) tr("Reconnecting…") else note ?: label, buffering, io.github.pedrubik2000.kumapie.ui.rememberSubtitleGap(p), settings.japaneseFont)
-            io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live) { buffering = it }
+            io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live, switch.hz) { buffering = it }
         }
     }
 

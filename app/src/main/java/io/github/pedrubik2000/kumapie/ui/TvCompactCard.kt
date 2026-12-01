@@ -3,10 +3,12 @@ package io.github.pedrubik2000.kumapie.ui
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
@@ -24,10 +26,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import io.github.pedrubik2000.kumapie.lang.JapaneseLookup
 import androidx.compose.ui.unit.dp
@@ -46,7 +55,8 @@ internal class TvCardState {
     var more by mutableStateOf(false)
 }
 
-internal class TvCardWord(val expression: String, val reading: String, val readings: Int, val state: Pair<String, Color>, val font: String, val sense: String = "", val pitch: Int? = null)
+internal class TvCardWord(val expression: String, val reading: String, val readings: Int, val state: Pair<String, Color>, val font: String, val sense: String = "", val pitch: Int? = null,
+    val frequencies: List<Pair<String, String>> = emptyList(), val frequencyStyle: String = "bar")
 
 internal fun cardState(word: Word, form: String): Pair<String, Color> {
     val (label, color) = formStatus(word, form)
@@ -75,6 +85,7 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
     val wide = ui.open && !rating.open && message == null && sections.isNotEmpty()
     Column(Modifier.aboveWord(anchor, wide).background(Color.Black).bottomEdge().padding(start = 17.dp, end = 17.dp, top = 14.dp, bottom = 14.dp)) {
         CardHead(word, wide || !ui.more)
+        if (!rating.open) FrequencyLine(word.frequencies, word.frequencyStyle, word.expression.any { it in '一'..'鿿' || it == '々' })
         if (word.sense.isNotBlank()) Text(tr("In this line: %s", word.sense), color = Colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         when {
             rating.open -> RateRow()
@@ -91,16 +102,48 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
 @Composable
 private fun CardHead(word: TvCardWord, pitch: Boolean) {
     val font = JapaneseFonts.family(word.font)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+    HeadLine {
         Text(word.expression, color = Colors.text, fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, fontFamily = font, maxLines = 1,
-            modifier = Modifier.alignByBaseline())
+            overflow = TextOverflow.Ellipsis)
         if (word.reading.isNotBlank() && word.reading != word.expression) {
-            if (pitch) PitchReading(word.reading, word.pitch, font, Modifier.alignByBaseline())
-            else Text(word.reading, color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = font, maxLines = 1, modifier = Modifier.alignByBaseline())
+            if (pitch) PitchReading(word.reading, word.pitch, font, Modifier)
+            else Text(word.reading, color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = font)
         }
-        if (word.readings > 1) Text(tr("· %d readings", word.readings), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, modifier = Modifier.alignByBaseline())
+        if (word.readings > 1) Text(tr("· %d readings", word.readings), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp)
     }
     Text(word.state.first, color = word.state.second, fontFamily = LookFonts.mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+private fun Placeable.baseline(): Int = this[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: height
+
+@Composable
+private fun HeadLine(content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth()) { measurables, c ->
+        val gap = 11.dp.roundToPx()
+        val head = measurables[0].measure(c.copy(minWidth = 0))
+        val tails = measurables.drop(1).map { it.measure(Constraints(maxWidth = c.maxWidth)) }
+        val rows = lineRows(listOf(head) + tails, c.maxWidth, gap)
+        val tops = rows.runningFold(0) { y, row -> y + rowHeight(row) }
+        layout(c.maxWidth, tops.last()) {
+            rows.forEachIndexed { r, row ->
+                val base = row.maxOf { it.baseline() }
+                var x = 0
+                row.forEach { p -> p.place(x, tops[r] + base - p.baseline()); x += p.width + gap }
+            }
+        }
+    }
+}
+
+private fun lineRows(items: List<Placeable>, width: Int, gap: Int): List<List<Placeable>> =
+    items.fold(mutableListOf<MutableList<Placeable>>()) { rows, p ->
+        val last = rows.lastOrNull()
+        if (last != null && last.sumOf { it.width + gap } + p.width <= width) last.add(p) else rows.add(mutableListOf(p))
+        rows
+    }
+
+private fun rowHeight(row: List<Placeable>): Int {
+    val base = row.maxOf { it.baseline() }
+    return row.maxOf { base - it.baseline() + it.height }
 }
 
 @Composable
@@ -180,5 +223,40 @@ private fun PitchReading(kana: String, downstep: Int?, font: FontFamily?, modifi
                 if (drop) drawLine(Colors.text, Offset(size.width, 0f), Offset(size.width, size.height * 0.45f), 3f)
             })
         }
+    }
+}
+
+private val FREQ_NUMBER = Regex("""^#?(\d{1,3}(?:,\d{3})+|\d+)(?![\d.,])""")
+
+internal fun frequencyRank(value: String, kanji: Boolean = false): Long? =
+    value.split(", ").filter { !kanji || '㋕' !in it }
+        .mapNotNull { FREQ_NUMBER.find(it.trim())?.groupValues?.get(1)?.replace(",", "")?.toLongOrNull() }.filter { it > 0 }.minOrNull()
+
+internal fun frequencyBlocks(rank: Long): Int = when { rank <= 1000 -> 5; rank <= 5000 -> 4; rank <= 10000 -> 3; rank <= 20000 -> 2; else -> 1 }
+
+@Composable
+private fun FrequencyLine(frequencies: List<Pair<String, String>>, style: String, kanji: Boolean) {
+    if (frequencies.isEmpty()) return
+    if (style == "lists") {
+        val line = buildAnnotatedString {
+            frequencies.forEachIndexed { i, (name, value) ->
+                if (i > 0) withStyle(SpanStyle(color = Colors.dim)) { append(" · ") }
+                withStyle(SpanStyle(color = Colors.dim)) { append("$name ") }
+                withStyle(SpanStyle(color = Colors.text)) { append(value) }
+            }
+        }
+        Text(line, fontFamily = LookFonts.mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        return
+    }
+    val best = frequencies.mapNotNull { frequencyRank(it.second, kanji) }.minOrNull() ?: return
+    val n = frequencyBlocks(best)
+    val label = when (n) { 5 -> tr("very common"); 4, 3 -> tr("common"); 2 -> tr("less common"); else -> tr("rare") }
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(5) { Box(Modifier.size(14.dp).background(if (it < n) Colors.text else block(16))) }
+        val text = buildAnnotatedString {
+            withStyle(SpanStyle(color = Colors.dim)) { append("$label · ") }
+            withStyle(SpanStyle(color = Colors.text)) { append("#" + "%,d".format(java.util.Locale.ROOT, best)) }
+        }
+        Text(text, fontFamily = LookFonts.mono, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
 }

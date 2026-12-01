@@ -12,4 +12,12 @@ internal val esOnbTv: Map<String, String> = mapOf(
     "Nothing to copy" to "Nada que copiar",
     "nothing plays until both keys are in" to "no se reproduce nada hasta tener las dos claves",
     "Sync" to "Sincronización",
+    "Word frequency" to "Frecuencia de la palabra",
+    "On the word card" to "En la tarjeta de la palabra",
+    "Bar" to "Barra",
+    "By list" to "Por lista",
+    "very common" to "muy común",
+    "common" to "común",
+    "less common" to "poco común",
+    "rare" to "rara",
 )

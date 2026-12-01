@@ -167,6 +167,10 @@ class Settings(context: Context) {
         get() = prefs.getString("ja_font", "") ?: ""
         set(value) = prefs.edit().putString("ja_font", value).apply()
 
+    var frequencyStyle: String
+        get() = prefs.getString("frequency_style", "bar")?.takeIf { it == "lists" } ?: "bar"
+        set(value) = prefs.edit().putString("frequency_style", value).apply()
+
     var ankiSource: String
         get() = prefs.getString("anki_source", AnkiSource.NONE)?.takeIf { it in AnkiSource.CHOICES } ?: AnkiSource.NONE
         set(value) = prefs.edit().putString("anki_source", value).apply()

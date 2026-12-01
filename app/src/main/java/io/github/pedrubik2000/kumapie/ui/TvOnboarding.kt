@@ -257,6 +257,7 @@ private fun DownloadsStep(settings: Settings, nav: StepNav, onFinish: () -> Unit
     TvStepHeader(tr("Step %1\$d of %2\$d", nav.number(Onboarding.DOWNLOADS), nav.total) + " · " + tr("Automatic"), tr("Downloads"),
         tr("Dictionaries for lookups and the word splitter. They finish in the background."))
     TvDownloads(settings)
+    FrequencyStyleRow(settings)
     Text(tr("You can start watching while they finish. Wi-Fi only."), color = Colors.dim, fontSize = 16.sp)
     TvContinue(tr("Start watching") + " ›", Modifier.focusRequester(focus), onFinish)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

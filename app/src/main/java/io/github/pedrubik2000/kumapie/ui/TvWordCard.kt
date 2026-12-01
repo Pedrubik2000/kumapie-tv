@@ -92,7 +92,8 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
     val message = status ?: when { sections == null -> tr("Looking it up…"); sections?.isEmpty() == true -> tr("Not in your %s dictionaries.", ctl.lang.displayName); else -> null }
     CompactCard(anchor, ui, rating, TvCardWord(hw?.expression ?: word.lemma.ifBlank { segment.text }, hw?.reading?.takeIf { it.isNotBlank() } ?: word.reading,
         if (TvReading.several(picker)) TvReading.readings.size else 0, cardState(word, segment.text), settings.japaneseFont,
-        (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").trim(), hw?.pitches?.flatMap { it.second }?.firstOrNull()), message, sections.orEmpty())
+        (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").trim(), hw?.pitches?.flatMap { it.second }?.firstOrNull(),
+        hw?.frequencies.orEmpty(), settings.frequencyStyle), message, sections.orEmpty())
     LaunchedEffect(picker.line, picker.seg, TvReading.version) {
         ui.open = false
         ui.more = false

@@ -49,6 +49,16 @@ internal fun WordsGroup(settings: Settings, first: FocusRequester, colour: Focus
         SetValue((if (settings.plainWords) tr("off (lookup only)") else tr("on")) + "  ›", it)
     }
     SetDictionaries(settings)
+    FrequencyStyleRow(settings)
+}
+
+@Composable
+internal fun FrequencyStyleRow(settings: Settings) {
+    var style by remember { mutableStateOf(settings.frequencyStyle) }
+    StepperRow(tr("Word frequency"), tr("On the word card"), if (style == "lists") tr("By list") else tr("Bar")) {
+        style = if (style == "lists") "bar" else "lists"
+        settings.frequencyStyle = style
+    }
 }
 
 @Composable

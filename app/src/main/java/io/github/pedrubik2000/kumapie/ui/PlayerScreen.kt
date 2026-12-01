@@ -171,6 +171,8 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
                 Action.WORD_PICKER -> openPicker()
                 Action.PICK_LEFT -> picker.left()
                 Action.PICK_RIGHT -> picker.right()
+                Action.PICK_LEFT_COLOURED -> picker.left(coloured = true)
+                Action.PICK_RIGHT_COLOURED -> picker.right(coloured = true)
                 Action.PICK_UP -> card.press(action, picker.cardOpen && !picker.inDef && ctl.lang == Lang.JAPANESE, picker::up)
                 Action.PICK_DOWN -> card.press(action, picker.cardOpen && !picker.inDef && ctl.lang == Lang.JAPANESE, picker::down)
                 // A due word with its meaning shown: rate it (the pad hears with PICK_HEAR; any word once it is rated).

@@ -67,7 +67,7 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
                 rating.said = tr(RATINGS[ease - 1])
                 rating.fresh = true
                 rating.count(settings, 1)
-                picker.right()
+                picker.right(coloured = true)
             }.onFailure { say(it.message ?: it.toString()) }
             rating.busy = false
         }
@@ -94,7 +94,7 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
                 rating.fresh = true
                 rating.count(settings, done.cards)
                 repaint(language, ctl)
-                picker.right()
+                picker.right(coloured = true)
             }
         } catch (e: Exception) {
             say(e.message ?: e.toString())

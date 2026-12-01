@@ -20,4 +20,6 @@ internal val esOnbTv: Map<String, String> = mapOf(
     "common" to "común",
     "less common" to "poco común",
     "rare" to "rara",
+    "Previous coloured word" to "Palabra coloreada anterior",
+    "Next coloured word" to "Palabra coloreada siguiente",
 )

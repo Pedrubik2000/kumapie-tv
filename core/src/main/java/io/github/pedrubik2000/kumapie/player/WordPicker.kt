@@ -14,8 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * The word picker: a cursor on the words of the paused scene. In a line with a red (new) word it lands only on
- * coloured words (red, blue, green; not white); in a line without one, on every word. Moving is silent and shows
+ * The word picker: a cursor on the words of the paused scene. ← / → move one word, whatever its colour; held, they
+ * jump to the previous / next coloured word (red, blue, green; not white), across lines. Moving is silent and shows
  * nothing but the highlight; the card opens only on request:
  *
  * OK opens the selected word's card, plays the word and counts a lookup. While the card is open, OK plays
@@ -72,8 +72,8 @@ class WordPicker(
         cardOpen = false
     }
 
-    fun right() = if (inDef) stepInDef(+1) else step(+1)
-    fun left() = if (inDef) stepInDef(-1) else step(-1)
+    fun right(coloured: Boolean = false) = if (inDef) stepInDef(+1) else step(+1, coloured)
+    fun left(coloured: Boolean = false) = if (inDef) stepInDef(-1) else step(-1, coloured)
 
     /** ↓: out of the definition, else the first word on the next line that has one. */
     fun down() { if (inDef) inDef = false else changeLine(+1) }
@@ -165,8 +165,9 @@ class WordPicker(
 
     private fun spots(): List<Spot> = wordStops(ctl.scene.cues, Spot(line, seg).takeIf { isOpen }, ::status)
 
-    private fun step(by: Int) {
-        val spots = spots()
+    private fun step(by: Int, coloured: Boolean) {
+        val here = Spot(line, seg)
+        val spots = everyWord(ctl.scene.cues).filter { !coloured || ctl.plainWords || it == here || status(it) != "k" }
         val i = spots.indexOf(Spot(line, seg))
         spots.getOrNull(if (i < 0) 0 else i + by)?.let(::land)
     }
@@ -249,6 +250,9 @@ fun wordStops(cues: List<Cue>, here: WordPicker.Spot?, status: (WordPicker.Spot)
         val all = cue.segments.indices.filter { cue.segments[it].word != null }.map { WordPicker.Spot(l, it) }
         if (all.none { status(it).isRed() }) all else all.filter { status(it) != "k" || it == here }
     }
+
+fun everyWord(cues: List<Cue>): List<WordPicker.Spot> =
+    cues.flatMapIndexed { l, cue -> cue.segments.indices.filter { cue.segments[it].word != null }.map { WordPicker.Spot(l, it) } }
 
 fun firstColoured(spots: List<WordPicker.Spot>, status: (WordPicker.Spot) -> String?): WordPicker.Spot =
     spots.firstOrNull { status(it) != "k" } ?: spots.first()

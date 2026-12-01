@@ -15,7 +15,7 @@ fun Settings.keys(context: KeyContext): Map<Binding, Action> {
         o.keys().asSequence().associate { k ->
             val (kind, code) = k.split(":", limit = 2)
             Binding(code.toInt(), kind == "long") to Action.valueOf(o.getString(k))
-        }.let { if (context == KeyContext.WATCH) upgradedWatchKeys(it) else it }
+        }.let { if (context == KeyContext.WATCH) upgradedWatchKeys(it) else upgradedPickerKeys(it) }
     }.getOrElse { defaultBindings(context) }
 }
 
@@ -24,6 +24,12 @@ fun upgradedWatchKeys(saved: Map<Binding, Action>): Map<Binding, Action> {
     val keys = saved.mapValues { (b, a) -> if (b == down && a == Action.CYCLE_SUBTITLES) Action.WORD_PICKER else a }
     if (keys[down] != Action.WORD_PICKER) return keys
     return keys.filterNot { (b, a) -> b.long && b.code in setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER) && a == Action.WORD_PICKER }
+}
+
+fun upgradedPickerKeys(saved: Map<Binding, Action>): Map<Binding, Action> {
+    val add = mapOf(KeyEvent.KEYCODE_DPAD_LEFT to Action.PICK_LEFT_COLOURED, KeyEvent.KEYCODE_DPAD_RIGHT to Action.PICK_RIGHT_COLOURED)
+        .filter { (code, a) -> a !in saved.values && Binding(code, true) !in saved }
+    return saved + add.mapKeys { Binding(it.key, true) }
 }
 
 fun Settings.setKeys(context: KeyContext, bindings: Map<Binding, Action>) {

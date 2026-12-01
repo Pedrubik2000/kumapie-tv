@@ -25,6 +25,8 @@ enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH)
     // inside the word picker
     PICK_LEFT("Previous word", KeyContext.PICKER),
     PICK_RIGHT("Next word", KeyContext.PICKER),
+    PICK_LEFT_COLOURED("Previous coloured word", KeyContext.PICKER),
+    PICK_RIGHT_COLOURED("Next coloured word", KeyContext.PICKER),
     PICK_UP("Line above / into the definition", KeyContext.PICKER),
     PICK_DOWN("Line below / out of the definition", KeyContext.PICKER),
     PICK_AUDIO("Show the meaning; then a due word: rate it; another: hear it (twice: the definition)", KeyContext.PICKER),
@@ -54,9 +56,9 @@ fun cardMove(action: Action, shown: Boolean, open: Boolean, more: Boolean): Card
 }
 
 fun ratingOf(action: Action): Int? = when (action) {
-    Action.PICK_LEFT -> 1
+    Action.PICK_LEFT, Action.PICK_LEFT_COLOURED -> 1
     Action.PICK_DOWN -> 2
-    Action.PICK_RIGHT -> 3
+    Action.PICK_RIGHT, Action.PICK_RIGHT_COLOURED -> 3
     Action.PICK_UP -> 4
     else -> null
 }
@@ -127,6 +129,8 @@ class KeyMap(
                 KeyEvent.KEYCODE_ENTER to Action.PICK_READING,
                 KeyEvent.KEYCODE_DPAD_DOWN to Action.PICK_MARK_KNOWN,
                 KeyEvent.KEYCODE_DPAD_UP to Action.PICK_MINE,
+                KeyEvent.KEYCODE_DPAD_LEFT to Action.PICK_LEFT_COLOURED,
+                KeyEvent.KEYCODE_DPAD_RIGHT to Action.PICK_RIGHT_COLOURED,
             ),
         )
     }

@@ -41,6 +41,15 @@ class PlayerKeysTest {
         assertEquals(Action.PICK_REPLAY_LINE, KeyMap.PICKER.short[KeyEvent.KEYCODE_BUTTON_X])
     }
 
+    @Test fun leftRightMoveOneWordAndHeldJumpToAColouredOne() {
+        assertEquals(listOf(Action.PICK_LEFT), press(KeyEvent.KEYCODE_DPAD_LEFT, held = false))
+        assertEquals(listOf(Action.PICK_RIGHT), press(KeyEvent.KEYCODE_DPAD_RIGHT, held = false))
+        assertEquals(listOf(Action.PICK_LEFT_COLOURED), press(KeyEvent.KEYCODE_DPAD_LEFT, held = true))
+        assertEquals(listOf(Action.PICK_RIGHT_COLOURED), press(KeyEvent.KEYCODE_DPAD_RIGHT, held = true))
+        assertEquals(1, ratingOf(Action.PICK_LEFT_COLOURED))
+        assertEquals(3, ratingOf(Action.PICK_RIGHT_COLOURED))
+    }
+
     @Test fun downPicksAWordAndHoldDownOpensTheOptions() {
         val watch = KeyMap()
         assertEquals(listOf(Action.WORD_PICKER), press(KeyEvent.KEYCODE_DPAD_DOWN, held = false, map = watch))

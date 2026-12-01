@@ -84,9 +84,12 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     rating.busy = true
     scope.launch {
         try {
+            val t0 = android.os.SystemClock.elapsedRealtime()
             val frame = runCatching { screenFrame(view, context.cacheDir, "rated-${System.nanoTime()}.webp") }.getOrNull()
+            val tFrame = android.os.SystemClock.elapsedRealtime()
             val done = rating.flow(context, settings, ctl.lang).rate(form, ease, ms, io.github.pedrubik2000.kumapie.lang.Srs.Watch(ctl.episode.id, ctl.scene.ms,
                 settings.subtitles.name.lowercase(), null, ctl.speed.toDouble()), Miner.Request(ctl.episode, scene, line, Miner.Word(surface, form, null, ""), frame))
+            android.util.Log.i("kumapie", "rate timing: $form: picture ${tFrame - t0} ms, rating ${android.os.SystemClock.elapsedRealtime() - tFrame} ms")
             if (done == null) say(tr("The rating didn't go in."))
             else {
                 rating.last = form to done

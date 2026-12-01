@@ -131,7 +131,7 @@ class SrsCards(private val context: Context) : Cards {
     override fun notes(pkg: String, search: String) = find(search).map { (_, c) -> note(c) }
 
     override fun cards(pkg: String, search: String): List<AnkiCards.Card> = find(search).groupBy({ it.first }, { it.second }).flatMap { (s, cs) ->
-        val counts = s.counts()
+        val counts = s.counts(cs.map { it.id })
         cs.map { c ->
             val (reps, lapses) = counts[c.id] ?: (0 to 0)
             AnkiCards.Card(c.id, c.note, c.stability != null, c.stability, (c.due ?: 0) / 1000, reps, lapses, c.ord, if (c.stability == null) 0 else 2)
@@ -143,7 +143,7 @@ class SrsCards(private val context: Context) : Cards {
         val deck = Regex("deck:([^\"]+)").find(search)?.groupValues?.get(1)
         val nids = Regex("nid:([0-9,]+)").find(search)?.groupValues?.get(1)?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet()
         return stores().filter { (l, _) -> deck == null || l.deck == deck }.flatMap { (_, s) ->
-            if (deck == null && nids == null) emptyList() else s.cards().filter { nids == null || it.note in nids }.map { s to it }
+            if (deck == null && nids == null) emptyList() else s.cards(nids).map { s to it }
         }
     }
 
@@ -154,7 +154,7 @@ class SrsCards(private val context: Context) : Cards {
 
     override fun answer(pkg: String, noteId: Long, ord: Int, ease: Int, ms: Long, watch: Srs.Watch?) {
         for ((l, s) in stores()) {
-            val c = s.cards().firstOrNull { it.note == noteId && it.ord == ord } ?: continue
+            val c = s.cards(listOf(noteId)).firstOrNull { it.ord == ord } ?: continue
             s.rate(c.id, ease, watch ?: Srs.Watch(), ms)
             synchronized(rated) { rated += l.code to c.id }
             return

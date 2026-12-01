@@ -60,7 +60,7 @@ class Srs(context: Context, person: String, val lang: Lang, private val device: 
     fun meta(key: String): String? = db.rawQuery("SELECT value FROM meta WHERE key = ?", arrayOf(key)).use { if (it.moveToFirst()) it.getString(0) else null }
 
     /** Every card but the deleted ones (tag `kumapie::deleted`: the sync has no deletes, a newer row carries the tag; duplicates, user 2026-11-17). */
-    fun cards(): List<Card> = db.rawQuery("SELECT $CARD_COLS FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %'", null).use { c -> buildList { while (c.moveToNext()) add(card(c)) } }
+    fun cards(notes: Collection<Long>? = null): List<Card> = db.rawQuery("SELECT $CARD_COLS FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %'" + notes?.let { " AND note IN (${it.joinToString(",")})" }.orEmpty(), null).use { c -> buildList { while (c.moveToNext()) add(card(c)) } }
 
     /** How many of [cards] are due by [time] (never-rated ones too), counted by SQLite: loading every card to count took
      *  ~14 % of the Chromecast's main thread at cold start (2026-11-19). Only cards with the line's audio and picture, as
@@ -158,8 +158,8 @@ class Srs(context: Context, person: String, val lang: Lang, private val device: 
     }
 
     /** Card id -> (ratings standing, Agains), as kuma3's reps and lapses. */
-    fun counts(): Map<Long, Pair<Int, Int>> = HashMap<Long, Pair<Int, Int>>().apply {
-        db.rawQuery("SELECT card, SUM(CASE WHEN rating > 0 THEN 1 ELSE -1 END), SUM(rating = 1) FROM revlog GROUP BY card", null)
+    fun counts(only: Collection<Long>? = null): Map<Long, Pair<Int, Int>> = HashMap<Long, Pair<Int, Int>>().apply {
+        db.rawQuery("SELECT card, SUM(CASE WHEN rating > 0 THEN 1 ELSE -1 END), SUM(rating = 1) FROM revlog" + only?.let { " WHERE card IN (${it.joinToString(",")})" }.orEmpty() + " GROUP BY card", null)
             .use { c -> while (c.moveToNext()) put(c.getLong(0), c.getInt(1) to c.getInt(2)) }
     }
 

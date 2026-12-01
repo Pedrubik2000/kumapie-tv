@@ -130,7 +130,7 @@ internal suspend fun screenFrame(view: PlayerView?, dir: File, name: String = "t
         if (attempt > 0) kotlinx.coroutines.delay(300)
         copied = suspendCancellableCoroutine { cont ->
             PixelCopy.request(surface, bitmap, { cont.resume(it == PixelCopy.SUCCESS) }, main)
-        } && !flat(bitmap) && !greenCast(bitmap)
+        } && !flat(bitmap)
         if (copied) break
     }
     if (!copied) return null.also { Log.w("kumapie", "screen frame: nothing on the video surface") }
@@ -143,15 +143,8 @@ internal suspend fun screenFrame(view: PlayerView?, dir: File, name: String = "t
     }
 }
 
-private fun samples(b: Bitmap) = (0 until 64).map { i -> b.getPixel((i % 8 * 2 + 1) * b.width / 16, (i / 8 * 2 + 1) * b.height / 16) }
-
-internal fun greenCast(b: Bitmap): Boolean = samples(b).count { p ->
-    val g = p shr 8 and 0xff
-    g > 40 && (p shr 16 and 0xff) * 3 < g && (p and 0xff) * 3 < g
-} >= 60
-
 internal fun flat(b: Bitmap): Boolean {
-    val px = samples(b)
+    val px = (0 until 64).map { i -> b.getPixel((i % 8 * 2 + 1) * b.width / 16, (i / 8 * 2 + 1) * b.height / 16) }
     fun spread(shift: Int) = px.maxOf { it shr shift and 0xff } - px.minOf { it shr shift and 0xff }
     return spread(16) < 6 && spread(8) < 6 && spread(0) < 6
 }

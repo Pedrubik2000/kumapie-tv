@@ -206,9 +206,12 @@ class TvReviewTest {
         rule.waitUntil(5_000) { rule.focusedTitle() == "Show" }
         rule.onNodeWithText("Show").assertIsDisplayed()
         rule.press(Key.DirectionCenter)
-        rule.waitUntil(5_000) { rule.focusedTitle() == "Good" }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Good").fetchSemanticsNodes().isNotEmpty() }
         listOf("Again", "Hard", "Good", "Easy").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
         rule.press(Key.DirectionCenter)
+        rule.waitForIdle()
+        assertEquals(emptyList<Int>(), rated)
+        rule.press(Key.DirectionRight)
         rule.waitUntil(5_000) { rated == listOf(3) }
     }
 }

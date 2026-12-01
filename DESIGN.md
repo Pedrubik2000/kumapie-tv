@@ -236,6 +236,9 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   "Set up sync" is ONE list (his pick A of four, 2026-11-30): it looks on the Wi-Fi as it opens; hubs and the
   kumapie PC first ("Look again" while there are none), then "Or": "Make this TV the main hub", "Type its
   address"; "Stop syncing" last. The pair code replaces the list, Cancel focused; Cancel keeps the old pairing.
+- **Review ratings are the exception to "one accent"** (his words, 2026-11-30: "Exception for the reviewer buttons"):
+  after Show, four cells in the rating colours, each with its arrow, and the arrows rate (← Again, ↓ Hard, → Good,
+  ↑ Easy) as in the player's rating row; OK replays the audio. The sentence is in his Japanese subtitle font.
 - **Word card (player): compact and solid** (his pick D of four, 2026-11-30; board 6). A small true-black card
   anchored just above the picked word, with one accent line on its bottom edge. It never covers the subtitle
   line or its tag, and the video stays visible around it. In the app it must follow the picked word and stay on

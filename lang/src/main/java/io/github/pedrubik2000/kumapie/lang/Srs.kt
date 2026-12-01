@@ -35,8 +35,7 @@ class Srs(context: Context, person: String, val lang: Lang, private val device: 
 
     init { if (lang == Lang.JAPANESE) moveWords() }
 
-    data class Card(
-        val id: Long, val note: Long, val ord: Int, val word: String, val sentence: String, val meaning: String,
+    data class Card(val id: Long, val note: Long, val ord: Int, val word: String, val sentence: String, val meaning: String,
         val fields: String, val tags: String, val show: String?, val episode: String?, val scene: Int?,
         val created: Long, val modified: Long, val stability: Double?, val difficulty: Double?, val lastReview: Long?, val due: Long?,
     )
@@ -67,12 +66,9 @@ class Srs(context: Context, person: String, val lang: Lang, private val device: 
      *  ~14 % of the Chromecast's main thread at cold start (2026-11-19). Only cards with the line's audio and picture, as
      *  Review shows ([ownReview]; their files are checked there). */
     fun dueCount(time: Long): Int = db.rawQuery("SELECT COUNT(*) FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %' AND IFNULL(due, 0) <= CAST(? AS INTEGER)" +
-        " AND fields LIKE '%[audio:%' AND fields LIKE '%<img%'",
-        arrayOf("$time")).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        " AND fields LIKE '%[audio:%' AND fields LIKE '%<img%'", arrayOf("$time")).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
-    /** The card of [word] that [cards] would list (index `cards_word`): loading every card for this took ~1.4 s per mined word on the Chromecast (2026-12-01). */
-    fun cardId(word: String): Long? = db.rawQuery("SELECT id FROM cards WHERE word = ? AND (' ' || tags || ' ') NOT LIKE '% $DELETED %' ORDER BY id LIMIT 1",
-        arrayOf(word)).use { if (it.moveToFirst()) it.getLong(0) else null }
+    fun cardId(word: String): Long? = db.rawQuery("SELECT id FROM cards WHERE word = ? AND (' ' || tags || ' ') NOT LIKE '% $DELETED %' ORDER BY id LIMIT 1", arrayOf(word)).use { if (it.moveToFirst()) it.getLong(0) else null } // [cards]' card of [word]; loading every card took ~1.4 s per mine (2026-12-01)
 
     fun card(id: Long): Card? = db.rawQuery("SELECT $CARD_COLS FROM cards WHERE id = ?", arrayOf("$id")).use { if (it.moveToFirst()) card(it) else null }
 

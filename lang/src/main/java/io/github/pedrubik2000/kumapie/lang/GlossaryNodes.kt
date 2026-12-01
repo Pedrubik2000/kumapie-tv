@@ -23,6 +23,13 @@ object GlossaryNodes {
     const val MAX_BLOCKS = 300
 
     private val PILL = Regex("(?i)part-?of-?speech|^pos\$|tag")
+    private val NOT_MEANINGS = setOf("forms", "attribution")
+    private val MARKER = Regex("""^\s*(\d+\.|•)\s*$""")
+
+    fun meaningLines(blocks: List<Block>): List<String> = blocks.map { b ->
+        b.runs.filterNot { it.pill }.dropWhile { it.dim && MARKER.matches(it.text) }.joinToString("") { it.text }.trim()
+    }.filter { line -> line.any(Char::isLetter) && !NOTE.matches(line) }
+    private val NOTE = Regex("""^〔[^〔〕]*〕$""")
 
     class Budget(var chars: Int = MAX_CHARS, var blocks: Int = MAX_BLOCKS) {
         internal var cut = false
@@ -126,6 +133,8 @@ object GlossaryNodes {
                 if (css.optString("fontStyle") == "italic") s = s.copy(italic = true)
                 size(css.opt("fontSize"))?.let { s = s.copy(size = (s.size * it).coerceIn(0.5f, 2f)) }
             }
+            val data = node.optJSONObject("data")
+            if (data?.optString("name") == "見出部" || data?.optString("content") in NOT_MEANINGS) return
             val child = node.opt("content")
             val tagged = node.optJSONObject("data")?.let { d -> d.keys().asSequence().any { k -> PILL.containsMatchIn(k) || PILL.containsMatchIn(d.optString(k)) } } == true
             if (tagged && tag !in setOf("ul", "ol", "li", "table", "tr")) { plain(child).trim().takeIf { it.isNotEmpty() }?.let { text(it, s, pill = true) }; return }
@@ -150,6 +159,7 @@ object GlossaryNodes {
             for (k in kids) {
                 val isLi = k is JSONObject && k.optString("tag") == "li"
                 if (!isLi) { content(k, st, depth + 1); continue }
+                if ((k as JSONObject).optJSONObject("data")?.optString("content") in NOT_MEANINGS) continue
                 flush(); indent = st.indent - 1
                 marker = Run(if (ordered) "${++n}. " else "• ", dim = true)
                 content((k as JSONObject).opt("content"), st, depth + 2)

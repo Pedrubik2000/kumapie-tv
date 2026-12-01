@@ -121,7 +121,7 @@ private fun dictSections(found: Headword, prefs: android.content.SharedPreferenc
     return DictOrder.sorted(byDict.keys.toList(), DictOrder.read(prefs), { t -> dicts.firstOrNull { it.title == t }?.folder.orEmpty() }, { it }).map { d ->
         val blocks = byDict.getValue(d).flatMap { raw -> GlossaryNodes.build(raw, budget) }
         val tags = blocks.flatMap { b -> b.runs.filter { it.pill }.map { it.text.trim() } }.filter { it.isNotEmpty() }.distinct().take(MAX_TAGS).joinToString(", ")
-        val lines = blocks.map { b -> b.runs.filterNot { it.pill }.joinToString("") { it.text }.trim() }.filter { it.isNotEmpty() }
+        val lines = GlossaryNodes.meaningLines(blocks)
         DictSection(dictLabel(d), tags, lines)
     }.filter { it.lines.isNotEmpty() }
 }

@@ -97,6 +97,24 @@ class AloneStream(
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async { runCatching { a.englishFiles(type, id) }.getOrDefault(emptyList()) }
     }
 
+    val step = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    private var saved: kotlinx.coroutines.Deferred<Boolean>? = null
+    private var font: kotlinx.coroutines.Deferred<Unit>? = null
+
+    fun warm(languages: Languages, loadFont: suspend () -> Unit) {
+        if (saved != null) return
+        val known = languages.of(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).known
+        val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+        saved = io.async { known.loadCards().also { known.startRead() } }
+        font = io.async { runCatching { loadFont() }; Unit }
+    }
+
+    private suspend fun wait(text: String, ms: Long, job: kotlinx.coroutines.Deferred<*>?): Boolean {
+        step.value = text
+        return job == null || kotlinx.coroutines.withTimeoutOrNull(ms) { job.join() } != null
+    }
+
     suspend fun build(context: android.content.Context, languages: Languages, duration: Double, position: () -> Double, onWait: () -> Unit): EpisodeDetail {
         waitForFit()
         val tLines = android.os.SystemClock.elapsedRealtime()
@@ -110,15 +128,20 @@ class AloneStream(
         }
         val built0 = ep
         val tBuilt = android.os.SystemClock.elapsedRealtime()
-        ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            languages.of(built0.lang).known.run { refreshDue(); apply(built0) }
-        }
+        val known = languages.of(built0.lang).known
+        wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved)
+        ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } }
         built = live.offset - startNudge
         saveOffset()
         live.stopUnlessFitting()
         val warm = LookupWarm.run(languages, ep)
+        wait(tr("Loading the subtitle font…"), CAP_FONT_MS, font)
+        if (wait(tr("Reading all your cards…"), CAP_READ_MS, known.startRead())) {
+            ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.apply(built0) }
+        }
+        step.value = null
         android.util.Log.i("kumapie", "words ready: lookup warm $warm ms, lines ${tLines - t0} ms after open, english ${tEnglish - tLines}, " +
-            "build ${android.os.SystemClock.elapsedRealtime() - tEnglish} (builder ${tBuilt - tEnglish}, colours ${android.os.SystemClock.elapsedRealtime() - tBuilt}; ${live.source}, ${live.lines.size} lines, ${if (live.canFit) "fit later" else "no track to fit"})")
+            "build ${android.os.SystemClock.elapsedRealtime() - tEnglish} (builder ${tBuilt - tEnglish}, colours ${android.os.SystemClock.elapsedRealtime() - tBuilt}; ${live.source}, ${live.lines.size} lines, ${if (live.canFit) "fit later" else "no track to fit"}; cards read ${known.cardsRead})")
         return ep.copy(video = video, resume = position())
     }
 
@@ -188,6 +211,12 @@ class AloneStream(
 
     companion object {
         const val PLACE_EVERY = 5_000L
+
+        const val CAP_SAVED_MS = 5_000L
+
+        const val CAP_FONT_MS = 5_000L
+
+        const val CAP_READ_MS = 10_000L
 
         const val DURATION_WAIT = 3_000L
 

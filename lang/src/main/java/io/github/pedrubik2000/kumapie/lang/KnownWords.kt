@@ -9,6 +9,7 @@ import io.github.pedrubik2000.kumapie.data.joinCardedScenes
 import io.github.pedrubik2000.kumapie.data.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -244,7 +245,19 @@ class KnownWords(val context: Context, private val settings: Settings, private v
      * Only the word cards and kuma3's queue, no sentences parsed (the TV has no parser; it colours by the PC's words):
      * [paint] works after it. False without kuma3 or its permission.
      */
-    suspend fun readCards(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun readCards(): Boolean = startRead().await()
+
+    @Volatile var cardsRead = false
+        private set
+    @Volatile private var inFlight: kotlinx.coroutines.Deferred<Boolean>? = null
+    private val readScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    @Synchronized fun startRead(): kotlinx.coroutines.Deferred<Boolean> =
+        inFlight?.takeIf { it.isActive } ?: readScope.async { readNow().also { ok -> if (ok) cardsRead = true } }.also { inFlight = it }
+
+    suspend fun readCardsOnce(): Boolean = if (inFlight?.isActive != true && cardsRead) true else readCards()
+
+    private suspend fun readNow(): Boolean = withContext(Dispatchers.IO) {
         srs.sync(lang) // kumapie's own cards: the other devices' ratings (false, and kuma3 below, for the parents)
         if (settings.plainWords) return@withContext false
         srs.background.launch { ankiKnown.read() }
@@ -414,7 +427,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         val episode = withCarded(PersonalDictionary.get(context).join(language.joinNames(split)))
         val pcMarked = episode.words.filterValues { it.marked }.keys
         if (!marked.containsAll(pcMarked)) setMarked(marked + pcMarked)
-        val snap = snapshot ?: return unread(episode, marked)
+        val snap = snapshot ?: return if (cardIndex.due == null) unread(episode, marked) else fromCards(unread(episode, marked))
         // Japanese words are kept by dictionary form; each way the episode writes one is coloured by its own card.
         val written = if (language !is Japanese) emptyMap() else episode.scenes.asSequence().flatMap { it.cues }.flatMap { it.segments }
             .filter { it.word != null }.groupBy({ it.word!! }, { it.text })
@@ -423,6 +436,16 @@ class KnownWords(val context: Context, private val settings: Settings, private v
                 forms = written[key]?.associateWith { "" }))
         }
         return episode.copy(words = words, scenes = levels(episode.scenes, words))
+    }
+
+    private fun fromCards(base: EpisodeDetail): EpisodeDetail {
+        val written = if (language !is Japanese) emptyMap() else base.scenes.asSequence().flatMap { it.cues }.flatMap { it.segments }
+            .filter { it.word != null }.groupBy({ it.word!! }, { it.text })
+        val words = base.words.mapValues { (k, w) ->
+            val n = recolour(paint(k, written[k]?.let { f -> w.copy(forms = f.associateWith { "" }) } ?: w), false, status(k))
+            if (noise(k)) Noise.white(n) else n
+        }
+        return base.copy(words = words, scenes = levels(base.scenes, words))
     }
 
     /** Each scene's level (i+N) from the words' colours (kumapie_anki_review_plan.md step 5: [levelOf]). */

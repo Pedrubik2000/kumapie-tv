@@ -93,7 +93,7 @@ private fun rememberPlayerState(player: Player): Int {
 @Composable
 internal fun TorrentWait(
     player: Player, started: Boolean, info: WaitInfo, settings: Settings, episode: EpisodeDetail?, noLines: Boolean, onBack: () -> Unit,
-    torrent: Boolean = true, live: io.github.pedrubik2000.kumapie.player.LiveLines? = null, switching: Float? = null, onBuffering: (Boolean) -> Unit = {},
+    torrent: Boolean = true, live: io.github.pedrubik2000.kumapie.player.LiveLines? = null, switching: Float? = null, prep: String? = null, onBuffering: (Boolean) -> Unit = {},
 ) {
     val extras = rememberWaitExtras(info, settings, episode)
     val state = rememberPlayerState(player)
@@ -110,6 +110,7 @@ internal fun TorrentWait(
             state != Player.STATE_READY -> tr("Opening the video…")
             live == null || live.lines.isEmpty() -> tr("Finding the Japanese subtitles…")
             live.waitingFit -> tr("Fitting the subtitles…")
+            prep != null -> prep
             else -> live.fitted?.let { tr("Subtitles fitted %s · colouring the words…", "%+.1f s".format(it)) } ?: tr("Colouring the words…")
         }
         WaitScreen(info, status, words, similar, noLines, onBack, if (torrent && state != Player.STATE_READY) waitText(status) else io.github.pedrubik2000.kumapie.torrent.gettingReadyText(step), extras)

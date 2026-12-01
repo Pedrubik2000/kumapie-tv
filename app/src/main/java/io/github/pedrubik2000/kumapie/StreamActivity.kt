@@ -254,7 +254,7 @@ class StreamActivity : ComponentActivity() {
                 alone = null; aloneView = null
             }
         }
-        LaunchedEffect(s) { s.keepPlace() }
+        LaunchedEffect(s) { s.warm(io.github.pedrubik2000.kumapie.ui.TvMining.languages(applicationContext, settings), { io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(settings.japaneseFont)?.let { androidx.compose.ui.text.font.createFontFamilyResolver(applicationContext).preload(it) } }); s.keepPlace() }
         LaunchedEffect(live) { live.run() }
         LaunchedEffect(live.noLines) { if (live.noLines && note == null) note = tr("No Japanese subtitles: none in this file, none on Jimaku") }
         val label = shownLabel(live)
@@ -280,7 +280,7 @@ class StreamActivity : ComponentActivity() {
                 androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view) }
                 TopNote(note?.takeIf { it == notReady() })
             } else io.github.pedrubik2000.kumapie.ui.AlonePlain(live.line, if (reconnecting) tr("Reconnecting…") else note ?: label, buffering, io.github.pedrubik2000.kumapie.ui.rememberSubtitleGap(p), settings.japaneseFont)
-            io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live, switch.hz) { buffering = it }
+            io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live, switch.hz, s.step.value) { buffering = it }
         }
     }
 

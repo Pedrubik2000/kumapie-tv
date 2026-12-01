@@ -207,10 +207,10 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     }
 }
 
-suspend fun paintCards(context: Context, settings: Settings, ctl: SceneController) {
+suspend fun paintCards(context: Context, settings: Settings, ctl: SceneController, again: Boolean = true) {
     val language = TvMining.languages(context, settings).of(ctl.lang)
     language.known.noiseWhite(ctl)
-    if (!runCatching { language.known.readCards() }.onFailure { Log.w("kumapie", "cards: $it") }.getOrDefault(false)) return
+    if (!runCatching { if (again) language.known.readCards() else language.known.readCardsOnce() }.onFailure { Log.w("kumapie", "cards: $it") }.getOrDefault(false)) return
     repaint(language, ctl)
     val due = ctl.words.filterValues { it.card == "d" }.keys
     Log.i("kumapie", "kuma3 queue: ${language.known.cardIndex.due?.size} cards (${language.known.cardIndex.due?.values?.groupingBy { it }?.eachCount()}); due words in this episode: " + ctl.episode.scenes.withIndex().flatMap { (i, s) ->
@@ -233,10 +233,10 @@ suspend fun openCards(context: Context, settings: Settings, ctl: SceneController
         if (saved) {
             repaint(language, ctl)
             Log.i("kumapie", "saved cards: words coloured in ${System.currentTimeMillis() - t0} ms, ${ctl.words.values.count { it.card == "d" }} due in this episode")
-            runCatching { language.known.syncAnki(90_000) }.onFailure { Log.w("kumapie", "kuma3 sync: $it") }
-            paintCards(context, settings, ctl)
+            val synced = runCatching { language.known.syncAnki(90_000) }.onFailure { Log.w("kumapie", "kuma3 sync: $it") }.getOrDefault(false)
+            paintCards(context, settings, ctl, again = synced)
         } else {
-            paintCards(context, settings, ctl)
+            paintCards(context, settings, ctl, again = false)
             if (runCatching { language.known.syncAnki(90_000) }.getOrDefault(false)) paintCards(context, settings, ctl)
         }
     } finally {

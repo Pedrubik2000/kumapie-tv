@@ -30,20 +30,22 @@ colors:
   block-16: "rgba(242,242,239,0.16)"
 typography:
   ui:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Inter"
   numbers:
-    fontFamily: "Space Mono"
+    fontFamily: "IBM Plex Mono"
   japanese:
-    fontFamily: "Zen Kaku Gothic New"
+    fontFamily: "IBM Plex Sans JP"
+  japanese-display:
+    fontFamily: "Noto Serif JP"
   label-caps:
-    fontFamily: "Space Grotesk"
-    fontWeight: 500
-    letterSpacing: "0.2em"
+    fontFamily: "Oswald"
+    fontWeight: 400
+    letterSpacing: "0.14em"
     textTransform: "uppercase"
   button-caps:
-    fontFamily: "Space Grotesk"
-    fontWeight: 600
-    letterSpacing: "0.1em"
+    fontFamily: "Oswald"
+    fontWeight: 500
+    letterSpacing: "0.08em"
     textTransform: "uppercase"
 rounded:
   all: "0dp"
@@ -105,7 +107,8 @@ same folder (their CSS is the reference implementation). The brief that led here
 1. **"Full signal" on true black.** His TVs are OLED: the ground is `#000000`, never a dark grey.
 2. **One accent, chosen by the user in setup** (and in Settings): Signal orange `#FF7A1A` (default), Paper
    `#EDE5D3`, Signal pink `#FF4FA0`, Amber `#FFB020`.
-3. **Fonts:** Space Grotesk (UI), Space Mono (numbers and meta lines), Zen Kaku Gothic New (Japanese in the UI).
+3. **Fonts (picked 2026-12-01, round kumapie-fonts2 B):** Inter (UI), Oswald (caps labels and buttons), IBM Plex Mono
+   (numbers and meta lines), Noto Serif JP (big Japanese: Mincho), IBM Plex Sans JP (small Japanese).
 4. **Square corners.** Radius 0 everywhere.
 5. **Buttons: accent fill.** Primary = solid accent, black text. No white buttons.
 6. **Dialogs: no panel.** A true-black band cut off from the dimmed screen by one accent line.
@@ -143,11 +146,19 @@ He dislikes: white buttons, grey panels, outlines, boxed list rows, stat chips, 
 
 ## Typography
 
-- **Space Grotesk**: all UI words. **CAPS with letter-spacing** on labels, section headings, buttons and tab
-  labels; sentence case for body text, descriptions and long settings lines.
-- **Space Mono**: numbers, counters and meta lines ("Episode 1 · 6 min left", "Line 37 / 323", "12 left · 3 done").
-- **Zen Kaku Gothic New**: Japanese in the UI and in titles (heavy for a title).
-- The subtitle line keeps the font the user chose and its own black outline.
+Picked 2026-12-01 from four pairings built with learnui.design's font-pairing guide (plain body font first, a
+second face only where it adds contrast, one job per face): his C, then "Mincho big, gothic small"
+(plans\mockups\kumapie-fonts, kumapie-fonts2).
+
+- **Inter**: all UI words in sentence case: body text, descriptions, long settings lines, English meanings.
+- **Oswald**: CAPS only, with letter-spacing: labels and section headings (400, 0.14em), buttons and tab labels
+  (500, 0.08em). Never sentence case.
+- **IBM Plex Mono**: numbers, counters and meta lines ("Episode 1 · 6 min left", "Line 37 / 323", "12 left · 3 done").
+- **Noto Serif JP (Mincho)**: big Japanese: the looked-up headword, titles, and the subtitle line's default. On the
+  TV all Japanese is big, so the TV uses it for every Japanese line, meanings included.
+- **IBM Plex Sans JP (gothic)**: small Japanese on the phone and tablet (meanings, lists, chips, readings), where a
+  Mincho's thin strokes get lost.
+- The subtitle line keeps the font the user chose and its own black outline; Noto Serif JP is the default.
 
 ## Shapes, depth
 

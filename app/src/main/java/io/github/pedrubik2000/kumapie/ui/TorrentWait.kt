@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +40,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -137,16 +141,17 @@ private fun WaitScreen(info: WaitInfo, status: TorrentStatus, words: WaitWords?,
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black).then(keys).focusRequester(focus).focusable(!text.failed)) {
+        WaitBackdrop(info.backdrop)
         if (info.noSpoilers && extra == null && pick != null && !text.failed) {
-            SimilarPage(similar, pick, info, status, text)
+            Box(Modifier.fillMaxHeight().width(WAIT_LEFT)) { SimilarPage(similar, pick, info, status, text) }
             return@Box
         }
-        Row(Modifier.fillMaxSize().padding(horizontal = PAGE_SIDE, vertical = 32.dp), verticalAlignment = Alignment.Top) {
-            WaitLeft(info, status, text, Modifier.weight(1f), onBack)
+        Column(Modifier.fillMaxHeight().width(WAIT_LEFT).padding(start = PAGE_SIDE, bottom = 32.dp)) {
+            WaitLeft(info, status, text, Modifier, onBack)
             if (extra != null || !info.noSpoilers) {
-                Spacer(Modifier.width(40.dp))
-                if (extra != null) WhilePanel(extra, info.number, Modifier.padding(top = 56.dp).width(480.dp).heightIn(max = 470.dp))
-                else WordsPanel(info.number, words, noLines, Modifier.padding(top = 56.dp).width(480.dp).heightIn(max = 460.dp))
+                Spacer(Modifier.height(24.dp))
+                if (extra != null) WhilePanel(extra, info.number, Modifier.fillMaxWidth().weight(1f, fill = false))
+                else WordsPanel(info.number, words, noLines, Modifier.fillMaxWidth().weight(1f, fill = false))
             }
         }
         Row(Modifier.align(Alignment.BottomEnd).padding(end = PAGE_SIDE, bottom = 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -157,6 +162,19 @@ private fun WaitScreen(info: WaitInfo, status: TorrentStatus, words: WaitWords?,
 }
 
 internal val PAGE_SIDE = 56.dp
+private val WAIT_LEFT = 560.dp
+
+@Composable
+private fun BoxScope.WaitBackdrop(image: String?) {
+    image ?: return
+    Box(Modifier.fillMaxHeight().fillMaxWidth(BACKDROP_WIDTH).align(Alignment.CenterEnd)) {
+        coil3.compose.AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Black, 0.35f to Color.Black.copy(alpha = 0.55f), 0.7f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.75f to Color.Transparent, 1f to Color.Black)))
+    }
+}
+
+private const val BACKDROP_WIDTH = 0.62f
 
 @Composable
 internal fun PrimaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {

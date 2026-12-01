@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -28,6 +29,7 @@ import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.update.Updater
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SubtitlesGroup(settings: Settings, first: FocusRequester) {
@@ -57,12 +59,28 @@ internal fun ShowsGroup(settings: Settings, first: FocusRequester) {
     TvNotForMe(settings)
 }
 
+internal object DictOrder {
+    private const val KEY = "dict_order"
+
+    fun <T> sorted(items: List<T>, stored: List<String>, folder: (T) -> String, title: (T) -> String): List<T> =
+        items.sortedWith(compareBy({ stored.indexOf(folder(it)).let { i -> if (i < 0) Int.MAX_VALUE else i } },
+            { io.github.pedrubik2000.kumapie.lang.CardDefinition.rank(title(it)) ?: Int.MAX_VALUE }))
+
+    fun read(prefs: android.content.SharedPreferences): List<String> = prefs.getString(KEY, "").orEmpty().split('\n').filter { it.isNotEmpty() }
+
+    fun write(prefs: android.content.SharedPreferences, folders: List<String>) = prefs.edit().putString(KEY, folders.joinToString("\n")).apply()
+
+    fun moved(folders: List<String>, at: Int, by: Int): List<String> = folders.toMutableList().also { it.add(at + by, it.removeAt(at)) }
+}
+
 @Composable
 internal fun SetDictionaries(settings: Settings) {
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val yomitan = remember { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(context.applicationContext) }
     val all by yomitan.all.collectAsState()
-    val japanese = all.filter { it.lang == Lang.JAPANESE.code }
+    var order by remember { mutableStateOf(DictOrder.read(settings.prefs)) }
+    val japanese = DictOrder.sorted(all.filter { it.lang == Lang.JAPANESE.code }, order, { it.folder }, { it.title })
     val sizes by androidx.compose.runtime.produceState(emptyMap<String, Long>(), japanese) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             japanese.associate { d -> d.folder to java.io.File(yomitan.base, d.folder).walkTopDown().filter { it.isFile }.sumOf { it.length() } }
@@ -70,15 +88,77 @@ internal fun SetDictionaries(settings: Settings) {
     }
     val free = remember(all) { yomitan.base.usableSpace }
     var phone by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf<String?>(null) }
+    var returnTo by remember { mutableStateOf<String?>(null) }
+    val rows = remember { mutableMapOf<String, FocusRequester>() }
+    val add = remember { FocusRequester() }
     val mb = io.github.pedrubik2000.kumapie.lang.Recommended::mb
     SetHeading(tr("Japanese dictionaries"))
+    SetNote(tr("The top one shows first on the word card."))
     if (japanese.isEmpty()) SetPlain(tr("None yet."), "")
-    japanese.forEach { d -> SetPlain(d.title, sizes[d.folder]?.let { "${mb(it)} MB" } ?: "") }
+    japanese.forEach { d ->
+        androidx.compose.runtime.key(d.folder) {
+            SetRow(d.title, sizes[d.folder]?.let { "${mb(it)} MB" } ?: "", Modifier.focusRequester(rows.getOrPut(d.folder) { FocusRequester() }), RowHint.OPEN,
+                onOk = { menu = d.folder }) { SetValue("\u203a", it) }
+        }
+    }
     SetStatus(tr("Free on this TV: %d MB", mb(free)))
-    ActionRow(tr("Add a dictionary"), tr("From your phone, with a QR code"), if (phone) tr("Hide the QR code") else tr("Show QR code")) { phone = !phone }
+    ActionRow(tr("Add a dictionary"), tr("From your phone, with a QR code"), if (phone) tr("Hide the QR code") else tr("Show QR code"), Modifier.focusRequester(add)) { phone = !phone }
     val shown = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     if (phone) Column(Modifier.padding(start = 16.dp).bringIntoViewRequester(shown)) { PhonePage(settings, SetupPart.KEYS) }
     androidx.compose.runtime.LaunchedEffect(phone) { if (phone) { kotlinx.coroutines.delay(100); shown.bringIntoView() } }
+    val at = japanese.indexOfFirst { it.folder == menu }
+    if (menu != null && at >= 0) DictMenu(japanese[at].title, at, japanese.size, onClose = { returnTo = menu; menu = null },
+        onMove = { by -> order = DictOrder.moved(japanese.map { it.folder }, at, by); DictOrder.write(settings.prefs, order) },
+        onRemove = {
+            val folder = japanese[at].folder
+            returnTo = (japanese.getOrNull(at + 1) ?: japanese.getOrNull(at - 1))?.folder ?: ""
+            order = order - folder
+            DictOrder.write(settings.prefs, order)
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { yomitan.delete(folder) }.onFailure { android.util.Log.w("kumapie", "dictionary not removed: $it") } }
+            menu = null
+        })
+    androidx.compose.runtime.LaunchedEffect(menu, returnTo) {
+        val to = returnTo
+        if (menu == null && to != null) { returnTo = null; runCatching { (if (to.isEmpty()) add else rows.getValue(to)).requestFocus() } }
+    }
+}
+
+@Composable
+private fun DictMenu(title: String, at: Int, count: Int, onClose: () -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit) {
+    var ask by remember { mutableStateOf(false) }
+    var last by remember { mutableStateOf("up") }
+    val up = remember { FocusRequester() }
+    val down = remember { FocusRequester() }
+    val remove = remember { FocusRequester() }
+    val cancel = remember { FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(at, ask) {
+        val target = when {
+            ask -> cancel
+            last == "remove" || count == 1 -> remove
+            last == "down" -> if (at < count - 1) down else up
+            else -> if (at > 0) up else down
+        }
+        target.focusSoon()
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.8f)).onBackKey(onBack = onClose)) {
+            DialogBand {
+                Text(title, color = Colors.text, fontSize = 24.sp, fontFamily = lookFace(title), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                if (ask) {
+                    Text(tr("Remove %s?", title), color = Colors.dim, fontSize = 16.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Button(onClick = onRemove) { Caps(tr("Yes, remove")) }
+                        Button(onClick = { ask = false }, modifier = Modifier.focusRequester(cancel)) { Caps(tr("Cancel")) }
+                    }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (at > 0) Button(onClick = { last = "up"; onMove(-1) }, modifier = Modifier.focusRequester(up)) { Caps(tr("Move up")) }
+                    if (at < count - 1) Button(onClick = { last = "down"; onMove(1) }, modifier = Modifier.focusRequester(down)) { Caps(tr("Move down")) }
+                    Button(onClick = { last = "remove"; ask = true }, modifier = Modifier.focusRequester(remove)) { Caps(tr("Remove")) }
+                }
+            }
+        }
+    }
 }
 
 @Composable

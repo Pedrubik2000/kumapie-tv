@@ -156,4 +156,8 @@ internal val esAdd: Map<String, String> = mapOf(
     "Make this TV the main hub" to "Hacer de esta TV el centro principal",
     "Pick another hub, or stop syncing" to "Elige otro centro, o deja de sincronizar",
     "Find your main hub on the Wi-Fi" to "Busca tu centro principal en la Wi-Fi",
+    "Move up" to "Subir",
+    "Move down" to "Bajar",
+    "Remove %s?" to "¿Quitar %s?",
+    "The top one shows first on the word card." to "El primero se muestra primero en la tarjeta de la palabra.",
 )

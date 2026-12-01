@@ -138,7 +138,10 @@ object MkvIndex {
 
     /** The frames per second of [tracks]' video track; null when it doesn't say, or says something no video is (under 10, over 121). */
     fun frameRate(tracks: List<Track>): Float? =
-        tracks.firstOrNull { it.type == VIDEO && it.frameNs > 0 }?.let { 1e9f / it.frameNs }?.takeIf { it > 10f && it < 121f }
+        tracks.firstOrNull { it.type == VIDEO && it.frameNs > 0 }?.let { 1e9f / it.frameNs }?.takeIf { it > 10f && it < 121f }?.let(::standard)
+
+    fun standard(fps: Float): Float = RATES.minBy { kotlin.math.abs(it - fps) }.takeIf { kotlin.math.abs(it - fps) <= it * 0.015f } ?: fps
+    private val RATES = listOf(24000f / 1001, 24f, 25f, 30000f / 1001, 30f, 48000f / 1001, 48f, 50f, 60000f / 1001, 60f, 120000f / 1001, 120f)
 
     /** What [url]'s head and index say (see the class); nothing when the file can't say. Blocking: call off the main thread. */
     fun read(url: String): Index = runCatching {

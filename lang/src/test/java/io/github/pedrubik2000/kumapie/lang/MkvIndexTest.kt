@@ -68,6 +68,15 @@ class MkvIndexTest {
         assertNull(MkvIndex.frameRate(MkvIndex.tracks(english)))
     }
 
+    // HorribleSubs' Baby Steps (Pedro, 2026-12-01: black twice after a fast start): 42 ms -> 23.81 fps matched no TV
+    // mode, so the switch waited for 75 decoded frames, after the waiting screen.
+    @Test fun aFrameRoundedToWholeMsIsTheVideoRateItStandsFor() {
+        assertEquals(24000f / 1001, requireNotNull(MkvIndex.frameRate(MkvIndex.tracks(track(1, 1, "V_MPEG4/ISO/AVC", "", "und", 42_000_000)))), 0.001f)
+        assertEquals(25f, MkvIndex.standard(25f), 0.001f)
+        assertEquals(60000f / 1001, MkvIndex.standard(59.88f), 0.001f)
+        assertEquals(15f, MkvIndex.standard(15f), 0.001f)
+    }
+
     @Test fun aFileWithoutLinesToFitStillSaysItsFrameRate() = serve(file(track(3, 17, "S_TEXT/ASS", "", "jpn")), ranges = true) { url, asked ->
         val index = MkvIndex.read(url)
         assertTrue(index.starts.isEmpty())

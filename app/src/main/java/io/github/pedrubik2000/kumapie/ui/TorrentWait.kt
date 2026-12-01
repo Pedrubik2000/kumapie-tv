@@ -99,7 +99,6 @@ internal fun TorrentWait(
     player: Player, started: Boolean, info: WaitInfo, settings: Settings, episode: EpisodeDetail?, noLines: Boolean, onBack: () -> Unit,
     torrent: Boolean = true, live: io.github.pedrubik2000.kumapie.player.LiveLines? = null, switching: Float? = null, prep: String? = null, onBuffering: (Boolean) -> Unit = {},
 ) {
-    val extras = rememberWaitExtras(info, settings, episode)
     val state = rememberPlayerState(player)
     val buffering = state == Player.STATE_BUFFERING
     val status = (if (torrent && (!started || buffering)) TorrentEngine.status.collectAsState().value else null) ?: TorrentStatus()
@@ -117,20 +116,18 @@ internal fun TorrentWait(
             prep != null -> prep
             else -> live.fitted?.let { tr("Subtitles fitted %s · colouring the words…", "%+.1f s".format(it)) } ?: tr("Colouring the words…")
         }
-        WaitScreen(info, status, words, similar, noLines, onBack, if (torrent && state != Player.STATE_READY) waitText(status) else io.github.pedrubik2000.kumapie.torrent.gettingReadyText(step), extras)
+        WaitScreen(info, status, words, similar, noLines, onBack, if (torrent && state != Player.STATE_READY) waitText(status) else io.github.pedrubik2000.kumapie.torrent.gettingReadyText(step))
     } else if (showBuffer) {
         BufferingOverlay(status, if (info.noSpoilers) "" else info.release)
     }
 }
 
 @Composable
-private fun WaitScreen(info: WaitInfo, status: TorrentStatus, words: WaitWords?, similar: SimilarState, noLines: Boolean, onBack: () -> Unit, text: WaitText, extras: WaitExtras?) {
-    val last = extras?.takeIf { words == null && it.rows.isNotEmpty() }
+private fun WaitScreen(info: WaitInfo, status: TorrentStatus, words: WaitWords?, similar: SimilarState, noLines: Boolean, onBack: () -> Unit, text: WaitText) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(text.failed) { if (!text.failed) focus.requestFocus() }
     similar.root = focus
-    val pick = similar.current.takeIf { last == null }
-    val extra = last ?: extras?.takeIf { words == null && it.total != null && !info.noSpoilers }
+    val pick = similar.current
     val keys = Modifier.onKeyEvent {
         val down = it.type == KeyEventType.KeyDown
         when {
@@ -142,16 +139,15 @@ private fun WaitScreen(info: WaitInfo, status: TorrentStatus, words: WaitWords?,
     }
     Box(Modifier.fillMaxSize().background(Color.Black).then(keys).focusRequester(focus).focusable(!text.failed)) {
         WaitBackdrop(info.backdrop)
-        if (info.noSpoilers && extra == null && pick != null && !text.failed) {
+        if (info.noSpoilers && pick != null && !text.failed) {
             Box(Modifier.fillMaxHeight().width(WAIT_LEFT)) { SimilarPage(similar, pick, info, status, text) }
             return@Box
         }
         Column(Modifier.fillMaxHeight().width(WAIT_LEFT).padding(start = PAGE_SIDE, bottom = 32.dp)) {
             WaitLeft(info, status, text, Modifier, onBack)
-            if (extra != null || !info.noSpoilers) {
+            if (!info.noSpoilers) {
                 Spacer(Modifier.height(24.dp))
-                if (extra != null) WhilePanel(extra, info.number, Modifier.fillMaxWidth().weight(1f, fill = false))
-                else WordsPanel(info.number, words, noLines, Modifier.fillMaxWidth().weight(1f, fill = false))
+                WordsPanel(info.number, words, noLines, Modifier.fillMaxWidth().weight(1f, fill = false))
             }
         }
         Row(Modifier.align(Alignment.BottomEnd).padding(end = PAGE_SIDE, bottom = 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -12,6 +12,7 @@ object GlossaryNodes {
         val pill: Boolean = false,
         val link: Boolean = false,
         val dim: Boolean = false,
+        val ruby: Boolean = false,
     )
 
     data class Block(val runs: List<Run>, val indent: Int = 0) {
@@ -23,11 +24,11 @@ object GlossaryNodes {
     const val MAX_BLOCKS = 300
 
     private val PILL = Regex("(?i)part-?of-?speech|^pos\$|tag")
-    private val NOT_MEANINGS = setOf("forms", "attribution")
+    private val NOT_MEANINGS = setOf("forms", "attribution", "example-sentence")
     private val MARKER = Regex("""^\s*(\d+\.|•)\s*$""")
 
     fun meaningLines(blocks: List<Block>): List<String> = blocks.map { b ->
-        b.runs.filterNot { it.pill }.dropWhile { it.dim && MARKER.matches(it.text) }.joinToString("") { it.text }.trim()
+        b.runs.filterNot { it.pill || it.ruby }.dropWhile { it.dim && MARKER.matches(it.text) }.joinToString("") { it.text }.trim()
     }.filter { line -> line.any(Char::isLetter) && !NOTE.matches(line) }
     private val NOTE = Regex("""^〔[^〔〕]*〕$""")
 
@@ -57,7 +58,7 @@ object GlossaryNodes {
 
     private data class Style(
         val bold: Boolean = false, val italic: Boolean = false, val size: Float = 1f,
-        val link: Boolean = false, val dim: Boolean = false, val indent: Int = 0,
+        val link: Boolean = false, val dim: Boolean = false, val indent: Int = 0, val ruby: Boolean = false,
     )
 
     private class Builder(val budget: Budget) {
@@ -79,7 +80,7 @@ object GlossaryNodes {
             val t = if (s.length > budget.chars) { budget.cut = true; s.take(budget.chars) } else s
             budget.chars -= t.length
             marker?.let { runs += it; marker = null }
-            runs += Run(t, st.bold, st.italic, st.size, pill, st.link, st.dim)
+            runs += Run(t, st.bold, st.italic, st.size, pill, st.link, st.dim, st.ruby)
         }
 
         private fun plain(n: Any?, d: Int = 0): String = if (d > MAX_DEPTH) "" else when (n) {
@@ -141,7 +142,7 @@ object GlossaryNodes {
             when (tag) {
                 "br" -> text("\n", s)
                 "rp", "img" -> if (tag == "img") image(node, s)
-                "rt" -> { text("[", s.copy(dim = true, size = s.size * 0.7f)); content(child, s.copy(dim = true, size = s.size * 0.7f), depth + 1); text("]", s.copy(dim = true, size = s.size * 0.7f)) }
+                "rt" -> s.copy(dim = true, size = s.size * 0.7f, ruby = true).let { r -> text("[", r); content(child, r, depth + 1); text("]", r) }
                 "b", "strong", "th" -> content(child, s.copy(bold = true), depth + 1)
                 "i", "em" -> content(child, s.copy(italic = true), depth + 1)
                 "a" -> content(child, s.copy(link = true), depth + 1)

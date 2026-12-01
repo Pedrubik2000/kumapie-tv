@@ -21,4 +21,11 @@ class GlossaryMeaningLinesTest {
         assertEquals("①〔enrollando o apretando〕 〔巻きつけたり、おさえつけたりして〕Apretar con fuerza desde alrededor, especialmente el cuello. 首などに、まわりから強く力を加える。",
             lines("sankoku-es-shimeru2").first())
     }
+
+    @Test fun jitendexExampleSentencesAreNotMeanings() = assertEquals(listOf("psychologist"), lines("jitendex-shinrigakusha"))
+
+    @Test fun furiganaIsHiddenInMeaningLines() {
+        val raw = """[{"type":"structured-content","content":{"tag":"ruby","content":["食",{"tag":"rp","content":"("},{"tag":"rt","content":"た"},{"tag":"rp","content":")"},"べる"]}}]"""
+        assertEquals(listOf("食べる"), GlossaryNodes.meaningLines(GlossaryNodes.build(raw)))
+    }
 }

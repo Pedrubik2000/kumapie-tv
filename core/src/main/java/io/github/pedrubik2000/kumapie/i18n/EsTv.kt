@@ -371,7 +371,7 @@ internal val esTv: Map<String, String> = mapOf(
     "Rewatching" to "Repitiendo",
     "Ep %d" to "Ep %d",
     "Ep %d · watched" to "Ep %d · visto",
-    "Ep %1\$d of %2\$d" to "Ep %1\$d de %2\$d",
+    "Ep %1\$d/%2\$d" to "Ep %1\$d/%2\$d",
     "On AniList: %s" to "En AniList: %s",
     "AniList %d" to "AniList %d",
     "Japanese subtitles" to "Subtítulos en japonés",

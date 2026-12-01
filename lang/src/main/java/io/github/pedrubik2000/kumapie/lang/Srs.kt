@@ -66,7 +66,7 @@ class Srs(context: Context, person: String, val lang: Lang, private val device: 
     /** How many of [cards] are due by [time] (never-rated ones too), counted by SQLite: loading every card to count took
      *  ~14 % of the Chromecast's main thread at cold start (2026-11-19). Only cards with the line's audio and picture, as
      *  Review shows ([ownReview]; their files are checked there). */
-    fun dueCount(time: Long): Int = db.rawQuery("SELECT COUNT(*) FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %' AND IFNULL(due, 0) <= ?" +
+    fun dueCount(time: Long): Int = db.rawQuery("SELECT COUNT(*) FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% $DELETED %' AND IFNULL(due, 0) <= CAST(? AS INTEGER)" +
         " AND fields LIKE '%[audio:%' AND fields LIKE '%<img%'",
         arrayOf("$time")).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 

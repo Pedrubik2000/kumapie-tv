@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.i18n
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import java.util.Locale
 
 /**
@@ -8,7 +10,7 @@ import java.util.Locale
  * The choice ("" = the phone's language, "en", "es") is read by [io.github.pedrubik2000.kumapie.data.Settings].
  */
 object Tr {
-    @Volatile var spanish: Boolean = false
+    var spanish: Boolean by androidx.compose.runtime.mutableStateOf(false)
         private set
 
     fun use(choice: String) {

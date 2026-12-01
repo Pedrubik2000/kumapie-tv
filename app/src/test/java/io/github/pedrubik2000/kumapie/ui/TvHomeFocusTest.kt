@@ -309,7 +309,7 @@ class TvHomeFocusTest {
         assertEquals("Frieren", focused())
         assertEquals(2, rule.onAllNodesWithText("WATCHING ON ANILIST").fetchSemanticsNodes().size)
         rule.onNodeWithText("On AniList: Watching").assertExists()
-        assert(rule.onAllNodesWithText("Ep 11 of 28").fetchSemanticsNodes().size >= 2)
+        assert(rule.onAllNodesWithText("Ep 11/28").fetchSemanticsNodes().size >= 2)
         rule.onNodeWithText("AniList 90").assertExists()
         rule.onNodeWithText("▶  RESUME").assertDoesNotExist()
         press(DOWN)

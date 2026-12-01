@@ -46,7 +46,7 @@ fun leftText(e: Episode): String = resumeLine(e).substringBefore(" · ")
 
 fun Mine.shown(): String = native.ifEmpty { romaji }
 
-fun Mine.progressLine(): String = episodes?.let { tr("Ep %1\$d of %2\$d", progress, it) } ?: tr("Ep %d", progress)
+fun Mine.progressLine(): String = episodes?.let { tr("Ep %1\$d/%2\$d", progress, it) } ?: tr("Ep %d", progress)
 
 fun Mine.statusName(): String = when (status) {
     "REPEATING" -> tr("Rewatching")

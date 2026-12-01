@@ -192,19 +192,25 @@ private fun Heatmap(days: Map<String, Double>, today: LocalDate, modifier: Modif
     }
 }
 
+internal fun barShares(minutes: List<Double>): List<Double> {
+    val max = minutes.maxOrNull() ?: 0.0
+    return minutes.map { if (max < 1.0 || it < 1.0) 0.0 else it / max }
+}
+
 /** Minutes per day for the last 30 days, with the longest day's minutes on top. */
 @Composable
 private fun Bars(days: Map<String, Double>, today: LocalDate, modifier: Modifier = Modifier) {
     val values = (29 downTo 0).map { (days[today.minusDays(it.toLong()).toString()] ?: 0.0) / 60 }
-    val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+    val shares = barShares(values)
+    val max = values.maxOrNull() ?: 0.0
     Column(modifier) {
         Text(tr("most: %s", hoursMinutes(max * 60)), fontSize = 12.sp, color = Colors.dim, fontFamily = LookFonts.mono)
         Canvas(Modifier.width(840.dp).height(120.dp)) {
             val w = size.width / 30
-            values.forEachIndexed { i, v ->
-                val h = (v / max * size.height).toFloat()
+            shares.forEachIndexed { i, share ->
+                val h = (share * size.height).toFloat()
                 drawRect(if (i == 29) Colors.text else Colors.accent,
-                    Offset(i * w + w * 0.15f, size.height - h), Size(w * 0.7f, h.coerceAtLeast(if (v > 0) 2f else 0f)))
+                    Offset(i * w + w * 0.15f, size.height - h), Size(w * 0.7f, h.coerceAtLeast(if (share > 0) 2f else 0f)))
             }
         }
         Row(Modifier.width(840.dp)) {

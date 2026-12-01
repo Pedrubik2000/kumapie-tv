@@ -59,11 +59,11 @@ class HomeLogicTest {
 
     @Test fun theAniListCardsSayTheirProgressAndStatus() {
         val m = mine(1, "CURRENT").copy(progress = 11, episodes = 28, average = 90)
-        assertEquals("Ep 11 of 28", m.progressLine())
+        assertEquals("Ep 11/28", m.progressLine())
         assertEquals("Ep 3", m.copy(progress = 3, episodes = null).progressLine())
         assertEquals("Watching", m.statusName())
         assertEquals("Planning", m.copy(status = "PLANNING").statusName())
-        assertEquals(listOf("On AniList: Watching", "Ep 11 of 28", "AniList 90"), ListTarget(m).chips())
+        assertEquals(listOf("On AniList: Watching", "Ep 11/28", "AniList 90"), ListTarget(m).chips())
         assertEquals(listOf("AniList 90"), ListTarget(m.copy(status = "PLANNING")).chips())
     }
 

@@ -22,4 +22,10 @@ class ScreenFrameTest {
     @Test fun anEmptySurfaceIsFlat() = assertTrue(flat(bitmap { _, _ -> Color.rgb(0x11, 0x11, 0x11) }))
 
     @Test fun aFrameIsNot() = assertFalse(flat(bitmap { x, y -> Color.rgb(x, y * 2, 0x40) }))
+
+    @Test fun aGreenSurfaceIsNoPicture() {
+        assertTrue(greenCast(bitmap { x, _ -> if (x % 40 < 10) Color.rgb(25, 120, 25) else Color.rgb(0, 235, 0) }))
+        assertFalse(greenCast(bitmap { x, y -> if (y > 30) Color.rgb(60, 140, 90) else Color.rgb(x, 160, 60) }))
+        assertFalse(greenCast(bitmap { x, y -> Color.rgb(x, y * 2, 0x40) }))
+    }
 }

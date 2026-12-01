@@ -117,7 +117,8 @@ class AloneStream(
 
     private fun saveOffset() {
         if (lent && live.fitted == null) return
-        prefs.edit().putFloat(offKey(id, file), (built ?: (live.offset - startNudge)).toFloat()).putBoolean(offKey(id, file) + FIT, live.fitted != null).apply()
+        prefs.edit().putFloat(offKey(id, file), (built ?: (live.offset - startNudge)).toFloat())
+            .apply { if (live.fitted != null) putBoolean(offKey(id, file) + FIT, true) }.apply()
     }
 
     private suspend fun duration(): Double? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {

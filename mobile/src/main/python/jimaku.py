@@ -211,7 +211,8 @@ def spoken(text: str) -> str:
     "" when nothing Japanese is left."""
     text = re.sub(r"\([^)]*\)", "", text)
     text = re.sub(r"（[^）]*）|［[^］]*］|\[[^\]]*\]|[♪♬～〜]", "", text).strip()
-    return re.sub(r"\s+", " ", text) if re.search(r"[぀-ヿ一-鿿]", text) else ""
+    said = re.search(r"[぀-ヿ一-鿿]", text) or (re.search(r"[0-9０-９]", text) and not re.search(r"[A-Za-zＡ-Ｚａ-ｚ]", text))
+    return re.sub(r"\s+", " ", text) if said else ""
 
 
 if __name__ == "__main__":  # python jimaku.py: the picking rules (and AniList, online)

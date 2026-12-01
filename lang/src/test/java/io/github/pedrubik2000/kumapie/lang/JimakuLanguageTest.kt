@@ -46,13 +46,17 @@ class JimakuLanguageTest {
 
     @Test fun aJapaneseFileKeepsItsKanjiOnlyLines() {
         // Baby Steps 9 (Netflix file, Pedro 2026-12-01: dialogue with no subtitle): the announcer, not one kana.
-        val said = japanese + "18歳以下男子１回戦 89番 丸尾栄一郎君"
-        val file = said.withIndex().joinToString("") { (i, l) -> "${i + 1}\n00:00:${10 + i * 3},000 --> 00:00:${12 + i * 3},000\n$l\n\n" }
-        assertEquals(said, Jimaku.japanese(Jimaku.cues("x.srt", file.toByteArray()))?.map { it.text })
+        // The umpire's score, said aloud: digits only. A sign in English stays out.
+        val talk = japanese + japanese + japanese
+        val said = talk + "18歳以下男子１回戦 89番 丸尾栄一郎君" + "（審判）15-０" + "（審判）30-０"
+        val file = (said + "EPISODE 9").withIndex().joinToString("") { (i, l) -> "${i + 1}\n00:${10 + i}:00,000 --> 00:${10 + i}:02,000\n$l\n\n" }
+        assertEquals(talk + "18歳以下男子１回戦 89番 丸尾栄一郎君" + "15-０" + "30-０",
+            Jimaku.japanese(Jimaku.cues("x.srt", file.toByteArray()))?.map { it.text })
     }
 
     @Test fun aChineseOnlyFileIsNotJapanese() = assertNull(Jimaku.japanese(Jimaku.cues("x.srt", srt(chinese))))
 
+    @Test fun aFileOfScoresOnlyIsNotJapanese() = assertNull(Jimaku.japanese(Jimaku.cues("x.srt", srt(listOf("15-0", "30-0")))))
     @Test fun aJapaneseFileStaysWhole() = Jimaku.cues(names[3], ass(listOf("Dial_JP" to japanese))).let { assertEquals(it, Jimaku.japanese(it)) }
 
     @Test fun aBilingualSrtDropsTheChineseRowOfEachLine() = assertEquals(japanese,

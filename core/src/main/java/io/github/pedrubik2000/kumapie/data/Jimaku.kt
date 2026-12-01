@@ -243,7 +243,8 @@ object Jimaku {
         val rows = text.lines().filter { it.isNotBlank() }
         val t = (if (rows.any { KANA.containsMatchIn(it) }) rows.filter { KANA.containsMatchIn(it) || JAPANESE.findAll(it).count() < 5 } else rows)
             .joinToString(" ").replace(Regex("""\([^)]*\)"""), "").replace(Regex("""（[^）]*）|［[^］]*］|\[[^\]]*\]|[♪♬～〜]"""), "").trim()
-        return if (JAPANESE.containsMatchIn(t)) t.replace(Regex("""\s+"""), " ") else ""
+        val said = JAPANESE.containsMatchIn(t) || (Regex("[0-9０-９]").containsMatchIn(t) && !Regex("[A-Za-zＡ-Ｚａ-ｚ]").containsMatchIn(t))
+        return if (said) t.replace(Regex("""\s+"""), " ") else ""
     }
 
     /** A line in another language as it is, spaces made single. */

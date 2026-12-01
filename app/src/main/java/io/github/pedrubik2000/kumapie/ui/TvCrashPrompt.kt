@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,10 +71,10 @@ internal fun TvCrashDialog(send: suspend () -> Delivery, mark: () -> Unit, close
     val ok = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
     val no = { mark(); close() }
     androidx.compose.ui.window.Dialog(onDismissRequest = no, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0x66000000)).onBackKey(onBack = no)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).onBackKey(onBack = no)
             .onPreviewKeyEvent { it.key in ok && (System.nanoTime() - openedAt) / 1_000_000 < guardMs },
-            contentAlignment = Alignment.Center) {
-            Column(Modifier.width(720.dp).dialogPanel().padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            ) {
+            DialogBand {
                 when (val p = phase) {
                     "ask" -> {
                         Text(question, color = Colors.text, fontSize = 22.sp)
@@ -85,22 +84,24 @@ internal fun TvCrashDialog(send: suspend () -> Delivery, mark: () -> Unit, close
                                 mark()
                                 phase = "sending"
                                 scope.launch { val d = send(); refused = d.refused; phase = d.issue ?: "sent" }
-                            }, modifier = Modifier.focusRequester(focus)) { Text(tr("Send"), fontSize = 16.sp) }
-                            Button(onClick = no) { Text(tr("Not now"), fontSize = 16.sp) }
+                            }, modifier = Modifier.focusRequester(focus)) { Caps(tr("Send"), fontSize = 16.sp) }
+                            Button(onClick = no) { Caps(tr("Not now"), fontSize = 16.sp) }
                         }
                     }
                     "sending" -> Text(tr("Sending…"), color = Colors.text, fontSize = 20.sp)
                     "sent" -> {
                         Text(tr("Sent to your kumapie PC."), color = Colors.text, fontSize = 20.sp)
-                        Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Text(tr("OK"), fontSize = 16.sp) }
+                        Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Caps(tr("OK"), fontSize = 16.sp) }
                     }
-                    else -> {
-                        if (refused) Text(tr("Your kumapie PC refused the report."), color = Colors.dim, fontSize = 16.sp)
-                        Text(tr("Scan with your phone to open a ready-filled GitHub issue."), color = Colors.text, fontSize = 20.sp)
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (refused) Text(tr("Your kumapie PC refused the report."), color = Colors.dim, fontSize = 16.sp)
+                            Text(tr("Scan with your phone to open a ready-filled GitHub issue."), color = Colors.text, fontSize = 20.sp)
+                            Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Caps(tr("Close"), fontSize = 16.sp) }
+                        }
                         val code = remember(p) { runCatching { qr(p.toString(), 700) }.getOrNull() }
                         if (code != null) Image(code.asImageBitmap(), null, Modifier.size(320.dp).background(Color.White).padding(10.dp))
                         else Text(tr("Could not draw the code. Close this and try again."), color = Colors.dim, fontSize = 16.sp)
-                        Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Text(tr("Close"), fontSize = 16.sp) }
                     }
                 }
             }

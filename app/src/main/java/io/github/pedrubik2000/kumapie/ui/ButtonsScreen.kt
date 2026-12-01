@@ -118,7 +118,7 @@ private fun CaptureOverlay(action: Action, onDone: (Binding?) -> Unit) {
     var pressed by remember { mutableStateOf<Int?>(null) }
     var held by remember { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxSize().background(Color(0xCC000000))
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f))
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 val k = e.nativeKeyEvent
@@ -132,13 +132,11 @@ private fun CaptureOverlay(action: Action, onDone: (Binding?) -> Unit) {
                 true
             }
             .focusable(),
-        contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.dialogPanel().padding(36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        DialogBand {
             Text(action.text(), fontSize = 24.sp, color = Colors.text)
             Text(if (held) tr("Holding… let go to save it as a long press") else tr("Press a button (hold it for a long press)"),
-                fontSize = 18.sp, color = Colors.learning)
+                fontSize = 18.sp, color = Colors.text)
             Text(tr("Back: cancel"), fontSize = 15.sp, color = Colors.dim)
         }
     }

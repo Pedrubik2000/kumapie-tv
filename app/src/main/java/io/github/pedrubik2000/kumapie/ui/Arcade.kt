@@ -301,4 +301,3 @@ private val NO_GROW = CardDefaults.scale(focusedScale = 1.001f)
 
 fun noGrow() = NO_GROW
 
-fun Modifier.dialogPanel(): Modifier = background(Arcade.band)

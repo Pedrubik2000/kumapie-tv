@@ -130,18 +130,17 @@ private fun SeasonTabs(seasons: List<Int>, current: Int?, tabs: MutableMap<Int, 
 private fun MarkMenu(ep: Episode, count: Int, onClose: () -> Unit, onMark: (whole: Boolean, watched: Boolean) -> Unit) {
     val focus = remember { FocusRequester() }
     val season = ep.season?.let { tr("Season %d", it) } ?: tr("All episodes")
-    Box(Modifier.fillMaxSize().background(Color(0x66000000)).swallowHeldOk().onBackKey(onBack = onClose), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(560.dp).dialogPanel().padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).swallowHeldOk().onBackKey(onBack = onClose)) {
+        DialogBand {
             Title(ep.title, fontSize = 24.sp)
-            Button(onClick = { onMark(false, !ep.watched) }, modifier = Modifier.fillMaxWidth().focusRequester(focus)) {
+            Button(onClick = { onMark(false, !ep.watched) }, modifier = Modifier.width(560.dp).focusRequester(focus)) {
                 Text((if (ep.watched) tr("Mark as not watched") else tr("Mark as watched")))
             }
             if (count > 1) {
-                Button(onClick = { onMark(true, true) }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { onMark(true, true) }, modifier = Modifier.width(560.dp)) {
                     Text(tr("%1\$s: mark all %2\$d as watched", season, count))
                 }
-                Button(onClick = { onMark(true, false) }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { onMark(true, false) }, modifier = Modifier.width(560.dp)) {
                     Text(tr("%1\$s: mark all %2\$d as not watched", season, count))
                 }
             }

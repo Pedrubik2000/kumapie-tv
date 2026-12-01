@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,19 +65,19 @@ internal fun TvAllowPrompt(hold: Boolean, onSettings: () -> Unit, paceMs: Long =
     val openedAt = remember(name, a) { System.nanoTime() }
     val ok = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
     androidx.compose.ui.window.Dialog(onDismissRequest = no, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0x66000000)).onBackKey(onBack = no)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).onBackKey(onBack = no)
             .onPreviewKeyEvent { it.key in ok && (System.nanoTime() - openedAt) / 1_000_000 < guardMs },
-            contentAlignment = Alignment.Center) {
-            Column(Modifier.width(640.dp).dialogPanel().padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            ) {
+            DialogBand(top = true) {
                 Text(line, color = Colors.text, fontSize = 20.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (name != null) Button(onClick = no, modifier = Modifier.focusRequester(focus)) { Text(tr("OK"), fontSize = 16.sp) }
+                    if (name != null) Button(onClick = no, modifier = Modifier.focusRequester(focus)) { Caps(tr("OK"), fontSize = 16.sp) }
                     else if (many) {
-                        Button(onClick = { hide(); onSettings() }) { Text(tr("Open Settings"), fontSize = 16.sp) }
-                        Button(onClick = no, modifier = Modifier.focusRequester(focus)) { Text(tr("OK"), fontSize = 16.sp) }
+                        Button(onClick = { hide(); onSettings() }) { Caps(tr("Open Settings"), fontSize = 16.sp) }
+                        Button(onClick = no, modifier = Modifier.focusRequester(focus)) { Caps(tr("OK"), fontSize = 16.sp) }
                     } else a?.let {
-                        Button(onClick = { DeviceSync.allow(context, it) }) { Text(tr("Allow"), fontSize = 16.sp) }
-                        Button(onClick = no, modifier = Modifier.focusRequester(focus)) { Text(tr("Not now"), fontSize = 16.sp) }
+                        Button(onClick = { DeviceSync.allow(context, it) }) { Caps(tr("Allow"), fontSize = 16.sp) }
+                        Button(onClick = no, modifier = Modifier.focusRequester(focus)) { Caps(tr("Not now"), fontSize = 16.sp) }
                     }
                 }
             }

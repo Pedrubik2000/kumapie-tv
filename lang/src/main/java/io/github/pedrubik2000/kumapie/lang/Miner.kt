@@ -93,6 +93,8 @@ class Miner(
     @Volatile var lastNote: Long = 0
 
     /** Adds the card; answers a line for the user ("Added to Deutsch Mined"). */
+    private var mediaTiming = ""
+
     suspend fun mine(r: Request, progress: (String) -> Unit): String = lock.withLock { withContext(Dispatchers.IO) {
         if (r.episode.lang != "ja") error(tr("Japanese only"))
         mineJapanese(r, languages.japanese, progress)
@@ -104,6 +106,7 @@ class Miner(
      * picked, a monolingual definition and the device voice saying the word. Into Japanese Mined.
      */
     private suspend fun mineJapanese(r: Request, japanese: Japanese, progress: (String) -> Unit): String {
+        val t0 = android.os.SystemClock.elapsedRealtime()
         val ja = japanese.lang
         val knownJa = japanese.known
         val pkg = knownJa.ankiApp() ?: error(tr("No kuma3 Anki on this device."))
@@ -116,11 +119,15 @@ class Miner(
         val w = r.word
         // The word's own fields first: the sentence shows its reading in bold when written as in the dictionary (Kaishi: 私[わたし]).
         val reading = w?.let { japaneseWord(fields, it, japanese, pkg) }?.let { (expression, reading) -> reading?.takeIf { w.surface == expression } }
+        val tWord = android.os.SystemClock.elapsedRealtime()
         fields += cutScene(r, pkg, fieldNames, "Mined", reading, progress)
+        val tScene = android.os.SystemClock.elapsedRealtime()
         w?.formOf?.let { fields["Notes"] = fields["Notes"].orEmpty() + "<br>" + esc("form of $it") }
         val missing = listOf("Sentence", "Sentence Audio", KnownWords.DEF_BI).filter { it !in fieldNames }
         if (missing.isNotEmpty()) error(tr("The Japanese note type has no field %s.", missing.joinToString()))
         lastNote = anki.addNote(pkg, mid, fieldNames.map { fields[it] ?: "" }, tags, anki.deck(pkg, ja.deck))
+        val tEnd = android.os.SystemClock.elapsedRealtime()
+        Log.i("kumapie", "mine timing: ${w?.surface}: word fields ${tWord - t0} ms, scene ${tScene - tWord} ms ($mediaTiming), add ${tEnd - tScene} ms, total ${tEnd - t0} ms")
         return tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")
     }
 
@@ -192,6 +199,7 @@ class Miner(
         val v = asked.episode.video
         val r = if (v.startsWith("/") && !File(v).exists() && server.isNotEmpty()) asked.copy(episode = asked.episode.copy(video = server.trimEnd('/') + v)) else asked
         progress(tr("Cutting the line's audio…"))
+        val t0 = android.os.SystemClock.elapsedRealtime()
         val lineFile = File(dir, "line.ogg").apply { delete() }
         runCatching {
             cutOnPc(r, startMs, endMs, lineFile) { audioClip(r.episode.video, startMs, endMs, lineFile, r.episode.lang, CardMedia.AUDIO_BITRATE) }
@@ -199,6 +207,7 @@ class Miner(
             fields[if ("Sentence Audio" in fieldNames) "Sentence Audio" else "Video"] = "[audio:$name]"
         }.onFailure { Log.w("kumapie", "card audio: $it") }
         lineFile.delete()
+        val tAudio = android.os.SystemClock.elapsedRealtime()
         val shot = runCatching {
             r.picture?.takeIf { it.exists() } ?: r.scene.picAt((startMs + endMs) / 2000.0)?.let(::picture) ?: screenshot(r.episode.video, (startMs + endMs) / 2)
         }.getOrNull()
@@ -206,6 +215,7 @@ class Miner(
         if (small != null && "Image" in fieldNames) fields["Image"] = "<img src=\"${anki.addMedia(pkg, small, "${slug}_$startMs")}\">"
         small?.delete()
         shot?.delete()
+        mediaTiming = "audio ${tAudio - t0} ms, picture ${android.os.SystemClock.elapsedRealtime() - tAudio} ms"
     }
 
     /**

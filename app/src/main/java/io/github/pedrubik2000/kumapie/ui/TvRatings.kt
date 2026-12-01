@@ -94,9 +94,7 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     val lemma = scene.def(line, key)?.lemma?.takeIf { it.isNotBlank() } ?: ctl.words[key]?.lemma?.takeIf { it.isNotBlank() } ?: key
     val reading = ctl.words[key]?.reading.orEmpty()
     val watch = io.github.pedrubik2000.kumapie.lang.Srs.Watch(ctl.episode.id, ctl.scene.ms, settings.subtitles.name.lowercase(), null, ctl.speed.toDouble())
-    rating.said = tr(RATINGS[ease - 1])
-    rating.fresh = true
-    picker.right(coloured = true)
+    showRated(rating, ctl, picker, ease, key, form)
     scope.launch {
         rating.writes.withLock {
             try {
@@ -107,7 +105,7 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
                 }
                 val done = rating.flow(context, settings, ctl.lang).rate(form, ease, ms, watch, Miner.Request(ctl.episode, scene, line, word, frame))
                 android.util.Log.i("kumapie", "rate timing: $form: written in the background in ${android.os.SystemClock.elapsedRealtime() - t0} ms")
-                if (done == null) say(tr("The rating of %s didn't go in.", form))
+                if (done == null) { say(tr("The rating of %s didn't go in.", form)); repaint(language, ctl) }
                 else {
                     rating.last = form to done
                     rating.count(settings, done.cards)
@@ -115,6 +113,7 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
                 }
             } catch (e: Exception) {
                 say(e.message ?: e.toString())
+                repaint(language, ctl)
             }
         }
     }
@@ -163,6 +162,13 @@ fun undoRating(context: Context, api: io.github.pedrubik2000.kumapie.data.Backen
 }
 
 private const val PC_CARDS = "pc"
+
+private fun showRated(rating: TvRating, ctl: SceneController, picker: WordPicker, ease: Int, key: String, form: String) {
+    rating.said = tr(RATINGS[ease - 1])
+    rating.fresh = true
+    ctl.words[key]?.let { w -> ctl.words[key] = if (form == key) w.copy(card = "k", status = "k") else w.copy(forms = w.forms.orEmpty() + (form to "k")) }
+    picker.right(coloured = true)
+}
 
 private fun setCard(ctl: SceneController, word: String, c: String) {
     ctl.words[word]?.let { w -> ctl.words[word] = w.copy(card = c, status = if (c == "k" || c == "d" || w.marked) "k" else "u") }

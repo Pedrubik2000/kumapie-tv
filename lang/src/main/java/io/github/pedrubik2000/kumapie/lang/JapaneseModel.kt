@@ -85,8 +85,9 @@ class JapaneseModel(private val context: Context) : Model {
 
     /** Each text's words as a learner sees them ([join]): 届いた (届く), できない (できる), でも, 防御力. */
     fun words(texts: List<String>, background: Boolean = false): List<List<Token>> {
+        if (texts.size == 1) lines[texts[0]]?.let { return listOf(it) } // a lookup in the episode open: its line split already, no wait on [SPLIT] (held 72 s by the warm-up, Chromecast 2026-12-01)
         if (!background) building.incrementAndGet()
-        try { return wordsOf(texts, background) } finally { if (!background) building.decrementAndGet() }
+        try { return wordsOf(texts, background).also { if (!background && texts.size > 1) lines = texts.zip(it).toMap() } } finally { if (!background) building.decrementAndGet() }
     }
 
     /**
@@ -142,6 +143,7 @@ class JapaneseModel(private val context: Context) : Model {
 
     companion object {
         private val SPLIT = Any()
+        @Volatile private var lines: Map<String, List<Token>> = emptyMap()
         private val building = java.util.concurrent.atomic.AtomicInteger()
 
         /** [words]' file name for [texts] split with Jiten's files of [version]. */

@@ -57,7 +57,7 @@ object Jimaku {
     }
 
     private fun savedFile(show: String, season: Int?, episode: Int?, videoName: String) =
-        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|2".hashCode().toUInt() + ".json") }
+        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|3".hashCode().toUInt() + ".json") }
 
     /** The show's release that fitted ([keep] `fitted`): a Jimaku file name. */
     private fun releaseFile(show: String) = cache?.let { java.io.File(it, "jimaku/release-" + show.hashCode().toUInt() + ".txt") }
@@ -243,7 +243,7 @@ object Jimaku {
         val rows = text.lines().filter { it.isNotBlank() }
         val t = (if (rows.any { KANA.containsMatchIn(it) }) rows.filter { KANA.containsMatchIn(it) || JAPANESE.findAll(it).count() < 5 } else rows)
             .joinToString(" ").replace(Regex("""\([^)]*\)"""), "").replace(Regex("""（[^）]*）|［[^］]*］|\[[^\]]*\]|[♪♬～〜]"""), "").trim()
-        return if (JAPANESE.containsMatchIn(t) && (KANA.containsMatchIn(t) || t.length <= 12)) t.replace(Regex("""\s+"""), " ") else ""
+        return if (JAPANESE.containsMatchIn(t)) t.replace(Regex("""\s+"""), " ") else ""
     }
 
     /** A line in another language as it is, spaces made single. */

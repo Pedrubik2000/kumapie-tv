@@ -120,12 +120,11 @@ class CardIndex(private val lang: String = "") {
         fun japaneseKeys(note: AnkiCards.Note): List<String> {
             val field = note.fields["Word"]?.let { moved(it) ?: it } ?: return emptyList()
             // Anki furigana: "base[reading]", the base being the text since the last space.
-            val s = plain(field).replace(Regex(""":[0-9A-Za-z\-]*"""), "").replace(Regex("""[/*\\-]"""), "")
-            val ruby = Regex("""([^\s\[\]]+)\[([^\]]*)]""")
-            val spelling = s.replace(ruby, "$1").replace(Regex("""\s"""), "")
+            val s = plain(field).replace(PITCH, "").replace(MARKS, "")
+            val spelling = s.replace(RUBY, "$1").replace(SPACE, "")
             if (spelling.isEmpty()) return emptyList()
             val reading = note.fields["Reading"]?.let(::plain)?.trim()?.takeIf { it.isNotEmpty() }
-                ?: s.replace(ruby, "$2").replace(Regex("""\s"""), "")
+                ?: s.replace(RUBY, "$2").replace(SPACE, "")
             return listOf(japaneseKey(spelling, reading), spelling)
         }
 
@@ -137,14 +136,20 @@ class CardIndex(private val lang: String = "") {
          */
         fun moved(word: String): String? = MOVED.entries.firstOrNull { word.startsWith(it.key) }?.let { it.value + word.substring(it.key.length) }
         val MOVED = mapOf("私[わたくし]" to "私[わたし]")
+        private val PITCH = Regex(""":[0-9A-Za-z\-]*""")
+        private val MARKS = Regex("""[/*\\-]""")
+        private val RUBY = Regex("""([^\s\[\]]+)\[([^\]]*)]""")
+        private val SPACE = Regex("""\s""")
+        private val TAG = Regex("<[^>]*>")
+        private val ENTITY = Regex("&#(\\d+);")
 
         /** A Japanese word's key: as written, tab, its reading in hiragana (kana-only words: the word itself). */
         fun japaneseKey(written: String, reading: String): String =
             written + "\t" + JapaneseLookup.hiragana(JapaneseLookup.cleanReading(reading).ifBlank { written })
 
         /** A field without HTML tags or entities. */
-        private fun plain(field: String): String = field.replace(Regex("<[^>]*>"), "")
-            .replace(Regex("&#(\\d+);")) { it.groupValues[1].toInt().toChar().toString() }
+        private fun plain(field: String): String = field.replace(TAG, "")
+            .replace(ENTITY) { it.groupValues[1].toInt().toChar().toString() }
             .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     }
 }

@@ -233,6 +233,9 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   category is a status sentence ("Syncing with …", "This TV is the main hub", "Not syncing") and at most "Sync
   now" and "Set up sync (again)"; every choice (find the hub, make this TV the hub, stop syncing) lives behind
   "Set up sync". Words to avoid on screen: peer, pair by address, server.
+  "Set up sync" is ONE list (his pick A of four, 2026-11-30): it looks on the Wi-Fi as it opens; hubs and the
+  kumapie PC first ("Look again" while there are none), then "Or": "Make this TV the main hub", "Type its
+  address"; "Stop syncing" last. The pair code replaces the list, Cancel focused; Cancel keeps the old pairing.
 - **Word card (player): compact and solid** (his pick D of four, 2026-11-30; board 6). A small true-black card
   anchored just above the picked word, with one accent line on its bottom edge. It never covers the subtitle
   line or its tag, and the video stays visible around it. In the app it must follow the picked word and stay on

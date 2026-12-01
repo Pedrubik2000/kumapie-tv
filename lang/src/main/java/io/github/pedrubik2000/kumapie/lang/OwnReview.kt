@@ -14,7 +14,7 @@ class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsC
  * device ([CardMedia]; Pedro, 2026-11-19): a card mined or moved here has them, the PC's copies are text.
  */
 fun ownReview(context: android.content.Context, lang: String): ReviewSource {
-    val srs by lazy { SrsCards(context).store(Lang.of(lang)) }
+    val srs by lazy { Cards.get(context).srs.store(Lang.of(lang)) }
     return ReviewSource(
         due = {
             withContext(Dispatchers.IO) {
@@ -49,7 +49,7 @@ private fun media(context: android.content.Context, fields: String): Pair<String
  */
 suspend fun ownDueCount(context: android.content.Context, lang: String): Int = withContext(Dispatchers.IO) {
     val now = System.currentTimeMillis()
-    SrsCards(context).store(Lang.of(lang))?.dueCount(now) ?: 0
+    Cards.get(context).srs.store(Lang.of(lang))?.dueCount(now) ?: 0 // the shared store: a new SrsCards opened (and leaked) a connection per call
 }
 
 /** Anki's furigana: " 支配[しはい]" (the space starts the word). */

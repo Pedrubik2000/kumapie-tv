@@ -20,7 +20,7 @@ class RateFlow(
             { at ->
                 WordSync.insist = true
                 try { miner.mine(at) {} } finally { WordSync.insist = false }
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DeviceFiles(known.context, emptyList()).share() }
+                DeviceSync.share(known.context)
                 known.addNote(miner.lastNote)
             })
 

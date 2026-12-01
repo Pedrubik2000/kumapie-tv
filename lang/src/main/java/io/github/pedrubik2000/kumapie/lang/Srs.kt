@@ -70,6 +70,10 @@ class Srs(context: Context, person: String, val lang: Lang, private val device: 
         " AND fields LIKE '%[audio:%' AND fields LIKE '%<img%'",
         arrayOf("$time")).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
+    /** The card of [word] that [cards] would list (index `cards_word`): loading every card for this took ~1.4 s per mined word on the Chromecast (2026-12-01). */
+    fun cardId(word: String): Long? = db.rawQuery("SELECT id FROM cards WHERE word = ? AND (' ' || tags || ' ') NOT LIKE '% $DELETED %' ORDER BY id LIMIT 1",
+        arrayOf(word)).use { if (it.moveToFirst()) it.getLong(0) else null }
+
     fun card(id: Long): Card? = db.rawQuery("SELECT $CARD_COLS FROM cards WHERE id = ?", arrayOf("$id")).use { if (it.moveToFirst()) card(it) else null }
 
     /** A word just mined: a new card (blue until its first rating). */

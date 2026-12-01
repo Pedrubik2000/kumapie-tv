@@ -195,7 +195,7 @@ class SrsCards(private val context: Context) : Cards {
         mine(Lang.JAPANESE, fields().zip(fields).toMap(), tags.joinToString(" "))
 
     /** The id of the card [mine] would refuse as a duplicate (same Word), else null: the provider answers it instead of throwing. */
-    fun existing(lang: Lang, f: Map<String, String>): Long? = store(lang)?.cards()?.firstOrNull { it.word == text(f["Word"]) }?.id
+    fun existing(lang: Lang, f: Map<String, String>): Long? = store(lang)?.cardId(text(f["Word"]))
 
     /** A card from the 🐻 note type's fields by name (kumapie's Miner, or Hoshi/chimahon through the provider); answers its id. */
     fun mine(lang: Lang, f: Map<String, String>, tags: String): Long {

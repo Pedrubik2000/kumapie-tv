@@ -276,6 +276,9 @@ object DeviceSync {
         poll
     }
 
+    /** [DeviceFiles.share] under the sync lock, so it can't race a /sync being applied (RateFlow's mine-here). */
+    suspend fun share(context: Context) = withContext(Dispatchers.IO) { lock.withLock { runCatching { files(context).share() } } }
+
     suspend fun syncNow(context: Context): String = withContext(Dispatchers.IO) {
         val settings = Settings(context)
         if (settings.server.isNotEmpty()) return@withContext ""

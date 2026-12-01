@@ -19,6 +19,7 @@ internal val esTorrent: Map<String, String> = mapOf(
     "Finding the Japanese subtitles…" to "Buscando los subtítulos en japonés…",
     "Subtitles fitted %s · colouring the words…" to "Subtítulos ajustados %s · coloreando las palabras…",
     "Colouring the words…" to "Coloreando las palabras…",
+    "Fitting the subtitles…" to "Ajustando los subtítulos…",
     "WHILE YOU WAIT" to "MIENTRAS ESPERAS",
     "STILL TO LEARN" to "AÚN POR APRENDER",
     "FROM EPISODE %d: STILL TO LEARN" to "DEL EPISODIO %d: AÚN POR APRENDER",

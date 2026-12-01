@@ -9,6 +9,7 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.player.LiveLines
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class AloneStream(
@@ -18,6 +19,11 @@ class AloneStream(
 ) {
     private var startNudge = 0.0
     private var lent = false
+    private var borrowed = false
+
+    @Volatile private var closed = false
+    @Volatile private var seeded = false
+    private val indexDone = kotlinx.coroutines.CompletableDeferred<kotlinx.coroutines.Job?>()
     private val t0 = android.os.SystemClock.elapsedRealtime()
     private val sync = io.github.pedrubik2000.kumapie.data.AniListSync(prefs)
 
@@ -31,7 +37,9 @@ class AloneStream(
         prefs.edit().putString(fileKey(id), file).apply()
         startNudge = nudge(prefs, id)
         lent = ownOffset(prefs.all, id, file) == null
-        it.offset = startOffset(prefs.all, id, file) + startNudge
+        val start = startOffset(prefs.all, id, file)
+        borrowed = lent && start != 0.0
+        it.offset = start + startNudge
         it.guess = it.offset
         it.hand = { handed(prefs, id) }
     }
@@ -39,12 +47,40 @@ class AloneStream(
     /**
      * The file's own line starts from its index, so the fit doesn't wait to hear them ([MkvIndex]); nothing when the
      * file can't say. Not cancelled on leave: a pause in the first seconds would lose it for the whole episode.
+     * When the index has no line starts (Cues for the video only), [MkvAhead] reads them from the blocks of the first
+     * minutes, as [LiveLines.addAhead]; not when the episode already has a fitted offset of its own. It lasts as long as
+     * the stream does ([close]), not a pause: the waiting screen is up while it runs, and a pause must not lose it.
      */
     init {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             val index = MkvIndex.read(video)
             android.util.Log.i("kumapie", "mkv index: " + index.starts.size + " line starts, " + index.frameRate + " fps, " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms after open")
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { live.seed(index.starts); frameRate.value = index.frameRate }
+            val settled = isTrue(prefs.all[offKey(id, file) + FIT]) || handed(prefs, id)
+            val ahead = index.ahead?.takeIf { !settled && !closed }?.let { a ->
+                launch { MkvAhead.run(video, a, live::addAhead) { closed || live.fitted != null || live.noLines || !isActive } }
+            }
+            seeded = index.starts.isNotEmpty()
+            indexDone.complete(ahead)
+        }
+    }
+
+    /** The stream is left for good (not paused): the read-ahead stops. */
+    fun close() {
+        closed = true
+    }
+
+    private suspend fun waitForFit() {
+        val cap = fitWait(!lent, borrowed, true)
+        if (cap == 0L) return
+        kotlinx.coroutines.withTimeoutOrNull(cap) {
+            val reading = kotlinx.coroutines.withTimeoutOrNull(INDEX_WAIT) { indexDone.await() }
+            if (reading == null) { if (seeded) kotlinx.coroutines.withTimeoutOrNull(LANDING) { while (live.fitted == null) delay(50) }; return@withTimeoutOrNull }
+            live.waitingFit = true
+            try {
+                while (live.fitted == null && reading.isActive && !live.noLines) delay(100)
+                kotlinx.coroutines.withTimeoutOrNull(LANDING) { while (live.fitted == null && !live.noLines) delay(50) }
+            } finally { live.waitingFit = false }
         }
     }
 
@@ -62,6 +98,7 @@ class AloneStream(
     }
 
     suspend fun build(context: android.content.Context, languages: Languages, duration: Double, position: () -> Double, onWait: () -> Unit): EpisodeDetail {
+        waitForFit()
         val tLines = android.os.SystemClock.elapsedRealtime()
         val english = runCatching { englishFiles?.await()?.let { Addons.fitEnglish(it, live.lines.map { l -> l.first + live.offset }, duration) } }.getOrNull().orEmpty()
         addonPlaced = english.isNotEmpty()
@@ -153,6 +190,18 @@ class AloneStream(
         const val PLACE_EVERY = 5_000L
 
         const val DURATION_WAIT = 3_000L
+
+        const val FIT_WAIT = 20_000L
+
+        const val BORROWED_WAIT = 6_000L
+
+        /** The index read is not waited for longer than this, and a fit from lines just handed over gets this long to land. */
+        const val INDEX_WAIT = 3_000L
+
+        const val LANDING = 600L
+
+        /** How long the first build waits for the fit while lines are read ahead: not with an offset of its own, a short while with a neighbour's, the whole cap with none; never when nothing is read ahead. */
+        fun fitWait(own: Boolean, borrowed: Boolean, reading: Boolean): Long = if (!reading || own) 0 else if (borrowed) BORROWED_WAIT else FIT_WAIT
 
         fun offKey(id: String, file: String = "") = "alone_off_" + id.removePrefix("alone:") + if (file.isEmpty()) "" else "|$file"
 

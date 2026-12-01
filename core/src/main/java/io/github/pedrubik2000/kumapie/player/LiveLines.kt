@@ -79,6 +79,14 @@ class LiveLines(
     fun seed(startsMs: List<Long>) {
         if (startsMs.isNotEmpty()) pending = startsMs
     }
+
+    private val ahead = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+
+    var waitingFit by mutableStateOf(false)
+
+    fun addAhead(startsMs: List<Long>) {
+        ahead.addAll(startsMs)
+    }
     private var triedOthers = false
 
     init {
@@ -155,6 +163,7 @@ class LiveLines(
         if (got.isEmpty()) { noLines = needJimaku; return@coroutineScope }
         if (needJimaku) source = "jimaku"
         while (true) {
+            if (feed(ahead, refs, heard, fitted == null) > 0) tried = -1
             pending?.let { ms ->
                 pending = null
                 if (fitted == null) { ms.forEach { addRef(refs, heard, it, it / 1000.0) }; seeded = true; tried = -1 }
@@ -250,6 +259,11 @@ class LiveLines(
 
         fun pieceShift(pieces: List<Pair<Double, Double?>>, fitted: Double?, at: Double): Double =
             if (fitted == null) 0.0 else (pieces.lastOrNull { it.first <= at && it.second != null }?.second ?: fitted) - fitted
+
+        fun feed(queue: java.util.Queue<Long>, refs: MutableList<Double>, heard: MutableSet<Long>, keep: Boolean): Int {
+            var n = 0
+            while (true) { val ms = queue.poll() ?: return n; if (keep && addRef(refs, heard, ms, ms / 1000.0)) n++ }
+        }
 
         fun addRef(refs: MutableList<Double>, heard: MutableSet<Long>, startMs: Long, at: Double): Boolean =
             heard.add(startMs).also { if (it) refs.add(refs.binarySearch(at).let { i -> if (i < 0) -i - 1 else i }, at) }

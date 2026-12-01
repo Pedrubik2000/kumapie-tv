@@ -108,6 +108,7 @@ internal fun TorrentWait(
         val step = when {
             state != Player.STATE_READY -> tr("Opening the video…")
             live == null || live.lines.isEmpty() -> tr("Finding the Japanese subtitles…")
+            live.waitingFit -> tr("Fitting the subtitles…")
             else -> live.fitted?.let { tr("Subtitles fitted %s · colouring the words…", "%+.1f s".format(it)) } ?: tr("Colouring the words…")
         }
         WaitScreen(info, status, words, similar, noLines, onBack, if (torrent && state != Player.STATE_READY) waitText(status) else io.github.pedrubik2000.kumapie.torrent.gettingReadyText(step), extras)

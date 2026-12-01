@@ -349,7 +349,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             query["show"].orEmpty(), query["title"].orEmpty(), it.url, file) { e -> error = e } }
     }
     val live = remember { s?.live ?: LiveLines(player) { library.api.discoverSubs(query["type"].orEmpty(), query["id"].orEmpty(), file) } }
-    DisposableEffect(Unit) { onDispose { s?.leave() } }
+    DisposableEffect(Unit) { onDispose { s?.leave(); s?.close() } }
     LaunchedEffect(live) { live.run() }
     LaunchedEffect(live.noLines) { if (live.noLines && error == null) error = tr("No Japanese subtitles: none in this file, none on Jimaku") }
     DisposableEffect(Unit) {

@@ -249,7 +249,7 @@ class StreamActivity : ComponentActivity() {
             p.addListener(listener)
             onDispose {
                 p.removeListener(listener)
-                s.leave()
+                s.leave(); s.close()
                 io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(applicationContext)
                 alone = null; aloneView = null
             }

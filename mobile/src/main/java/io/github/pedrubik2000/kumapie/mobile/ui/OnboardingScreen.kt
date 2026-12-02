@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,6 +48,8 @@ import io.github.pedrubik2000.kumapie.lang.LivePairing
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
+import io.github.pedrubik2000.kumapie.ui.LookFonts
+import io.github.pedrubik2000.kumapie.ui.block
 
 private val SAVES = setOf(Onboarding.ANILIST, Onboarding.VIDEOS, Onboarding.COLOURING)
 
@@ -94,7 +95,7 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
             val body: @Composable () -> Unit = {
                 Column(Modifier.fillMaxSize().imePadding()) {
                 val scroll = rememberScrollState()
-                Column(Modifier.weight(1f).fadeTop(16.dp, scroll).verticalScroll(scroll).padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.weight(1f).fadeTop(16.dp, scroll).verticalScroll(scroll).padding(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                   CompositionLocalProvider(LocalStepBar provides bar) {
                     when (current) {
                         Onboarding.LANGUAGE -> LanguagePage(settings) { complete(current) }
@@ -128,22 +129,24 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 private fun BarHost(bar: MutableState<(@Composable () -> Unit)?>, back: (() -> Unit)?) {
     if (bar.value == null && back == null) return
-    FlowRow(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (back != null) Text(tr("Back"), color = Glass.dim, fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterVertically).sizeIn(minHeight = 48.dp).clickable(onClick = back).padding(vertical = 14.dp))
+    FlowRow(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 18.dp), verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.SpaceBetween) {
+        if (back != null) TextCaps(tr("Back"), back, Modifier.align(Alignment.CenterVertically).sizeIn(minHeight = 48.dp))
         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { bar.value?.invoke() }
     }
 }
 
 @Composable
 private fun SideList(items: List<Onboarding.Item>, current: String, open: (String) -> Unit) {
-    Column(Modifier.width(300.dp).fillMaxHeight().background(Glass.solid).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(tr("Setup"), color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(10.dp))
+    Column(Modifier.width(300.dp).fillMaxHeight().background(Color.Black).verticalScroll(rememberScrollState()).padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        CapsLabel(tr("Setup"), Modifier.padding(start = 18.dp, top = 10.dp, bottom = 10.dp))
         items.forEach { i ->
             val on = i.step == current
-            val ink = if (on) Color.Black else Color.White
-            Column(Modifier.fillMaxWidth().clickable { open(i.step) }.then(if (on) Modifier.background(Color.White, RoundedCornerShape(14.dp)) else Modifier).padding(12.dp)) {
-                Text((if (i.state == State.DONE || i.state == State.COPIED) "✓ " else "") + i.label, color = if (i.state == State.PC) Glass.dim else ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(i.sub, color = if (on) Color(0xFF444444) else Glass.dim, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth().clickable { open(i.step) }) {
+                Box(Modifier.width(3.dp).height(56.dp).background(if (on) Colors.accent else Color.Transparent))
+                Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
+                    Text((if (i.state == State.DONE || i.state == State.COPIED) "✓ " else "") + i.label, color = if (i.state == State.PC) Glass.dim else if (on) Colors.accent else Colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(i.sub, color = Glass.dim, fontSize = 12.sp, fontFamily = LookFonts.mono)
+                }
             }
         }
     }
@@ -151,14 +154,14 @@ private fun SideList(items: List<Onboarding.Item>, current: String, open: (Strin
 
 @Composable
 private fun Segments(items: List<Onboarding.Item>, current: String, open: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         items.forEach { i ->
             val colour = when {
-                i.step == current -> Glass.accent
-                i.state == State.DONE || i.state == State.COPIED -> Color.White
-                else -> Glass.line
+                i.step == current -> Colors.accent
+                i.state == State.DONE || i.state == State.COPIED -> Colors.text
+                else -> block(12)
             }
-            Box(Modifier.weight(1f).height(48.dp).clickable { open(i.step) }, contentAlignment = Alignment.Center) { Box(Modifier.fillMaxWidth().height(4.dp).background(colour, RoundedCornerShape(2.dp))) }
+            Box(Modifier.weight(1f).height(48.dp).clickable { open(i.step) }, contentAlignment = Alignment.Center) { Box(Modifier.fillMaxWidth().height(3.dp).background(colour)) }
         }
     }
 }

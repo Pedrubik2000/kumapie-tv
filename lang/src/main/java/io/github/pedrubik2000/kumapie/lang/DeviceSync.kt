@@ -296,23 +296,6 @@ object DeviceSync {
         line
     }
 
-    /**
-     * The `since` to send [hub]: the `seq` and part versions of its last fully applied answer (saved by [sinceSaved]), so it answers
-     * only newer events and parts. None without our events.json: a client keeps every event it got there (not only its own keys'),
-     * which is what makes a partial answer enough; a lost events.json must get everything again. The part versions only while we
-     * still [hold] every part they list ("p:<device>" / "c:<device>"): a part lost here (back from the PC, an unreadable file) would
-     * otherwise never be sent again, so then no versions (every part comes again).
-     */
-    internal fun sinceFor(saved: JSONObject?, hub: String, haveEvents: Boolean, hold: (String) -> Boolean = { true }): JSONObject? =
-        saved?.takeIf { haveEvents && it.optString("hub") == hub && it.has("epoch") }?.let { s ->
-            JSONObject().put("epoch", s.getString("epoch")).put("seq", s.getLong("seq"))
-                .apply { s.optJSONObject("parts")?.takeIf { p -> p.keys().asSequence().all(hold) }?.let { put("parts", it) } }
-        }
-
-    internal fun sinceSaved(answer: JSONObject, hub: String): JSONObject? = answer.optJSONObject("seq")?.let { q ->
-        JSONObject().put("hub", hub).put("epoch", q.getString("epoch")).put("seq", q.getLong("top")).put("parts", answer.optJSONObject("parts") ?: JSONObject())
-    }
-
     private fun exchange(context: Context, peer: Peer): String {
         val files = files(context)
         val sinceFile = java.io.File(context.filesDir, SINCE)
@@ -320,10 +303,17 @@ object DeviceSync {
         val events = runCatching { DeviceCache.text(java.io.File(context.filesDir, "devices/events.json"))?.array != null }.getOrDefault(false)
         val parts = Progress.of(context).parts()
         val carded = runCatching { files.carded() }.getOrNull()
-        val since = sinceFor(saved, peer.name, events) { k ->
+        val since = DeviceSince.sinceFor(saved, peer.name, events) { k ->
             k.substringAfter(':').let { d -> when { k.startsWith("p:") -> parts.has(d); k.startsWith("c:") -> carded?.has(d) == true; else -> true } }
         }
-        val body = files.payload().apply { since?.let { put("since", it) } }.toString().toByteArray()
+        val built = System.currentTimeMillis() - DeviceSince.UPLOAD_MARGIN_MS
+        val pay = files.payload()
+        val all = pay.getJSONArray("events")
+        val sent = DeviceSince.eventsToSend(all, saved, since)
+        // parts the hub lists (it has them, a missing one is "unchanged" there) are left out, except our own
+        since?.optJSONObject("parts")?.let { have -> pay.put("progress", DeviceSince.onlyNew(pay.optJSONObject("progress"), "p", have, Progress.of(context).device))
+            .put("carded", DeviceSince.onlyNew(pay.optJSONObject("carded"), "c", have, Progress.of(context).device)) }
+        val body = pay.put("events", sent).apply { since?.let { put("since", it) } }.toString().toByteArray()
         val a = post("http://${peer.address}/sync", body, mapOf("X-Device" to Progress.of(context).device, "X-Sig" to sign(peer.secret, body)))
         if (a.status != 200) error(BodyText.text(a.body))
         check(verify(peer.secret, a.body, a.sig)) { tr("Wrong signature: pair the devices again.") }
@@ -332,7 +322,11 @@ object DeviceSync {
         files.apply(plan, o, files.isNew(plan.from))
         files.takeFsrs(o.optJSONObject("fsrs")); files.share()
         // only now: an answer that failed above must come again whole next time
-        sinceSaved(o, peer.name)?.let { sinceFile.replaceText(it.toString()) } ?: sinceFile.delete()
+        // the hub holds every event older than built: all were sent, or it kept the older ones (same epoch as the since we sent)
+        val whole = sent === all || o.optJSONObject("seq")?.optString("epoch") == since?.optString("epoch")
+        // counted on what the hub surely holds (what we had at the start + its answer): an event that came in meanwhile makes the next count differ
+        val upto = if (whole) built to DeviceSince.older(DeviceFile.union(all, o.optJSONArray("events").objects()), built) else null
+        DeviceSince.sinceSaved(o, peer.name, upto)?.let { sinceFile.replaceText(it.toString()) } ?: sinceFile.delete()
         return tr("%1\$s with %2\$s · took: %3\$s · gave: %4\$s", now(), peer.name, moved(plan.counts), gave(o))
     }
 

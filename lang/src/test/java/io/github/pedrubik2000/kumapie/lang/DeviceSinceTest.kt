@@ -10,25 +10,54 @@ class DeviceSinceTest {
     private val answer = JSONObject().put("seq", JSONObject().put("epoch", "e1").put("top", 42)).put("parts", JSONObject().put("p:tab", 3))
 
     @Test fun savedThenSentToTheSameHub() {
-        val saved = DeviceSync.sinceSaved(answer, "Tab")!!
-        val since = DeviceSync.sinceFor(JSONObject(saved.toString()), "Tab", haveEvents = true)!!
+        val saved = DeviceSince.sinceSaved(answer, "Tab")!!
+        val since = DeviceSince.sinceFor(JSONObject(saved.toString()), "Tab", haveEvents = true)!!
         assertEquals("e1", since.getString("epoch"))
         assertEquals(42L, since.getLong("seq"))
         assertEquals(3, since.getJSONObject("parts").getInt("p:tab"))
     }
 
     @Test fun nothingForAnotherHubOrWithoutEvents() {
-        val saved = DeviceSync.sinceSaved(answer, "Tab")
-        assertNull(DeviceSync.sinceFor(saved, "Phone", haveEvents = true))
-        assertNull(DeviceSync.sinceFor(saved, "Tab", haveEvents = false))
-        assertNull(DeviceSync.sinceFor(null, "Tab", haveEvents = true))
+        val saved = DeviceSince.sinceSaved(answer, "Tab")
+        assertNull(DeviceSince.sinceFor(saved, "Phone", haveEvents = true))
+        assertNull(DeviceSince.sinceFor(saved, "Tab", haveEvents = false))
+        assertNull(DeviceSince.sinceFor(null, "Tab", haveEvents = true))
     }
 
     @Test fun noPartVersionsWhenAPartIsMissingHere() {
-        val since = DeviceSync.sinceFor(DeviceSync.sinceSaved(answer, "Tab"), "Tab", haveEvents = true) { false }!!
+        val since = DeviceSince.sinceFor(DeviceSince.sinceSaved(answer, "Tab"), "Tab", haveEvents = true) { false }!!
         assertEquals(42L, since.getLong("seq"))
         assertEquals(false, since.has("parts"))
     }
 
-    @Test fun anOldHubWithoutSeqSavesNothing() = assertNull(DeviceSync.sinceSaved(JSONObject(), "Tab"))
+    private fun events(vararg ids: Long) = org.json.JSONArray().apply { ids.forEach { put(JSONObject().put("id", it).put("key", "ja|k").put("time", it / 1000).put("ease", 3)) } }
+
+    @Test fun uploadsOnlyFromTheCutWhileNothingOlderAppeared() {
+        val saved = DeviceSince.sinceSaved(answer, "Tab", 100L to DeviceSince.older(events(10, 20), 100L))!!
+        val since = DeviceSince.sinceFor(saved, "Tab", haveEvents = true)
+        val sent = DeviceSince.eventsToSend(events(10, 20, 100, 150), saved, since)
+        assertEquals(listOf(100L, 150L), (0 until sent.length()).map { sent.getJSONObject(it).getLong("id") })
+    }
+
+    @Test fun uploadsEverythingWhenAnOlderEventAppearedOrNoSince() {
+        val saved = DeviceSince.sinceSaved(answer, "Tab", 100L to DeviceSince.older(events(10, 20), 100L))!!
+        val since = DeviceSince.sinceFor(saved, "Tab", haveEvents = true)
+        assertEquals(4, DeviceSince.eventsToSend(events(5, 10, 20, 150), saved, since).length())
+        assertEquals(3, DeviceSince.eventsToSend(events(10, 20, 150), saved, null).length())
+        assertEquals(3, DeviceSince.eventsToSend(events(10, 20, 150), DeviceSince.sinceSaved(answer, "Tab"), since).length())
+    }
+
+    @Test fun anOldEventSwappedForAnotherStillUploadsEverything() {
+        val saved = DeviceSince.sinceSaved(answer, "Tab", 100L to DeviceSince.older(events(10, 20), 100L))!!
+        val since = DeviceSince.sinceFor(saved, "Tab", haveEvents = true)
+        assertEquals(3, DeviceSince.eventsToSend(events(10, 30, 150), saved, since).length())
+    }
+
+    @Test fun uploadsOwnPartAndPartsTheHubLacks() {
+        val all = JSONObject().put("tab", JSONObject()).put("phone", JSONObject()).put("pc", JSONObject())
+        val sent = DeviceSince.onlyNew(all, "p", JSONObject().put("p:tab", 3).put("p:phone", 2), "tab")
+        assertEquals(setOf("tab", "pc"), sent.keys().asSequence().toSet())
+    }
+
+    @Test fun anOldHubWithoutSeqSavesNothing() = assertNull(DeviceSince.sinceSaved(JSONObject(), "Tab"))
 }

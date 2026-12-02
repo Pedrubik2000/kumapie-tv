@@ -85,14 +85,23 @@ object KumapieHub {
     fun merge(context: Context, store: HubStore, req: JSONObject): JSONObject = runBlocking {
         DeviceSync.lock.withLock {
             if (req.optString("app") != SyncProtocol.KUMAPIE) req.remove("cards") // card backup is between kumapie devices only
+            val t = LongArray(6).also { it[0] = System.nanoTime() }
             val files = DeviceSync.files(context)
             val plan = files.plan(req)
+            t[1] = System.nanoTime()
             store.merge(req) // validates first: nothing here has changed yet if it throws
+            t[2] = System.nanoTime()
             files.apply(plan, req, files.isNew(plan.from))
+            t[3] = System.nanoTime()
             DeviceSync.say(Settings(context), tr("%1\$s %2\$s synced · took: %3\$s", DeviceSync.now(), plan.from, DeviceSync.moved(plan.counts)))
             val own = files.payload()
+            t[4] = System.nanoTime()
             // the hub's label at the top, where kumapie clients read it (DeviceFiles.apply); HubStore keeps it only under devices
-            store.merge(own).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label"))
+            store.merge(own).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label")).also {
+                t[5] = System.nanoTime()
+                fun ms(i: Int) = (t[i] - t[i - 1]) / 1_000_000
+                Log.i("kumapie", "hub timing: plan ${ms(1)}, store ${ms(2)}, apply ${ms(3)}, payload ${ms(4)}, store again ${ms(5)} ms")
+            }
         }
     }
 }

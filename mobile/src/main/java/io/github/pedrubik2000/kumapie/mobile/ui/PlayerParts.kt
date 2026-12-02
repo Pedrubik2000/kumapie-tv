@@ -64,8 +64,8 @@ internal fun LookSheet(onDismiss: () -> Unit, sheetState: SheetState = rememberM
         }, content = content)
 
 @Composable
-internal fun LookSwitch(on: Boolean, onToggle: () -> Unit) =
-    Row(Modifier.minimumInteractiveComponentSize().toggleable(on, role = Role.Switch, onValueChange = { onToggle() }), verticalAlignment = Alignment.CenterVertically,
+internal fun LookSwitch(on: Boolean, onChange: ((Boolean) -> Unit)?) =
+    Row(Modifier.minimumInteractiveComponentSize().let { if (onChange == null) it else it.toggleable(on, role = Role.Switch, onValueChange = onChange) }, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (on) "ON" else "OFF", color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 10.sp)
         Box(Modifier.width(40.dp).height(22.dp).background(if (on) Colors.text else block(16)).padding(3.dp)) {

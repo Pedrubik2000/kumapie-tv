@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +27,6 @@ internal fun TorrentsSwitch(settings: Settings) {
             Text(tr("Downloads the video on this device and shares pieces with others while it plays. Your IP address is visible to them: a VPN is wise."),
                 fontSize = 13.sp, color = Colors.dim)
         }
-        Switch(on, { on = it; settings.streamTorrents(it) })
+        LookSwitch(on) { on = it; settings.streamTorrents(it) }
     }
 }

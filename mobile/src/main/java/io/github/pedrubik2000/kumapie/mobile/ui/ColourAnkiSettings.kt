@@ -9,8 +9,6 @@ import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -32,13 +30,13 @@ internal fun ColourAnkiSettings(sources: ColourSources, settings: io.github.pedr
     val context = LocalContext.current
     if (!sources.permitted) {
         Text(tr("Reading Anki is off: allow it to use this source."), color = Colors.text, fontSize = 14.sp)
-        OutlinedButton(onClick = onAllow) { Text(tr("Allow reading Anki")) }
-        OutlinedButton(onClick = { context.startActivity(settingsIntent(context)) }) { Text(tr("Open kumapie's settings in Android")) }
+        LookButton(onClick = onAllow) { CapsText(tr("Allow reading Anki")) }
+        LookButton(onClick = { context.startActivity(settingsIntent(context)) }) { CapsText(tr("Open kumapie's settings in Android")) }
         return
     }
     sources.listing.problem?.let {
         Text(it, color = Colors.text, fontSize = 14.sp)
-        OutlinedButton(onClick = sources::retry) { Text(tr("Retry")) }
+        LookButton(onClick = sources::retry) { CapsText(tr("Retry")) }
     }
     var type by remember { mutableStateOf("") }
     val types = sources.listing.types
@@ -51,7 +49,7 @@ internal fun ColourAnkiSettings(sources: ColourSources, settings: io.github.pedr
         Text(tr("%s: decks", tr(lang.name)), color = Colors.text, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (sources.listing.decks + picked).distinct().forEach { d ->
-                FilterChip(selected = d in picked, label = { Text(d) }, onClick = {
+                LookChip(selected = d in picked, role = androidx.compose.ui.semantics.Role.Checkbox, label = { Text(d) }, onClick = {
                     picked = (if (d in picked) picked - d else picked + d).ifEmpty { listOf(lang.deck) }
                     settings.setAnkiDecks(lang, picked)
                     sources.reread()
@@ -60,20 +58,20 @@ internal fun ColourAnkiSettings(sources: ColourSources, settings: io.github.pedr
         }
         Text(tr("Note type (to list its fields)"), color = Colors.text, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = type.isEmpty(), onClick = { type = "" }, label = { Text(tr("All")) })
-            types.forEach { t -> FilterChip(selected = type == t.name, onClick = { type = t.name }, label = { Text(t.name) }) }
+            LookChip(selected = type.isEmpty(), onClick = { type = "" }, label = { Text(tr("All")) })
+            types.forEach { t -> LookChip(selected = type == t.name, onClick = { type = t.name }, label = { Text(t.name) }) }
         }
         Text(tr("Word field"), color = Colors.text, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (fields + word).distinct().forEach { f ->
-                FilterChip(selected = f == word, label = { Text(f) }, onClick = { word = f; settings.setAnkiWordField(lang, f); sources.reread() })
+                LookChip(selected = f == word, label = { Text(f) }, onClick = { word = f; settings.setAnkiWordField(lang, f); sources.reread() })
             }
         }
         if (lang == Lang.JAPANESE) {
             Text(tr("Reading field"), color = Colors.text, fontSize = 14.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (fields + reading).distinct().forEach { f ->
-                    FilterChip(selected = f == reading, label = { Text(f) }, onClick = { reading = f; settings.setAnkiReadingField(lang, f); sources.reread() })
+                    LookChip(selected = f == reading, label = { Text(f) }, onClick = { reading = f; settings.setAnkiReadingField(lang, f); sources.reread() })
                 }
             }
         }

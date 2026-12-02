@@ -5,9 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -32,7 +29,7 @@ import kotlinx.coroutines.launch
 internal fun SyncSection(settings: Settings) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    Text(tr("Sync with another device"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Sync with another device"), Modifier, Colors.dim)
     if (settings.server.isNotEmpty()) return Text(tr("With a PC, the PC syncs your devices."), color = Colors.dim, fontSize = 14.sp)
     Text(tr("Words known, marks, reviews, places and stats, over the home Wi-Fi. Each device keeps its own cards."), color = Colors.dim, fontSize = 14.sp)
     var then by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -60,18 +57,18 @@ internal fun SyncSection(settings: Settings) {
     peer?.let { p ->
         Text(tr("Syncs with %1\$s (%2\$s)", p.name, p.address), fontSize = 15.sp)
         Row {
-            OutlinedButton(onClick = { withLan { message = tr("Syncing…"); scope.launch { message = DeviceSync.syncNow(context) } } }) { Text(tr("Sync now")) }
-            OutlinedButton(onClick = { DeviceSync.forget(settings); peer = null }) { Text(tr("Stop syncing")) }
+            LookButton(onClick = { withLan { message = tr("Syncing…"); scope.launch { message = DeviceSync.syncNow(context) } } }) { CapsText(tr("Sync now")) }
+            LookButton(onClick = { DeviceSync.forget(settings); peer = null }) { CapsText(tr("Stop syncing")) }
         }
     }
     if (last.isNotEmpty()) Text(last, color = Colors.dim, fontSize = 14.sp)
-    OutlinedButton(enabled = !looking, onClick = {
+    LookButton(enabled = !looking, onClick = {
         withLan { looking = true; scope.launch { DeviceSync.discover(context, 8_000); looking = false } }
-    }) { Text(if (looking) tr("Looking on the Wi-Fi…") else tr("Find devices")) }
-    found.forEach { (name, a) -> OutlinedButton(onClick = { pair(a) }) { Text(tr("Sync with %s", name)) } }
+    }) { CapsText(if (looking) tr("Looking on the Wi-Fi…") else tr("Find devices")) }
+    found.forEach { (name, a) -> LookButton(onClick = { pair(a) }) { CapsText(tr("Sync with %s", name)) } }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(address, { address = it }, Modifier.weight(1f), label = { Text(tr("Or its address (192.168.1.20:%d)", DeviceSync.PORT)) }, singleLine = true)
-        OutlinedButton(enabled = address.isNotBlank(), onClick = { pair(address.trim()) }) { Text(tr("Pair")) }
+        LookTextField(address, { address = it }, Modifier.weight(1f), label = { Text(tr("Or its address (192.168.1.20:%d)", DeviceSync.PORT)) }, singleLine = true)
+        LookButton(enabled = address.isNotBlank(), onClick = { pair(address.trim()) }) { CapsText(tr("Pair")) }
     }
     if (message.isNotEmpty()) Text(message, fontSize = 15.sp)
     var answers by remember { mutableStateOf(settings.prefs.getBoolean(DeviceSync.ANSWERS, false)) }
@@ -86,16 +83,16 @@ internal fun SyncSection(settings: Settings) {
         settings.prefs.edit().putBoolean(DeviceSync.BACKGROUND, on).apply()
         if (on) SyncService.start(context) else SyncService.stop(context)
     }
-    Row(Modifier.fillMaxWidth().toggleable(answers) { answer(it) }, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(answers, role = androidx.compose.ui.semantics.Role.Switch) { answer(it) }, verticalAlignment = Alignment.CenterVertically) {
         Text(tr("This device answers the others"), Modifier.weight(1f))
-        Switch(answers, null)
+        LookSwitch(answers, null)
     }
     if (answers) {
         Text(tr("Its address: %1\$s:%2\$d", Transfer.address() ?: "?", DeviceSync.PORT), color = Colors.dim, fontSize = 14.sp)
-        Row(Modifier.fillMaxWidth().toggleable(background) { keep(it) }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().toggleable(background, role = androidx.compose.ui.semantics.Role.Switch) { keep(it) }, verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Also while kumapie is closed (a notification; Wi-Fi only)"), Modifier.weight(1f))
-            Switch(background, null)
+            LookSwitch(background, null)
         }
-        asking.forEach { a -> OutlinedButton(onClick = { DeviceSync.allow(context, a) }) { Text(tr("Allow %1\$s (code %2\$s)", a.device, a.code)) } }
+        asking.forEach { a -> LookButton(onClick = { DeviceSync.allow(context, a) }) { CapsText(tr("Allow %1\$s (code %2\$s)", a.device, a.code)) } }
     }
 }

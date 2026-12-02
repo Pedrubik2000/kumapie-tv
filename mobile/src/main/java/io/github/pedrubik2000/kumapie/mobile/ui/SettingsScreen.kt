@@ -18,13 +18,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -83,18 +82,16 @@ fun SettingsScreen(library: Library, onSaved: () -> Unit, onUpdate: (Updater.Rel
         // A phone: Back closes the open section first (registered after the app's own Back, so it wins).
         androidx.activity.compose.BackHandler(enabled = !wide && open != null) { open = null }
         val title = if (!wide) open?.let { k -> SECTIONS.first { it.first == k }.second } else null
-        Scaffold(topBar = {
-            TopAppBar(title = { Text(tr(title ?: "Settings"), fontSize = 32.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
-                navigationIcon = { if (!wide && open != null) IconButton(onClick = { open = null }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } })
+        Scaffold(containerColor = androidx.compose.ui.graphics.Color.Black, topBar = {
+            LookTopBar(tr(title ?: "Settings"), onBack = if (!wide && open != null) ({ open = null }) else null)
         }) { padding ->
             if (wide) androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(padding)) {
-                Column(Modifier.width(380.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                Column(Modifier.width(380.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
                     SectionList(library, open ?: SECTIONS.first().first) { open = it }
                 }
                 Page(Modifier.weight(1f).widthIn(max = 760.dp)) { SectionContent(library, open ?: SECTIONS.first().first, onSaved, onUpdate) { colouring = true } }
             } else when (val k = open) {
-                null -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(12.dp)) {
+                null -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp)) {
                     SectionList(library, null) { open = it }
                 }
                 else -> Page(Modifier.padding(padding)) { SectionContent(library, k, onSaved, onUpdate) { colouring = true } }
@@ -106,25 +103,28 @@ fun SettingsScreen(library: Library, onSaved: () -> Unit, onUpdate: (Updater.Rel
 /** A scrolling page of settings. */
 @Composable
 private fun Page(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content)
 
 @Composable
 private fun Version(modifier: Modifier = Modifier) =
-    Text(tr("Version %s", BuildConfig.VERSION_NAME), color = Colors.dim, fontSize = 13.sp, modifier = modifier.padding(top = 12.dp))
+    Text(tr("Version %s", BuildConfig.VERSION_NAME), color = Colors.dim, fontSize = 12.sp, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, modifier = modifier.padding(top = 12.dp))
 
 /** The seven rows: title and what is set now, so a look is often enough. */
 @Composable
 private fun SectionList(library: Library, selected: String?, onOpen: (String) -> Unit) {
     val summaries = rememberSummaries(library)
     SECTIONS.forEach { (key, title) ->
-        androidx.compose.material3.Surface(onClick = { onOpen(key) }, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            color = if (key == selected) Colors.surface else androidx.compose.ui.graphics.Color.Transparent,
-            modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Text(tr(title), fontSize = 17.sp, color = Colors.text)
-                summaries[key]?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 14.sp, color = Colors.dim) }
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 3.dp)
+            .background(io.github.pedrubik2000.kumapie.ui.block(if (key == selected) 14 else 6)).clickable { onOpen(key) }.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr(title), fontSize = 16.sp, color = Colors.text, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                summaries[key]?.takeIf { it.isNotEmpty() }?.let {
+                    Text(it, fontSize = 11.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
+                }
             }
+            Icon(Icons.Default.ChevronRight, null, tint = Colors.dim)
         }
     }
 }
@@ -173,27 +173,27 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
         "words" -> KnownWordsSection(library, learning)
         "dicts" -> {
             YomitanSection(library, learning)
-            HorizontalDivider(Modifier.padding(vertical = 8.dp)); VoiceSection()
+            LookGap(Modifier.padding(vertical = 8.dp)); VoiceSection()
         }
         "watching" -> {
             var blur by remember { mutableStateOf(settings.blurUnwatched) }
             androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(tr("Blur pictures of episodes I haven't watched (no spoilers)"), fontSize = 15.sp, modifier = Modifier.weight(1f))
-                androidx.compose.material3.Switch(blur, { blur = it; settings.blurUnwatched = it })
+                LookSwitch(blur) { blur = it; settings.blurUnwatched = it }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            LookGap(Modifier.padding(vertical = 8.dp))
             WordColouringRow(settings, onColouring)
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            LookGap(Modifier.padding(vertical = 8.dp))
             PopupSize(settings)
-            if ("ja" in learning) { HorizontalDivider(Modifier.padding(vertical = 8.dp)); JapaneseFont(settings) }
+            if ("ja" in learning) { LookGap(Modifier.padding(vertical = 8.dp)); JapaneseFont(settings) }
         }
         "device" -> {
             MenuLanguage(settings)
             ServerSection(library, onSaved)
             LeavePcSection(library, onSaved)
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            LookGap(Modifier.padding(vertical = 8.dp))
             TransferSection()
-            HorizontalDivider(Modifier.padding(vertical = 8.dp)); DeviceFileSection(library); HorizontalDivider(Modifier.padding(vertical = 8.dp)); SyncSection(settings); HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            LookGap(Modifier.padding(vertical = 8.dp)); DeviceFileSection(library); LookGap(Modifier.padding(vertical = 8.dp)); SyncSection(settings); LookGap(Modifier.padding(vertical = 8.dp))
             CheckSetupSection(settings)
         }
         "storage" -> StorageSection(library, onUpdate)
@@ -207,7 +207,7 @@ private fun LeavePcSection(library: Library, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    OutlinedButton(enabled = !busy, onClick = {
+    LookButton(enabled = !busy, onClick = {
         busy = true
         message = tr("Copying your words, cards and progress…")
         scope.launch {
@@ -216,7 +216,7 @@ private fun LeavePcSection(library: Library, onSaved: () -> Unit) {
                 .onFailure { message = tr("Can't reach %1\$s (%2\$s)", library.settings.server, it.message) }
             busy = false
         }
-    }) { Text(tr("Use without the PC (keeps your words, cards and progress)")) }
+    }) { CapsText(tr("Use without the PC (keeps your words, cards and progress)")) }
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
 }
 
@@ -227,10 +227,10 @@ private fun ServerSection(library: Library, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     var server by remember { mutableStateOf(settings.server) }
     var message by remember { mutableStateOf("") }
-    Text(tr("Server"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-    OutlinedTextField(server, { server = it }, label = { Text("https://my-pc.my-tailnet.ts.net:8445") },
+    CapsLabel(tr("Server"), Modifier, Colors.dim)
+    LookTextField(server, { server = it }, label = { Text("https://my-pc.my-tailnet.ts.net:8445") },
         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-    Button(onClick = {
+    LookButton(primary = true, onClick = {
         val url = Settings.normalizeServer(server)
         message = tr("Checking…")
         scope.launch {
@@ -243,7 +243,7 @@ private fun ServerSection(library: Library, onSaved: () -> Unit) {
                 }
                 .onFailure { message = tr("No answer from %1\$s: %2\$s", url, it.message) }
         }
-    }) { Text(tr("Save")) }
+    }) { CapsText(tr("Save")) }
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
 }
 
@@ -259,10 +259,10 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
         used = withContext(Dispatchers.IO) { library.downloads.bytesUsed() }
         waiting = library.pending.count()
     }
-    Text(tr("On this device"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("On this device"), Modifier, Colors.dim)
     Text(tr("Downloads: %.1f GB", used / 1e9), fontSize = 15.sp)
     var confirmRemove by remember { mutableStateOf(false) }
-    OutlinedButton(enabled = used > 0, onClick = { confirmRemove = true }) { Text(tr("Remove all downloads")) }
+    LookButton(enabled = used > 0, onClick = { confirmRemove = true }) { CapsText(tr("Remove all downloads")) }
     if (confirmRemove) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmRemove = false },
         title = { Text(tr("Remove all downloads?")) },
         text = { Text(tr("This deletes %.1f GB of episodes saved on this device. You can download them again on Wi-Fi.", used / 1e9)) },
@@ -271,24 +271,24 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
     // No PC: nothing is ever sent, so no line about it.
     if (library.settings.server.isNotEmpty()) Text(if (waiting == 0) tr("Nothing waiting to be sent to the PC.") else tr("%d reports waiting for the PC (sent when it answers).", waiting),
         fontSize = 15.sp, color = Colors.dim)
-    if (waiting > 0 && library.settings.server.isNotEmpty()) OutlinedButton(onClick = {
+    if (waiting > 0 && library.settings.server.isNotEmpty()) LookButton(onClick = {
         scope.launch { library.pending.flush(library.api, force = true); refresh++ }
-    }) { Text(tr("Send now")) }
-    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    OutlinedButton(onClick = {
+    }) { CapsText(tr("Send now")) }
+    LookGap(Modifier.padding(vertical = 8.dp))
+    LookButton(onClick = {
         message = tr("Looking for updates…")
         scope.launch {
             runCatching { Updater.newer() }
                 .onSuccess { r -> if (r == null) message = tr("This is the newest version.") else { message = ""; onUpdate(r) } }
                 .onFailure { message = tr("Couldn't check: %s", it.message) }
         }
-    }) { Text(tr("Check for a new kumapie version")) }
+    }) { CapsText(tr("Check for a new kumapie version")) }
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
     // Ideas and bugs go to GitHub issues (kumapie_plan.md "for other people": no Discord).
     val context = androidx.compose.ui.platform.LocalContext.current
-    OutlinedButton(onClick = {
+    LookButton(onClick = {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(ISSUES))) }
-    }) { Text(tr("Report a bug or share an idea")) }
+    }) { CapsText(tr("Report a bug or share an idea")) }
     Version()
 }
 
@@ -318,10 +318,10 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
         }
     }
 
-    Text(tr("Dictionaries (Yomitan)"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Dictionaries (Yomitan)"), Modifier, Colors.dim)
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (langs.size > 1) langs.forEach { l ->
-            androidx.compose.material3.FilterChip(selected = lang == l, onClick = { lang = l }, label = { Text(tr(l.name)) })
+            LookChip(selected = lang == l, onClick = { lang = l }, label = { Text(tr(l.name)) })
         }
     }
     val mine = all.filter { it.lang == lang.code }
@@ -329,20 +329,21 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
     if (mine.isEmpty()) Text(tr("No %s dictionaries yet. Import Yomitan .zip files (e.g. kty-de-en for German, Jitendex for Japanese).", langName),
         fontSize = 14.sp, color = Colors.dim)
     mine.forEachIndexed { i, d ->
-        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Row(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(if (i % 2 == 0) 6 else 3)).padding(start = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(d.title, fontSize = 15.sp)
+                Text(d.title, fontSize = 15.sp, color = Colors.text)
                 Text(d.kinds + (if (d.revision.isNotBlank()) " · ${d.revision}" else "") + (if (d.updatable) " · " + tr("updates itself") else ""),
                     fontSize = 12.sp, color = Colors.dim)
             }
             IconButton(enabled = i > 0, onClick = { dicts.move(d.folder, -1) }) { Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, tr("Up")) }
             IconButton(enabled = i < mine.lastIndex, onClick = { dicts.move(d.folder, 1) }) { Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, tr("Down")) }
-            androidx.compose.material3.Switch(d.enabled, { dicts.setEnabled(d.folder, it) })
+            LookSwitch(d.enabled) { dicts.setEnabled(d.folder, it) }
             IconButton(onClick = { deleting = d }) { Icon(androidx.compose.material.icons.Icons.Default.Delete, tr("Delete")) }
         }
     }
-    OutlinedButton(enabled = !busy, onClick = { pick.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }) {
-        Text(if (busy) tr("Working…") else tr("Import %s dictionaries (.zip)", langName))
+    LookButton(enabled = !busy, onClick = { pick.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }) {
+        CapsText(if (busy) tr("Working…") else tr("Import %s dictionaries (.zip)", langName))
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree == null) return@rememberLauncherForActivityResult
@@ -355,15 +356,15 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
             busy = false
         }
     }
-    OutlinedButton(enabled = !busy, onClick = { pickFolder.launch(null) }) { Text(tr("Import a folder of %s dictionaries", langName)) }
-    if (io.github.pedrubik2000.kumapie.lang.Recommended.of(lang).isNotEmpty()) OutlinedButton(enabled = !busy, onClick = {
+    LookButton(enabled = !busy, onClick = { pickFolder.launch(null) }) { CapsText(tr("Import a folder of %s dictionaries", langName)) }
+    if (io.github.pedrubik2000.kumapie.lang.Recommended.of(lang).isNotEmpty()) LookButton(enabled = !busy, onClick = {
         busy = true
         scope.launch { said = dicts.installRecommended(lang) { said = it }.joinToString("\n"); busy = false }
-    }) { Text(tr("Download the recommended %s dictionaries", langName)) }
-    if (all.any { it.updatable }) OutlinedButton(enabled = !busy, onClick = {
+    }) { CapsText(tr("Download the recommended %s dictionaries", langName)) }
+    if (all.any { it.updatable }) LookButton(enabled = !busy, onClick = {
         busy = true
         scope.launch { said = dicts.update { said = it }.ifEmpty { listOf(tr("Every dictionary is up to date.")) }.joinToString("\n"); busy = false }
-    }) { Text(tr("Check dictionaries for updates")) }
+    }) { CapsText(tr("Check dictionaries for updates")) }
     Text(tr("Dictionaries that can update themselves are checked weekly on Wi-Fi."), fontSize = 12.sp, color = Colors.dim)
     if (said.isNotEmpty()) Text(said, fontSize = 13.sp, color = Colors.dim)
     deleting?.let { d ->
@@ -384,17 +385,17 @@ private fun VoiceSection() {
     val state by remember { voices.state(lang) }.collectAsState(initial = null)
     var ready by remember { mutableStateOf(voices.isReady(lang)) }
     LaunchedEffect(state) { ready = voices.isReady(lang) }
-    Text(tr("Word audio"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Word audio"), Modifier, Colors.dim)
     when {
         ready -> Text(tr("%1\$s words without a recording: %2\$s's voice, on this device.", lang.displayName, spec.name), fontSize = 14.sp)
         state != null -> Text(tr("%1\$s voice: %2\$s", lang.displayName, state), fontSize = 14.sp, color = Colors.dim)
-        else -> OutlinedButton(onClick = { voices.download(lang) }) {
-            Text(tr("Download %1\$s's %2\$s voice (about %3\$d MB, on Wi-Fi)", spec.name, lang.displayName, spec.mb))
+        else -> LookButton(onClick = { voices.download(lang) }) {
+            CapsText(tr("Download %1\$s's %2\$s voice (about %3\$d MB, on Wi-Fi)", spec.name, lang.displayName, spec.mb))
         }
     }
-    OutlinedButton(onClick = {
+    LookButton(onClick = {
         runCatching { context.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS")) }
-    }) { Text(tr("Speech settings")) }
+    }) { CapsText(tr("Speech settings")) }
 }
 
 /** New episodes made on the tablet: the Soniox key (kept only in kumapie's private settings) and the English source. */
@@ -418,18 +419,18 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     val gemmaState by remember { gemma.state() }.collectAsState(initial = null)
     var gemmaReady by remember { mutableStateOf(gemma.isReady) }
     LaunchedEffect(gemmaState) { gemmaReady = gemma.isReady }
-    Text(tr("Transcription"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Transcription"), Modifier, Colors.dim)
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.material3.FilterChip(selected = transcriber == "soniox", label = { Text(tr("Soniox (best, paid)")) },
+        LookChip(selected = transcriber == "soniox", label = { Text(tr("Soniox (best, paid)")) },
             onClick = { transcriber = "soniox"; library.settings.transcriber = "soniox" })
-        androidx.compose.material3.FilterChip(selected = transcriber == "parakeet", label = { Text(tr("Parakeet on this device (free, offline)")) },
+        LookChip(selected = transcriber == "parakeet", label = { Text(tr("Parakeet on this device (free, offline)")) },
             onClick = { transcriber = "parakeet"; library.settings.transcriber = "parakeet" })
     }
     if (transcriber == "parakeet") when {
         parakeetReady -> Text(tr("Parakeet: ready. More mistakes than Soniox (about 1 word in 9 differed in a test)."),
             fontSize = 13.sp, color = Colors.dim)
         parakeetState != null -> Text(tr("Parakeet: %s", parakeetState), fontSize = 13.sp, color = Colors.dim)
-        else -> OutlinedButton(onClick = { parakeet.download() }) { Text(tr("Download Parakeet (about 640 MB, once)")) }
+        else -> LookButton(onClick = { parakeet.download() }) { CapsText(tr("Download Parakeet (about 640 MB, once)")) }
     }
     KeyField(key, { key = it; library.settings.sonioxKey = it }, tr("Soniox API key"), KeyService.SONIOX)
     KeyField(rd, { rd = it; library.settings.rdToken = it }, tr("Real-Debrid token (real-debrid.com/apitoken)"), KeyService.REAL_DEBRID)
@@ -441,18 +442,18 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
         parakeetJaReady -> Text(tr("Japanese YouTube: Parakeet ja ready (free, offline). About 1 character in 6 differs from people's subtitles."),
             fontSize = 13.sp, color = Colors.dim)
         parakeetJaState != null -> Text(tr("Parakeet ja: %s", parakeetJaState), fontSize = 13.sp, color = Colors.dim)
-        else -> OutlinedButton(onClick = { parakeetJa.download() }) { Text(tr("Download Parakeet ja for Japanese YouTube (about 655 MB, once)")) }
+        else -> LookButton(onClick = { parakeetJa.download() }) { CapsText(tr("Download Parakeet ja for Japanese YouTube (about 655 MB, once)")) }
     }
     Text(tr("%s subtitles", tr(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE.translationName)), fontSize = 15.sp)
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.material3.FilterChip(selected = english == "soniox", label = { Text(tr("Soniox (best, no extra cost)")) },
+        LookChip(selected = english == "soniox", label = { Text(tr("Soniox (best, no extra cost)")) },
             onClick = { english = "soniox"; library.settings.englishSource = "soniox" })
-        androidx.compose.material3.FilterChip(selected = english == "gemma", label = { Text(tr("Gemma on this device (free, offline, good)")) },
+        LookChip(selected = english == "gemma", label = { Text(tr("Gemma on this device (free, offline, good)")) },
             onClick = { english = "gemma"; library.settings.englishSource = "gemma" })
-        androidx.compose.material3.FilterChip(selected = english == "device", label = { Text(tr("Google's translator (instant, rough)")) },
+        LookChip(selected = english == "device", label = { Text(tr("Google's translator (instant, rough)")) },
             onClick = { english = "device"; library.settings.englishSource = "device" })
-        androidx.compose.material3.FilterChip(selected = english == "none", label = { Text(tr("None (no translation, fastest)")) },
+        LookChip(selected = english == "none", label = { Text(tr("None (no translation, fastest)")) },
             onClick = { english = "none"; library.settings.englishSource = "none" })
     }
     if (english == "soniox" && transcriber == "parakeet") {
@@ -463,7 +464,7 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
         gemmaReady -> Text(tr("Gemma: ready. It takes about 3 seconds a line (some 15 minutes for a 10-minute video) in the background."),
             fontSize = 13.sp, color = Colors.dim)
         gemmaState != null -> Text(tr("Gemma: %s", gemmaState), fontSize = 13.sp, color = Colors.dim)
-        else -> OutlinedButton(onClick = { gemma.download() }) { Text(tr("Download Gemma (about 2.8 GB, once)")) }
+        else -> LookButton(onClick = { gemma.download() }) { CapsText(tr("Download Gemma (about 2.8 GB, once)")) }
     }
     Text(tr("Add episodes with + on the home screen (YouTube, magnets, Real-Debrid links, video files), or share a link to kumapie."), fontSize = 13.sp, color = Colors.dim)
     FollowedChannels(library)
@@ -477,7 +478,7 @@ private fun FollowedChannels(library: Library) {
     var list by remember { mutableStateOf(subs.all()) }
     var from by remember { mutableStateOf(library.settings.subFrom) }
     var to by remember { mutableStateOf(library.settings.subTo) }
-    Text(tr("Followed channels"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+    CapsLabel(tr("Followed channels"), Modifier.padding(top = 12.dp), Colors.dim)
     if (list.isEmpty()) {
         Text(tr("None yet. In Add an episode, paste a channel's video, pick its shorts or videos and turn on Follow."), fontSize = 13.sp, color = Colors.dim)
         return
@@ -496,7 +497,7 @@ private fun FollowedChannels(library: Library) {
                 if (s.lang != "ja") Text(tr("paused · not Japanese"), fontSize = 13.sp, color = Colors.dim)
             }
             listOf(1, 5, 10).forEach { n ->
-                androidx.compose.material3.FilterChip(selected = s.perRun == n, label = { Text("$n") }, modifier = Modifier.padding(start = 4.dp),
+                LookChip(selected = s.perRun == n, label = { Text("$n") }, modifier = Modifier.padding(start = 4.dp),
                     onClick = { subs.add(s.copy(perRun = n)); list = subs.all() }) // add replaces it in place, and shares the change
             }
             androidx.compose.material3.TextButton(onClick = { subs.remove(s); list = subs.all() }) { Text(tr("Remove")) }
@@ -512,7 +513,7 @@ private fun FollowedChannels(library: Library) {
     // From == to is an empty window: SubscriptionWorker.inHours never matches, so nothing would ever download.
     if (from == to || (from == 0 && to == 24)) Text(if (from == to) tr("No hours: the two times are the same, so nothing downloads by itself.")
         else tr("All day: downloads may run at any hour."), fontSize = 13.sp, color = Colors.unknown)
-    OutlinedButton(onClick = { io.github.pedrubik2000.kumapie.mobile.local.SubscriptionWorker.checkNow(context) }) { Text(tr("Check now")) }
+    LookButton(onClick = { io.github.pedrubik2000.kumapie.mobile.local.SubscriptionWorker.checkNow(context) }) { CapsText(tr("Check now")) }
 }
 
 
@@ -520,12 +521,12 @@ private fun FollowedChannels(library: Library) {
 @Composable
 private fun JapaneseFont(settings: Settings) {
     var font by remember { mutableStateOf(settings.japaneseFont) }
-    Text(tr("Japanese subtitle font"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Japanese subtitle font"), Modifier, Colors.dim)
     Text(io.github.pedrubik2000.kumapie.ui.JapaneseFonts.SAMPLE, fontSize = 22.sp,
         fontFamily = io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(font))
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         io.github.pedrubik2000.kumapie.ui.JapaneseFonts.NAMES.forEach { name ->
-            androidx.compose.material3.FilterChip(selected = font == name, onClick = { font = name; settings.japaneseFont = name },
+            LookChip(selected = font == name, onClick = { font = name; settings.japaneseFont = name },
                 label = { Text(io.github.pedrubik2000.kumapie.ui.JapaneseFonts.label(name),
                     fontFamily = io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(name)) })
         }
@@ -536,28 +537,28 @@ private fun JapaneseFont(settings: Settings) {
 @Composable
 internal fun MenuLanguage(settings: Settings) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    Text(tr("Menu language"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    CapsLabel(tr("Menu language"), Modifier, Colors.dim)
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         listOf("" to tr("Phone's language"), "en" to "English", "es" to "Español").forEach { (code, label) ->
-            androidx.compose.material3.FilterChip(selected = settings.menuLanguage == code, label = { Text(label) }, onClick = {
+            LookChip(selected = settings.menuLanguage == code, label = { Text(label) }, onClick = {
                 settings.menuLanguage = code
                 (context as? android.app.Activity)?.recreate()
             })
         }
     }
     // The language the person speaks: translation lines and meanings (Spanish for Giovanna and Jackson).
-    Text(tr("I speak"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("I speak"), Modifier, Colors.dim)
     Text(tr("Meanings and the second subtitle line come in this language."), color = Colors.dim, fontSize = 14.sp)
-    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         listOf("en" to "English", "es" to "Español").forEach { (code, label) ->
-            androidx.compose.material3.FilterChip(selected = settings.speaks == code, label = { Text(label) }, onClick = {
+            LookChip(selected = settings.speaks == code, label = { Text(label) }, onClick = {
                 settings.speaks = code
                 (context as? android.app.Activity)?.recreate()
             })
         }
     }
     if (settings.server.isEmpty()) return
-    Text(tr("This device belongs to"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("This device belongs to"), Modifier, Colors.dim)
     Text(tr("Episodes made here go to the PC, and the PC's new episodes come here (on Wi-Fi)."), color = Colors.dim, fontSize = 14.sp)
     var owner by remember { mutableStateOf(settings.owner) }
     var asking by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -569,9 +570,9 @@ internal fun MenuLanguage(settings: Settings) {
             io.github.pedrubik2000.kumapie.mobile.local.SyncWorker.now(context)
         }
     }
-    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         listOf("pedro" to "Pedro", "" to tr("Nobody (no sync)")).forEach { (key, label) ->
-            androidx.compose.material3.FilterChip(selected = owner == key, label = { Text(label) }, onClick = {
+            LookChip(selected = owner == key, label = { Text(label) }, onClick = {
                 if (owner.isBlank() || key == owner) setOwner(key) else asking = key to label
             })
         }
@@ -608,26 +609,26 @@ private fun TransferSection() {
         if (android.os.Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED) go()
         else { then = go; lan.launch(p) }
     }
-    Text(tr("Another device on this Wi-Fi"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Another device on this Wi-Fi"), Modifier, Colors.dim)
     Text(tr("Copy episodes, dictionaries, models and keys from one kumapie to another, without the PC."), color = Colors.dim, fontSize = 14.sp)
     if (sending != null) {
         val code = sending.progress.getString("code")
         if (code != null) Text(tr("Sending. On the other device: Receive, then code %1\$s (address %2\$s).", code,
             sending.progress.getString("address") ?: "?"), fontSize = 15.sp)
-        OutlinedButton(onClick = { work.cancelUniqueWork(Transfer.SEND) }) { Text(tr("Stop sending")) }
+        LookButton(onClick = { work.cancelUniqueWork(Transfer.SEND) }) { CapsText(tr("Stop sending")) }
     } else {
-        OutlinedButton(onClick = { withLan { Transfer.send(context, (1000..9999).random().toString()) } }) { Text(tr("Send to another device")) }
+        LookButton(onClick = { withLan { Transfer.send(context, (1000..9999).random().toString()) } }) { CapsText(tr("Send to another device")) }
     }
     when (receiving?.state) {
         androidx.work.WorkInfo.State.RUNNING, androidx.work.WorkInfo.State.ENQUEUED -> {
             val f = receiving.progress.getFloat("progress", 0f)
             Text(tr("Copying: %1\$s (%2\$d%%)", receiving.progress.getString("what") ?: "…", (f * 100).toInt()), fontSize = 15.sp)
-            OutlinedButton(onClick = { work.cancelUniqueWork(Transfer.RECEIVE) }) { Text(tr("Stop copying")) }
+            LookButton(onClick = { work.cancelUniqueWork(Transfer.RECEIVE) }) { CapsText(tr("Stop copying")) }
         }
         else -> {
             receiving?.outputData?.getString("done")?.let { Text(tr("Copied: %s.", it), fontSize = 15.sp, color = Colors.dim) }
             receiving?.outputData?.getString("error")?.let { Text(tr("Copy failed: %s", it), fontSize = 15.sp, color = Colors.dim) }
-            OutlinedButton(onClick = { withLan { dialog = true } }) { Text(tr("Receive from another device")) }
+            LookButton(onClick = { withLan { dialog = true } }) { CapsText(tr("Receive from another device")) }
         }
     }
     if (dialog) ReceiveDialog { dialog = false }
@@ -677,15 +678,15 @@ private fun ReceiveDialog(onDismiss: () -> Unit) {
                 Text(if (found.isEmpty()) tr("Looking for a device that is sending… (or type its address)") else tr("Found:"),
                     fontSize = 14.sp, color = Colors.dim)
                 found.forEach { (name, a) ->
-                    androidx.compose.material3.FilterChip(selected = address == a, onClick = { address = a }, label = { Text(name) })
+                    LookChip(selected = address == a, onClick = { address = a }, label = { Text(name) })
                 }
-                OutlinedTextField(address, { address = it.trim() }, label = { Text(tr("Address")) }, singleLine = true,
+                LookTextField(address, { address = it.trim() }, label = { Text(tr("Address")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                OutlinedTextField(code, { code = it.filter(Char::isDigit).take(4) }, label = { Text(tr("Code")) }, singleLine = true,
+                LookTextField(code, { code = it.filter(Char::isDigit).take(4) }, label = { Text(tr("Code")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 Transfer.CATEGORIES.forEach { c ->
                     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(c in chosen, { if (it) chosen += c else chosen -= c })
+                        LookCheck(c in chosen, { if (it) chosen += c else chosen -= c })
                         Text(labels.getValue(c))
                     }
                 }
@@ -694,10 +695,10 @@ private fun ReceiveDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(enabled = address.isNotBlank() && code.length == 4 && chosen.isNotEmpty(), onClick = {
+            LookButton(primary = true, enabled = address.isNotBlank() && code.length == 4 && chosen.isNotEmpty(), onClick = {
                 Transfer.receive(context, address, code, chosen.toSet())
                 onDismiss()
-            }) { Text(tr("Copy")) }
+            }) { CapsText(tr("Copy")) }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
@@ -715,13 +716,13 @@ var Settings.popupHeight: Int
 private fun PopupSize(settings: Settings) {
     var w by remember { mutableStateOf(settings.popupWidth.toString()) }
     var h by remember { mutableStateOf(settings.popupHeight.toString()) }
-    Text(tr("Word popup"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Word popup"), Modifier, Colors.dim)
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr("Max width"), fontSize = 14.sp)
-        OutlinedTextField(w, { v -> w = v.filter(Char::isDigit).take(4); w.toIntOrNull()?.takeIf { it >= 240 }?.let { settings.popupWidth = it } },
+        LookTextField(w, { v -> w = v.filter(Char::isDigit).take(4); w.toIntOrNull()?.takeIf { it >= 240 }?.let { settings.popupWidth = it } },
             singleLine = true, isError = (w.toIntOrNull() ?: 0) < 240, modifier = Modifier.width(80.dp))
         Text(tr("height"), fontSize = 14.sp)
-        OutlinedTextField(h, { v -> h = v.filter(Char::isDigit).take(4); h.toIntOrNull()?.takeIf { it >= 300 }?.let { settings.popupHeight = it } },
+        LookTextField(h, { v -> h = v.filter(Char::isDigit).take(4); h.toIntOrNull()?.takeIf { it >= 300 }?.let { settings.popupHeight = it } },
             singleLine = true, isError = (h.toIntOrNull() ?: 0) < 300, modifier = Modifier.width(80.dp))
         Text("dp", fontSize = 14.sp)
     }
@@ -735,7 +736,7 @@ private fun PopupSize(settings: Settings) {
 private fun HourField(value: Int, range: IntRange, onValid: (Int) -> Unit) {
     var text by remember { mutableStateOf(value.toString()) }
     val bad = text.toIntOrNull()?.let { it !in range } ?: true
-    OutlinedTextField(text, { v -> text = v.filter(Char::isDigit).take(2); text.toIntOrNull()?.takeIf { it in range }?.let(onValid) },
+    LookTextField(text, { v -> text = v.filter(Char::isDigit).take(2); text.toIntOrNull()?.takeIf { it in range }?.let(onValid) },
         singleLine = true, isError = bad, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.width(70.dp))
 }
@@ -748,7 +749,7 @@ private fun HourField(value: Int, range: IntRange, onValid: (Int) -> Unit) {
 private fun AddonsField(settings: Settings) {
     var addons by remember { mutableStateOf(settings.addons) }
     var typed by remember { mutableStateOf("") }
-    Text(tr("Stremio addons"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Stremio addons"), Modifier, Colors.dim)
     Text(tr("Paste an addon's address (…/manifest.json). One that lists titles (Cinemeta, Kitsu) and one that gives links: a torrent addon needs your debrid key in it. A subtitle addon (OpenSubtitles v3) adds English under the lines."),
         fontSize = 13.sp, color = Colors.dim)
     addons.forEach { a ->
@@ -759,11 +760,11 @@ private fun AddonsField(settings: Settings) {
             androidx.compose.material3.TextButton(onClick = { addons = addons - a; settings.addons = addons }) { Text(tr("Remove")) }
         }
     }
-    OutlinedTextField(typed, { typed = it }, label = { Text("https://…/manifest.json") }, singleLine = true,
+    LookTextField(typed, { typed = it }, label = { Text("https://…/manifest.json") }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-    OutlinedButton(onClick = {
+    LookButton(onClick = {
         if (typed.isNotBlank()) { addons = (addons + typed.trim()).distinct(); settings.addons = addons; typed = "" }
-    }) { Text(tr("Add")) }
+    }) { CapsText(tr("Add")) }
 }
 
 /** Every part tried once, each problem with its fix (as HolyArrs' doctor): the PC, keys, addons, AniList. */
@@ -772,9 +773,9 @@ private fun CheckSetupSection(settings: Settings) {
     val scope = rememberCoroutineScope()
     var lines by remember { mutableStateOf<List<io.github.pedrubik2000.kumapie.data.SetupCheck.Line>?>(null) }
     var checking by remember { mutableStateOf(false) }
-    Text(tr("Check setup"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-    OutlinedButton(onClick = { if (!checking) { checking = true; scope.launch { lines = io.github.pedrubik2000.kumapie.data.SetupCheck.run(settings); checking = false } } }) {
-        Text(if (checking) tr("Checking…") else tr("Check setup"))
+    CapsLabel(tr("Check setup"), Modifier, Colors.dim)
+    LookButton(onClick = { if (!checking) { checking = true; scope.launch { lines = io.github.pedrubik2000.kumapie.data.SetupCheck.run(settings); checking = false } } }) {
+        CapsText(if (checking) tr("Checking…") else tr("Check setup"))
     }
     lines?.forEach { l ->
         val (mark, colour) = when (l.verdict) {

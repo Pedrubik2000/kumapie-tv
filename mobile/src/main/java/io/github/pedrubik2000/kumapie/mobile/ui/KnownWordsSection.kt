@@ -3,7 +3,6 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,10 +33,10 @@ internal fun KnownWordsSection(library: Library, learning: Set<String>) {
         allowed = granted
     }
 
-    Text(tr("Word colours from Anki"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Word colours from Anki"), Modifier, Colors.dim)
     when {
         app == null -> Text(tr("No kuma3 Anki or AnkiDroid on this device."), fontSize = 14.sp, color = Colors.dim)
-        !allowed -> OutlinedButton(onClick = { ask.launch(known.permission(app)) }) { Text(tr("Allow reading Anki")) }
+        !allowed -> LookButton(onClick = { ask.launch(known.permission(app)) }) { CapsText(tr("Allow reading Anki")) }
         else -> Text(tr("Anki: %s.", when (app) {
             "io.github.pedrubik2000.kuma3" -> "kuma3 Anki"
             "com.ichi2.anki.debug" -> tr("kuma3 test build")
@@ -63,7 +62,7 @@ private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.L
     LaunchedEffect(state) { ready = model.isReady }
     var busy by remember { mutableStateOf(false) }
 
-    Text(tr("${language.lang.name} words"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+    CapsLabel(tr("${language.lang.name} words"), Modifier.padding(top = 8.dp), Colors.dim)
     // The total Home shows first; the card count under it says where part of it comes from.
     val total = remember(status) { known.knownCount() }
     if (known.ready) Text(tr("%d words known (as on Home: cards, words marked known and imported lists).", total), fontSize = 15.sp)
@@ -74,19 +73,19 @@ private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.L
             Text(tr("%1\$s: ready (%2\$s).", tr(model.label), model.name), fontSize = 14.sp, color = Colors.dim)
             // Jiten's word splitter (item 26b): two more files, from the PC or the public release.
             if (model is io.github.pedrubik2000.kumapie.lang.JapaneseModel && !model.splitterReady)
-                OutlinedButton(onClick = { model.download() }) {
+                LookButton(onClick = { model.download() }) {
                     val noPc = io.github.pedrubik2000.kumapie.data.Settings(androidx.compose.ui.platform.LocalContext.current).server.isEmpty()
                     Text(if (noPc) tr("Download Jiten's word splitter") else tr("Download Jiten's word splitter from the PC"))
                 }
         }
         else -> {
             if (model.about.isNotEmpty()) Text(tr(model.about), fontSize = 14.sp, color = Colors.dim)
-            OutlinedButton(onClick = { model.download() }) { Text(tr(model.downloadText)) }
+            LookButton(onClick = { model.download() }) { CapsText(tr(model.downloadText)) }
         }
     }
-    if (ready && allowed) OutlinedButton(enabled = !busy, onClick = {
+    if (ready && allowed) LookButton(enabled = !busy, onClick = {
         busy = true
         scope.launch { known.refresh(force = true); busy = false }
-    }) { Text(if (busy) tr("Reading Anki…") else tr("Read ${language.lang.name} cards now")) }
+    }) { CapsText(if (busy) tr("Reading Anki…") else tr("Read ${language.lang.name} cards now")) }
 
 }

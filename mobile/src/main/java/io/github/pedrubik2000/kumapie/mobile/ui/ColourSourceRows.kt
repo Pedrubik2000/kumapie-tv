@@ -3,15 +3,14 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,27 +63,28 @@ internal fun ColourSourceList(library: Library, learning: List<Language>) {
     LaunchedEffect(focusImport) { if (focusImport > 0) runCatching { importFocus.requestFocus() } }
     fun expand(key: String) { open = if (open == key) null else key }
 
-    Column(Modifier.glass(RoundedCornerShape(16.dp))) {
-        if (jiten != null) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (jiten != null) Box(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6))) {
             JitenRow(jiten, open == JITEN, importFocus, onTick = {
                 open = JITEN
                 if (jiten.tick()) focusImport++
             }, onExpand = { expand(JITEN) })
-            HorizontalDivider(color = Glass.line)
         }
-        if (ColourDevice.kumahonPaired(settings)) {
+        if (ColourDevice.kumahonPaired(settings)) Box(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6))) {
             ColourSourceRow("熊", Colors.accent, "kumahon", tr("Known words and marks come from the sync"), checked = true, expanded = open == KUMAHON,
                 count = tr("via sync"), canTick = false, onTick = {}, onExpand = { expand(KUMAHON) }) {
                 Text(tr("Words and marks arrive when kumahon syncs with this device."), color = Glass.dim, fontSize = 13.sp)
             }
-            HorizontalDivider(color = Glass.line)
         }
-        AnkiRow(sources, settings, AnkiSource.KUMA3, open == AnkiSource.KUMA3, { tick(AnkiSource.KUMA3) }, { allow() }, { expand(AnkiSource.KUMA3) })
-        HorizontalDivider(color = Glass.line)
-        AnkiRow(sources, settings, AnkiSource.ANKIDROID, open == AnkiSource.ANKIDROID, { tick(AnkiSource.ANKIDROID) }, { allow() }, { expand(AnkiSource.ANKIDROID) })
+        Box(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6))) {
+            AnkiRow(sources, settings, AnkiSource.KUMA3, open == AnkiSource.KUMA3, { tick(AnkiSource.KUMA3) }, { allow() }, { expand(AnkiSource.KUMA3) })
+        }
+        Box(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6))) {
+            AnkiRow(sources, settings, AnkiSource.ANKIDROID, open == AnkiSource.ANKIDROID, { tick(AnkiSource.ANKIDROID) }, { allow() }, { expand(AnkiSource.ANKIDROID) })
+        }
     }
     if (sources.said.isNotEmpty()) Text(sources.said, color = Colors.text, fontSize = 14.sp)
-    if (sources.blocked) OutlinedButton(onClick = { context.startActivity(settingsIntent(context)) }) { Text(tr("Open kumapie's settings in Android")) }
+    if (sources.blocked) LookButton(onClick = { context.startActivity(settingsIntent(context)) }) { CapsText(tr("Open kumapie's settings in Android")) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -95,23 +95,23 @@ private fun JitenRow(jiten: ColourJiten, expanded: Boolean, importFocus: FocusRe
         if (jiten.confirming) {
             Text(tr("Remove %d imported words on every synced device?", jiten.imported), color = Colors.text, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = jiten::remove) { Text(tr("Remove")) }
-                OutlinedButton(onClick = jiten::keep) { Text(tr("Keep")) }
+                LookButton(onClick = jiten::remove) { CapsText(tr("Remove")) }
+                LookButton(onClick = jiten::keep) { CapsText(tr("Keep")) }
             }
         }
         Text(tr("Count the top N words as known"), color = Glass.dim, fontSize = 13.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ColourJiten.TOPS.forEach { n ->
-                FilterChip(selected = jiten.top == n, onClick = { jiten.top = n }, label = { Text("%,d".format(n)) })
+                LookChip(selected = jiten.top == n, onClick = { jiten.top = n }, label = { Text("%,d".format(n)) })
             }
         }
         Text(tr("Also:"), color = Glass.dim, fontSize = 13.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             io.github.pedrubik2000.kumapie.lang.Jiten.SETS.forEach { (slug, name) ->
-                FilterChip(selected = jiten.sets[slug] == true, onClick = { jiten.sets[slug] = jiten.sets[slug] != true }, label = { Text(tr(name)) })
+                LookChip(selected = jiten.sets[slug] == true, role = androidx.compose.ui.semantics.Role.Checkbox, onClick = { jiten.sets[slug] = jiten.sets[slug] != true }, label = { Text(tr(name)) })
             }
         }
-        OutlinedButton(enabled = !jiten.busy, onClick = jiten::importNow, modifier = Modifier.padding(top = 4.dp).focusRequester(importFocus)) { Text(tr("Import now")) }
+        LookButton(enabled = !jiten.busy, onClick = jiten::importNow, modifier = Modifier.padding(top = 4.dp).focusRequester(importFocus)) { CapsText(tr("Import now")) }
         if (jiten.fromSync) Text(tr("This replaces the %d words from your other device", jiten.imported), color = Glass.dim, fontSize = 13.sp)
     }
 }

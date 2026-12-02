@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
@@ -42,33 +45,23 @@ internal fun ColourCaption(text: String, modifier: Modifier = Modifier) =
     Text(text.uppercase(), color = Glass.dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp, modifier = modifier)
 
 @Composable
-internal fun ColourCheck(checked: Boolean, description: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { contentDescription = description }
-        .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange), contentAlignment = Alignment.Center) {
-        val shape = RoundedCornerShape(7.dp)
-        Box(Modifier.size(24.dp).then(if (checked) Modifier.background(Color.White.copy(alpha = if (enabled) 1f else 0.6f), shape) else Modifier.border(2.dp, Color.White.copy(alpha = 0.4f), shape)),
-            contentAlignment = Alignment.Center) {
-            if (checked) Icon(Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(18.dp))
-        }
-    }
-}
+internal fun ColourCheck(checked: Boolean, description: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
+    LookCheck(checked, onChange, Modifier.semantics { contentDescription = description }, enabled)
 
+/** Radio block: 6 % block, the chosen one carries an accent bar on its left edge and a light dot. */
 @Composable
-internal fun ColourRadioCard(selected: Boolean, title: String, subtitle: String, onSelect: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(Modifier.fillMaxWidth().then(if (selected) Modifier.background(Glass.solid, shape).border(1.5.dp, Color.White, shape) else Modifier.glass(shape))
-        .selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(horizontal = 16.dp, vertical = 12.dp).sizeIn(minHeight = 48.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(20.dp).border(2.dp, if (selected) Color.White else Color.White.copy(alpha = 0.4f), androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center) {
-            if (selected) Box(Modifier.size(10.dp).background(Color.White, androidx.compose.foundation.shape.CircleShape))
+internal fun ColourRadioCard(selected: Boolean, title: String, subtitle: String, onSelect: () -> Unit) =
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).background(io.github.pedrubik2000.kumapie.ui.block(6)).selectable(selected, role = Role.RadioButton, onClick = onSelect).sizeIn(minHeight = 56.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(if (selected) Colors.accent else Color.Transparent))
+        Box(Modifier.padding(start = 12.dp).size(18.dp).background(if (selected) Colors.text else io.github.pedrubik2000.kumapie.ui.block(16), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            if (selected) Box(Modifier.size(7.dp).background(Color.Black, androidx.compose.foundation.shape.CircleShape))
         }
-        Column {
-            Text(title, color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Glass.dim, fontSize = 13.sp)
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(title, color = Colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Glass.dim, fontSize = 11.sp, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
         }
     }
-}
 
 @Composable
 internal fun DashedNote(title: String, lines: List<String>) {
@@ -88,7 +81,7 @@ internal fun ColourSourceRow(logo: String, logoColour: Color, title: String, sub
         Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) tr("Collapse") else tr("Expand"), onClick = onExpand).padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ColourCheck(checked, tr("Count %s as known words", title), canTick, onTick)
-            Box(Modifier.size(34.dp).background(logoColour, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(34.dp).background(logoColour, androidx.compose.ui.graphics.RectangleShape), contentAlignment = Alignment.Center) {
                 Text(logo, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
             }
             Column(Modifier.weight(1f)) {

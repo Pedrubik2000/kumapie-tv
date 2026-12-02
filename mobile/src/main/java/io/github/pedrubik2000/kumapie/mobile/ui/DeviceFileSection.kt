@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,10 +41,10 @@ internal fun DeviceFileSection(library: Library) {
             busy = false
         }
     }
-    Text(tr("Your data"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    CapsLabel(tr("Your data"), Modifier, Colors.dim)
     Text(tr("Everything kumapie keeps here in one file, for another device to import: words, cards, reviews, progress."), color = Colors.dim, fontSize = 14.sp)
-    OutlinedButton(enabled = !busy, onClick = { run(tr("Exporting…")) { withContext(Dispatchers.IO) { files.export() }.line() } }) { Text(tr("Export everything")) }
-    OutlinedButton(enabled = !busy, onClick = {
+    LookButton(enabled = !busy, onClick = { run(tr("Exporting…")) { withContext(Dispatchers.IO) { files.export() }.line() } }) { CapsText(tr("Export everything")) }
+    LookButton(enabled = !busy, onClick = {
         run(tr("Reading…")) {
             withContext(Dispatchers.IO) {
                 val f = files.incoming() ?: return@withContext tr("No export file found: put one in %s", context.getExternalFilesDir(null)?.path)
@@ -53,7 +52,7 @@ internal fun DeviceFileSection(library: Library) {
                 ""
             }
         }
-    }) { Text(tr("Import from another device")) }
+    }) { CapsText(tr("Import from another device")) }
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
     asking?.let { (f, plan) ->
         AlertDialog(onDismissRequest = { asking = null },
@@ -63,9 +62,9 @@ internal fun DeviceFileSection(library: Library) {
                 TextButton(enabled = plan.changes, onClick = {
                     asking = null
                     run(tr("Importing…")) { tr("Imported. Your stores as they were: %s", withContext(Dispatchers.IO) { files.apply(plan, f) }.path) }
-                }) { Text(tr("Import")) }
+                }) { CapsText(tr("Import")) }
             },
-            dismissButton = { TextButton(onClick = { asking = null }) { Text(tr("Cancel")) } })
+            dismissButton = { TextButton(onClick = { asking = null }) { CapsText(tr("Cancel")) } })
     }
 }
 

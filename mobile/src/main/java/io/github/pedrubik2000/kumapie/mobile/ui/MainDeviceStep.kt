@@ -106,7 +106,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                 val on = available(row, got)
                 val sub = rowSub(row, hub ?: Hub("", ""), got)
                 Row(Modifier.fillMaxWidth().alpha(if (on) 1f else 0.5f), verticalAlignment = Alignment.CenterVertically) {
-                    OnbCheck(on && row !in unticked, rowLabel(row), on) { unticked = if (it) unticked - row else unticked + row }
+                    ColourCheck(on && row !in unticked, rowLabel(row), on) { unticked = if (it) unticked - row else unticked + row }
                     Column(Modifier.padding(vertical = 8.dp)) {
                         Text(rowLabel(row), color = Colors.text, fontSize = 14.sp)
                         if (sub != null) Text(sub, color = Glass.dim, fontSize = 12.sp)
@@ -160,14 +160,14 @@ private fun PickHub(pick: Phase.Pick, selected: String?, typing: Boolean, typed:
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (pick.notice.isNotEmpty()) Text(pick.notice, color = Colors.unknown, fontSize = 15.sp)
         pick.hubs.forEach { h ->
-            OnbRadioCard(!typing && h.address == selected, tr("kumapie on %s", h.name), tr("%1\$s · main server · found on this network", h.address)) { onPick(h.address) }
+            ColourRadioCard(!typing && h.address == selected, tr("kumapie on %s", h.name), tr("%1\$s · main server · found on this network", h.address)) { onPick(h.address) }
         }
         pick.pcs.forEach { (a) ->
             val on = !typing && a == selected
-            OnbRadioCard(on, tr("kumapie PC at %s", a), tr("everything comes from the PC · found on this network")) { onPick(a) }
+            ColourRadioCard(on, tr("kumapie PC at %s", a), tr("everything comes from the PC · found on this network")) { onPick(a) }
             if (on) Text(tr("AniList, keys, word colouring and downloads all come from the PC: setup ends here."), color = Glass.dim, fontSize = 13.sp)
         }
-        if (typing) androidx.compose.material3.TextField(typed, onTyped, Modifier.fillMaxWidth(), label = { OnbFieldLabel(tr("Address of the main device (ip:port)")) }, singleLine = true, shape = androidx.compose.ui.graphics.RectangleShape, colors = onbFieldColors())
+        if (typing) LookTextField(typed, onTyped, Modifier.fillMaxWidth(), label = { LookLabel(tr("Address of the main device (ip:port)")) }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             if (!typing) LinkText(tr("Type the address"), onType)
             LinkText(tr("Search again"), onAgain)

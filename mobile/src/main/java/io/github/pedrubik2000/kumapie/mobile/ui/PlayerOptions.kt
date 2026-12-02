@@ -77,6 +77,6 @@ internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> U
 private fun OptionRow(label: String, on: Boolean, toggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        LookSwitch(on, toggle)
+        LookSwitch(on) { toggle() }
     }
 }

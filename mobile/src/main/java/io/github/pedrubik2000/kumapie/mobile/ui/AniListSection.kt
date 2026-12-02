@@ -1,12 +1,14 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +25,7 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AniListSection(settings: Settings) {
     val context = LocalContext.current
@@ -36,14 +39,20 @@ fun AniListSection(settings: Settings) {
     Text(AniListAccount.summary(settings), fontSize = 17.sp,
         color = if (!loggedIn && settings.anilistLoggedOut) Colors.accent else Colors.text)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (loggedIn) OutlinedButton(onClick = { confirm = true }) { Text(tr("Log out")) }
-        else Button(onClick = {
+        if (loggedIn) LookButton(onClick = { confirm = true }) { CapsText(tr("Log out")) }
+        else LookButton(primary = true, onClick = {
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(AniList.loginUrl()))) }
-        }) { Text(tr("Log in with AniList")) }
+        }) { CapsText(tr("Log in with AniList")) }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        title = { Text(tr("Log out of AniList?")) },
-        text = { Text(AniListAccount.confirmText(last)) },
-        confirmButton = { TextButton(enabled = last != null, onClick = { if (last?.expired != true) settings.logOutAniList(); aniListLogins.intValue++; confirm = false }) { Text(tr("Yes, log out")) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("Keep me logged in")) } })
+    if (confirm) LookSheet({ confirm = false }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("Log out of AniList?"), color = Colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(AniListAccount.confirmText(last), color = Colors.dim, fontSize = 14.sp)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill(tr("Keep me logged in"), { confirm = false })
+                if (last != null) Pill(tr("Yes, log out"), { if (last?.expired != true) settings.logOutAniList(); aniListLogins.intValue++; confirm = false }, primary = true)
+            }
+        }
+    }
 }

@@ -27,10 +27,7 @@ import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -39,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +105,7 @@ fun WordColouringScreen(library: Library, onboarding: Boolean, onBack: () -> Uni
 private fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, onboarding: Boolean, step: Int, steps: Int, wide: Boolean,
                        colours: Boolean, onColours: (Boolean) -> Unit) {
     if (onboarding) Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).glass(RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).glass(androidx.compose.ui.graphics.RectangleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.FormatColorText, null, tint = Color.White)
         }
         Column {
@@ -116,20 +114,19 @@ private fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, o
         }
     }
     Text(tr("Colour words in the subtitles by what you know, so new words stand out while you watch."), color = Glass.dim, fontSize = 15.sp)
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().glass(androidx.compose.ui.graphics.RectangleShape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).toggleable(colours, role = Role.Switch, onValueChange = onColours), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Colour words in subtitles"), color = Colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr("Off: plain subtitles, and this step ends here."), color = Glass.dim, fontSize = 12.5.sp)
             }
-            Switch(colours, null, colors = SwitchDefaults.colors(checkedTrackColor = Color.White, checkedThumbColor = Color.Black, checkedBorderColor = Color.Transparent,
-                uncheckedTrackColor = Glass.line, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent))
+            LookSwitch(colours, null)
         }
         Text(ColourSample.line(colours), color = Colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         if (colours) FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ColourSample.legend().forEach { (colour, label) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(11.dp).background(colour, RoundedCornerShape(3.dp)))
+                    Box(Modifier.size(11.dp).background(colour, androidx.compose.ui.graphics.RectangleShape))
                     Text(label, color = Colors.text, fontSize = 12.sp)
                 }
             }
@@ -159,12 +156,12 @@ private fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Setti
     if (confirmStop) {
         Text(tr("Other devices sync through this one; stop?"), color = Colors.text, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
+            LookButton(onClick = {
                 confirmStop = false
                 answers = false
                 ColourDevice.setAnswers(context, settings, false)
-            }) { Text(tr("Stop")) }
-            OutlinedButton(onClick = { confirmStop = false }) { Text(tr("Keep")) }
+            }) { CapsText(tr("Stop")) }
+            LookButton(onClick = { confirmStop = false }) { CapsText(tr("Keep")) }
         }
     }
     ColourRadioCard(answers, tr("This device is the main server"), tr("Phone, tablet, TV kumapie and kumahon sync with it")) {
@@ -203,8 +200,13 @@ private fun ColourBottomRow(onBack: () -> Unit, onContinue: () -> Unit, onSkip: 
 
 @Composable
 internal fun WordColouringRow(settings: io.github.pedrubik2000.kumapie.data.Settings, onOpen: () -> Unit) {
-    Column(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).clickable(role = Role.Button, onClick = onOpen).padding(vertical = 4.dp)) {
-        Text(tr("Word colouring"), color = Colors.text, fontSize = 17.sp)
-        Text(if (settings.plainWords) tr("Off: plain subtitles") else tr("On: colours by what you know"), color = Glass.dim, fontSize = 14.sp)
+    Row(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).background(io.github.pedrubik2000.kumapie.ui.block(6)).clickable(role = Role.Button, onClick = onOpen).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tr("Word colouring"), color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (settings.plainWords) tr("Off: plain subtitles") else tr("On: colours by what you know"), color = Glass.dim, fontSize = 11.sp,
+                fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
+        }
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ChevronRight, null, tint = Glass.dim)
     }
 }

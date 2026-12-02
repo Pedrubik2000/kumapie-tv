@@ -3,8 +3,6 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,17 +33,17 @@ internal fun JitenImport(known: io.github.pedrubik2000.kumapie.lang.KnownWords, 
     var busy by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf(known.importedCount().takeIf { it > 0 }?.let { tr("%d words imported as known.", it) } ?: "") }
 
-    Text(tr("Known words from jiten.moe"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-    OutlinedTextField(top, { top = it.filter(Char::isDigit) }, label = { Text(tr("Most frequent words")) }, singleLine = true,
+    CapsLabel(tr("Known words from jiten.moe"), Modifier.padding(top = 8.dp), Colors.dim)
+    LookTextField(top, { top = it.filter(Char::isDigit) }, label = { Text(tr("Most frequent words")) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
     jiten.SETS.forEach { (slug, name) ->
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.material3.Checkbox(sets[slug] == true, { sets[slug] = it })
+            LookCheck(sets[slug] == true, { sets[slug] = it })
             Text(tr(name), fontSize = 15.sp)
         }
     }
     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled = !busy, onClick = {
+        LookButton(enabled = !busy, onClick = {
             busy = true
             said = tr("Downloading from jiten.moe…")
             scope.launch {
@@ -55,7 +53,7 @@ internal fun JitenImport(known: io.github.pedrubik2000.kumapie.lang.KnownWords, 
                 }.getOrElse { it.message ?: it.toString() }
                 busy = false
             }
-        }) { Text(tr("Import")) }
+        }) { CapsText(tr("Import")) }
     }
     if (said.isNotEmpty()) Text(said, fontSize = 14.sp, color = Colors.dim)
     Text(tr("Known while the word has no card in Japanese Mined. Names and fillers (えっと) count as known anyway. Changing this keeps the words you marked yourself."),

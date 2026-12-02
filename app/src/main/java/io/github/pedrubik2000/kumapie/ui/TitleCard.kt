@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -53,75 +56,91 @@ internal class AniState(val phase: AniPhase, val data: CardData?, val format: St
 @Composable
 internal fun AniListCard(state: AniState, edits: TitleEdits, finished: Boolean, next: Int?, focus: TitleFocus, modifier: Modifier,
                          sync: AniListSync.SyncState = AniListSync.SyncState.NONE) {
-    Column(modifier.width(280.dp).background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val data = state.data
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Caps("AniList", Modifier.weight(1f), Arcade.accent, 12.sp, mono = true)
-            data?.average?.takeIf { it > 0 }?.let { Text("$it", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-        }
+    val data = state.data
+    if (state.phase == AniPhase.LOGGED_OUT) return Row(modifier.background(PANEL).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Caps("AniList", Modifier, Arcade.accent, 11.sp, mono = true)
+        Text(tr("Log in with AniList to see your list here"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 16.dp))
+    }
+    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
-            state.phase == AniPhase.LOGGED_OUT -> CardNote(tr("Log in with AniList to see your list here"))
-            state.phase == AniPhase.FAILED -> {
-                CardNote(tr("Couldn't read your AniList list"))
+            state.phase == AniPhase.FAILED -> Column(Modifier.width(STEPPERS), verticalArrangement = Arrangement.Center) {
                 Button(onClick = { if (!state.busy) { focus.retried = true; state.retry() } },
                     modifier = Modifier.onFocusChanged { if (it.isFocused) focus.retried = true }.focusRequester(focus.status).focusProperties { up = focus.main; down = focus.row }) {
                     Caps(if (state.busy) tr("Trying…") else tr("Try again"))
                 }
             }
-            data == null -> CardNote(tr("Loading…"))
-            state.phase == AniPhase.LOADING -> {
-                RowFace(tr("Status"), statusLabel(data.status), false, Modifier)
-                RowFace(tr("Your score"), scoreLabel(data.score, state.format), false, Modifier)
-                Progress(data)
+            state.phase == AniPhase.LOADING && data != null -> Column(Modifier.width(STEPPERS), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                RowFace(tr("Status"), statusLabel(data.status), false, Modifier, minHeight = STEP_HEIGHT)
+                RowFace(tr("Your score"), scoreLabel(data.score, state.format), false, Modifier, minHeight = STEP_HEIGHT)
             }
-            else -> {
-                CardRows(data, state.format, edits, finished, next, focus)
-                when (sync) {
-                    AniListSync.SyncState.SAVED -> CardNote(tr("Saved to AniList"))
-                    AniListSync.SyncState.WAITING -> CardNote(tr("Will send when online"))
-                    AniListSync.SyncState.NONE -> Unit
-                }
+            state.phase == AniPhase.READY && data != null -> Column(Modifier.width(STEPPERS), verticalArrangement = Arrangement.spacedBy(4.dp)) { CardRows(data, state.format, edits, focus) }
+        }
+        Column(Modifier.width(BLOCK).fillMaxHeight().background(PANEL).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Caps("AniList", Modifier.weight(1f, fill = false), Arcade.accent, 11.sp, mono = true)
+                data?.average?.takeIf { it > 0 }?.let { Text("$it", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 24.dp)) }
+            }
+            when {
+                state.phase == AniPhase.FAILED -> CardNote(tr("Couldn't read your AniList list"))
+                data == null -> CardNote(tr("Loading…"))
+                else -> Progress(data)
+            }
+            if (state.phase == AniPhase.READY && data != null) stripNote(data, edits, finished, next, sync)?.let { (text, loud) ->
+                Text(text, color = if (loud) Arcade.accent else Colors.dim, fontFamily = if (loud) LookFonts.ui else LookFonts.mono, fontSize = if (loud) 14.sp else 12.sp,
+                    fontWeight = if (loud) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
 }
 
+private fun stripNote(data: CardData, edits: TitleEdits, finished: Boolean, next: Int?, sync: AniListSync.SyncState): Pair<String, Boolean>? {
+    val shown = edits.status.shown
+    val score = if (edits.scoreOn) edits.score.shown ?: 0.0 else data.score
+    return when {
+        finished && shown != null && score <= 0.0 -> tr("You finished it. Rate it?") to true
+        sync == AniListSync.SyncState.SAVED -> tr("Saved to AniList") to false
+        sync == AniListSync.SyncState.WAITING -> tr("Will send when online") to false
+        shown == "PLANNING" || shown == null -> next?.let { tr("Play Ep %d moves it to Watching on AniList.", it) to false }
+        shown == "CURRENT" && data.episodes != null -> tr("Finishing Ep %d marks it Completed on AniList.", data.episodes) to false
+        else -> null
+    }
+}
+
 @Composable
 private fun CardNote(text: String) =
-    Text(text, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+    Text(text, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
 
 private val PANEL = Color.Black.copy(alpha = 0.82f)
+private val STEPPERS = 280.dp
+private val BLOCK = 420.dp
+private val STEP_HEIGHT = 40.dp
 
 @Composable
-private fun CardRows(data: CardData, format: String, edits: TitleEdits, finished: Boolean, next: Int?, focus: TitleFocus) {
+private fun CardRows(data: CardData, format: String, edits: TitleEdits, focus: TitleFocus) {
     val status = edits.status
     val score = edits.score
     CommitSoon(status)
     CommitSoon(score)
     val listed = status.shown != null
     val current = if (edits.scoreOn) score.shown ?: 0.0 else data.score
-    StepRow(tr("Status"), statusLabel(status.shown), Modifier.focusRequester(focus.status).focusProperties { up = focus.main; down = if (listed && edits.scoreOn) FocusRequester.Default else focus.row }, status::step, status::commit)
-    if (finished && current <= 0.0) Text(tr("You finished it. Rate it?"), color = Arcade.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui,
-        modifier = Modifier.padding(horizontal = 4.dp))
-    StepRow(tr("Your score"), scoreLabel(current, format),
-        Modifier.focusRequester(focus.score).focusProperties { canFocus = listed && edits.scoreOn; down = focus.row }, score::step, score::commit)
-    Progress(data)
-    when {
-        status.shown == "PLANNING" || !listed -> next?.let { CardNote(tr("Play Ep %d moves it to Watching on AniList.", it)) }
-        status.shown == "CURRENT" && data.episodes != null -> CardNote(tr("Finishing Ep %d marks it Completed on AniList.", data.episodes))
-    }
+    StepRow(tr("Status"), statusLabel(status.shown), Modifier.focusRequester(focus.status)
+        .focusProperties { up = focus.main; down = if (listed && edits.scoreOn) focus.score else focus.row }, status::step, status::commit, minHeight = STEP_HEIGHT)
+    StepRow(tr("Your score"), scoreLabel(current, format), Modifier.focusRequester(focus.score)
+        .focusProperties { canFocus = listed && edits.scoreOn; up = focus.status; down = focus.row }, score::step, score::commit, minHeight = STEP_HEIGHT)
 }
 
 @Composable
 private fun Progress(data: CardData) {
     val total = data.episodes
-    if (total != null) {
-        Row(Modifier.padding(start = 4.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
-            Text("${data.progress}", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("  / " + tr("%d episodes", total), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
+    if (total == null) Text(tr("%d episodes", data.progress), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+    else {
+        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
+            Text("${data.progress}", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("  / " + tr("%d episodes", total), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 4.dp))
         }
-        ProgressBar(data.progress.toFloat() / total, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
-    } else Text(tr("%d episodes", data.progress), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        ProgressBar(data.progress.toFloat() / total, Modifier.fillMaxWidth().padding(top = 4.dp))
+    }
 }
 
 @Composable
@@ -136,9 +155,9 @@ private fun stepKey(e: KeyEvent, onStep: (Int) -> Unit): Boolean {
 }
 
 @Composable
-internal fun StepRow(label: String, value: String, modifier: Modifier, onStep: (Int) -> Unit, onLeave: () -> Unit, valueMax: Dp = 136.dp, wrap: Boolean = false) {
+internal fun StepRow(label: String, value: String, modifier: Modifier, onStep: (Int) -> Unit, onLeave: () -> Unit, valueMax: Dp = 136.dp, wrap: Boolean = false, minHeight: Dp = 44.dp) {
     var focused by remember { mutableStateOf(false) }
-    RowFace(label, value, focused, valueMax = valueMax, wrap = wrap, modifier = modifier.hint(HintKind.VALUE)
+    RowFace(label, value, focused, valueMax = valueMax, wrap = wrap, minHeight = minHeight, modifier = modifier.hint(HintKind.VALUE)
         .onFocusChanged { if (focused && !it.isFocused) onLeave(); focused = it.isFocused }
         .onKeyEvent { stepKey(it, onStep) }
         .semantics(mergeDescendants = true) {}
@@ -146,8 +165,8 @@ internal fun StepRow(label: String, value: String, modifier: Modifier, onStep: (
 }
 
 @Composable
-private fun RowFace(label: String, value: String, focused: Boolean, modifier: Modifier, valueMax: Dp = 136.dp, wrap: Boolean = false) {
-    Row(modifier.fillMaxWidth().heightIn(min = 44.dp)
+private fun RowFace(label: String, value: String, focused: Boolean, modifier: Modifier, valueMax: Dp = 136.dp, wrap: Boolean = false, minHeight: Dp = 44.dp) {
+    Row(modifier.fillMaxWidth().heightIn(min = minHeight)
         .background(if (focused) Arcade.accent else block(6))
         .padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = if (focused) Color.Black else Colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui,

@@ -176,16 +176,15 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
     val play: (JSONObject?) -> Unit = { e -> page.play(e)?.let { context.startActivity(StreamActivity.intent(context, it)) } }
     Box(Modifier.fillMaxSize().recoverFocus(canAdd, focus.main).onPreviewKeyEvent { touched = true; if (it.type == KeyEventType.KeyDown && it.key != androidx.compose.ui.input.key.Key.DirectionCenter) focus.retried = false; false }.onBackKey(page.picking != null) { page.closeFiles() }) {
         TitleBackdrop(api, title)
-        Column(Modifier.fillMaxSize().padding(start = RAIL, top = 40.dp, end = 32.dp, bottom = 24.dp + if (side && settings.showHelp) HINT_ROOM else 0.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = RAIL, top = 12.dp, end = 32.dp, bottom = 24.dp + if (side && settings.showHelp) HINT_ROOM else 0.dp)) {
             TitleInfo(page, ani.mine, rememberLevels(rememberQueue(jiten)), kitsu, finished, side, cardOn && (ani.phase == AniPhase.READY || ani.phase == AniPhase.FAILED), focus, play, canAdd) {
                 writer.added(title.id); added = true; ani.retry()
             }
+            if (cardOn) AniListCard(ani, edits, finished, page.next?.optInt("number")?.takeIf { it > 0 }, focus, Modifier.padding(top = 8.dp), syncState)
             if (side) TitleSide(api, page, focus, onSettings, Modifier.weight(1f).padding(top = 28.dp))
         }
-        if (cardOn) AniListCard(ani, edits, finished, page.next?.optInt("number")?.takeIf { it > 0 }, focus,
-            Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 32.dp), syncState)
         if (page.meta != null && !side) EpisodeRow(page, settings.blurUnwatched, focus, play, { e -> scope.launch { page.mark(e); io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(context.applicationContext) } },
-            Modifier.align(Alignment.BottomStart).padding(bottom = 16.dp + if (settings.showHelp) HINT_ROOM else 0.dp))
+            Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp + if (settings.showHelp) HINT_ROOM else 0.dp))
         rail()
         HintBar()
     }
@@ -197,21 +196,26 @@ private fun TitleInfo(page: TitlePage, mine: Mine?, levels: Levels?, kitsu: Stri
     val t = page.shown.let { if (it.nameJa.isEmpty() && mine != null && mine.native.isNotEmpty()) it.copy(nameJa = mine.native) else it }
     val next = page.next
     LaunchedEffect(levels, kitsu) { if (kitsu != null) withContext(Dispatchers.Default) { levels?.ask(listOf(kitsu), true) } }
-    val cardRight = if (!side && toCard) focus.status else FocusRequester.Default
-    Column(Modifier.width(520.dp)) {
+    val below = if (side) FocusRequester.Default else if (toCard) focus.status else focus.row
+    Column(Modifier.fillMaxWidth(HERO_WIDTH)) {
         HeroLabel(factLine(kindText(mine), (mine?.year?.takeIf { it > 0 }?.toString() ?: t.year).ifEmpty { null },
             episodesText(mine?.episodes ?: page.episodes.size)))
-        FitTitle(t.shownName, 52, 1, Modifier.padding(top = 4.dp), Colors.text, look = true, tight = true)
-        Text(factLine(capGenres(t.genres).ifEmpty { mine?.genres?.take(GENRES_SHOWN)?.joinToString(", ") }), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        levels?.of(kitsu)?.let { Box(Modifier.padding(top = 4.dp)) { DifficultyLine(it) } }
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FitTitle(t.shownName, 44, 2, Modifier.padding(top = 2.dp), Colors.text, look = true, tight = true, wrapSize = WRAP_SIZE)
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (page.meta != null) Button(onClick = { onPlay(next) }, modifier = Modifier.focusRequester(focus.main)
-                .focusProperties { if (!side) down = focus.row; if (!canAdd) right = cardRight }) { Caps("▶ " + playLabel(page, next, finished)) }
-            if (canAdd) Button(onClick = onAdd, modifier = Modifier.focusProperties { if (!side) down = focus.row; right = cardRight }) { Caps("+ AniList") }
+                .focusProperties { down = below }) { Caps("▶ " + playLabel(page, next, finished)) }
+            if (canAdd) Button(onClick = onAdd, modifier = Modifier.focusProperties { down = below }) { Caps("+ AniList") }
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(factLine(capGenres(t.genres).ifEmpty { mine?.genres?.take(GENRES_SHOWN)?.joinToString(", ") }), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                levels?.of(kitsu)?.let { Box(Modifier.padding(top = 4.dp)) { DifficultyLine(it) } }
+            }
         }
     }
 }
+
+private const val HERO_WIDTH = 0.86f
+private const val WRAP_SIZE = 28
 
 private fun kindText(mine: Mine?): String? = mine?.format?.takeIf { it.isNotEmpty() }?.let { if (it == "MOVIE") tr("Movie") else it.replace('_', ' ') }
 

@@ -179,7 +179,15 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
     }
 
     companion object {
-        fun merge(parts: List<JSONObject>): View {
+        private var lastMerge: Pair<List<JSONObject>, View>? = null
+
+        /** The merged view of [parts], the same again while they are the very same objects in the same order (parts are never changed in place). */
+        fun merge(parts: List<JSONObject>): View = synchronized(this) {
+            lastMerge?.takeIf { (k, _) -> k.size == parts.size && k.indices.all { k[it] === parts[it] } }?.second
+                ?: mergeOf(parts).also { lastMerge = parts.toList() to it }
+        }
+
+        private fun mergeOf(parts: List<JSONObject>): View {
             val pos = HashMap<String, Pair<Double, Long>>()
             val unwatched = HashMap<String, Long>()
             val watch = HashMap<String, Double>()

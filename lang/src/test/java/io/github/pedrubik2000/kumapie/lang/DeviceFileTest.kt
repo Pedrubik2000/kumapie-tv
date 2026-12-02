@@ -137,7 +137,7 @@ class DeviceFileTest {
         val tab = tablet()
         tab.import(cc.export())
         cc.personal = listOf(PersonalDictionary.Entry("ja", "フリーレン", time = 20, deleted = true))
-        cc.parts.getJSONObject("Chromecast-aaa").getJSONObject("marked").put("猫", JSONArray().put(false).put(400L))
+        cc.parts = JSONObject(cc.parts.toString()).also { it.getJSONObject("Chromecast-aaa").getJSONObject("marked").put("猫", JSONArray().put(false).put(400L)) }
         val p = tab.import(cc.export())
         assertTrue(tab.personal.single().deleted)
         assertEquals(1, p.counts.single { it.what == "Personal dictionary" }.change)

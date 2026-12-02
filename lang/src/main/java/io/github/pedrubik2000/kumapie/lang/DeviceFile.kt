@@ -75,8 +75,8 @@ object DeviceFile {
             val t = theirs.getJSONObject(k)
             if (k != mine.device && others.optJSONObject(k)?.let { newer(t, it) } != false) others.put(k, t)
         }
-        val before = Progress.merge(values(mine.parts))
-        val after = Progress.merge(values(others) + listOfNotNull(mine.parts.optJSONObject(mine.device)))
+        val before = Progress.merge(listOfNotNull(mine.parts.optJSONObject(mine.device)) + values(mine.parts).filter { it !== mine.parts.opt(mine.device) })
+        val after = Progress.merge(listOfNotNull(mine.parts.optJSONObject(mine.device)) + values(others))
 
         val known = HashMap<String, Pair<Long, Set<String>>>()
         var knownCount = Count("", 0, 0, 0)

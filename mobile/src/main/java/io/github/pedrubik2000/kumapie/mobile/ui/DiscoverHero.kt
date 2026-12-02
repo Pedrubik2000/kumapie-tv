@@ -17,8 +17,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.graphics.RectangleShape
+import io.github.pedrubik2000.kumapie.ui.block
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -50,13 +54,13 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 @Composable
 internal fun DiscoverHero(library: Library, f: Found, row: String, onOpen: () -> Unit) {
     Column(Modifier.statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp).fillMaxWidth(if (wide()) 0.55f else 1f)) {
-        Text(tr(row).uppercase(), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, letterSpacing = 3.sp, fontWeight = FontWeight.SemiBold)
+        CapsLabel(tr(row))
         if (f.logo.isNotEmpty()) TitleLogo(f)
-        else Text(f.shownName, color = Color.White, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(f.line, color = Colors.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        else Text(f.shownName, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(f.line, color = Colors.text, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         Text(f.description.replace(Regex("""\s+"""), " "), color = Colors.dim, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Pill("▶  " + tr("Watch"), onOpen, primary = true)
+            Pill(tr("Watch"), onOpen, primary = true, icon = Icons.Default.PlayArrow)
         }
     }
 }
@@ -74,12 +78,13 @@ internal fun BoxScope.DiscoverBackdrop(library: Library, f: Found) {
     }
 }
 
-/** Discover's search, small as the TV's (top right; a phone: in its top bar). */
 @Composable
 internal fun DiscoverSearch(query: String, onChange: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier) =
-    OutlinedTextField(query, onChange, singleLine = true, placeholder = { Text(tr("Search")) },
+    TextField(query, onChange, singleLine = true, placeholder = { Text(tr("Search")) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        shape = RoundedCornerShape(28.dp), leadingIcon = { Icon(Icons.Default.Search, null) },
-        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Colors.background.copy(alpha = 0.7f), focusedContainerColor = Colors.background.copy(alpha = 0.85f),
-            unfocusedBorderColor = Glass.line, focusedBorderColor = Color.White.copy(alpha = 0.5f)),
+        shape = RectangleShape, leadingIcon = { Icon(Icons.Default.Search, null) },
+        colors = TextFieldDefaults.colors(unfocusedContainerColor = block(8).compositeOver(Color.Black), focusedContainerColor = block(14).compositeOver(Color.Black),
+            unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, cursorColor = Colors.accent,
+            focusedTextColor = Colors.text, unfocusedTextColor = Colors.text, focusedPlaceholderColor = Colors.dim, unfocusedPlaceholderColor = Colors.dim,
+            focusedLeadingIconColor = Colors.dim, unfocusedLeadingIconColor = Colors.dim),
         modifier = modifier)

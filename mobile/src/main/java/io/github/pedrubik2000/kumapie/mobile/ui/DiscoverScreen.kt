@@ -134,7 +134,7 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
                 error != null -> Box(Modifier.padding(top = top)) { Message(error!!) }
                 searched.isNotEmpty() && list == null || searched.isEmpty() && board == null ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Colors.accent) }
-                searched.isNotEmpty() && list!!.isEmpty() -> Box(Modifier.padding(top = top)) { Message(tr("Nothing found")) }
+                searched.isNotEmpty() && list!!.isEmpty() -> NothingFound(tr("Nothing found"), Modifier.padding(top = top))
                 searched.isNotEmpty() -> LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(list!!.distinctBy { it.id }, key = { it.id }) { f -> PosterCard(f, Modifier.fillMaxWidth()) { open = f } }
@@ -148,7 +148,7 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
                         // Two addons may name a catalog alike, and two AniList entries may share a kitsu id: keys unique.
                         board.forEachIndexed { index, (name, titles) ->
                             item(key = "row-$index") {
-                                Text(tr(name), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 10.dp))
+                                RowTitle(tr(name))
                                 LazyRow(state = rowStates.getOrPut(index) { androidx.compose.foundation.lazy.LazyListState() }, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     items(titles.distinctBy { it.id }, key = { it.id }) { f -> PosterCard(f, Modifier.width(if (wide) 140.dp else 112.dp)) { open = f } }
                                 }
@@ -162,19 +162,12 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
     if (wide) Box(Modifier.fillMaxSize().background(Colors.background)) {
         body(Modifier.fillMaxSize())
         search(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 16.dp, end = 24.dp).width(360.dp))
-    } else Scaffold(containerColor = Colors.background, topBar = {
-        TopAppBar(title = { Text(tr("Discover")) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
-            actions = { search(Modifier.width(200.dp).padding(end = 8.dp)) })
-    }) { padding -> body(Modifier.fillMaxSize().padding(padding)) }
-}
-
-/** A poster with its name and year under it. */
-@Composable
-private fun PosterCard(f: Found, modifier: Modifier, onClick: () -> Unit) = Column(modifier.clickable(onClick = onClick)) {
-    AsyncImage(f.poster, f.name, contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).background(Colors.surface))
-    Text(f.shownName, color = Colors.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-    Text(f.year, color = Colors.dim, fontSize = 12.sp)
+    } else Scaffold(containerColor = Colors.background, topBar = { DiscoverHeader(onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            search(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp))
+            body(Modifier.weight(1f).fillMaxWidth())
+        }
+    }
 }
 
 /**

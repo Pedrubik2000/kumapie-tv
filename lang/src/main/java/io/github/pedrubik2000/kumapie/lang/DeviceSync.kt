@@ -312,7 +312,7 @@ object DeviceSync {
         KumapieHub.dismiss(name)
     }
 
-    fun allow(context: Context, a: Asking): Thread { allow(Settings(context).prefs, a, System.currentTimeMillis()); return kotlin.concurrent.thread { KumapieHub.allowed(context, a) } } // the store may be mid-merge: not on the tap's thread
+    fun allow(context: Context, a: Asking): Thread { allow(Settings(context).prefs, a, System.currentTimeMillis()); return kotlin.concurrent.thread { runCatching { KumapieHub.allowed(context, a) }.onFailure { Log.w("kumapie", "sync: allow not stored: $it") } } } // the store may be mid-merge: not on the tap's thread
 
     internal fun allow(prefs: SharedPreferences, a: Asking, now: Long) {
         SetupBundle.grant(prefs, a.device, a.pub, now)

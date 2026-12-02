@@ -215,6 +215,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     private val cardedFile = File(dir, "carded.json")
     private val labelsFile = File(context.filesDir, LABELS)
     private val shared: File? get() = context.getExternalFilesDir(null)
+    internal val steps = Steps()
 
     class Exported(val file: File, val cards: Int, val reviews: Int, val mediaFiles: Int, val mediaBytes: Long) {
         fun line() = tr("Saved %1\$s: %2\$d cards, %3\$d reviews. Card pictures and audio: %4\$d files, %5\$.1f MB (not in the file).",
@@ -222,8 +223,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     }
 
     fun export(): Exported {
-        val dumps = dumps()
-        val o = payload(dumps).put("cards", dumps).put("counted", JSONObject().apply { languages.forEach { l ->
+        val o = payload().put("cards", dumps()).put("counted", JSONObject().apply { languages.forEach { l ->
             kotlinx.coroutines.runBlocking { if (!l.known.loadCards()) runCatching { l.known.readCards() } }
             put(l.lang.code, JSONArray(l.known.knownList()))
         } })
@@ -235,23 +235,41 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         return Exported(out, n.sumOf { it.getJSONArray("cards").length() }, n.sumOf { it.getJSONArray("revlog").length() }, media.getInt("files"), media.getLong("bytes"))
     }
 
-    private fun dumps(): JSONObject = JSONObject().apply {
-        for (l in Lang.ALL) if (File(context.filesDir, "srs/${srs.person()}/${l.code}.db").exists()) srs.store(l)?.let { put(l.code, it.dump()) }
+    private fun dumps(): JSONObject = JSONObject().apply { snaps().forEach { (l, s) -> put(l.code, s.dump) } }
+
+    /** Each store's dump, events and card keys: rebuilt only when its db files changed ([DeviceCache]). */
+    private fun snaps(): List<Pair<Lang, DeviceCache.Snap>> = Lang.ALL.mapNotNull { l ->
+        File(context.filesDir, "srs/${srs.person()}/${l.code}.db").takeIf { it.exists() }?.let { db ->
+            DeviceCache.snap(db) { srs.store(l)?.let { s -> s.dump().let { d -> DeviceCache.Snap(d, DeviceFile.events(l.code, d),
+                s.cards().map { DeviceCache.CardKey(it.id, it.note, DeviceFile.wordKey(l.code, it.word, it.fields)) }) } } }?.let { l to it }
+        }
     }
 
-    fun payload(cards: JSONObject = dumps()): JSONObject {
-        val own = cards.keys().asSequence().flatMap { DeviceFile.events(it, cards.getJSONObject(it)) }.toList()
-        val media = CardMedia.dir(context).listFiles().orEmpty().filter { it.isFile }
+    fun payload(): JSONObject {
+        val t = steps
+        val mine = t.time("payload.dumps") { snaps().map { it.second } }
+        val events = t.time("payload.events") { DeviceCache.union(storedEvents(), mine) }
+        val media = t.time("payload.media") { CardMedia.dir(context).listFiles().orEmpty().filter { it.isFile } }
+        val carded = t.time("payload.carded") { carded() }
+        val known = t.time("payload.known") { JSONObject().apply { languages.forEach { put(it.lang.code, knownJson(it)) } } }
+        return t.time("payload.rest") { payloadOf(events, carded, known, media) }
+    }
+
+    private fun knownJson(l: Language) = DeviceCache.known(l.lang.code, l.known.importedWords, l.known.importedTime()) {
+        JSONObject().put("time", l.known.importedTime()).put("words", JSONArray(l.known.importedWords.sorted()))
+    }
+
+    private fun payloadOf(events: JSONArray, carded: JSONObject, known: JSONObject, media: List<File>): JSONObject {
         return JSONObject().put("format", DeviceFile.FORMAT).put("device", progress.device).put("model", android.os.Build.MODEL)
             .put("label", android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: android.os.Build.MODEL)
             .put("person", srs.person()).put("made", System.currentTimeMillis())
             .put("app", SyncProtocol.KUMAPIE).put("caps", JSONArray(SyncProtocol.CAPS))
             .put("progress", progress.parts())
-            .put("known", JSONObject().apply { languages.forEach { put(it.lang.code, JSONObject().put("time", it.known.importedTime()).put("words", JSONArray(it.known.importedWords.sorted()))) } })
+            .put("known", known)
             .put("personal", personal.entries())
             .put("streams", JSONObject().apply { streams().forEach { (k, v) -> put(k, if (v is Set<*>) JSONArray(v) else v) } })
-            .put("events", DeviceFile.union(storedEvents(), own))
-            .put("carded", carded()).put("fsrs", fsrs())
+            .put("events", events)
+            .put("carded", carded).put("fsrs", fsrs())
             .put("media", JSONObject().put("files", media.size).put("bytes", media.sumOf { it.length() }))
     }
 
@@ -261,10 +279,16 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     fun plan(file: File): DeviceFile.Plan = plan(JSONObject(file.readText()))
 
     fun plan(o: JSONObject): DeviceFile.Plan {
-        val previous = File(dir, safe(o.optString("device")) + ".json").takeIf { it.exists() }?.let { JSONObject(it.readText()) }
-        val mine = DeviceFile.Mine(progress.device, progress.parts(), languages.associate { it.lang.code to (it.known.importedTime() to it.known.importedWords) },
-            PersonalDictionary.fromJson(personal.entries()), streams(), DeviceFile.union(storedEvents(), ownEvents()), previous, carded(), srs.person())
-        return DeviceFile.plan(mine, o)
+        val t = steps
+        val previous = t.time("plan.previous") { File(dir, safe(o.optString("device")) + ".json").takeIf { it.exists() }?.let { JSONObject(it.readText()) } }
+        val parts = t.time("plan.parts") { progress.parts() }
+        val known = t.time("plan.known") { languages.associate { it.lang.code to (it.known.importedTime() to it.known.importedWords) } }
+        val pers = t.time("plan.personal") { PersonalDictionary.fromJson(personal.entries()) }
+        val own = t.time("plan.ownEvents") { snaps().map { it.second } }
+        val events = t.time("plan.events") { DeviceCache.union(storedEvents(), own) }
+        val carded = t.time("plan.carded") { carded() }
+        val mine = DeviceFile.Mine(progress.device, parts, known, pers, streams(), events, previous, carded, srs.person())
+        return t.time("plan.build") { DeviceFile.plan(mine, o) }
     }
 
     fun apply(plan: DeviceFile.Plan, file: File): File = apply(plan, JSONObject(file.readText()), true)!!
@@ -272,29 +296,41 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     fun isNew(device: String) = !File(dir, safe(device) + ".json").exists()
 
     fun apply(plan: DeviceFile.Plan, o: JSONObject, backup: Boolean): File? {
+        val t = steps
+        val copy = t.time("apply.backup") { backupCopy(backup) }
+        t.time("apply.useOthers") { progress.useOthers(plan.others) }
+        t.time("apply.known") {
+            languages.forEach { l -> plan.known[l.lang.code]?.let { (time, words) -> l.known.setImported(ImportedSources.PEERS, words, time) } }
+            languages.forEach { l -> l.known.useMarked(progress.merged.marked.mapNotNull(l::wordOfMark).toSet()) }
+        }
+        t.time("apply.personal") { personal.take(plan.personal) }
+        t.time("apply.prefs") {
+            settings.prefs.edit().apply {
+                plan.streams.forEach { (k, v) ->
+                    @Suppress("UNCHECKED_CAST")
+                    when (v) { is Boolean -> putBoolean(k, v); is Float -> putFloat(k, v); is Set<*> -> putStringSet(k, v as Set<String>); else -> putString(k, v.toString()) }
+                }
+            }.apply()
+        }
+        t.time("apply.events") { DeviceCache.write(eventsFile, plan.events.toString(), plan.events) }
+        t.time("apply.device") { if (plan.backup) DeviceCache.write(File(dir, safe(plan.from) + ".json"), o.toString()) }
+        t.time("apply.carded") { DeviceCache.write(cardedFile, plan.carded.toString()) }
+        t.time("apply.labels") {
+            o.optString("label").takeIf { it.isNotBlank() }?.let { l ->
+                val all = runCatching { JSONObject(labelsFile.readText()) }.getOrElse { JSONObject() }
+                if (all.optString(plan.from) != l) File(labelsFile.path + ".part").apply { writeText(all.put(plan.from, l).toString()) }.renameTo(labelsFile)
+            }
+        }
+        t.time("apply.share") { share() }
+        return copy
+    }
+
+    private fun backupCopy(backup: Boolean): File? {
         val copy = if (!backup) null else File(context.filesDir, "backup/" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))).apply { mkdirs() }
         val prefs = File(context.filesDir.parentFile, "shared_prefs/kumapie.xml")
         if (copy != null) (context.filesDir.listFiles { f -> f.name == "srs" || f.name == "devices" || f.name.startsWith("known") || f.name.startsWith("progress") || f.name == "personal-dictionary.json" }.orEmpty().toList() + prefs)
             .filter { it.exists() }.forEach { it.copyRecursively(File(copy, it.name), overwrite = true) }
         copy?.parentFile?.listFiles()?.sortedByDescending { it.name }?.drop(BACKUPS)?.forEach { it.deleteRecursively() }
-        progress.useOthers(plan.others)
-        languages.forEach { l -> plan.known[l.lang.code]?.let { (time, words) -> l.known.setImported(ImportedSources.PEERS, words, time) } }
-        languages.forEach { l -> l.known.useMarked(progress.merged.marked.mapNotNull(l::wordOfMark).toSet()) }
-        personal.take(plan.personal)
-        settings.prefs.edit().apply {
-            plan.streams.forEach { (k, v) ->
-                @Suppress("UNCHECKED_CAST")
-                when (v) { is Boolean -> putBoolean(k, v); is Float -> putFloat(k, v); is Set<*> -> putStringSet(k, v as Set<String>); else -> putString(k, v.toString()) }
-            }
-        }.apply()
-        File(eventsFile.path + ".part").apply { writeText(plan.events.toString()) }.renameTo(eventsFile)
-        if (plan.backup) File(dir, safe(plan.from) + ".json").let { f -> File(f.path + ".part").apply { writeText(o.toString()) }.renameTo(f) }
-        File(cardedFile.path + ".part").apply { writeText(plan.carded.toString()) }.renameTo(cardedFile)
-        o.optString("label").takeIf { it.isNotBlank() }?.let { l ->
-            val all = runCatching { JSONObject(labelsFile.readText()) }.getOrElse { JSONObject() }
-            if (all.optString(plan.from) != l) File(labelsFile.path + ".part").apply { writeText(all.put(plan.from, l).toString()) }.renameTo(labelsFile)
-        }
-        share()
         return copy
     }
 
@@ -303,28 +339,29 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     fun carded(): JSONObject {
         val keys = HashSet<String>()
         val forms = HashMap<String, MutableSet<String>>()
-        for ((l, s) in stores()) {
+        for ((l, s) in snaps()) {
             val index = languages.firstOrNull { it.lang == l }?.known?.cardForms().orEmpty()
-            for (c in s.cards()) {
-                val k = DeviceFile.wordKey(l.code, c.word, c.fields) ?: continue
+            for (c in s.cards) {
+                val k = c.key ?: continue
                 keys += k
                 val main = k.substringAfter('|').lowercase().let { setOf(it, it.substringBefore('\t')) }
                 index[c.note]?.map { it.lowercase() }?.filter { '\t' !in it && it !in main }?.takeIf { it.isNotEmpty() }?.let { forms.getOrPut(k) { HashSet() } += it }
             }
         }
-        return JSONObject(runCatching { cardedFile.readText() }.getOrDefault("{}"))
-            .put(progress.device, WordSync.own(progress.device, System.currentTimeMillis(), keys, forms).getJSONObject(progress.device))
+        val stored = JSONObject(DeviceCache.text(cardedFile)?.text ?: "{}")
+        return stored.put(progress.device, DeviceCache.ownCarded(stored.optJSONObject(progress.device), progress.device, System.currentTimeMillis(), keys, forms))
     }
 
     fun share() {
         val events = storedEvents()
         var took = false
-        for ((l, s) in stores()) {
-            val keys = s.cards().associate { it.id to DeviceFile.wordKey(l.code, it.word, it.fields) }
+        for ((l, snap) in steps.time("share.snaps") { snaps() }) {
+            val s = srs.store(l) ?: continue
+            val keys = snap.cards.associate { it.id to it.key }
             WordSync.toAdd(events, keys, s.revlogIds()).takeIf { it.isNotEmpty() }?.let { s.take(it); took = true }
         }
         if (took) cardsChanged()
-        elsewhere()
+        steps.time("share.elsewhere") { elsewhere() }
     }
 
     private fun reloader(known: KnownWords, scope: kotlinx.coroutines.CoroutineScope): SyncDebounce = synchronized(reloads) {
@@ -350,11 +387,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
 
     private fun stores(): List<Pair<Lang, Srs>> = Lang.ALL.filter { File(context.filesDir, "srs/${srs.person()}/${it.code}.db").exists() }.mapNotNull { l -> srs.store(l)?.let { l to it } }
 
-
-    private fun storedEvents(): JSONArray = runCatching { JSONArray(eventsFile.readText()) }.getOrDefault(JSONArray())
-
-    private fun ownEvents(): List<JSONObject> = Lang.ALL.filter { File(context.filesDir, "srs/${srs.person()}/${it.code}.db").exists() }
-        .flatMap { l -> srs.store(l)?.let { DeviceFile.events(l.code, it.dump()) }.orEmpty() }
+    private fun storedEvents(): JSONArray = runCatching { DeviceCache.text(eventsFile)?.array }.getOrNull() ?: JSONArray()
 
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9._-]"), "_")
 

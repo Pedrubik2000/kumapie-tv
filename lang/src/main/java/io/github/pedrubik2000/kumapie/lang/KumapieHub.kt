@@ -101,6 +101,7 @@ object KumapieHub {
                 t[5] = System.nanoTime()
                 fun ms(i: Int) = (t[i] - t[i - 1]) / 1_000_000
                 Log.i("kumapie", "hub timing: plan ${ms(1)}, store ${ms(2)}, apply ${ms(3)}, payload ${ms(4)}, store again ${ms(5)} ms")
+                Log.i("kumapie", "hub timing detail: ${files.steps.take()} ms")
             }
         }
     }

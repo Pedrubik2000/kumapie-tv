@@ -59,5 +59,27 @@ class DeviceSinceTest {
         assertEquals(setOf("tab", "pc"), sent.keys().asSequence().toSet())
     }
 
+    @Test fun theCutIsInEventIdUnits() {
+        val ms = 1_796_000_000_000L
+        val cut = DeviceSince.idAt(ms)
+        assertEquals(ms * 1000, cut)
+        assertEquals(true, kumahub.srs.Srs.newId(ms) >= cut && kumahub.srs.Srs.newId(ms - 1) < cut)
+    }
+
+    @Test fun leavesOutWhatIsTheSameAsLastTime() {
+        fun pay(words: String) = JSONObject().put("known", JSONObject().put("ja", words)).put("fsrs", JSONObject())
+            .put("progress", JSONObject().put("tab", JSONObject().put("w", 1)).put("pc", JSONObject())).put("carded", JSONObject().put("tab", JSONObject()))
+        val old = DeviceSince.digests(pay("a b"), "tab")
+        val p = pay("a b c")
+        assertEquals(true, DeviceSince.dropSame(p, "tab", DeviceSince.digests(p, "tab"), old))
+        assertEquals(true, p.has("known"))
+        assertEquals(false, p.has("fsrs"))
+        assertEquals(setOf("pc"), p.getJSONObject("progress").keys().asSequence().toSet())
+        assertEquals(0, p.getJSONObject("carded").length())
+        val q = pay("a b")
+        assertEquals(false, DeviceSince.dropSame(q, "tab", DeviceSince.digests(q, "tab"), null))
+        assertEquals(true, q.has("fsrs"))
+    }
+
     @Test fun anOldHubWithoutSeqSavesNothing() = assertNull(DeviceSince.sinceSaved(JSONObject(), "Tab"))
 }

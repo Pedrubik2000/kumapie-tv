@@ -158,7 +158,7 @@ fun App() {
     // Fresh positions and levels on every screen but the player; kuma3 asked again too (the pill).
     LaunchedEffect(api, screen) {
         if (api == null || screen is Screen.Playing) return@LaunchedEffect
-        runCatching { api.shows().filter { it.kind != "visual_novels" } }
+        runCatching { api.shows() }
             .onSuccess { shows = it; error = null }.onFailure { error = "Can't reach $SERVER: ${it.message}" }
         ankiUp = bridge.up()
     }

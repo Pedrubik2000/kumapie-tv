@@ -298,7 +298,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
                  onShow: (Show) -> Unit, onPlay: (Show, Episode) -> Unit,
                  /** Discover titles kept on Home: after the episodes in progress (Home is for resuming fast). */
                  streaming: @Composable () -> Unit = {}, top: @Composable () -> Unit = {}, phoneTop: @Composable () -> Unit = {}, header: @Composable () -> Unit) {
-    val going = io.github.pedrubik2000.kumapie.data.continueRow(shows, streams) // novels are read, not watched: they count too
+    val going = io.github.pedrubik2000.kumapie.data.continueRow(shows, streams)
     // Resume column beside the library only at expanded width (a tablet on its side); upright it's one column.
     val split = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
     // Shared with the TV (core data/ShowLevel.kt): the categories, easiest first, finished last.

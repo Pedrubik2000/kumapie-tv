@@ -6,7 +6,6 @@ import androidx.media3.ui.PlayerView
 import io.github.pedrubik2000.kumapie.data.Cue
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Line
-import io.github.pedrubik2000.kumapie.data.Pic
 import io.github.pedrubik2000.kumapie.data.Scene
 import io.github.pedrubik2000.kumapie.data.Segment
 import io.github.pedrubik2000.kumapie.data.Settings
@@ -48,13 +47,12 @@ internal data class MineJob(
         .put("episode", JSONObject().put("id", episode.id).put("show", episode.show).put("title", episode.title)
             .put("lang", episode.lang).put("video", episode.video))
         .put("scene", JSONObject().put("id", scene.id).put("index", scene.index).put("start", scene.start).put("end", scene.end)
-            .put("target", scene.target).put("seen", scene.seen).put("base", scene.base)
+            .put("target", scene.target).put("seen", scene.seen)
             .put("cues", JSONArray(scene.cues.map { c ->
                 JSONObject().put("start", c.start).put("end", c.end)
                     .put("segments", JSONArray(c.segments.map { JSONObject().put("text", it.text).put("word", it.word) }))
             }))
-            .put("english", JSONArray(scene.english.map { JSONObject().put("start", it.start).put("end", it.end).put("text", it.text) }))
-            .put("pics", JSONArray(scene.pics.map { JSONObject().put("start", it.start).put("fade", it.fade).put("url", it.url).put("mask", it.mask) })))
+            .put("english", JSONArray(scene.english.map { JSONObject().put("start", it.start).put("end", it.end).put("text", it.text) })))
         .toString()
 
     companion object {
@@ -73,8 +71,7 @@ internal data class MineJob(
                     Cue(c.getDouble("start"), c.getDouble("end"), c.getJSONArray("segments").list { Segment(it.getString("text"), it.str("word")) })
                 },
                 english = s.getJSONArray("english").list { Line(it.getDouble("start"), it.getDouble("end"), it.getString("text")) },
-                meanings = emptyMap(), base = s.str("base"),
-                pics = s.getJSONArray("pics").list { Pic(it.getDouble("start"), it.getDouble("fade"), it.getString("url"), it.str("mask")) },
+                meanings = emptyMap(),
             )
             val episode = EpisodeDetail(id = e.getString("id"), show = e.getString("show"), title = e.getString("title"), lang = e.getString("lang"),
                 duration = 0.0, video = e.getString("video"), resume = null, scenes = emptyList(), words = emptyMap())

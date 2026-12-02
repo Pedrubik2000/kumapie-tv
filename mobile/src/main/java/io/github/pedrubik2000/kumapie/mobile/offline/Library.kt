@@ -180,7 +180,7 @@ class Library(context: Context, val settings: Settings) {
     }
 
     private fun playableHere(shows: List<Show>) = if (settings.server.isNotEmpty()) shows else shows.map { s -> s.copy(episodes = s.episodes.filter { e ->
-        s.kind == "visual_novels" || if (LocalEpisodes.isLocal(e.id)) local.video(e.id).exists() else downloads.isComplete(e.id) }) }.filter { it.episodes.isNotEmpty() }
+        if (LocalEpisodes.isLocal(e.id)) local.video(e.id).exists() else downloads.isComplete(e.id) }) }.filter { it.episodes.isNotEmpty() }
     /** The shows, and whether they came from the saved copy (offline); [saved]: the saved copy at once, without the PC. */
     suspend fun shows(saved: Boolean = false): Pair<List<Show>, Boolean> {
         showMeta // starts the YouTube pictures fill once
@@ -252,11 +252,6 @@ class Library(context: Context, val settings: Settings) {
         val detail = parse(json)
         return detail.copy(
             video = if (downloaded) Uri.fromFile(downloads.video(id)).toString() else detail.video,
-            scenes = if (!downloaded || !detail.novel) detail.scenes else detail.scenes.map { s ->
-                // Its music and screens from the download where they are there (else the PC's).
-                fun here(url: String?) = url?.let { u -> downloads.novelFile(id, u).takeIf { it.exists() }?.let { Uri.fromFile(it).toString() } ?: u }
-                s.copy(bgm = here(s.bgm), base = here(s.base), pics = s.pics.map { it.copy(url = here(it.url)!!, mask = here(it.mask)) })
-            },
             resume = progress.merged.pos[id] ?: pending.lastPosition(id) ?: detail.resume,
         )
     }

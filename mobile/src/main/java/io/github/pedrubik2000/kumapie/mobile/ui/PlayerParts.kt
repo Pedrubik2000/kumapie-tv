@@ -174,19 +174,3 @@ internal fun SceneList(ctl: SceneController, onPick: (Int) -> Unit) {
         }
     }
 }
-
-/** A novel's lines read so far, newest at the bottom (like the game's backlog); a tap goes back to that line. */
-@Composable
-internal fun Backlog(ctl: SceneController, onPick: (Int) -> Unit) {
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = ctl.index)
-    LazyColumn(state = list, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-        items(ctl.index + 1) { i ->
-            val sc = ctl.scenes[i]
-            Column(Modifier.fillMaxWidth().background(if (i == ctl.index) block(14) else if (i % 2 == 0) block(6) else Color.Transparent)
-                .clickable { onPick(i) }.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(sc.cues.joinToString("") { it.text }, color = Colors.text, fontSize = 17.sp)
-                sc.english.firstOrNull()?.let { Text(sc.english.joinToString(" ") { e -> e.text }, color = Colors.dim, fontSize = 13.sp) }
-            }
-        }
-    }
-}

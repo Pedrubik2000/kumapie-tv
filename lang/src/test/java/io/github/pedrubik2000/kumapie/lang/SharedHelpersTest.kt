@@ -16,7 +16,7 @@ class SharedHelpersTest {
     @Test fun libraryRowsEasiestFirstFinishedLastReelsOut() {
         val rows = libraryRows(listOf(show("hard", "anime", ep(1)), show("done", "anime", ep(9, watched = true)),
             show("easy", "anime", ep(8)), show("short", "reels", ep(5)), show("odd", "music", ep(5))))
-        assertEquals(listOf("Anime", "Shows", "Movies", "YouTube", "Visual novels", "Other"), rows.map { it.first })
+        assertEquals(listOf("Anime", "Shows", "Movies", "YouTube", "Other"), rows.map { it.first })
         assertEquals(listOf("easy", "hard", "done"), rows[0].second.map { it.id })
         assertEquals(listOf("odd"), rows.last().second.map { it.id }) // reels are feed-only
     }

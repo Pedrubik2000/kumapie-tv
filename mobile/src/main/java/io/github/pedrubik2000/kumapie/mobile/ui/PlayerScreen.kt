@@ -5,8 +5,6 @@ import android.content.pm.ActivityInfo
 import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -79,7 +77,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -217,21 +214,10 @@ internal fun ScenePlayer(
     // kumapie's own cards: the carded words heard in each line played to its end (exposures).
     remember(ctl) { library.languages.of(ctl.lang).known.listen(ctl, library.settings) }
     ColoursBackOn(library, ctl)
-    // A novel's music: its own player, so it goes on while a line waits for the tap; quiet under the voices (0.4 was too loud).
-    val bgm = remember { if (!episode.novel) null else ExoPlayer.Builder(context).build().apply { repeatMode = Player.REPEAT_MODE_ONE; volume = 0.25f } }
-    val track = if (bgm == null) null else ctl.scene.bgm
-    LaunchedEffect(track) {
-        if (bgm == null) return@LaunchedEffect
-        if (track == null) bgm.stop() else { bgm.setMediaItem(MediaItem.fromUri(track)); bgm.prepare(); bgm.play() }
-    }
     val picker = remember { WordPicker(ctl, backend, scope) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var options by remember { mutableStateOf(false) }
     var sceneList by remember { mutableStateOf(false) }
-    // A novel's game buttons (item 46): the lines read so far, reading on by itself, racing through seen lines.
-    var backlog by remember { mutableStateOf(false) }
-    var auto by remember { mutableStateOf(false) }
-    var skip by remember { mutableStateOf(false) }
     var mining by remember { mutableStateOf(false) }
     var seekStep by remember { mutableIntStateOf(settings.seekStep) }
     // Text selected in the subtitles, for the personal dictionary.
@@ -253,7 +239,6 @@ internal fun ScenePlayer(
             try { rateFlow.sceneLeft(); repaintWords(ctl, library.languages.of(ctl.lang).known) } finally { queueBusy.value = false }
         }
     }
-    var menuUntil by remember { mutableLongStateOf(SystemClock.uptimeMillis() + 3_000) } // a novel's bar
     var flash by remember { mutableStateOf<String?>(null) } // "Replay line" etc., shown briefly in the middle
     var flashAt by remember { mutableLongStateOf(0L) }
     fun flash(text: String) { flash = text; flashAt = SystemClock.uptimeMillis() }
@@ -266,7 +251,6 @@ internal fun ScenePlayer(
             ctl.report()
             picker.release()
             if (ownsPlayer) player.release()
-            bgm?.release()
             // Leaving the player: every rated card takes its line (kumapie_plan.md 37b), now that the stream stopped.
             // ponytail: fire-and-forget scope; if the app is killed within those seconds the card keeps its old scene.
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { rateFlow.leave(); io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(context) }
@@ -275,9 +259,7 @@ internal fun ScenePlayer(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START && bgm != null && bgm.mediaItemCount > 0) bgm.play()
             if (event == Lifecycle.Event.ON_STOP) {
-                bgm?.pause()
                 player.pause()
                 ctl.tick()
                 ctl.report()
@@ -309,19 +291,6 @@ internal fun ScenePlayer(
             }
         }
     }
-    // Auto: at a line's end (the voice done), time to read it, then the next line. A word card open waits.
-    LaunchedEffect(auto, ctl.index, ctl.playing, picker.isOpen) {
-        if (!auto || ctl.playing || picker.isOpen || ctl.position < ctl.scene.end - 0.15) return@LaunchedEffect
-        delay((ctl.scene.cues.sumOf { it.text.length } * 90L).coerceIn(1_200L, 6_000L))
-        if (ctl.index < ctl.scenes.lastIndex) ctl.nextScene() else auto = false
-    }
-    // Skip: lines seen before go by fast; the first new one stops it.
-    LaunchedEffect(skip, ctl.index) {
-        if (!skip) return@LaunchedEffect
-        if (!ctl.wasSeen(ctl.scene) || ctl.index >= ctl.scenes.lastIndex) { skip = false; return@LaunchedEffect }
-        delay(150)
-        ctl.nextScene()
-    }
     BackHandler { if (picker.isOpen) picker.close() else onBack() }
 
     Box(Modifier.fillMaxSize()) {
@@ -337,22 +306,11 @@ internal fun ScenePlayer(
             },
             modifier = Modifier.fillMaxSize(),
         )
-        if (ctl.scene.base != null) NovelScreen(ctl) // a novel kumapie draws: its file is audio only
-        // A novel in landscape: the picture dims under the text, like the original game's text window (not during the
-        // transition into the line, nor upright, where the text is below the picture).
-        if (episode.novel) {
-            val texted = !uprightNow && (ctl.showTarget || ctl.showEnglish) &&
-                ctl.scene.cues.firstOrNull()?.let { ctl.position >= it.start - 0.05 } == true
-            val dim by animateFloatAsState(if (texted) 0.5f else 0f, tween(250), label = "dim")
-            if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
-        }
 
         // A tap on the video or on the subtitles: closes the word card, else play/pause.
         val videoTap = {
             when {
                 picker.isOpen -> picker.close()
-                // A novel: a tap is always the next line, cutting the voice, like the game.
-                episode.novel -> if (ctl.index < ctl.scenes.lastIndex) ctl.nextScene()
                 else -> ctl.togglePlay()
             }
         }
@@ -362,12 +320,10 @@ internal fun ScenePlayer(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { videoTap() },
-                        // Not in a novel: fast taps through narration would replay instead (and wait for a second tap).
-                        onDoubleTap = if (episode.novel) null else ({ p ->
+                        onDoubleTap = { p ->
                             picker.close()
                             ctl.replayLine(); flash(tr("↺ line"))
-                        }),
-                        onLongPress = if (!episode.novel) null else ({ menuUntil = SystemClock.uptimeMillis() + 4_000 }),
+                        },
                     )
                 }
                 .pointerInput(Unit) {
@@ -382,18 +338,12 @@ internal fun ScenePlayer(
                 },
         )
 
-        // A novel never shows the play button; its bar only when opened or on a long press.
-        val barVisible = picker.isOpen || if (episode.novel) now < menuUntil else !ctl.playing
+        val barVisible = picker.isOpen || !ctl.playing
         if (barVisible) Column {
             TopBar(ctl, onBack = onBack, onOptions = { options = true }, onScenes = { sceneList = true })
-            if (episode.novel) Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassChip(tr("Backlog").uppercase(), false) { backlog = true }
-                GlassChip(tr("Auto").uppercase(), auto) { auto = !auto; skip = false; menuUntil = 0 }
-                GlassChip(tr("Skip").uppercase(), skip) { skip = !skip; auto = false; menuUntil = 0 }
-            }
         }
         // Back / forward [seekStep] seconds either side of the middle, while the bar shows (paused, or just tapped).
-        if (barVisible && !picker.isOpen && !episode.novel) {
+        if (barVisible && !picker.isOpen) {
             Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 val (back, forward) = when (seekStep) {
@@ -413,7 +363,7 @@ internal fun ScenePlayer(
             }
         }
         // The episode's timeline with times, under the subtitles (user 2026-11-17: a real bar); drag to seek.
-        if (barVisible && !picker.isOpen && !episode.novel) {
+        if (barVisible && !picker.isOpen) {
             // Before the video is ready its length is unknown: the last scene's end (ctl.position redraws this, then it's exact).
             val total = player.duration.takeIf { it > 0 }?.div(1000.0) ?: ctl.scenes.lastOrNull()?.end?.takeIf { it > 0 }
             if (total != null) Timeline(ctl.position, total, ctl::seekTo, Modifier.align(Alignment.BottomCenter))
@@ -469,11 +419,6 @@ internal fun ScenePlayer(
         }
     }
     if (reporting) SubReportDialog(ctl, settings.prefs, onShift?.let { library.local.shifted(episode.id) }) { reporting = false }
-    if (backlog) {
-        LookSheet({ backlog = false }) {
-            Backlog(ctl, onPick = { i -> backlog = false; picker.close(); auto = false; ctl.playScene(i) })
-        }
-    }
     if (sceneList) {
         LookSheet({ sceneList = false }) {
             SceneList(ctl, onPick = { i -> sceneList = false; picker.close(); ctl.playScene(i) })

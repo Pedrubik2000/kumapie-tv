@@ -24,7 +24,6 @@ internal val esHome: Map<String, String> = mapOf(
     "Anime" to "Anime",
     "Shows" to "Series",
     "Movies" to "Películas",
-    "Visual novels" to "Novelas visuales",
     "Try again" to "Reintentar",
     "1 episode" to "1 episodio",
     "%d episodes" to "%d episodios",

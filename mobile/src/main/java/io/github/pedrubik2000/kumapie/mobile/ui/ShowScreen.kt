@@ -258,7 +258,8 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
             .padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(show.title, fontSize = if (wide) 30.sp else 28.sp, lineHeight = if (wide) 36.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            val placeLine = rememberReadPlace(show, meta)
+            val placeLine = rememberReadPlace(meta ?: show.id, listOf(show.title, show.titleJa), library.settings.prefs, meta?.takeIf { it.optString("source") == "anilist-manga" }?.optString("id")?.toLongOrNull()) {
+                meta?.optString("id")?.let { id -> when (meta.optString("source")) { "anilist" -> id.toIntOrNull(); "kitsu" -> io.github.pedrubik2000.kumapie.data.AniList.idOfKitsu(id, library.settings.prefs); else -> null } } }
             val n = show.episodes.size
             val total = show.episodes.sumOf { it.duration }
             val seen = show.episodes.sumOf { it.seen }

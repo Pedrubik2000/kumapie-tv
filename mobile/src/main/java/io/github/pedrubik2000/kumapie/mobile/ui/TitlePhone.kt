@@ -71,19 +71,28 @@ internal fun BlockField(value: String, onChange: (String) -> Unit, label: String
                 focusedTextColor = Colors.text, unfocusedTextColor = Colors.text, focusedPlaceholderColor = Colors.dim, unfocusedPlaceholderColor = Colors.dim))
     }
 
-/** kumahon's / hoshi's newest reading place for [show], read-only (KumaHub step 3), worked out off the main thread
- *  (it copies every device's part). kumahon keys places by the MANGA's AniList id, so only an anilist-manga match can
- *  hit on al:; otherwise the titles. */
+/** kumahon's / hoshi's newest reading place, read-only (KumaHub step 3), worked out off the main thread (it copies every
+ *  device's part). kumahon keys places by the MANGA's AniList id: [manga] when the match is a manga, else [anime]'s
+ *  SOURCE manga on AniList (asked once, kept); then the [titles]. */
 @Composable
-internal fun rememberReadPlace(show: io.github.pedrubik2000.kumapie.data.Show, meta: org.json.JSONObject?): String? {
+internal fun rememberReadPlace(key: Any, titles: List<String>, prefs: android.content.SharedPreferences, manga: Long? = null, anime: suspend () -> Int? = { null }): String? {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val line by androidx.compose.runtime.produceState<String?>(null, show.id, meta) {
-        val al = meta?.takeIf { it.optString("source") == "anilist-manga" }?.optString("id")?.toLongOrNull()
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            io.github.pedrubik2000.kumapie.lang.Progress.of(context).readPlace(listOfNotNull(
-                al?.let { kumahub.srs.SyncProtocol.itemKey(it, show.title) }, kumahub.srs.SyncProtocol.itemKey(null, show.title),
-                show.titleJa.takeIf { it.isNotBlank() }?.let { kumahub.srs.SyncProtocol.itemKey(null, it) }))
+    val line by androidx.compose.runtime.produceState<String?>(null, key, manga) {
+        suspend fun look(al: Long?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            io.github.pedrubik2000.kumapie.lang.Progress.of(context).readPlace(listOfNotNull(al?.let { "al:$it" }) +
+                titles.filter { it.isNotBlank() }.mapNotNull { kumahub.srs.SyncProtocol.itemKey(null, it) })
         }
+        value = look(manga)
+        if (manga == null) runCatching { anime()?.let { io.github.pedrubik2000.kumapie.data.AniList.sourceManga(it, prefs) } }.getOrNull()
+            ?.let { al -> look(al)?.let { value = it } }
     }
     return line
+}
+
+/** Discover's title page: the same line for a streamed title (kitsu id -> AniList anime -> its manga). */
+@Composable
+internal fun FoundPlace(library: io.github.pedrubik2000.kumapie.mobile.offline.Library, f: io.github.pedrubik2000.kumapie.data.Found) {
+    val prefs = library.settings.prefs
+    rememberReadPlace(f.id, listOf(f.name, f.nameJa), prefs, anime = { io.github.pedrubik2000.kumapie.data.AniList.idOfKitsu(f.id, prefs) })
+        ?.let { CapsLabel(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Colors.dim) }
 }

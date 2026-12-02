@@ -198,7 +198,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         val eps = page.episodes
         val wide = wide()
         // The logo, line, ▶, the text, then "Episodes". A tablet: left column over the dimmed backdrop.
-        val info = @Composable {
+        val info = @Composable { FoundPlace(library, title)
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (m != null) {

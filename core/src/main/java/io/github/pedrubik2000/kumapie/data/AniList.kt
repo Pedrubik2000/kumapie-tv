@@ -154,7 +154,21 @@ object AniList {
         id
     }
 
-    private const val FIELDS = "status score progress repeat updatedAt startedAt{year month day} completedAt{year month day}"
+    suspend fun sourceManga(anime: Int, store: SharedPreferences): Long? = withContext(Dispatchers.IO) {
+        val key = "manga_of_anilist_2_$anime"
+        store.getString(key, null)?.let { return@withContext it.toLongOrNull() }
+        val edges = gqlCancellable("", "query(\$id:Int){Media(id:\$id,type:ANIME){relations{edges{relationType node{id type}}}}}", JSONObject().put("id", anime))
+            .getJSONObject("Media").getJSONObject("relations").getJSONArray("edges")
+        val id = sourceMangaOf(edges)
+        store.edit().putString(key, id?.toString().orEmpty()).apply()
+        id
+    }
+
+    fun sourceMangaOf(edges: JSONArray): Long? = edges.objects().filter { it.getJSONObject("node").optString("type") == "MANGA" }
+        .let { m -> m.firstOrNull { it.optString("relationType") == "SOURCE" } ?: m.firstOrNull { it.optString("relationType") == "ADAPTATION" } }
+        ?.getJSONObject("node")?.optLong("id")?.takeIf { it > 0 }
+
+    private const val FIELDS ="status score progress repeat updatedAt startedAt{year month day} completedAt{year month day}"
 
     suspend fun entry(token: String, media: Int): Entry = withContext(Dispatchers.IO) {
         val m = gqlCancellable(token, "query(\$id:Int){Media(id:\$id){episodes mediaListEntry{$FIELDS}}}", JSONObject().put("id", media)).getJSONObject("Media")

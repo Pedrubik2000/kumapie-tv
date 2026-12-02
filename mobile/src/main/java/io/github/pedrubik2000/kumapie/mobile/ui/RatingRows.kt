@@ -93,24 +93,24 @@ fun RatingRows(known: KnownWords, flow: io.github.pedrubik2000.kumapie.lang.Rate
             val answered = ratings[f.key]?.label.orEmpty()
             // Filled and the card's whole width (user, 2026-10-13): red, gray, green, blue.
             if (r == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Again" to Colors.unknown, "Hard" to Color(0xFF8A8696), "Good" to Colors.due, "Easy" to Colors.mined).forEachIndexed { i, (label, color) ->
-                    Button(enabled = !busy.value, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color(0xFF1E1B26)), onClick = {
+                listOf("Again" to Colors.unknown, "Hard" to Colors.ratingHard, "Good" to Colors.due, "Easy" to Colors.mined).forEachIndexed { i, (label, color) ->
+                    Button(shape = androidx.compose.ui.graphics.RectangleShape, enabled = !busy.value, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.Black), onClick = {
                         rating {
                             val done = flow.rate(f.key, i + 1, System.currentTimeMillis() - opened, watch, at)
                             if (done != null) { ratings[f.key] = Rating(done, tr("Answered: %s", tr(label))); count(done.cards); said.remove(f.key) }
                             else said[f.key] = tr("The rating didn't go in.")
                         }
-                    }) { Text(tr(label), fontSize = 14.sp, maxLines = 1) }
+                    }) { Text(tr(label).uppercase(), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = 1.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
             } else Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(answered, color = Colors.dim, fontSize = 14.sp)
+                Text(answered, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 TextButton(enabled = !busy.value, onClick = {
                     rating {
                         if (flow.undo(r)) { count(-r.cards); ratings.remove(f.key); said.remove(f.key) }
                         else said[f.key] = tr("Couldn't undo it (something else was done since?).")
                     }
-                }) { Text(tr("Undo")) }
+                }) { Text(tr("Undo").uppercase(), letterSpacing = 1.sp) }
             }
             said[f.key]?.let { Text(it, color = Colors.dim, fontSize = 13.sp) }
         }

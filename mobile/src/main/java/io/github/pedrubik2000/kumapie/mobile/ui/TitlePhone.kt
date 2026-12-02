@@ -48,15 +48,7 @@ internal fun TextCaps(text: String, onClick: () -> Unit, modifier: Modifier = Mo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AccentSheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
-    onDismissRequest = onClose, properties = DarkSheet, shape = RectangleShape, containerColor = Color.Black,
-    dragHandle = {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Colors.accent))
-            Box(Modifier.padding(vertical = 10.dp).width(36.dp).height(3.dp).background(block(30)))
-        }
-    },
-) {
+internal fun AccentSheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = LookSheet(onClose) {
     Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 26.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
 }
 

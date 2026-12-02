@@ -54,28 +54,28 @@ internal fun PersonalEntrySheet(library: Library, lang: Lang, selected: String, 
     }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().imePadding().padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr("Personal dictionary"), color = Colors.accent, fontSize = 18.sp)
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Word, as written")) })
-        OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Same as (an existing word)")) })
+        CapsLabel(tr("Personal dictionary"))
+        LookField(text, { text = it }, tr("Word, as written"), Modifier.fillMaxWidth(), singleLine = true)
+        LookField(target, { target = it }, tr("Same as (an existing word)"), Modifier.fillMaxWidth(), singleLine = true)
         found?.let { Text(it, color = Colors.dim, fontSize = 14.sp, maxLines = 2) }
         // Same as a word: it has its own reading and meanings.
         if (same.isEmpty()) {
-            if (lang == Lang.JAPANESE) OutlinedTextField(reading, { reading = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Reading")) })
-            OutlinedTextField(meaning, { meaning = it }, Modifier.fillMaxWidth(), label = { Text(tr("Meaning")) })
+            if (lang == Lang.JAPANESE) LookField(reading, { reading = it }, tr("Reading"), Modifier.fillMaxWidth(), singleLine = true)
+            LookField(meaning, { meaning = it }, tr("Meaning"), Modifier.fillMaxWidth())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(enabled = text.isNotBlank() && same != text.trim() && (same.isNotEmpty() || meaning.isNotBlank()), onClick = {
+            Button(shape = androidx.compose.ui.graphics.RectangleShape, enabled = text.isNotBlank() && same != text.trim() && (same.isNotEmpty() || meaning.isNotBlank()), onClick = {
                 val word = text.trim()
                 if (old != null && old.text != word) personal.delete(old)
                 personal.save(PersonalDictionary.Entry(lang.code, word, same, if (same.isEmpty()) reading.trim() else "", if (same.isEmpty()) meaning.trim() else ""))
                 library.syncPersonal()
                 onDone()
-            }) { Text(tr("Save")) }
+            }) { Text(tr("Save").uppercase(), letterSpacing = 1.sp) }
             if (old != null) TextButton(onClick = {
                 personal.delete(old)
                 library.syncPersonal()
                 onDone()
-            }) { Text(tr("Delete")) }
+            }) { Text(tr("Delete").uppercase(), letterSpacing = 1.sp) }
         }
     }
 }

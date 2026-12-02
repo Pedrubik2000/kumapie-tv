@@ -110,12 +110,11 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
     // itself on opening, before the meanings load, and doesn't grow after (Add went under the screen).
     Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(addTitle(library, ctl.lang), color = Colors.accent, fontSize = 18.sp)
+        CapsLabel(addTitle(library, ctl.lang))
         Text(Miner.sentence(scene, line).first, color = Colors.text, fontSize = 18.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !wordCard, onClick = { wordCard = false }, label = { Text(tr("Sentence card")) })
-            if (segment?.word != null) FilterChip(selected = wordCard, onClick = { wordCard = true },
-                label = { Text(tr("Word card: %s", segment.text)) })
+            GlassChip(tr("Sentence card"), !wordCard) { wordCard = false }
+            if (segment?.word != null) GlassChip(tr("Word card: %s", segment.text), wordCard) { wordCard = true }
         }
         if (wordCard) {
             // No dictionary has it (a new phone has none yet): the word card is made without a meaning.
@@ -123,7 +122,7 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
             else if (choices.isEmpty()) Text(tr("Not in your dictionaries: the card gets no meaning."), color = Colors.dim, fontSize = 14.sp)
             choices.forEachIndexed { i, c ->
                 Row(Modifier.fillMaxWidth().clickable { chosen = i }, verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = chosen == i, onClick = { chosen = i })
+                    RadioButton(colors = LookRadio, selected = chosen == i, onClick = { chosen = i })
                     Column {
                         Text(c.label, color = Colors.text, fontSize = 15.sp)
                         c.example?.let { Text("${it.first} — ${it.second}", color = Colors.dim, fontSize = 13.sp) }
@@ -131,10 +130,10 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
                 }
             }
             if (monos.isNotEmpty() && def?.targetText.isNullOrBlank()) {
-                Text(tr("Monolingual definition"), color = Colors.accent, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                CapsLabel(tr("Monolingual definition"), Modifier.padding(top = 6.dp))
                 (monos + Choice(tr("None"), "", null)).forEachIndexed { i, c ->
                     Row(Modifier.fillMaxWidth().clickable { monoChosen = i }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = monoChosen == i, onClick = { monoChosen = i })
+                        RadioButton(colors = LookRadio, selected = monoChosen == i, onClick = { monoChosen = i })
                         Text(c.label, color = Colors.text, fontSize = 15.sp)
                     }
                 }
@@ -143,7 +142,7 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
             Text(tr("The sentence, a video clip of the line and the %s.", translationName()), color = Colors.dim, fontSize = 14.sp)
         }
     }
-        Button(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !done && (!wordCard || looked), onClick = {
+        Button(shape = androidx.compose.ui.graphics.RectangleShape, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !done && (!wordCard || looked), onClick = {
             busy = true
             val pick = choices.getOrNull(chosen)
             val request = Miner.Request(episode, scene, line, if (wordCard && segment != null) {
@@ -159,7 +158,7 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
                     .onFailure { status = it.message ?: it.toString() }
                 busy = false
             }
-        }) { Text(if (done) tr("Added") else tr("Add")) }
+        }) { Text((if (done) tr("Added") else tr("Add")).uppercase(), letterSpacing = 1.sp) }
         if (status.isNotEmpty()) Text(status, color = if (done) Colors.levelZero else Colors.dim, fontSize = 14.sp)
         if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1200); onDone() }
     }
@@ -225,14 +224,13 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
     // itself on opening, before the meanings load, and doesn't grow after (Add went under the screen).
     Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(addTitle(library, ja), color = Colors.accent, fontSize = 18.sp)
+        CapsLabel(addTitle(library, ja))
         Text(cue.text, color = Colors.text, fontSize = 20.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !wordCard, onClick = { wordCard = false }, label = { Text(tr("Sentence card")) })
+            GlassChip(tr("Sentence card"), !wordCard) { wordCard = false }
             // One chip per headword the rows have (気 and 気にする), else the word as written.
             if (segment?.word != null) (heads.ifEmpty { listOf(null) }).forEach { h ->
-                FilterChip(selected = wordCard && (h == null || hw == h), onClick = { wordCard = true; if (h != null && hw != h) { headword = h; looked = false } },
-                    label = { Text(tr("Word card: %s", h?.let { it.expression + if (it.reading.isNotBlank() && it.reading != it.expression) " [${it.reading}]" else "" } ?: segment.text)) })
+                GlassChip(tr("Word card: %s", h?.let { it.expression + if (it.reading.isNotBlank() && it.reading != it.expression) " [${it.reading}]" else "" } ?: segment.text), wordCard && (h == null || hw == h)) { wordCard = true; if (h != null && hw != h) { headword = h; looked = false } }
             }
         }
         if (wordCard) {
@@ -243,15 +241,15 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
             }
             if (entry == null) choices.forEachIndexed { i, c ->
                 Row(Modifier.fillMaxWidth().clickable { chosen = i }, verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = chosen == i, onClick = { chosen = i })
+                    RadioButton(colors = LookRadio, selected = chosen == i, onClick = { chosen = i })
                     Text(c.label, color = Colors.text, fontSize = 15.sp)
                 }
             }
             if (monos.isNotEmpty()) {
-                Text(tr("Monolingual definition"), color = Colors.accent, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+                CapsLabel(tr("Monolingual definition"), Modifier.padding(top = 6.dp))
                 (monos + Choice(tr("None"), "", null)).forEachIndexed { i, c ->
                     Row(Modifier.fillMaxWidth().clickable { monoChosen = i }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = monoChosen == i, onClick = { monoChosen = i })
+                        RadioButton(colors = LookRadio, selected = monoChosen == i, onClick = { monoChosen = i })
                         Text(c.label, color = Colors.text, fontSize = 15.sp)
                     }
                 }
@@ -260,13 +258,13 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
             Text(tr("The line, its audio, a screenshot and the %s.", translationName()), color = Colors.dim, fontSize = 14.sp)
         }
         if (wordCard && hw != null) {
-            Text(tr("Word audio"), color = Colors.accent, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            CapsLabel(tr("Word audio"), Modifier.padding(top = 6.dp))
             if (audios == null) Text(tr("Looking for recordings…"), color = Colors.dim, fontSize = 14.sp)
             else if (audios!!.isEmpty()) Text(tr("No recordings: the device voice says it."), color = Colors.dim, fontSize = 14.sp)
             audios?.let { list ->
                 list.map { it.first }.forEachIndexed { i, name ->
                     Row(Modifier.fillMaxWidth().clickable { audioChosen = i }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = audioChosen == i, onClick = { audioChosen = i })
+                        RadioButton(colors = LookRadio, selected = audioChosen == i, onClick = { audioChosen = i })
                         Text(name, color = Colors.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         IconButton(onClick = {
                             audioChosen = i
@@ -277,7 +275,7 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
             }
         }
     }
-        Button(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !done && (!wordCard || looked), onClick = {
+        Button(shape = androidx.compose.ui.graphics.RectangleShape, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !done && (!wordCard || looked), onClick = {
             busy = true
             val pick = choices.getOrNull(chosen)
             // The headword when the line has it whole (壬氏 of the piece 壬): that is what the sentence bolds. No headword (フリーレン): the card without a meaning, as on the TV.
@@ -292,7 +290,7 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
                     .onFailure { status = it.message ?: it.toString() }
                 busy = false
             }
-        }) { Text(if (done) tr("Added") else tr("Add")) }
+        }) { Text((if (done) tr("Added") else tr("Add")).uppercase(), letterSpacing = 1.sp) }
         if (status.isNotEmpty()) Text(status, color = if (done) Colors.levelZero else Colors.dim, fontSize = 14.sp)
         if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1200); onDone() }
     }
@@ -319,3 +317,5 @@ private fun addTitle(library: Library, lang: io.github.pedrubik2000.kumapie.data
     val own = remember(lang) { library.languages.of(lang).known.ankiApp() == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG }
     return if (own) tr("New card · %s", lang.deck) else tr("Add to Anki · %s", lang.deck)
 }
+
+private val LookRadio @androidx.compose.runtime.Composable get() = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = Colors.text, unselectedColor = io.github.pedrubik2000.kumapie.ui.block(30))

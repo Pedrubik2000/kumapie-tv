@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.ui.block
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.lang.GlossaryHtml
@@ -106,10 +107,9 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
 
     val top = @Composable {
         if (shown.size > 1 || nested.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (nested.isNotEmpty()) FilterChip(selected = false, onClick = { nested = nested.dropLast(1) }, label = { Text("←", fontSize = 14.sp) })
+            if (nested.isNotEmpty()) GlassChip("←", false) { nested = nested.dropLast(1) }
             shown.forEachIndexed { i, h ->
-                FilterChip(selected = i == selected, onClick = { selected = i },
-                    label = { Text(h.expression + if (h.reading.isNotBlank() && h.reading != h.expression) "  ${h.reading}" else "", fontSize = 14.sp) })
+                GlassChip(h.expression + if (h.reading.isNotBlank() && h.reading != h.expression) "  ${h.reading}" else "", i == selected) { selected = i }
             }
         }
         Column { Header(hw, onSpeak); if (nested.isEmpty()) status?.invoke() }
@@ -120,10 +120,9 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
         val dicts = remember(hw) { hw.terms.flatMap { it.glossaries }.map { it.dict }.distinct() }
         val groups = remember(hw) { dicts.map { library.yomitan.groupOf(lang, it) }.filter { it.isNotBlank() }.distinct() }
         if (groups.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = group == null, onClick = { group = null }, label = { Text(tr("All %d", dicts.size), fontSize = 13.sp) })
+            GlassChip(tr("All %d", dicts.size).uppercase(), group == null) { group = null }
             groups.forEach { g ->
-                FilterChip(selected = group == g, onClick = { group = g },
-                    label = { Text("$g ${dicts.count { library.yomitan.groupOf(lang, it) == g }}", fontSize = 13.sp) })
+                GlassChip("$g ${dicts.count { library.yomitan.groupOf(lang, it) == g }}".uppercase(), group == g) { group = g }
             }
         }
     }
@@ -144,7 +143,6 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
     if (side != null) Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         // Scrolls when it doesn't fit (a phone in landscape cut off the second rating row and Mine, 2026-10-14).
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.SpaceBetween) { top(); side() }
-        Box(Modifier.fillMaxHeight().background(Colors.dim.copy(alpha = 0.2f)).padding(start = 1.dp))
         // Less the screen margins and the card's padding; the card's height clamps it further.
         cards(Modifier.weight(1.2f), (tall - 76).coerceAtLeast(140))
     } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -175,7 +173,7 @@ private fun Header(hw: Headword, onSpeak: (Headword) -> Unit) {
         }
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             badges.forEach { b ->
-                Text(b, fontSize = 12.sp, color = Colors.text, modifier = Modifier.border(1.dp, Colors.dim.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
+                Text(b, fontSize = 12.sp, color = Colors.text, modifier = Modifier.background(block(12))
                     .padding(horizontal = 6.dp, vertical = 1.dp))
             }
         }
@@ -255,7 +253,7 @@ private fun aiBox(sense: org.json.JSONObject?, loading: Boolean, failed: Boolean
                 ex.joinToString("") { "<br>${dim(it)}" }
         }
     }
-    return "<div class=\"ai\" style=\"border-left:3px solid #7bc47f;background:rgba(123,196,127,.10);border-radius:6px;" +
+    return "<div class=\"ai\" style=\"background:rgba(242,242,239,.06);" +
         "padding:6px 10px;margin:0 0 10px\">$body</div>"
 }
 
@@ -335,15 +333,15 @@ private const val OPEN_FIRST = 2
 private val PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>
 body { margin: 0; padding: 2px; background: transparent; color: #e8e6e3; font: 15px/1.45 sans-serif; }
-#cards > details { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; margin: 0 0 8px; padding: 6px 10px; }
-#cards > details > summary { color: #a8a6a3; font-size: 13px; cursor: pointer; list-style: none; }
+#cards > details { background: rgba(242,242,239,0.06); border: 0; border-radius: 0; margin: 0 0 3px; padding: 6px 10px; }
+#cards > details > summary { color: #8D8D88; font-family: monospace; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; cursor: pointer; list-style: none; }
 #cards > details > summary::before { content: "▸ "; } #cards > details[open] > summary::before { content: "▾ "; }
 summary .grp { color: #777; font-size: 11px; margin-left: 6px; }
 .body { padding: 4px 0 2px; }
 ol.glossary-list { margin: 0; padding-left: 1.3em; }
-hr { border: 0; border-top: 1px dashed rgba(255,255,255,0.1); margin: 6px 0; }
+hr { border: 0; margin: 8px 0; }
 img { max-width: 100%; }
-#cards > img.top { display: block; max-width: 100%; max-height: 240px; border-radius: 10px; margin: 0 auto 8px; }
+#cards > img.top { display: block; max-width: 100%; max-height: 240px; border-radius: 0; margin: 0 auto 8px; }
 #cards > img.top.whole { width: 100%; max-height: none; }
 a, .gloss-sc-a { color: #8ab4f8; }
 table { border-collapse: collapse; } td, th { border: 1px solid rgba(255,255,255,0.15); padding: 2px 4px; }

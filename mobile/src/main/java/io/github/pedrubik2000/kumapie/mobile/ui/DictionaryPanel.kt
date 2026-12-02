@@ -2,6 +2,8 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import io.github.pedrubik2000.kumapie.lang.DictEntry
 import io.github.pedrubik2000.kumapie.lang.Headword
 import io.github.pedrubik2000.kumapie.lang.Tap
@@ -70,7 +73,7 @@ fun DictionaryPanel(library: Library, ctl: SceneController, picker: WordPicker, 
         android.util.Log.i("kumapie", "lookup ${tap.word}: entries ${t1 - t0} ms, dictionaries ${android.os.SystemClock.uptimeMillis() - t1} ms")
     }
 
-    if (headwords.isNullOrEmpty()) HorizontalDivider(Modifier.padding(top = 8.dp, bottom = 4.dp), color = Colors.dim.copy(alpha = 0.3f))
+    if (headwords.isNullOrEmpty()) Spacer(Modifier.height(12.dp))
     val found = entries.orEmpty()
     // The entries' sense that fits the line's English (not for a word picked inside a definition).
     val fits = remember(found) { if (picker.selectedInDef != null) null else SensePick.best(found, SensePick.english(ctl.scene, picker.line)) }

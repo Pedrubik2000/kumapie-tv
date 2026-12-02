@@ -496,7 +496,8 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     val markedWords: Set<String> get() = marked
 
     @Synchronized fun useMarked(words: Set<String>) {
-        if (words != marked) setMarked(words)
+        if (words == marked) return
+        setMarked(words)
         _status.value = describe()
     }
 

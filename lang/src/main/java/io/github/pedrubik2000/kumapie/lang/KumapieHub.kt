@@ -24,10 +24,15 @@ import java.net.InetAddress
 object KumapieHub {
     @Volatile var current: HubServer? = null
     private var store: HubStore? = null
+    private var stored: File? = null
 
     /** The one store of this install (`files/hub/store.json`); the peers kumapie already knew (prefs `sync_peers`) are carried over at once. */
-    @Synchronized fun store(context: Context): HubStore = store ?: HubStore(File(context.filesDir, "hub/store.json"), Progress.of(context).device, Addons::titleOf,
-        Cards.get(context).srs.person(), SyncProtocol.KUMAPIE, { Log.w("kumapie", it) }).also { migrate(Settings(context).prefs.getString(DeviceSync.PEERS, null), it); store = it }
+    @Synchronized fun store(context: Context): HubStore {
+        val file = File(context.filesDir, "hub/store.json")
+        store?.takeIf { stored == file }?.let { return it }
+        return HubStore(file, Progress.of(context).device, Addons::titleOf, Cards.get(context).srs.person(), SyncProtocol.KUMAPIE, { Log.w("kumapie", it) })
+            .also { migrate(Settings(context).prefs.getString(DeviceSync.PEERS, null), it); store = it; stored = file }
+    }
 
     /** The one-time (and then idempotent) move of kumapie's own `device -> secret` map into the store: a peer the store already has is not touched. */
     fun migrate(peers: String?, into: HubStore): Int {
@@ -39,7 +44,7 @@ object KumapieHub {
 
     fun newServer(context: Context, store: HubStore, port: Int, bind: InetAddress?): HubServer {
         lateinit var s: HubServer
-        s = HubServer(store, port, bind, log = { Log.i("kumapie", it) }, gate = { gate(context, it) }, setup = { d, secrets, sig, body -> setup(context, store, d, secrets, sig, body) },
+        s = HubServer(store, port, bind, log = { runCatching { Log.i("kumapie", it) } }, gate = { gate(context, it) }, setup = { d, secrets, sig, body -> setup(context, store, d, secrets, sig, body) },
             tr = { tr(it) }, onChange = { mirror(s) }, merger = { merge(context, store, it) })
         current = s
         return s
@@ -47,7 +52,7 @@ object KumapieHub {
 
     /** The prompts' lists (`DeviceSync.asking` / `conflicts`) follow the server. */
     fun mirror(s: HubServer) {
-        DeviceSync.asking.value = s.waiting().map { DeviceSync.Asking(it.device, it.secret, it.pub).also { a -> a.seen = it.seen } }
+        DeviceSync.asking.value = s.asked().map { DeviceSync.Asking(it.device, it.secret, it.pub).also { a -> a.seen = it.seen } }
         DeviceSync.conflicts.value = s.conflicted()
     }
 

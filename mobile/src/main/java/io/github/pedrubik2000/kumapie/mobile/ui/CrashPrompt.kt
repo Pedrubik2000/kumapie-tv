@@ -2,9 +2,10 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.material3.AlertDialog
+
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.ui.Colors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,30 +42,29 @@ internal fun CrashPrompt(show: Boolean) {
     if (!show || r == null) return
     val env = remember { CrashCollector.env(context, "mobile", BuildConfig.VERSION_NAME) }
     val no = { CrashCollector.mark(context); report = null }
-    AlertDialog(onDismissRequest = if (phase == "ask") no else ({ report = null }),
-        title = { Text(tr("kumapie closed unexpectedly last time. Send the crash report?")) },
-        text = {
+    LookDialog(tr("kumapie closed unexpectedly last time. Send the crash report?"), if (phase == "ask") no else ({ report = null }), busy = phase == "sending",
+        body = {
             Text(when (phase) {
                 "ask" -> tr("Sends the error, the device model and the app version — nothing else.")
                 "sending" -> tr("Sending…")
                 "sent" -> tr("Sent to your kumapie PC.")
                 else -> (if (refused) tr("Your kumapie PC refused the report.") + " " else "") + tr("Open a ready-filled GitHub issue to send the report.")
-            })
+            }, color = Colors.dim, fontSize = 14.sp)
         },
-        confirmButton = {
+        buttons = {
+            if (phase == "ask") Pill(tr("Not now"), no)
             when (phase) {
-                "ask" -> TextButton(onClick = {
+                "ask" -> Pill(tr("Send"), {
                     CrashCollector.mark(context)
                     phase = "sending"
                     scope.launch { val d = CrashCollector.send(context, r, env); refused = d.refused; phase = d.issue ?: "sent" }
-                }) { Text(tr("Send")) }
+                }, primary = true)
                 "sending" -> Unit
-                "sent" -> TextButton(onClick = { report = null }) { Text(tr("OK")) }
-                else -> TextButton(onClick = {
+                "sent" -> Pill(tr("OK"), { report = null }, primary = true)
+                else -> Pill(tr("Open the GitHub issue"), {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(phase)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     report = null
-                }) { Text(tr("Open the GitHub issue")) }
+                }, primary = true)
             }
-        },
-        dismissButton = { if (phase == "ask") TextButton(onClick = no) { Text(tr("Not now")) } })
+        })
 }

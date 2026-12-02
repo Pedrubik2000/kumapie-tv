@@ -32,7 +32,7 @@ class AllowPromptTest {
         rule.onNodeWithText("Tablet wants to pair. Code ${a.code}.").assertIsDisplayed()
         rule.onNodeWithText("s3cret", substring = true).assertDoesNotExist()
         rule.onNodeWithText("pubkey", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("Allow").performClick()
+        rule.onNodeWithText("Allow", ignoreCase = true).performClick()
         rule.waitForIdle()
         assertTrue(DeviceSync.asking.value.isEmpty())
     }
@@ -54,13 +54,13 @@ class AllowPromptTest {
     @Test fun notNowHidesThatRequestEvenWhenItIsPolledAgainAndANewDeviceShows() {
         DeviceSync.asking.value = listOf(a)
         rule.setContent { AllowPrompt(hold = false, onSettings = {}, paceMs = 0) }
-        rule.onNodeWithText("Not now").performClick()
+        rule.onNodeWithText("Not now", ignoreCase = true).performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Allow", ignoreCase = true).assertDoesNotExist()
         assertEquals(listOf(a), DeviceSync.asking.value)
         DeviceSync.asking.value = listOf(DeviceSync.Asking("Tablet", "s3cret", "pubkey"))
         rule.waitForIdle()
-        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Allow", ignoreCase = true).assertDoesNotExist()
         val b = DeviceSync.Asking("Phone", "other", "pub2")
         DeviceSync.asking.value = DeviceSync.asking.value + b
         rule.waitForIdle()
@@ -71,9 +71,9 @@ class AllowPromptTest {
         val b = DeviceSync.Asking("Phone", "other", "pub2")
         DeviceSync.asking.value = listOf(a, b)
         rule.setContent { AllowPrompt(hold = false, onSettings = {}) }
-        rule.onNodeWithText("Not now").performClick()
+        rule.onNodeWithText("Not now", ignoreCase = true).performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Allow", ignoreCase = true).assertDoesNotExist()
         rule.mainClock.advanceTimeBy(10_100)
         rule.onNodeWithText("Phone wants to pair. Code ${b.code}.").assertIsDisplayed()
     }
@@ -83,7 +83,7 @@ class AllowPromptTest {
         var hold by mutableStateOf(true)
         rule.setContent { AllowPrompt(hold = hold, onSettings = {}) }
         rule.waitForIdle()
-        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Allow", ignoreCase = true).assertDoesNotExist()
         DeviceSync.conflicts.value = setOf("Tablet")
         rule.waitForIdle()
         rule.onNodeWithText("OK").assertDoesNotExist()
@@ -108,18 +108,18 @@ class AllowPromptTest {
         var opened = 0
         rule.setContent { AllowPrompt(hold = false, onSettings = { opened++ }) }
         rule.onNodeWithText("Several devices are asking to pair. Check the codes in Settings › Sync.").assertIsDisplayed()
-        rule.onNodeWithText("Allow").assertDoesNotExist()
-        rule.onNodeWithText("Open Settings").performClick()
+        rule.onNodeWithText("Allow", ignoreCase = true).assertDoesNotExist()
+        rule.onNodeWithText("Open Settings", ignoreCase = true).performClick()
         rule.waitForIdle()
         assertEquals(1, opened)
         rule.onNodeWithText("Several devices are asking to pair. Check the codes in Settings › Sync.").assertDoesNotExist()
-        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Allow", ignoreCase = true).assertDoesNotExist()
         assertEquals(4, DeviceSync.asking.value.size)
     }
 
     @Test fun threeRequestsAreStillOneByOne() {
         DeviceSync.asking.value = four().take(3)
         rule.setContent { AllowPrompt(hold = false, onSettings = {}) }
-        rule.onNodeWithText("Allow").assertIsDisplayed()
+        rule.onNodeWithText("Allow", ignoreCase = true).assertIsDisplayed()
     }
 }

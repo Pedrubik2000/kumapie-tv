@@ -360,39 +360,34 @@ internal fun MatchDialog(meta: io.github.pedrubik2000.kumapie.mobile.local.ShowM
         }
     }
     LaunchedEffect(Unit) { if (query.isNotBlank()) find() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    kinds.forEach { (k, label) ->
-                        GlassChip(label, kind == k) { kind = k; find() }
+    LookDialog(title, onDismiss, body = {
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            kinds.forEach { (k, label) ->
+                GlassChip(label, kind == k) { kind = k; find() }
+            }
+        }
+        BlockField(query, { query = it }, tr("Search"), Modifier.fillMaxWidth())
+        error?.let { Text(it, color = Colors.unknown, fontSize = 13.sp) }
+        if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Colors.accent, trackColor = io.github.pedrubik2000.kumapie.ui.block(12))
+        LazyColumn(Modifier.heightIn(max = 300.dp)) {
+            items(found.orEmpty()) { c ->
+                Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { pick(c) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(48.dp).aspectRatio(2f / 3f)) {
+                        NeutralPoster(c.optString("title"), Modifier.fillMaxSize(), fontSize = 8.sp)
+                        AsyncImage(c.optString("poster").ifBlank { null }, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
-                }
-                BlockField(query, { query = it }, tr("Search"), Modifier.fillMaxWidth())
-                TextButton(onClick = ::find, enabled = !busy) { Text(tr("Search")) }
-                error?.let { Text(it, color = Colors.unknown, fontSize = 13.sp) }
-                if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(found.orEmpty()) { c ->
-                        Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { pick(c) }.padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(48.dp).aspectRatio(2f / 3f)) {
-                                NeutralPoster(c.optString("title"), Modifier.fillMaxSize(), fontSize = 8.sp)
-                                AsyncImage(c.optString("poster").ifBlank { null }, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
-                            Column(Modifier.padding(start = 12.dp)) {
-                                Text(c.optString("title"), fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(listOfNotNull(c.optInt("year").takeIf { it > 0 }?.toString(), c.optString("source"))
-                                    .joinToString(" · "), fontSize = 12.sp, color = Colors.dim)
-                            }
-                        }
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(c.optString("title"), fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(c.optInt("year").takeIf { it > 0 }?.toString(), c.optString("source"))
+                            .joinToString(" · "), fontSize = 12.sp, color = Colors.dim)
                     }
-                    if (found?.isEmpty() == true) item { Text(tr("No match found"), color = Colors.dim) }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
-    )
+            if (found?.isEmpty() == true) item { Text(tr("No match found"), color = Colors.dim) }
+        }
+    }, buttons = {
+        Pill(tr("Close"), onDismiss)
+        Pill(tr("Search"), { if (!busy) find() }, primary = true)
+    })
 }

@@ -50,6 +50,10 @@ internal object DeviceCache {
         (parsed[f.path]?.takeIf { it.first === t }?.second as T?) ?: parse(t.text).also { parsed[f.path] = t to it }
     }
 
+    /** A new map with [stored]'s entries (the very same objects, [stored] itself is never changed) and [device] -> [own]. */
+    fun withOwn(stored: JSONObject?, device: String, own: JSONObject): JSONObject =
+        JSONObject().apply { stored?.keys()?.forEach { put(it, stored.get(it)) } }.put(device, own)
+
     @Synchronized fun snap(db: File, build: () -> Snap?): Snap? {
         val s = Stamp(listOf(db, File(db.path + "-wal"), File(db.path + "-journal")))
         snaps[db.path]?.takeIf { it.first.same(s) }?.let { return it.second }
@@ -63,11 +67,11 @@ internal object DeviceCache {
         return Text(s, f.readText()).also { if (s.settled()) texts[f.path] = it else texts.remove(f.path) }
     }
 
-    /** Writes [text] to [f] (through a .part file) unless it already holds exactly that; true = written. */
-    @Synchronized fun write(f: File, text: String, array: JSONArray? = null): Boolean {
+    /** Writes [text] to [f] (through a .part file) unless it already holds exactly that; true = written. [value] = [text] already parsed, for [parsed]. */
+    @Synchronized fun write(f: File, text: String, array: JSONArray? = null, value: Any? = null): Boolean {
         if (text(f)?.text == text) return false
         File(f.path + ".part").apply { writeText(text) }.let { java.nio.file.Files.move(it.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
-        texts[f.path] = Text(Stamp(listOf(f)), text, array)
+        texts[f.path] = Text(Stamp(listOf(f)), text, array).also { t -> if (value != null) parsed[f.path] = t to value else parsed.remove(f.path) }
         return true
     }
 

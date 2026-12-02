@@ -314,7 +314,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         }
         t.time("apply.events") { DeviceCache.write(eventsFile, plan.events.toString(), plan.events) }
         t.time("apply.device") { if (plan.backup) DeviceCache.write(File(dir, safe(plan.from) + ".json"), o.toString()) }
-        t.time("apply.carded") { DeviceCache.write(cardedFile, plan.carded.toString()) }
+        t.time("apply.carded") { DeviceCache.write(cardedFile, plan.carded.toString(), value = plan.carded) }
         t.time("apply.labels") {
             o.optString("label").takeIf { it.isNotBlank() }?.let { l ->
                 val all = runCatching { JSONObject(labelsFile.readText()) }.getOrElse { JSONObject() }
@@ -339,17 +339,17 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     fun carded(): JSONObject {
         val snaps = snaps()
         val index = snaps.map { (l, _) -> languages.firstOrNull { it.lang == l }?.known?.cardForms().orEmpty() }
-        return DeviceCache.carded(snaps.map { it.second } + index + DeviceCache.text(cardedFile), progress.device) {
-            val keys = HashSet<String>()
-            val forms = HashMap<String, MutableSet<String>>()
+        val own = DeviceCache.carded(snaps.map { it.second } + index, progress.device) {
+            val keys = HashSet<String>(); val forms = HashMap<String, MutableSet<String>>()
             for ((i, s) in snaps.withIndex()) for (c in s.second.cards) {
                 val k = c.key ?: continue
                 keys += k
                 val main = k.substringAfter('|').lowercase().let { setOf(it, it.substringBefore('\t')) }
                 index[i][c.note]?.map { it.lowercase() }?.filter { '\t' !in it && it !in main }?.takeIf { it.isNotEmpty() }?.let { forms.getOrPut(k) { HashSet() } += it }
             }
-            JSONObject(DeviceCache.text(cardedFile)?.text ?: "{}").put(progress.device, WordSync.own(progress.device, System.currentTimeMillis(), keys, forms).getJSONObject(progress.device))
+            WordSync.own(progress.device, System.currentTimeMillis(), keys, forms)
         }
+        return DeviceCache.withOwn(DeviceCache.parsed(cardedFile) { JSONObject(it) }, progress.device, own.getJSONObject(progress.device))
     }
 
     fun share() {

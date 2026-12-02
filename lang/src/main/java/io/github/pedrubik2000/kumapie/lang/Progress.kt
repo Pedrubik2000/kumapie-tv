@@ -160,7 +160,8 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
     private fun merge(skip: String? = null): View =
         merge(listOf(data) + others.keys().asSequence().filter { it != skip }.mapNotNull { others.optJSONObject(it) }.toList())
 
-    internal fun parts(): JSONObject = JSONObject(others.toString()).put(device, JSONObject(data.toString()))
+    /** Every device's part, the very objects (never changed in place: [change] swaps in a copy, [useOthers] / [sync] a new map): nobody may edit them. */
+    internal fun parts(): JSONObject = DeviceCache.withOwn(others, device, data)
 
     /** One line for a title's page: its newest reading place from any device (kumahon's `read` / `books`), or null. */
     fun readPlace(keys: List<String>): String? = ReadPlaceLine.of(parts(), keys, labels = runCatching { JSONObject(labelsFile.readText()) }.getOrNull())

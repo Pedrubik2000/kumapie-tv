@@ -252,32 +252,29 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
             // Dark enough under the title and info: on a white poster (Nicos Weg) they were unreadable.
             0f to Color.Transparent, 0.3f to Colors.background.copy(alpha = 0.55f), 0.6f to Colors.background.copy(alpha = 0.9f), 1f to Colors.background)))
-        IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(8.dp)
-            .background(Color.Black.copy(alpha = 0.35f), CircleShape).border(1.dp, Glass.line, CircleShape)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back"), tint = Color.White)
-        }
-        if (onFix != null) Pill(tr("Fix match"), onFix, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp))
+        SquareBack(onBack, Modifier.statusBarsPadding().padding(8.dp))
         // Top padding: a long title must not run under the back button.
         Column(Modifier.align(Alignment.BottomStart).let { if (wide) it.navigationBarsPadding() else it }.statusBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(show.title, fontSize = if (wide) 30.sp else 24.sp, lineHeight = if (wide) 36.sp else 30.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(show.title, fontSize = if (wide) 30.sp else 28.sp, lineHeight = if (wide) 36.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val n = show.episodes.size
             val total = show.episodes.sumOf { it.duration }
             val seen = show.episodes.sumOf { it.seen }
             val scenes = show.episodes.sumOf { it.scenes }
             Text(listOfNotNull(if (n == 1) tr("1 episode") else tr("%d episodes", n), minutes(total).takeIf { total > 0 },
                 tr("%1\$d of %2\$d lines heard", seen, scenes).takeIf { seen > 0 }).joinToString(" · "),
-                fontSize = 14.sp, color = Colors.dim)
+                fontSize = 12.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
             (meta?.let { io.github.pedrubik2000.kumapie.mobile.local.ShowMeta.description(it, io.github.pedrubik2000.kumapie.data.Lang.speaker) }
                 ?: show.description.ifBlank { null })?.let { text ->
                 var all by remember { mutableStateOf(false) }
                 Text(text, fontSize = 14.sp, maxLines = if (all) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clickable { all = !all })
             }
-            if (next != null) {
-                Pill(if (io.github.pedrubik2000.kumapie.data.partway(next.resume, next.duration) || next != show.episodes.first()) tr("Continue: %s", next.title) else tr("Play"), { onPlay(next) },
-                    Modifier.padding(top = 6.dp), primary = true, icon = Icons.Default.PlayArrow)
+            if (next != null || onFix != null) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (next != null) Pill(if (io.github.pedrubik2000.kumapie.data.partway(next.resume, next.duration) || next != show.episodes.first()) tr("Continue: %s", next.title) else tr("Play"), { onPlay(next) },
+                    primary = true, icon = Icons.Default.PlayArrow)
+                if (onFix != null) TextCaps(tr("Fix match"), onFix)
             }
         }
     }
@@ -295,8 +292,7 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, sta
     val onDevice = io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id) // made here
     var menu by remember { mutableStateOf(false) }
     Row(
-        // Glass: each episode a card (radius 16, thin border).
-        Modifier.padding(horizontal = 16.dp, vertical = 5.dp).glass(RoundedCornerShape(16.dp))
+        Modifier.padding(horizontal = 16.dp, vertical = 5.dp).glass()
             .combinedClickable(enabled = playable, onClick = onPlay, onLongClick = { menu = true })
             .alpha(if (playable) 1f else 0.4f).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -304,25 +300,26 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, sta
         Box(Modifier.width(if (wide) 160.dp else 120.dp)) {
             val hide = library.settings.blurUnwatched && !ep.watched
             AsyncImage(library.thumb(ep.id, ep.thumb), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                     .then(if (hide) Modifier.blur(16.dp) else Modifier))
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (!ep.watched) DropdownMenuItem(text = { Text(tr("Mark as watched")) }, onClick = { menu = false; onMarkWatched(true, false) })
-                if (ep.seen > 0 || (ep.resume ?: 0.0) > 0) DropdownMenuItem(text = { Text(tr("Mark as not watched")) }, onClick = { menu = false; onMarkWatched(false, false) })
+            if (menu) AccentSheet({ menu = false }) {
+                CapsLabel(listOfNotNull(ep.title, ep.season?.let { tr("Season %d", it) }).joinToString(" · "), Modifier.padding(bottom = 6.dp), Colors.dim)
+                if (!ep.watched) SheetAction(tr("Mark as watched")) { menu = false; onMarkWatched(true, false) }
+                if (ep.seen > 0 || (ep.resume ?: 0.0) > 0) SheetAction(tr("Mark as not watched")) { menu = false; onMarkWatched(false, false) }
                 if (seasonSize > 1) {
                     val season = ep.season?.let { tr("Season %d", it) } ?: tr("All episodes")
-                    DropdownMenuItem(text = { Text(tr("%1\$s: mark all %2\$d as watched", season, seasonSize)) }, onClick = { menu = false; onMarkWatched(true, true) })
-                    DropdownMenuItem(text = { Text(tr("%1\$s: mark all %2\$d as not watched", season, seasonSize)) }, onClick = { menu = false; onMarkWatched(false, true) })
+                    SheetAction(tr("%1\$s: mark all %2\$d as watched", season, seasonSize)) { menu = false; onMarkWatched(true, true) }
+                    SheetAction(tr("%1\$s: mark all %2\$d as not watched", season, seasonSize)) { menu = false; onMarkWatched(false, true) }
                 }
             }
             val resume = ep.resume
             if (resume != null && resume > 0 && ep.duration > 0) ProgressBar((resume / ep.duration).toFloat(),
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp))
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(watchedTitle?.let { "${ep.title} · $it" } ?: ep.title, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(watchedTitle?.let { "${ep.title} · $it" } ?: ep.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(if (onDevice) (if (copy) tr("%s · on this device", minutes(ep.duration)) else tr("%s · on the PC", minutes(ep.duration))) else tr("%1\$s · %2\$d of %3\$d lines easy", minutes(ep.duration), ep.easy, ep.scenes) +
-                if (ep.seen > 0) tr(" · %d seen", ep.seen) else "", fontSize = 12.sp, color = Colors.dim)
+                if (ep.seen > 0) tr(" · %d seen", ep.seen) else "", fontSize = 11.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
         }
         // Condensed: only the speech, in the background (screen off), like the PC's condensed audio.
         IconButton(enabled = playable, onClick = onListen) { Icon(Icons.Default.Headphones, tr("Listen condensed")) }
@@ -370,19 +367,18 @@ internal fun MatchDialog(meta: io.github.pedrubik2000.kumapie.mobile.local.ShowM
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     kinds.forEach { (k, label) ->
-                        androidx.compose.material3.FilterChip(selected = kind == k, label = { Text(label) },
-                            onClick = { kind = k; find() })
+                        GlassChip(label, kind == k) { kind = k; find() }
                     }
                 }
-                androidx.compose.material3.OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = { TextButton(onClick = ::find, enabled = !busy) { Text(tr("Search")) } })
+                BlockField(query, { query = it }, tr("Search"), Modifier.fillMaxWidth())
+                TextButton(onClick = ::find, enabled = !busy) { Text(tr("Search")) }
                 error?.let { Text(it, color = Colors.unknown, fontSize = 13.sp) }
                 if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(found.orEmpty()) { c ->
                         Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { pick(c) }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(48.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp))) {
+                            Box(Modifier.width(48.dp).aspectRatio(2f / 3f)) {
                                 NeutralPoster(c.optString("title"), Modifier.fillMaxSize(), fontSize = 8.sp)
                                 AsyncImage(c.optString("poster").ifBlank { null }, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }

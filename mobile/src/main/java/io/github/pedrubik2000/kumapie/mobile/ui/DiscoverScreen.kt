@@ -47,6 +47,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -221,9 +222,10 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 Box {
                     WideTile(e.optString("thumb"), tr("Episode %1\$d", e.optInt("number")), listOf(if (ready) e.optString("source") else "", e.optString("title")).filter { it.isNotEmpty() }.joinToString(" · "),
                         null, if (wide) 296.dp else 240.dp, if (watched) "✓" else if (ready) "▶" else "", onLongClick = { menu = e.getString("id") }) { play(e) }
-                DropdownMenu(expanded = menu == e.getString("id"), onDismissRequest = { menu = null }) {
-                    DropdownMenuItem(text = { Text(tr("Other files")) }, onClick = { menu = null; page.others(e) })
-                    DropdownMenuItem(text = { Text(if (watched) tr("Mark not watched") else tr("Mark watched")) }, onClick = { menu = null; scope.launch { page.mark(e); io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(context.applicationContext) } })
+                if (menu == e.getString("id")) AccentSheet({ menu = null }) {
+                    CapsLabel(tr("Episode %1\$d", e.optInt("number")), Modifier.padding(bottom = 6.dp), Colors.dim)
+                    SheetAction(tr("Other files")) { menu = null; page.others(e) }
+                    SheetAction(if (watched) tr("Mark not watched") else tr("Mark watched")) { menu = null; scope.launch { page.mark(e); io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(context.applicationContext) } }
                 }
                 }
         }
@@ -232,8 +234,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         val row = androidx.compose.foundation.lazy.rememberLazyListState()
         LaunchedEffect(at) { row.scrollToItem(at) }
         val shelf = @Composable {
-            if (eps.isNotEmpty()) Text(tr("Episodes"), color = Colors.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+            if (eps.isNotEmpty()) RowTitle(tr("Episodes"))
             LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(eps, key = { it.getString("id") }) { episode(it) }
             }
@@ -268,13 +269,11 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
             item(key = "episodes") { shelf() }
         }
         // Over the backdrop, like Stremio's: only the back arrow.
-        IconButton(onClick = onBack, modifier = Modifier.padding(8.dp).statusBarsPadding().background(Color(0x59000000), CircleShape).border(1.dp, Glass.line, CircleShape)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back"), tint = Color.White)
-        }
+        SquareBack(onBack, Modifier.padding(8.dp).statusBarsPadding())
     }
     LaunchedEffect(page.picking) { page.loadFiles() }
     page.picking?.let { at ->
-        ModalBottomSheet(properties = DarkSheet, onDismissRequest = { page.closeFiles() }, containerColor = Colors.surface) {
+        AccentSheet({ page.closeFiles() }) {
             Files(library, page) { f ->
                 page.closeFiles()
                 // An addon's link (no PC): it plays as it is, its Japanese lines live, its words made on the phone.
@@ -297,10 +296,15 @@ private fun Files(library: Library, page: io.github.pedrubik2000.kumapie.data.Ti
         }
         list.isEmpty() -> Message(tr("No files found for this"))
         else -> LazyColumn(Modifier.fillMaxWidth().height(480.dp)) {
-            items(list) { f ->
-                Column(Modifier.fillMaxWidth().clickable { onPick(f) }.padding(16.dp, 10.dp)) {
-                    Text(f.optString("label"), color = Colors.text)
-                    Text(f.optString("about"), color = Colors.dim, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            item { CapsLabel(tr("%d files", list.size), Modifier.padding(bottom = 8.dp), Colors.dim) }
+            itemsIndexed(list) { i, f ->
+                Row(Modifier.fillMaxWidth().then(if (i % 2 == 0) Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6)) else Modifier).clickable { onPick(f) }.padding(12.dp, 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("%02d".format(i + 1), color = Colors.accent, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Column(Modifier.weight(1f)) {
+                        Text(f.optString("label"), color = Colors.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text(f.optString("about"), color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

@@ -156,6 +156,8 @@ internal val esHome: Map<String, String> = mapOf(
     "Keep one" to "Quédate con una",
     "Round %1\$d of %2\$d" to "Ronda %1\$d de %2\$d",
     "%1\$d of %2\$d" to "%1\$d de %2\$d",
+    "%d files" to "%d archivos",
+    "Edit" to "Editar",
     "last one standing is your pick" to "la que gane es tu elección",
     "OR" to "O",
     "Not enough titles on your Planning list to choose between. Add more on AniList, or open Browse." to "No hay suficientes títulos en tu lista Planeado para elegir. Agrega más en AniList o abre Explorar.",

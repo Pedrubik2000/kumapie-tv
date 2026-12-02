@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,13 +56,11 @@ fun PrepareScreen(library: Library, query: Map<String, String>, onPlay: (Show, E
             }
         }.onFailure { error = it.message ?: it.toString() }
     }
-    Column(
-        Modifier.fillMaxSize().background(Colors.background).padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-    ) {
-        Text(listOfNotNull(query["id"], query["lang"]).joinToString("  "), color = Colors.text, fontSize = 18.sp, textAlign = TextAlign.Center)
-        if (error == null) CircularProgressIndicator(color = Colors.accent)
-        Text(error ?: step, color = if (error == null) Colors.dim else Colors.unknown, fontSize = 16.sp, textAlign = TextAlign.Center)
-        Button(onClick = onBack) { Text(if (error == null) tr("Not now") else tr("Back")) }
+    Column(Modifier.fillMaxSize().background(Colors.background).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+        CapsLabel(tr("Episode"))
+        Text(listOfNotNull(query["id"], query["lang"]).joinToString("  "), color = Colors.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        if (error == null) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(2.dp), color = Colors.accent, trackColor = io.github.pedrubik2000.kumapie.ui.block(12))
+        Text(error ?: step, color = if (error == null) Colors.dim else Colors.unknown, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, fontSize = 13.sp)
+        Pill(if (error == null) tr("Not now") else tr("Back"), onBack)
     }
 }

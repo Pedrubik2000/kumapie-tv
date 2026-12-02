@@ -24,6 +24,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.AniList
@@ -55,8 +58,12 @@ fun AniListPill(settings: Settings, media: Int?, titleId: String? = null, sync: 
     val label = "AniList · " + statusName(e.status) +
         (if (e.status != null) " · ${e.progress}" + (e.episodes?.let { "/$it" } ?: "") else "") +
         (if (e.score > 0) " · ★ " + AniList.showScore(e.score, format) else "")
-    Pill(label, { editing = true })
-    if (editing) ModalBottomSheet(properties = DarkSheet, onDismissRequest = { editing = false }, containerColor = Colors.surface) {
+    androidx.compose.foundation.layout.Row(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6)).clickable { editing = true }.padding(start = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, color = Colors.text, fontSize = 13.sp, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, modifier = Modifier.weight(1f, fill = false))
+        androidx.compose.material3.IconButton(onClick = { editing = true }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Edit, tr("Edit"), tint = Colors.dim) }
+    }
+    if (editing) AccentSheet({ editing = false }) {
         EntryEditor(settings, media!!, e) { saved -> saved?.let { entry = it }; editing = false }
     }
 }
@@ -68,14 +75,14 @@ fun AniListLogin(settings: Settings) {
     var token by remember(login) { mutableStateOf(settings.anilistToken) }
     if (token.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text(tr("✓ AniList: %s", settings.anilist), modifier = Modifier.weight(1f))
-        androidx.compose.material3.OutlinedButton(onClick = { settings.logOutAniList(); token = "" }) { Text(tr("Log out")) }
+        TextCaps(tr("Log out"), { settings.logOutAniList(); token = "" })
     } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (settings.anilistLoggedOut) tr("AniList stopped accepting your login (it lasts a year): log in again.")
             else tr("Optional: log in with AniList to rate each anime and keep your list up to date as you watch."),
             color = if (settings.anilistLoggedOut) Colors.accent else Colors.dim, fontSize = 14.sp)
-        androidx.compose.material3.OutlinedButton(onClick = {
+        Pill(tr("Log in with AniList"), {
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(AniList.loginUrl()))) }
-        }) { Text(tr("Log in with AniList")) }
+        }, primary = true)
     }
 }
 
@@ -94,33 +101,29 @@ fun EntryEditor(settings: Settings, media: Int, e: AniList.Entry, title: String?
     val today = java.time.LocalDate.now().toString()
     val date = Regex("""\d{4}-\d{2}-\d{2}""")
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title ?: "AniList", fontSize = 20.sp)
+        CapsLabel(title ?: "AniList")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AniList.STATUSES.forEach { s ->
-                FilterChip(status == s, {
+                GlassChip(statusName(s), status == s) {
                     status = s
                     if (s == "COMPLETED") { e.episodes?.let { progress = it.toString() }; if (completed.isEmpty()) completed = today }
-                }, label = { Text(statusName(s)) })
+                }
             }
         }
         val number = KeyboardOptions(keyboardType = KeyboardType.Number)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(score, { score = it }, label = { Text(tr("Score (0-%d)", AniList.maxScore(format))) }, singleLine = true,
+            BlockField(score, { score = it }, tr("Score (0-%d)", AniList.maxScore(format)),
                 keyboardOptions = KeyboardOptions(keyboardType = if (format == "POINT_10_DECIMAL") KeyboardType.Decimal else KeyboardType.Number),
                 modifier = Modifier.weight(1f))
-            OutlinedTextField(progress, { progress = it }, label = { Text(tr("Episodes") + (e.episodes?.let { " / $it" } ?: "")) },
-                singleLine = true, keyboardOptions = number, modifier = Modifier.weight(1f))
-            OutlinedTextField(repeat, { repeat = it }, label = { Text(tr("Rewatches")) }, singleLine = true, keyboardOptions = number,
-                modifier = Modifier.weight(1f))
+            BlockField(progress, { progress = it }, tr("Episodes") + (e.episodes?.let { " / $it" } ?: ""), Modifier.weight(1f), number)
+            BlockField(repeat, { repeat = it }, tr("Rewatches"), Modifier.weight(1f), number)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(started, { started = it }, label = { Text(tr("Started on")) }, placeholder = { Text("2026-11-20") },
-                singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(completed, { completed = it }, label = { Text(tr("Finished on")) }, placeholder = { Text("2026-11-20") },
-                singleLine = true, modifier = Modifier.weight(1f))
+            BlockField(started, { started = it }, tr("Started on"), Modifier.weight(1f), placeholder = "2026-11-20")
+            BlockField(completed, { completed = it }, tr("Finished on"), Modifier.weight(1f), placeholder = "2026-11-20")
         }
         said?.let { Text(it, color = Colors.dim, fontSize = 14.sp) }
-        Button(onClick = {
+        Pill(tr("Save"), onClick = {
             val sc = AniList.parseScore(score, format)
             val p = progress.trim().ifEmpty { "0" }.toIntOrNull()?.takeIf { it >= 0 }
             val r = repeat.trim().ifEmpty { "0" }.toIntOrNull()?.takeIf { it >= 0 }
@@ -130,13 +133,13 @@ fun EntryEditor(settings: Settings, media: Int, e: AniList.Entry, title: String?
                 listOf(started, completed).any { it.isNotBlank() && !date.matches(it.trim()) } -> tr("Dates: year-month-day, e.g. %s", today)
                 else -> null
             }
-            if (said != null) return@Button
+            if (said != null) return@Pill
             said = tr("Saving…")
             val next = AniList.Entry(status, sc!!, p!!, r!!, started.trim(), completed.trim(), e.episodes)
             scope.launch {
                 runCatching { settings.withAniList { AniList.save(it, media, next) } }
                     .onSuccess { onDone(it) }.onFailure { said = it.message ?: it.toString() }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text(tr("Save")) }
+        }, primary = true, modifier = Modifier.align(androidx.compose.ui.Alignment.End))
     }
 }

@@ -165,6 +165,10 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
     /** One line for a title's page: its newest reading place from any device (kumahon's `read` / `books`), or null. */
     fun readPlace(keys: List<String>): String? = ReadPlaceLine.of(parts(), keys)
 
+    /** For the log: each device's part and the item keys of its `read` / `books` places ("kumahon Tab: read=[al:1, t:x] books=[]"). */
+    fun placeKeys(): String = parts().let { p -> p.keys().asSequence().joinToString("; ") { d ->
+        "$d: " + listOf("read", "books").joinToString(" ") { m -> "$m=" + (p.optJSONObject(d)?.optJSONObject(m)?.keys()?.asSequence()?.toList() ?: emptyList<String>()) } } }
+
     internal fun useOthers(o: JSONObject) = synchronized(this) {
         others = o
         othersFile.replaceText(o.toString())

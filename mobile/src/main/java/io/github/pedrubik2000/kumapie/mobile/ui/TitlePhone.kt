@@ -79,12 +79,13 @@ internal fun rememberReadPlace(key: Any, titles: List<String>, prefs: android.co
     val context = androidx.compose.ui.platform.LocalContext.current
     val line by androidx.compose.runtime.produceState<String?>(null, key, manga) {
         suspend fun look(al: Long?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            io.github.pedrubik2000.kumapie.lang.Progress.of(context).readPlace(listOfNotNull(al?.let { "al:$it" }) +
-                titles.filter { it.isNotBlank() }.mapNotNull { kumahub.srs.SyncProtocol.itemKey(null, it) })
+            val keys = listOfNotNull(al?.let { "al:$it" }) + titles.filter { it.isNotBlank() }.mapNotNull { kumahub.srs.SyncProtocol.itemKey(null, it) }
+            val progress = io.github.pedrubik2000.kumapie.lang.Progress.of(context)
+            progress.readPlace(keys).also { android.util.Log.i("kumapie", "place: asked $keys -> $it; held ${progress.placeKeys()}") }
         }
         value = look(manga)
-        if (manga == null) runCatching { anime()?.let { io.github.pedrubik2000.kumapie.data.AniList.sourceManga(it, prefs) } }.getOrNull()
-            ?.let { al -> look(al)?.let { value = it } }
+        if (manga == null) runCatching { anime()?.let { io.github.pedrubik2000.kumapie.data.AniList.sourceManga(it, prefs) } }
+            .onFailure { android.util.Log.w("kumapie", "place: no manga id: $it") }.getOrNull()?.let { al -> look(al)?.let { value = it } }
     }
     return line
 }

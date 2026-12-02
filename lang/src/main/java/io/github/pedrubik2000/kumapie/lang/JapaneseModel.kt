@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.jiten.SudachiSystem
+
 import android.content.Context
 import android.util.Log
 import io.github.pedrubik2000.kumapie.i18n.tr

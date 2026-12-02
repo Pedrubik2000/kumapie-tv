@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.Fsrs6
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -13,7 +14,6 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import android.util.Log
-import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -314,7 +314,7 @@ class Srs(context: Context, person: String, val lang: Lang, private val device: 
         private val CACHE = setOf("stability", "difficulty", "last_review", "due")
 
         /** Row id for revlog and exposures: ms * 1000 + a random 0..999, so two devices never collide. */
-        fun newId(timeMs: Long = System.currentTimeMillis()) = timeMs * 1000 + Random.nextInt(1000)
+        fun newId(timeMs: Long = System.currentTimeMillis()) = timeMs * 1000 + kotlin.random.Random.nextInt(1000)
 
         /** Whole days between two ratings, as py-fsrs counts them (24 h periods). */
         fun elapsedDays(from: Long, to: Long) = Math.floorDiv(to - from, DAY).toInt().coerceAtLeast(0)

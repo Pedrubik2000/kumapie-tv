@@ -1,15 +1,17 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.jiten.SudachiSystem
+
 import com.worksap.nlp.sudachi.Config
 import com.worksap.nlp.sudachi.DictionaryFactory
 import com.worksap.nlp.sudachi.Tokenizer
-import io.github.pedrubik2000.kumapie.lang.jiten.DeckWord
-import io.github.pedrubik2000.kumapie.lang.jiten.JitenLexicon
-import io.github.pedrubik2000.kumapie.lang.jiten.JitenParser
-import io.github.pedrubik2000.kumapie.lang.jiten.JmDictFormType
-import io.github.pedrubik2000.kumapie.lang.jiten.KanaConverter
-import io.github.pedrubik2000.kumapie.lang.jiten.MorphologicalAnalyser
-import io.github.pedrubik2000.kumapie.lang.jiten.PartOfSpeech
+import kumahub.jiten.DeckWord
+import kumahub.jiten.JitenLexicon
+import kumahub.jiten.JitenParser
+import kumahub.jiten.JmDictFormType
+import kumahub.jiten.KanaConverter
+import kumahub.jiten.MorphologicalAnalyser
+import kumahub.jiten.PartOfSpeech
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

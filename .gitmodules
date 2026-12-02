@@ -1,0 +1,3 @@
+[submodule "kumahub"]
+	path = kumahub
+	url = https://github.com/Pedrubik2000/KumaHub

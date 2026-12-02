@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.Fsrs6
+
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

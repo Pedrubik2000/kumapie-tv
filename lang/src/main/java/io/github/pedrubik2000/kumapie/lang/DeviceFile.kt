@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.Srs
+
 import kumahub.srs.Fsrs6
 
 import android.content.Context

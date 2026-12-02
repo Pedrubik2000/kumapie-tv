@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.Srs
+
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Scene
 import kotlinx.coroutines.runBlocking

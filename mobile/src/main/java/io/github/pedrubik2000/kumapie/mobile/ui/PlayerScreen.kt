@@ -554,7 +554,7 @@ private fun RatingRow(library: io.github.pedrubik2000.kumapie.mobile.offline.Lib
     val at = if (picker.selectedInDef != null) null else io.github.pedrubik2000.kumapie.lang.Miner.Request(ctl.episode, ctl.scene, line,
         io.github.pedrubik2000.kumapie.lang.Miner.Word(segment.text, key, null, ""))
     // Rows show after a word was opened: looked up.
-    val watch = io.github.pedrubik2000.kumapie.lang.Srs.Watch(ctl.episode.id, ctl.scene.ms, library.settings.subtitles.name.lowercase(), true, ctl.speed.toDouble())
+    val watch = kumahub.srs.Srs.Watch(ctl.episode.id, ctl.scene.ms, library.settings.subtitles.name.lowercase(), true, ctl.speed.toDouble())
     RatingRows(language.known, rateFlow, library.settings.prefs, forms, ratings, queueScope, queueBusy, at, watch) { repaintWords(ctl, language.known) }
 }
 

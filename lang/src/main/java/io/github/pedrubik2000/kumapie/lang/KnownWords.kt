@@ -1,6 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
 import io.github.pedrubik2000.kumapie.data.Lang
+import kumahub.srs.Srs
 import io.github.pedrubik2000.kumapie.i18n.tr
 import android.content.Context
 import android.util.Log

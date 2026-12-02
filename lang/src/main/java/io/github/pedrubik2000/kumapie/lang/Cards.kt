@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.Srs
+
 import android.content.Context
 import android.util.Log
 import io.github.pedrubik2000.kumapie.data.Api
@@ -88,7 +90,7 @@ class SrsCards(private val context: Context) : Cards {
         else settings.owner.ifEmpty { settings.prefs.getString("profile", "").orEmpty() }
 
     fun store(lang: Lang): Srs? = person().takeIf { it.isNotEmpty() }?.let { p ->
-        synchronized(stores) { stores.getOrPut("$p/${lang.code}") { Srs(context, p, lang) } }
+        synchronized(stores) { stores.getOrPut("$p/${lang.code}") { openSrs(context, p) } }
     }
 
     /** The person's store came from the PC, or there is no PC (kumapie for other people: its own cards only). */
@@ -115,7 +117,7 @@ class SrsCards(private val context: Context) : Cards {
         api.info()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { JapaneseModel(context).fetchSplitter(server) }
         return languages.associate { l ->
-            val s = synchronized(stores) { stores.getOrPut("$LOCAL/${l.lang.code}") { Srs(context, LOCAL, l.lang) } }
+            val s = synchronized(stores) { stores.getOrPut("$LOCAL/${l.lang.code}") { openSrs(context, LOCAL) } }
             s.sync { api.srsSync(l.lang.code, it) }
             l.known.useLists(api.knownLists(l.lang.code, l.known.listsBody()))
             l.lang.code to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { s.cards().size }
@@ -219,7 +221,7 @@ class SrsCards(private val context: Context) : Cards {
             val c = s.cards().firstOrNull { it.note == nid } ?: continue
             val f = note(c).fields + fields
             s.updateCard(c.id, text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), rest(f), tags ?: c.tags)
-            syncSoon(s.lang)
+            syncSoon(Lang.JAPANESE)
             return true
         }
         return false

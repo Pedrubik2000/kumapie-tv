@@ -28,7 +28,7 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.11.1") // scene clips for mined cards
     implementation("androidx.media3:media3-effect:1.11.1")
     implementation("androidx.media3:media3-muxer:1.11.1") // WebM clips (WebmMuxer.kt)
-    implementation(project(":kumahub")) // Jiten splitter, SudachiSystem, FSRS-6 (github.com/Pedrubik2000/KumaHub)
+    api(project(":kumahub")) // Jiten splitter, SudachiSystem, FSRS-6 (github.com/Pedrubik2000/KumaHub)
     implementation("com.worksap.nlp:sudachi:0.8.2") // Japanese words (JapaneseModel.kt); dictionary downloaded
     implementation("androidx.work:work-runtime-ktx:2.11.0")
 }

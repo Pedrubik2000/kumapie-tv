@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.Srs
+
 /**
  * A word card's rating, the TV's and the phone's (core plan step 5): [rate] answers the form's own cards with where it was
  * watched ([Srs.Watch]) and keeps the line it was rated on; [undo] takes it back and reads the due queue again (the card

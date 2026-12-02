@@ -11,6 +11,8 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.lang.Languages
 import io.github.pedrubik2000.kumapie.lang.Miner
+import io.github.pedrubik2000.kumapie.lang.openSrs
+import io.github.pedrubik2000.kumapie.lang.sync
 import io.github.pedrubik2000.kumapie.lang.NoPcBackend
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
 import io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes
@@ -67,8 +69,8 @@ class Library(context: Context, val settings: Settings) {
     }
 
     /** kumapie's own cards per language (kumapie_plan.md "own Anki"; the app doesn't read them yet, step 4d). */
-    val srs: Map<String, io.github.pedrubik2000.kumapie.lang.Srs> by lazy {
-        languages.all.associate { it.lang.code to io.github.pedrubik2000.kumapie.lang.Srs(appContext, settings.owner, it.lang) }
+    val srs: Map<String, kumahub.srs.Srs> by lazy {
+        languages.all.associate { it.lang.code to openSrs(appContext, settings.owner) }
     }
 
     /** Each language's new ratings to the PC and the other devices' back; offline they wait in the store's outbox. */
@@ -78,7 +80,7 @@ class Library(context: Context, val settings: Settings) {
         for ((lang, s) in srs) runCatching { s.sync { api.srsSync(lang, it) } }
             .onSuccess { n ->
                 val cards = withContext(Dispatchers.IO) { s.cards() }
-                android.util.Log.i("kumapie", "srs $lang: $n rows in, ${cards.size} cards, ${cards.count { io.github.pedrubik2000.kumapie.lang.Srs.state(it.due) == "d" }} due, seq ${s.meta("sync_seq")}")
+                android.util.Log.i("kumapie", "srs $lang: $n rows in, ${cards.size} cards, ${cards.count { kumahub.srs.Srs.state(it.due) == "d" }} due, seq ${s.meta("sync_seq")}")
             }
             .onFailure { android.util.Log.w("kumapie", "srs $lang: not synced: $it") }
     }

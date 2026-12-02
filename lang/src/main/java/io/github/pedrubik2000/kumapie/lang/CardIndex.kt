@@ -131,7 +131,7 @@ class CardIndex(private val lang: String = "") {
         /**
          * Core plan 5b: a Word field mined while 私 read わたくし (Sudachi's reading, the rows' since step 5) as it is now,
          * "私[わたくし]:0-" -> "私[わたし]:0-" (same pitch); null when it didn't move. Its key moves with it here (kuma3's cards,
-         * which kumapie doesn't edit) and [Srs.moveWords] rewrites its own cards once when a Japanese store opens (an edit
+         * which kumapie doesn't edit) and [moveWords] rewrites its own cards once when a Japanese store opens (an edit
          * the PC and the other devices take on sync: newest wins), so no rating is lost: they stay the same card ids.
          */
         fun moved(word: String): String? = MOVED.entries.firstOrNull { word.startsWith(it.key) }?.let { it.value + word.substring(it.key.length) }

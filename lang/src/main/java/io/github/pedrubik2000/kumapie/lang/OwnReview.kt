@@ -49,7 +49,7 @@ private fun media(context: android.content.Context, fields: String): Pair<String
  */
 suspend fun ownDueCount(context: android.content.Context, lang: String): Int = withContext(Dispatchers.IO) {
     val now = System.currentTimeMillis()
-    Cards.get(context).srs.store(Lang.of(lang))?.dueCount(now) ?: 0 // the shared store: a new SrsCards opened (and leaked) a connection per call
+    Cards.get(context).srs.store(Lang.of(lang))?.dueCount(now, withMedia = true) ?: 0 // the shared store: a new SrsCards opened (and leaked) a connection per call
 }
 
 /** Anki's furigana: " 支配[しはい]" (the space starts the word). */

@@ -57,7 +57,7 @@ fun RatingRows(known: KnownWords, flow: io.github.pedrubik2000.kumapie.lang.Rate
                /** The player's line (its card moves there, [io.github.pedrubik2000.kumapie.lang.RateFlow.leave]); null in the dictionary screen. */
                at: Miner.Request? = null,
                /** Where it was rated (kumapie's own cards keep it); null in the dictionary screen. */
-               watch: io.github.pedrubik2000.kumapie.lang.Srs.Watch? = null,
+               watch: kumahub.srs.Srs.Watch? = null,
                /** Called after the index changed (the player recolours its words). */
                repaint: () -> Unit = {}) {
     if (known.cardIndex.due == null) return // an Anki without kuma3/due: no rows

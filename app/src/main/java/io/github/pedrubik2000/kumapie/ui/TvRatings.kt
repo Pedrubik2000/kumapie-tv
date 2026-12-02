@@ -93,7 +93,7 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     val offset = cue.segments.take(picker.seg).sumOf { it.text.length }
     val lemma = scene.def(line, key)?.lemma?.takeIf { it.isNotBlank() } ?: ctl.words[key]?.lemma?.takeIf { it.isNotBlank() } ?: key
     val reading = ctl.words[key]?.reading.orEmpty()
-    val watch = io.github.pedrubik2000.kumapie.lang.Srs.Watch(ctl.episode.id, ctl.scene.ms, settings.subtitles.name.lowercase(), null, ctl.speed.toDouble())
+    val watch = kumahub.srs.Srs.Watch(ctl.episode.id, ctl.scene.ms, settings.subtitles.name.lowercase(), null, ctl.speed.toDouble())
     showRated(rating, ctl, picker, ease, key, form)
     scope.launch {
         rating.writes.withLock {

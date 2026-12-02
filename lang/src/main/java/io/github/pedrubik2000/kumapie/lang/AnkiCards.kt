@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.Srs
+
 import android.content.ContentValues
 import io.github.pedrubik2000.kumapie.i18n.tr
 import android.content.Context

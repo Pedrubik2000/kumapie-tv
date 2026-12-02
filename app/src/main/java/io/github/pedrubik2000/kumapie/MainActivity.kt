@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
         val s = srs.store(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) ?: return android.util.Log.w("kumapie", "dropcard: no store").let { }
         val c = s.cardId(word)?.let(s::card) ?: return android.util.Log.i("kumapie", "dropcard: no card '$word'").let { }
         if (c.stability != null || s.counts(listOf(c.id)).isNotEmpty()) return android.util.Log.w("kumapie", "dropcard: '$word' was reviewed, kept").let { }
-        val done = srs.update(c.note, emptyMap(), (c.tags + " " + io.github.pedrubik2000.kumapie.lang.Srs.DELETED).trim())
+        val done = srs.update(c.note, emptyMap(), (c.tags + " " + kumahub.srs.Srs.DELETED).trim())
         android.util.Log.i("kumapie", "dropcard: '$word' card ${c.id} note ${c.note} deleted: $done")
     }
 

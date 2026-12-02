@@ -50,12 +50,6 @@ internal object DeviceCache {
         return true
     }
 
-    /** This device's carded entry: the stored one (same `made`) while its keys and forms are what they were, else a new one stamped [now]. */
-    fun ownCarded(stored: JSONObject?, device: String, now: Long, keys: Collection<String>, forms: Map<String, Collection<String>>): JSONObject {
-        val same = WordSync.own(device, stored?.optLong("made") ?: now, keys, forms).getJSONObject(device)
-        return if (stored != null && stored.toString() == same.toString()) stored else WordSync.own(device, now, keys, forms).getJSONObject(device)
-    }
-
     /** [DeviceFile.union] of the stored events and the stores' own, the same array again while both inputs are the very same objects. */
     @Synchronized fun union(stored: JSONArray, own: List<Snap>): JSONArray {
         union?.takeIf { it.first === stored && it.second.size == own.size && it.second.indices.all { i -> it.second[i] === own[i] } }?.let { return it.third }

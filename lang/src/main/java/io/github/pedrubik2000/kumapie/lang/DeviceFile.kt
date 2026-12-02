@@ -349,7 +349,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
             }
         }
         val stored = JSONObject(DeviceCache.text(cardedFile)?.text ?: "{}")
-        return stored.put(progress.device, DeviceCache.ownCarded(stored.optJSONObject(progress.device), progress.device, System.currentTimeMillis(), keys, forms))
+        return stored.put(progress.device, WordSync.own(progress.device, System.currentTimeMillis(), keys, forms).getJSONObject(progress.device))
     }
 
     fun share() {

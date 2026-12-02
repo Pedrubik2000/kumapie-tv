@@ -104,14 +104,4 @@ class DeviceCacheTest {
         get(words, 2); get(setOf("a"), 2)
         assertEquals(3, built)
     }
-
-    @Test fun cardedKeepsItsMadeWhileTheKeysAreTheSame() {
-        val first = DeviceCache.ownCarded(null, "d", 100, listOf("b", "a"), emptyMap())
-        val again = DeviceCache.ownCarded(first, "d", 200, listOf("a", "b"), emptyMap())
-        assertEquals(100, again.getLong("made"))
-        val more = DeviceCache.ownCarded(first, "d", 300, listOf("a", "b", "c"), emptyMap())
-        assertEquals(300, more.getLong("made"))
-        val forms = DeviceCache.ownCarded(first, "d", 400, listOf("a", "b"), mapOf("a" to listOf("x")))
-        assertEquals(400, forms.getLong("made"))
-    }
 }

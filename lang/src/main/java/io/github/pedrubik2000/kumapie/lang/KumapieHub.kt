@@ -97,7 +97,7 @@ object KumapieHub {
             val own = files.payload()
             t[4] = System.nanoTime()
             // the hub's label at the top, where kumapie clients read it (DeviceFiles.apply); HubStore keeps it only under devices
-            store.merge(own).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label")).also {
+            store.merge(own, since = req.optJSONObject("since")).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label")).also {
                 t[5] = System.nanoTime()
                 fun ms(i: Int) = (t[i] - t[i - 1]) / 1_000_000
                 Log.i("kumapie", "hub timing: plan ${ms(1)}, store ${ms(2)}, apply ${ms(3)}, payload ${ms(4)}, store again ${ms(5)} ms")

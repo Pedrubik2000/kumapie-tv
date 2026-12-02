@@ -52,15 +52,13 @@ object DeviceSync {
     const val ANSWERS = "sync_answers"
     const val BACKGROUND = "sync_background"
     private const val WITH = "sync_with"
-    private const val PEERS = "sync_peers"
+    internal const val PEERS = "sync_peers"
     private const val LAST = "sync_last"
     private const val OK = "sync_ok"
     internal const val EVERY_MS = 15 * 60_000L
     private const val BACKSTOP_S = 15L
     private const val WORK = "device-sync"
-    private const val CONFLICT_MS = 10 * 60_000L
     internal const val STALE_MS = 20_000L
-    private const val DEAD_MS = 120_000L
     private const val TWO = "Two devices asked with the same name: pair again."
 
     class Peer(val name: String, val address: String, val secret: String)
@@ -76,7 +74,7 @@ object DeviceSync {
     val conflicts = MutableStateFlow<Set<String>>(emptySet())
     val found = MutableStateFlow<List<Pair<String, String>>>(emptyList())
     val last = MutableStateFlow("")
-    private val lock = Mutex()
+    internal val lock = Mutex()
 
     fun code(secret: String, pub: String = ""): String = BigInteger(1, mac(secret, "pair".toByteArray() + pub.toByteArray())).mod(BigInteger.valueOf(10_000)).toString().padStart(4, '0')
 
@@ -118,10 +116,10 @@ object DeviceSync {
 
     private fun peers(prefs: SharedPreferences) = runCatching { JSONObject(prefs.getString(PEERS, "{}").orEmpty()) }.getOrDefault(JSONObject())
 
-    private fun files(context: Context) = DeviceFiles(context, LangKit.get(context, Settings(context)).languages.all)
-    private fun now() = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-    private val EMULATOR = android.os.Build.HARDWARE in setOf("ranchu", "goldfish") // proof runs: test ratings must never reach a real store
-    private fun say(settings: Settings, line: String) {
+    internal fun files(context: Context) = DeviceFiles(context, LangKit.get(context, Settings(context)).languages.all)
+    internal fun now() = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+    internal val EMULATOR = android.os.Build.HARDWARE in setOf("ranchu", "goldfish") // proof runs: test ratings must never reach a real store
+    internal fun say(settings: Settings, line: String) {
         last.value = line
         settings.prefs.edit().putString(LAST, line).apply()
     }
@@ -309,64 +307,12 @@ object DeviceSync {
         return tr("%1\$s with %2\$s · took: %3\$s · gave: %4\$s", now(), peer.name, moved(plan.counts), gave(o))
     }
 
-    internal fun answer(context: Context, path: String, device: String?, sig: String?, body: ByteArray): Answer {
-        val settings = Settings(context)
-        if (EMULATOR) return Answer(409, "emulator: device sync off".toByteArray())
-        if (settings.server.isNotEmpty()) return Answer(409, tr("This device syncs with its PC.").toByteArray())
-        val secret = device?.let { peers(settings.prefs).optString(it).ifEmpty { null } }
-        return when (path) {
-            "/pair" -> {
-                val o = JSONObject(BodyText.text(body))
-                requested(settings.prefs, o.getString("device"), o.getString("secret"), o.optString("pub"), Progress.of(context).device)
-            }
-            "/setup" -> SetupBundle.serve(settings.server, secret, device, settings.prefs, body, sig, System.currentTimeMillis())
-            "/sync" -> {
-                refusal(settings.server, secret, body, sig) ?: runBlocking {
-                    lock.withLock {
-                        runCatching {
-                            val files = files(context)
-                            val o = JSONObject(BodyText.text(body))
-                            val plan = files.plan(o)
-                            files.apply(plan, o, files.isNew(plan.from))
-                            say(settings, tr("%1\$s %2\$s synced · took: %3\$s", now(), plan.from, moved(plan.counts)))
-                            val out = files.payload().apply { put("moved", counts(plan)) }.toString().toByteArray()
-                            Answer(200, out, sign(requireNotNull(secret), out))
-                        }.getOrElse { Answer(422, (it.message ?: it.toString()).toByteArray()) }
-                    }
-                }
-            }
-            else -> Answer(404, ByteArray(0))
-        }
-    }
-
-    private val conflictAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
     fun dismissConflict(name: String) {
-        conflictAt.remove(name)
         conflicts.value = conflicts.value - name
+        KumapieHub.dismiss(name)
     }
 
-    internal fun requested(prefs: SharedPreferences, who: String, asked: String, pub: String, me: String, now: Long = System.currentTimeMillis()): Answer {
-        val reply = JSONObject().put("device", me).put("setup", true).put("app", kumahub.srs.SyncProtocol.KUMAPIE).put("caps", org.json.JSONArray(kumahub.srs.SyncProtocol.CAPS)).toString().toByteArray()
-        if (peers(prefs).optString(who) == asked) return Answer(200, reply)
-        asking.value = asking.value.filter { now - it.seen <= DEAD_MS }
-        if (who in conflicts.value && now - (conflictAt[who] ?: 0L) > CONFLICT_MS) dismissConflict(who)
-        if (who in conflicts.value) return Answer(409, TWO.toByteArray())
-        val old = asking.value.firstOrNull { it.device == who }
-        if (old != null && (old.secret != asked || old.pub != pub)) {
-            if (now - old.seen <= STALE_MS || code(asked, pub) == old.code) {
-                asking.value = asking.value.filter { it !== old }
-                conflictAt[who] = now
-                conflicts.value = conflicts.value + who
-                return Answer(409, TWO.toByteArray())
-            }
-            asking.value = asking.value.filter { it !== old }
-        }
-        (asking.value.firstOrNull { it.device == who } ?: Asking(who, asked, pub).also { asking.value = asking.value + it }).seen = now
-        return Answer(202, reply)
-    }
-
-    fun allow(context: Context, a: Asking) = allow(Settings(context).prefs, a, System.currentTimeMillis())
+    fun allow(context: Context, a: Asking): Thread { allow(Settings(context).prefs, a, System.currentTimeMillis()); return kotlin.concurrent.thread { runCatching { KumapieHub.allowed(context, a) }.onFailure { Log.w("kumapie", "sync: allow not stored: $it") } } } // the store may be mid-merge: not on the tap's thread
 
     internal fun allow(prefs: SharedPreferences, a: Asking, now: Long) {
         SetupBundle.grant(prefs, a.device, a.pub, now)

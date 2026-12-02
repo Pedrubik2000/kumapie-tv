@@ -78,7 +78,27 @@ class SetupBundleTest {
 
     private fun paired(pub: String, now: Long = 1_000L) = hub().also { SetupBundle.grant(it, "tab", pub, now) }
 
-    private fun fresh() { DeviceSync.asking.value = emptyList(); DeviceSync.conflicts.value.forEach { DeviceSync.dismissConflict(it) } }
+    private val dir = java.nio.file.Files.createTempDirectory("hub").toFile()
+    private var n = 0
+    private lateinit var server: kumahub.srs.hub.HubServer
+
+    private fun newServer(): kumahub.srs.hub.HubServer {
+        val st = kumahub.srs.hub.HubStore(java.io.File(dir, "h${n++}.json"), "me-hub", person = "me", app = "kumapie")
+        return kumahub.srs.hub.HubServer(st, 0, java.net.InetAddress.getLoopbackAddress(), setup = { _, _, _, _ -> kumahub.srs.hub.HubServer.Reply(200, ByteArray(0)) },
+            onChange = { KumapieHub.mirror(server) }).also { server = it; KumapieHub.current = it }
+    }
+
+    @org.junit.Before fun start() { newServer(); DeviceSync.asking.value = emptyList(); DeviceSync.conflicts.value = emptySet() }
+    @org.junit.After fun stop() { server.stop(); KumapieHub.current = null }
+
+    private fun fresh() { newServer(); DeviceSync.asking.value = emptyList(); DeviceSync.conflicts.value = emptySet() }
+
+    /** One /pair as the hub answers it (the library's [kumahub.srs.hub.HubServer.pair]; the prefs and `me` are not needed any more). */
+    @Suppress("UNUSED_PARAMETER")
+    private fun req(prefs: Any?, who: String, asked: String, pub: String, me: String, now: Long = System.currentTimeMillis()) =
+        server.pair(who, asked, pub, now).let { DeviceSync.Answer(it.status, it.body, it.sig) }
+
+    private fun allowIt(prefs: SharedPreferences, a: DeviceSync.Asking, now: Long) { DeviceSync.allow(prefs, a, now); server.store.addPeer(a.device, a.secret); server.deny(a.device) }
 
     @Test fun sealedBundleOpensWithTheSameSecretAndNotWithAnother() {
         val client = SetupBundle.ephemeral()
@@ -128,11 +148,11 @@ class SetupBundleTest {
     @Test fun anOldPairWithoutAPubStillPairsButGetsNoSetup() {
         fresh()
         val prefs = hub()
-        assertEquals(202, DeviceSync.requested(prefs, "tab", secret, "", "me").status)
+        assertEquals(202, req(prefs, "tab", secret, "", "me").status)
         val a = DeviceSync.asking.value.single()
         assertEquals(DeviceSync.code(secret), a.code)
-        DeviceSync.allow(prefs, a, 1_000L)
-        assertEquals(200, DeviceSync.requested(prefs, "tab", secret, "", "me").status)
+        allowIt(prefs, a, 1_000L)
+        assertEquals(200, req(prefs, "tab", secret, "", "me").status)
         assertEquals(403, SetupBundle.serve("", secret, "tab", prefs, none, sig(secret, none), 2_000L).status)
     }
 
@@ -145,15 +165,15 @@ class SetupBundleTest {
     @Test fun aSwappedPendingRequestDropsBothAndMarksAConflict() {
         fresh()
         val prefs = Prefs()
-        assertEquals(202, DeviceSync.requested(prefs, "tab", secret, "A", "me").status)
-        assertEquals(202, DeviceSync.requested(prefs, "tab", secret, "A", "me").status)
+        assertEquals(202, req(prefs, "tab", secret, "A", "me").status)
+        assertEquals(202, req(prefs, "tab", secret, "A", "me").status)
         assertEquals(1, DeviceSync.asking.value.size)
-        assertEquals(409, DeviceSync.requested(prefs, "tab", secret, "B", "me").status)
+        assertEquals(409, req(prefs, "tab", secret, "B", "me").status)
         assertTrue(DeviceSync.asking.value.isEmpty())
         assertEquals(setOf("tab"), DeviceSync.conflicts.value)
         assertNull(prefs.getString("sync_peers", null))
-        DeviceSync.requested(prefs, "x", secret, "A", "me")
-        assertEquals(409, DeviceSync.requested(prefs, "x", other, "A", "me").status)
+        req(prefs, "x", secret, "A", "me")
+        assertEquals(409, req(prefs, "x", other, "A", "me").status)
         fresh()
     }
 
@@ -162,18 +182,18 @@ class SetupBundleTest {
         val prefs = Prefs()
         val pub = SetupBundle.begin()
         assertEquals(pub, SetupBundle.pub())
-        assertEquals(202, DeviceSync.requested(prefs, "tab", secret, pub, "me").status)
-        assertEquals(202, DeviceSync.requested(prefs, "tab", secret, SetupBundle.pub().orEmpty(), "me").status)
+        assertEquals(202, req(prefs, "tab", secret, pub, "me").status)
+        assertEquals(202, req(prefs, "tab", secret, SetupBundle.pub().orEmpty(), "me").status)
         assertTrue(DeviceSync.conflicts.value.isEmpty())
-        DeviceSync.allow(prefs, DeviceSync.asking.value.single(), 1_000L)
-        assertEquals(200, DeviceSync.requested(prefs, "tab", secret, pub, "me").status)
+        allowIt(prefs, DeviceSync.asking.value.single(), 1_000L)
+        assertEquals(200, req(prefs, "tab", secret, pub, "me").status)
     }
 
     @Test fun aStaleRequestIsReplacedWithoutAConflict() {
         fresh()
         val prefs = Prefs()
-        DeviceSync.requested(prefs, "tab", secret, "A", "me", 1_000L)
-        assertEquals(202, DeviceSync.requested(prefs, "tab", other, "B", "me", 1_000L + 20_001L).status)
+        req(prefs, "tab", secret, "A", "me", 1_000L)
+        assertEquals(202, req(prefs, "tab", other, "B", "me", 1_000L + 20_001L).status)
         assertTrue(DeviceSync.conflicts.value.isEmpty())
         assertEquals(other, DeviceSync.asking.value.single().secret)
         fresh()
@@ -182,9 +202,9 @@ class SetupBundleTest {
     @Test fun aStaleRequestIsKeptWhenTheNewAskHasTheSameCode() {
         fresh()
         val prefs = Prefs()
-        DeviceSync.requested(prefs, "tab", secret, "A", "me", 1_000L)
+        req(prefs, "tab", secret, "A", "me", 1_000L)
         val same = generateSequence(0) { it + 1 }.map { "p$it" }.first { DeviceSync.code(other, it) == DeviceSync.code(secret, "A") }
-        assertEquals(409, DeviceSync.requested(prefs, "tab", other, same, "me", 1_000L + 60_000L).status)
+        assertEquals(409, req(prefs, "tab", other, same, "me", 1_000L + 60_000L).status)
         assertEquals(setOf("tab"), DeviceSync.conflicts.value)
         fresh()
     }
@@ -192,10 +212,10 @@ class SetupBundleTest {
     @Test fun anEntryUnseenForTwoMinutesIsDroppedOnTheNextRequest() {
         fresh()
         val prefs = Prefs()
-        DeviceSync.requested(prefs, "tab", secret, "A", "me", 1_000L)
-        DeviceSync.requested(prefs, "x", other, "B", "me", 1_000L + 119_000L)
+        req(prefs, "tab", secret, "A", "me", 1_000L)
+        req(prefs, "x", other, "B", "me", 1_000L + 119_000L)
         assertEquals(2, DeviceSync.asking.value.size)
-        DeviceSync.requested(prefs, "x", other, "B", "me", 1_000L + 121_000L)
+        req(prefs, "x", other, "B", "me", 1_000L + 121_000L)
         assertEquals(listOf("x"), DeviceSync.asking.value.map { it.device })
         fresh()
     }
@@ -203,9 +223,9 @@ class SetupBundleTest {
     @Test fun aRequestPolledWithin20SecondsIsLiveAndAConflictStillHappens() {
         fresh()
         val prefs = Prefs()
-        DeviceSync.requested(prefs, "tab", secret, "A", "me", 1_000L)
-        DeviceSync.requested(prefs, "tab", secret, "A", "me", 30_000L)
-        assertEquals(409, DeviceSync.requested(prefs, "tab", other, "B", "me", 45_000L).status)
+        req(prefs, "tab", secret, "A", "me", 1_000L)
+        req(prefs, "tab", secret, "A", "me", 30_000L)
+        assertEquals(409, req(prefs, "tab", other, "B", "me", 45_000L).status)
         assertEquals(setOf("tab"), DeviceSync.conflicts.value)
         fresh()
     }
@@ -213,23 +233,23 @@ class SetupBundleTest {
     @Test fun aConflictStaysUntilDismissedOrTenMinutes() {
         fresh()
         val prefs = Prefs()
-        DeviceSync.requested(prefs, "tab", secret, "A", "me", 1_000L)
-        assertEquals(409, DeviceSync.requested(prefs, "tab", other, "B", "me", 2_000L).status)
-        assertEquals(409, DeviceSync.requested(prefs, "tab", other, "B", "me", 3_000L).status)
+        req(prefs, "tab", secret, "A", "me", 1_000L)
+        assertEquals(409, req(prefs, "tab", other, "B", "me", 2_000L).status)
+        assertEquals(409, req(prefs, "tab", other, "B", "me", 3_000L).status)
         assertTrue(DeviceSync.asking.value.isEmpty())
         DeviceSync.dismissConflict("tab")
-        assertEquals(202, DeviceSync.requested(prefs, "tab", secret, "A", "me", 4_000L).status)
+        assertEquals(202, req(prefs, "tab", secret, "A", "me", 4_000L).status)
         fresh()
-        DeviceSync.requested(prefs, "tab", secret, "A", "me", 1_000L)
-        DeviceSync.requested(prefs, "tab", other, "B", "me", 2_000L)
-        assertEquals(409, DeviceSync.requested(prefs, "tab", secret, "A", "me", 2_000L + 600_000L).status)
-        assertEquals(202, DeviceSync.requested(prefs, "tab", secret, "A", "me", 2_001L + 600_000L).status)
+        req(prefs, "tab", secret, "A", "me", 1_000L)
+        req(prefs, "tab", other, "B", "me", 2_000L)
+        assertEquals(409, req(prefs, "tab", secret, "A", "me", 2_000L + 600_000L).status)
+        assertEquals(202, req(prefs, "tab", secret, "A", "me", 2_001L + 600_000L).status)
         fresh()
     }
 
     @Test fun theCodeMatchesTheHubsGenerationOldHubsShowTheOldCode() {
         val pub = "A"
-        val new = JSONObject(String(DeviceSync.requested(Prefs(), "tab", secret, pub, "me").also { fresh() }.body))
+        val new = JSONObject(String(req(Prefs(), "tab", secret, pub, "me").also { fresh() }.body))
         assertEquals(DeviceSync.code(secret, pub), DeviceSync.shown(secret, pub, new))
         val old = JSONObject().put("device", "hub")
         assertEquals(DeviceSync.code(secret), DeviceSync.shown(secret, pub, old))
@@ -241,8 +261,8 @@ class SetupBundleTest {
         assertEquals(DeviceSync.Poll.WAITING, DeviceSync.polled(DeviceSync.Answer(409, "This device syncs with its PC.".toByteArray())))
         fresh()
         val prefs = Prefs()
-        DeviceSync.requested(prefs, "tab", secret, "A", "me")
-        val swap = DeviceSync.requested(prefs, "tab", other, "B", "me")
+        req(prefs, "tab", secret, "A", "me")
+        val swap = req(prefs, "tab", other, "B", "me")
         assertEquals(DeviceSync.Poll.CONFLICT, DeviceSync.polled(swap))
         fresh()
         SetupBundle.begin()
@@ -255,13 +275,21 @@ class SetupBundleTest {
     }
 
     @Test fun theHubRoutesSetupAndKeepsUnknownPaths404() {
-        val prefs = paired(pubOf(SetupBundle.ephemeral()), System.currentTimeMillis()).apply { map["sync_peers"] = """{"tab":"$secret"}""" }
-        val c: Context = ctx(prefs)
-        assertEquals(404, DeviceSync.answer(c, "/nope", "tab", null, ByteArray(0)).status)
-        assertEquals(403, DeviceSync.answer(c, "/setup", "tab", null, none).status)
-        assertEquals(403, DeviceSync.answer(c, "/setup", "stranger", sig(secret, none), none).status)
-        assertEquals(200, DeviceSync.answer(c, "/setup", "tab", sig(secret, none), none).status)
-        assertEquals(403, DeviceSync.answer(c, "/setup", "tab", sig(secret, none), none).status)
+        val prefs = paired(pubOf(SetupBundle.ephemeral()), System.currentTimeMillis())
+        val st = kumahub.srs.hub.HubStore(java.io.File(dir, "route.json"), "me-hub", person = "me", app = "kumapie").apply { addPeer("tab", secret) }
+        val s = KumapieHub.newServer(ctx(prefs), st, 0, java.net.InetAddress.getLoopbackAddress()).also { it.start() }
+        try {
+            fun call(path: String, device: String?, sig: String?): Int = (java.net.URL("http://127.0.0.1:${s.localPort}$path").openConnection() as java.net.HttpURLConnection).run {
+                requestMethod = "POST"; doOutput = true; setFixedLengthStreamingMode(none.size)
+                device?.let { setRequestProperty("X-Device", it) }; sig?.let { setRequestProperty("X-Sig", it) }
+                outputStream.use { it.write(none) }; responseCode
+            }
+            assertEquals(404, call("/nope", "tab", null))
+            assertEquals(403, call("/setup", "tab", null))
+            assertEquals(403, call("/setup", "stranger", sig(secret, none)))
+            assertEquals(200, call("/setup", "tab", sig(secret, none)))
+            assertEquals(403, call("/setup", "tab", sig(secret, none)))
+        } finally { s.stop() }
     }
 
     @Test fun aPartWithAnUnknownTypeIsNotCopied() {

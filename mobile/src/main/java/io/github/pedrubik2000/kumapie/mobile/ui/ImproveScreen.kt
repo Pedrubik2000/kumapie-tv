@@ -9,10 +9,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.ui.text.font.FontWeight
+import io.github.pedrubik2000.kumapie.ui.LookFonts
+import io.github.pedrubik2000.kumapie.ui.block
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -122,38 +132,41 @@ fun ImproveScreen(library: Library, shows: List<Show>, lang: String, onPlay: (Sh
     }
     BackHandler { if (card != null) { card = null; candidates = null; said = "" } else leave() }
 
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(card?.let { tr("Improve: %s", it.word) } ?: tr("Cards that don't stick")) },
-            navigationIcon = { IconButton(onClick = { if (card != null) { card = null; candidates = null; said = "" } else leave() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } })
+    Scaffold(containerColor = androidx.compose.ui.graphics.Color.Black, topBar = {
+        LookTopBar(card?.let { tr("Improve: %s", it.word) } ?: tr("Cards that don't stick"),
+            onBack = { if (card != null) { card = null; candidates = null; said = "" } else leave() })
     }) { padding ->
         val c = card
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (said.isNotEmpty()) item { Text(said, color = Colors.dim) }
             if (c == null) {
-                items(cards.orEmpty(), key = { it.note.id }) { s ->
-                    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp))
-                        .clickable { card = s; candidates = null; fill(s) }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(s.word, fontSize = 18.sp, color = Colors.accent)
-                        Text(s.sentence, fontSize = 15.sp)
-                        Text((if (s.lapses == 1) tr("1 lapse") else tr("%d lapses", s.lapses)) +(s.stability?.let { tr(" · stability %.1f days", it) } ?: ""), fontSize = 12.sp, color = Colors.dim)
+                itemsIndexed(cards.orEmpty(), key = { _, s -> s.note.id }) { n, s ->
+                    Row(Modifier.fillMaxWidth().background(block(6)).clickable { card = s; candidates = null; fill(s) }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("%02d".format(n + 1), color = Colors.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(s.word, fontSize = 18.sp, color = Colors.text, fontWeight = FontWeight.SemiBold)
+                            Text(s.sentence, fontSize = 14.sp, color = Colors.text)
+                            Text((if (s.lapses == 1) tr("1 lapse") else tr("%d lapses", s.lapses)) +(s.stability?.let { tr(" · stability %.1f days", it) } ?: ""),
+                                fontSize = 11.sp, color = Colors.dim, fontFamily = LookFonts.mono)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = Colors.dim)
                     }
                 }
                 return@LazyColumn
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Now: %s", c.sentence), fontSize = 15.sp, color = Colors.dim)
-                    OutlinedTextField(sentence, { sentence = it }, label = { Text(tr("Sentence")) }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(bilingual, { bilingual = it }, label = { Text(tr("Definition (bilingual)")) },
-                        modifier = Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp))
-                    OutlinedTextField(monolingual, { monolingual = it }, label = { Text(tr("Definition (monolingual)")) },
-                        modifier = Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp))
+                    Text(tr("Now: %s", c.sentence), fontSize = 12.sp, color = Colors.dim, fontFamily = LookFonts.mono)
+                    LookField(sentence, { sentence = it }, tr("Sentence"), Modifier.fillMaxWidth())
+                    LookField(bilingual, { bilingual = it }, tr("Definition (bilingual)"), Modifier.fillMaxWidth())
+                    LookField(monolingual, { monolingual = it }, tr("Definition (monolingual)"), Modifier.fillMaxWidth())
                     if (hasRecording) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Use a person's recording of \"%s\"", c.word), modifier = Modifier.weight(1f))
-                        Switch(recording, { recording = it })
+                        Text(tr("Use a person's recording of \"%s\"", c.word), color = Colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        LookSwitch(recording) { recording = !recording }
                     }
-                    Button(enabled = !busy, onClick = {
+                    Pill(tr("Save and flag orange"), modifier = Modifier.fillMaxWidth(), primary = !busy, onClick = {
+                        if (busy) return@Pill
                         busy = true
                         scope.launch {
                             said = runCatching { improve.apply(c, chosen, sentence, bilingual, monolingual, recording) { said = it } }.getOrElse { it.message ?: it.toString() }
@@ -161,21 +174,22 @@ fun ImproveScreen(library: Library, shows: List<Show>, lang: String, onPlay: (Sh
                             cards = cards?.filter { it.note.id != c.note.id }
                             card = null; candidates = null
                         }
-                    }) { Text(tr("Save and flag orange")) }
-                    Text(if (candidates == null) tr("Looking for lines with \"%s\"…", c.key ?: c.word)
+                    })
+                    Text(modifier = Modifier.padding(top = 12.dp), text = if (candidates == null) tr("Looking for lines with \"%s\"…", c.key ?: c.word)
                         else tr("%1\$d other lines with \"%2\$s\" (easiest first). Tap one to use it, ▶ to watch it.", candidates?.size ?: 0, c.key ?: c.word),
                         fontSize = 13.sp, color = Colors.dim)
                 }
             }
             items(candidates.orEmpty(), key = { it.scene.id }) { k ->
                 val on = chosen === k
-                Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp))
-                    .border(if (on) 2.dp else 0.dp, if (on) Colors.accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
-                    .clickable { chosen = k; sentence = k.sentence }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(k.sentence, fontSize = 16.sp)
+                Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).background(block(if (on) 14 else 6))
+                    .clickable { chosen = k; sentence = k.sentence }.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(3.dp).fillMaxHeight().background(if (on) Colors.accent else androidx.compose.ui.graphics.Color.Transparent))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(k.sentence, fontSize = 16.sp, color = Colors.text)
                         Text(k.english, fontSize = 13.sp, color = Colors.dim)
-                        Text("${k.show.title} · ${k.episode.title}" + " · i+${k.unknown}", fontSize = 12.sp, color = Colors.accent)
+                        Text("${k.show.title} · ${k.episode.title}" + " · i+${k.unknown}", fontSize = 11.sp, color = Colors.dim, fontFamily = LookFonts.mono)
                     }
                     IconButton(onClick = { keep(); onPlay(k.show, k.episode, k.scene.start) }) { Icon(Icons.Default.PlayArrow, tr("Watch the line")) }
                 }

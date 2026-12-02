@@ -64,10 +64,11 @@ object WordSync {
             o.optJSONObject("forms")?.let { f -> for (k in f.keys()) f.getJSONArray(k).let { a -> forms.getOrPut(k) { HashSet() } += List(a.length()) { a.getString(it).lowercase() } } }
         }
         val out = HashMap<String, HashMap<String, Elsewhere>>()
+        val dueOf = dues(events)
         for ((key, d) in where) {
             val lang = key.substringBefore('|')
             val shared = key in here
-            val e = Elsewhere(Srs.state(dueOf(events, key, fsrs(lang)), now), d, shared)
+            val e = Elsewhere(Srs.state(dueOf(key, fsrs(lang)), now), d, shared)
             val form = key.substringAfter('|').lowercase()
             val main = setOf(form, form.substringBefore('\t'))
             for (w in if (shared) forms[key].orEmpty() - main else main + forms[key].orEmpty())
@@ -76,20 +77,26 @@ object WordSync {
         return out
     }
 
-    private var dueEvents: JSONArray? = null
+    private var dueEvents: Long? = null
     private var dueRows: Map<String, List<Pair<Long, Int>>> = emptyMap()
     private val dues = HashMap<String, Pair<Fsrs6, Long?>>()
 
-    /** A card's due time (ms) from [events]' reviews of [key]; kept while [events] and [f] are the very same objects (a sync's arrays are not edited in place). */
-    @Synchronized internal fun dueOf(events: JSONArray, key: String, f: Fsrs6): Long? {
-        if (events !== dueEvents) {
-            dueEvents = events
-            dueRows = events.objects().groupBy({ it.getString("key") }, { it.getLong("time") to it.getInt("ease") })
-            dues.clear()
+    /** Each card's due time (ms) from [events]' reviews: kept while that card's reviews and the FSRS parameters stay the same (a content hash of every event spots a change). */
+    @Synchronized internal fun dues(events: JSONArray): (String, Fsrs6) -> Long? {
+        val all = events.objects()
+        val hash = all.fold(all.size.toLong()) { h, e -> (h * 1_000_003L) xor (e.getLong("id") * 31 + e.getLong("time") * 17 + e.getInt("ease") * 7 + e.getString("key").hashCode()) }
+        if (hash != dueEvents) {
+            val old = dueRows
+            dueEvents = hash
+            dueRows = all.groupBy({ it.getString("key") }, { it.getLong("time") to it.getInt("ease") })
+            dues.keys.retainAll { dueRows[it] == old[it] }
         }
-        dues[key]?.takeIf { it.first === f }?.let { return it.second }
-        val r = dueRows[key]?.let { Srs.replay(it.sortedBy { p -> p.first }, f) }
-        return r?.let { it.lastReview + f.interval(it.state.stability) * Srs.DAY }.also { dues[key] = f to it }
+        val rows = dueRows
+        return { key, f -> synchronized(this) {
+            val mine = dueEvents == hash
+            dues[key]?.takeIf { (g, _) -> mine && (g === f || (g.w.contentEquals(f.w) && g.retention == f.retention && g.maxInterval == f.maxInterval)) }?.second
+                ?: rows[key]?.let { Srs.replay(it.sortedBy { p -> p.first }, f) }?.let { it.lastReview + f.interval(it.state.stability) * Srs.DAY }.also { if (mine) dues[key] = f to it }
+        } }
     }
 
     fun refusal(lang: String, key: String?): String? {

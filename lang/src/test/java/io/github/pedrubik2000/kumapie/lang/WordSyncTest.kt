@@ -92,11 +92,13 @@ class WordSyncTest {
     @Test fun dueIsKeptForTheSameEventsAndWorkedOutAgainForNewOnes() {
         fun ev(id: Long, time: Long, ease: Int) = JSONObject().put("id", id).put("key", "ja|猫").put("time", time).put("ease", ease)
         val once = JSONArray().put(ev(1, 1000L, 3))
-        val due = WordSync.dueOf(once, "ja|猫", fsrs)
-        assertEquals(due, WordSync.dueOf(once, "ja|猫", fsrs))
-        assertNull(WordSync.dueOf(once, "ja|犬", fsrs))
+        val due = WordSync.dues(once)("ja|猫", fsrs)
+        assertEquals(due, WordSync.dues(JSONArray(once.toString()))("ja|猫", Fsrs6()))
+        assertNull(WordSync.dues(once)("ja|犬", fsrs))
         val twice = JSONArray().put(ev(1, 1000L, 3)).put(ev(2, 5_000_000L, 3))
-        assertNotEquals(due, WordSync.dueOf(twice, "ja|猫", fsrs))
-        assertNotEquals(due, WordSync.dueOf(once, "ja|猫", Fsrs6(Fsrs6.DEFAULT, 0.7)))
+        assertNotEquals(due, WordSync.dues(twice)("ja|猫", fsrs))
+        assertNotEquals(due, WordSync.dues(once)("ja|猫", Fsrs6(Fsrs6.DEFAULT, 0.7)))
+        val other = JSONArray(once.toString()).put(JSONObject().put("id", 9).put("key", "ja|犬").put("time", 2000L).put("ease", 1))
+        assertEquals("another card's review leaves 猫's due as it was", due, WordSync.dues(other)("ja|猫", fsrs))
     }
 }

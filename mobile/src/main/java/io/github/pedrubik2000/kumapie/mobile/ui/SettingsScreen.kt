@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,14 +116,12 @@ private fun Version(modifier: Modifier = Modifier) =
 private fun SectionList(library: Library, selected: String?, onOpen: (String) -> Unit) {
     val summaries = rememberSummaries(library)
     SECTIONS.forEach { (key, title) ->
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 3.dp)
-            .background(io.github.pedrubik2000.kumapie.ui.block(if (key == selected) 14 else 6)).clickable { onOpen(key) }.padding(horizontal = 14.dp, vertical = 14.dp),
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 3.dp).background(io.github.pedrubik2000.kumapie.ui.block(6))
+            .drawBehind { if (key == selected) drawRect(Colors.accent, size = size.copy(width = 3.dp.toPx())) }.clickable { onOpen(key) }.padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr(title), fontSize = 16.sp, color = Colors.text, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                summaries[key]?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, fontSize = 11.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
-                }
+                summaries[key]?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 11.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono) }
             }
             Icon(Icons.Default.ChevronRight, null, tint = Colors.dim)
         }

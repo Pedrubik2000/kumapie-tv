@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -130,15 +128,6 @@ fun StatChip(value: String, label: String, accent: Boolean = false, onClick: () 
         Text(value, color = Colors.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text(label, color = Glass.dim, fontSize = 13.sp)
     }
-
-@Composable
-fun RoundButton(icon: ImageVector, label: String, selected: Boolean = false, badge: Int = 0, onClick: () -> Unit) {
-    Box(Modifier.size(54.dp).background(if (selected) Colors.accent else block(10)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        BadgedBox(badge = { if (badge > 0) Badge(containerColor = Colors.accent, contentColor = Color.Black) { Text("$badge") } }) {
-            Icon(icon, label, tint = if (selected) Color.Black else Colors.text, modifier = Modifier.size(26.dp))
-        }
-    }
-}
 
 @Composable
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {

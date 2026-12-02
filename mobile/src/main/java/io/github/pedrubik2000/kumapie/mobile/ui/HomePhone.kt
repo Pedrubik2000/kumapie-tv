@@ -8,6 +8,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
@@ -146,10 +149,32 @@ internal fun PhoneTabBar(main: List<Dest>, onMore: () -> Unit) {
 }
 
 @Composable
-private fun RowScope.PhoneTab(icon: ImageVector, label: String, selected: Boolean, badge: Int, onClick: () -> Unit) {
-    val ink = if (selected) Colors.accent else Colors.dim
-    Column(Modifier.weight(1f).selectable(selected, role = Role.Tab, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun RowScope.PhoneTab(icon: ImageVector, label: String, selected: Boolean, badge: Int, onClick: () -> Unit) =
+    Column(Modifier.weight(1f).selectable(selected, role = Role.Tab, onClick = onClick)) {
         Box(Modifier.fillMaxWidth().height(3.dp).background(if (selected) Colors.accent else Color.Transparent))
+        TabFace(icon, label, selected, badge, Modifier.fillMaxWidth())
+    }
+
+@Composable
+internal fun TabletRail(main: List<Dest>, selected: String?, onHome: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) =
+    Column(modifier.width(80.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        RailTab(Icons.Default.Home, tr("Home"), selected == "", 0, onHome)
+        main.forEach { d -> RailTab(d.icon, d.label, selected == d.label, d.badge, d.go) }
+        RailTab(Icons.Default.MoreHoriz, tr("More"), selected == null, 0, onMore)
+    }
+
+@Composable
+private fun RailTab(icon: ImageVector, label: String, selected: Boolean, badge: Int, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+        .selectable(selected, role = Role.Tab, onClick = onClick)) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(if (selected) Colors.accent else Color.Transparent))
+        TabFace(icon, label, selected, badge, Modifier.weight(1f).padding(end = 3.dp))
+    }
+
+@Composable
+private fun TabFace(icon: ImageVector, label: String, selected: Boolean, badge: Int, modifier: Modifier) {
+    val ink = if (selected) Colors.accent else Colors.dim
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.padding(top = 10.dp)) {
             Icon(icon, null, tint = ink, modifier = Modifier.size(24.dp))
             if (badge > 0) Text("$badge", color = Color.Black, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
@@ -164,6 +189,7 @@ private fun RowScope.PhoneTab(icon: ImageVector, label: String, selected: Boolea
 @Composable
 internal fun PhoneMoreSheet(items: List<Dest>, onClose: () -> Unit) = ModalBottomSheet(
     onDismissRequest = onClose, properties = DarkSheet, shape = RectangleShape, containerColor = Color.Black,
+    sheetMaxWidth = androidx.compose.ui.unit.Dp.Unspecified, scrimColor = Color.Black.copy(alpha = 0.8f),
     dragHandle = {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Colors.accent))
@@ -171,7 +197,7 @@ internal fun PhoneMoreSheet(items: List<Dest>, onClose: () -> Unit) = ModalBotto
         }
     },
 ) {
-    Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 26.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.widthIn(max = 600.dp).padding(start = 18.dp, end = 18.dp, bottom = 26.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CapsLabel(tr("More"), Modifier.padding(bottom = 6.dp), Colors.dim)
         items.forEach { d ->
             Row(Modifier.fillMaxWidth().background(block(6)).clickable { onClose(); d.go() }.padding(horizontal = 14.dp, vertical = 14.dp),

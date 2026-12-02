@@ -59,8 +59,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -147,18 +145,6 @@ internal fun destinations(homeLang: String, onDiscover: () -> Unit,
     return main to extra
 }
 
-/**
- * Glass menu (tablet): round buttons down the left edge, Home first, More last. [selected]: the main destination's
- * label shown, "" = Home, null = one of More's.
- */
-@Composable
-internal fun GlassMenu(main: List<Dest>, selected: String?, onHome: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.padding(start = 22.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        RoundButton(Icons.Default.Home, tr("Home"), selected = selected == "", onClick = onHome)
-        main.forEach { d -> RoundButton(d.icon, d.label, selected = selected == d.label, badge = d.badge, onClick = d.go) }
-        RoundButton(Icons.Default.MoreHoriz, tr("More"), selected = selected == null, onClick = onMore)
-    }
-}
 
 /** More's list as a bottom sheet. */
 @Composable
@@ -275,7 +261,7 @@ fun HomeScreen(
         val haze = dev.chrisbanes.haze.rememberHazeState()
         Box(Modifier.fillMaxSize().hazeSource(haze)) { content(PaddingValues(0.dp)) }
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
-            GlassMenu(main, "", {}, { more = true }, Modifier.align(Alignment.CenterStart))
+            TabletRail(main, "", {}, { more = true }, Modifier.align(Alignment.CenterStart))
         }
     } } else Scaffold(
         topBar = { if (!heroUp) PhoneHeader { attempt++ } },
@@ -371,7 +357,7 @@ private val GUTTER = 112.dp
 
 @Composable
 private fun Section(title: String) =
-    Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = GUTTER, end = 16.dp, top = 28.dp, bottom = 12.dp))
+    CapsLabel(title, Modifier.padding(start = GUTTER, end = 16.dp, top = 28.dp, bottom = 12.dp), Colors.text)
 
 /** An episode's picture, or the show's poster while that setting hides unwatched frames (spoilers). */
 private fun art(library: Library, s: Show, e: Episode): Any? =

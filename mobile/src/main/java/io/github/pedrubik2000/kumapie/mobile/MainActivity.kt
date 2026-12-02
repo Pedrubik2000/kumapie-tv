@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import io.github.pedrubik2000.kumapie.i18n.tr
-import io.github.pedrubik2000.kumapie.mobile.ui.GlassMenu
+import io.github.pedrubik2000.kumapie.mobile.ui.TabletRail
 import io.github.pedrubik2000.kumapie.mobile.ui.MoreSheet
 import io.github.pedrubik2000.kumapie.mobile.ui.destinations
 import io.github.pedrubik2000.kumapie.mobile.ui.refreshWordColours
@@ -211,8 +211,8 @@ fun App(library: Library, openImprove: Boolean = false, prepare: Map<String, Str
     Row(Modifier.fillMaxSize().background(io.github.pedrubik2000.kumapie.ui.Colors.background)) {
     io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch}, onSettings = { stack += Screen.Settings("device") })
     io.github.pedrubik2000.kumapie.mobile.ui.CrashPrompt(show = gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last() == Screen.Home)
-    if (wide() && tab != "-") Box(Modifier.fillMaxHeight().width(98.dp), contentAlignment = Alignment.CenterStart) {
-        GlassMenu(main, tab, { top(null) }, { more = true })
+    if (wide() && tab != "-") Box(Modifier.fillMaxHeight().width(80.dp), contentAlignment = Alignment.CenterStart) {
+        TabletRail(main, tab, { top(null) }, { more = true })
     }
     Box(Modifier.weight(1f).fillMaxHeight()) {
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.ONBOARDING) { // the setup (language, main server, Jimaku, sources, downloads), once

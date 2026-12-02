@@ -19,6 +19,12 @@ class AloneStreamTest {
         assertEquals(600.0, AloneStream.place(600.0, 1420.0), 0.0)
     }
 
+    @Test fun backBeforeTheVideoStartsSavesNoPlace() {
+        // A saved 0 means "finished, go on with the next": Back on the waiting screen (0 s played) must not write one.
+        org.junit.Assert.assertFalse(AloneStream.worthSaving(0, 1_420_000))
+        org.junit.Assert.assertTrue(AloneStream.worthSaving(1_500, 1_420_000))
+    }
+
     @Test fun aNewEpisodeStartsWithItsNeighboursOffset() {
         val f = { n: Int -> "[HorribleSubs] Baby Steps - %02d [1080p].mkv".format(n) }
         val all = mapOf<String, Any?>(

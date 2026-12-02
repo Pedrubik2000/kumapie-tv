@@ -189,7 +189,7 @@ class AloneStream(
     }
 
     fun savePlace(positionMs: Long, durationMs: Long) {
-        if (durationMs <= 0 || io.github.pedrubik2000.kumapie.data.notAnEpisode(durationMs)) return
+        if (!worthSaving(positionMs, durationMs)) return
         lastMs = positionMs
         lastDurationMs = durationMs
         sync.watchingAt(id, type, positionMs, durationMs)
@@ -316,6 +316,8 @@ class AloneStream(
         fun episodeNumber(id: String) = id.substringAfterLast(':').toIntOrNull()
 
         fun place(at: Double, length: Double) = if (at > length - 120) 0.0 else at
+
+        fun worthSaving(positionMs: Long, durationMs: Long) = positionMs > 0 && durationMs > 0 && !io.github.pedrubik2000.kumapie.data.notAnEpisode(durationMs)
 
         /**
          * The episode's own saved offset: one a fit gave (marked "|fit", so a fitted 0 counts) or any other than 0 (older

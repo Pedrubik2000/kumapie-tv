@@ -51,7 +51,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Refresh
@@ -123,7 +122,7 @@ internal fun wide(): Boolean = androidx.compose.ui.platform.LocalConfiguration.c
 /** The menu's destinations: the main ones (round buttons / bottom bar), then More's. */
 @Composable
 internal fun destinations(homeLang: String, onDiscover: () -> Unit,
-                          onStats: () -> Unit, onImprove: () -> Unit, onReview: (() -> Unit)? = null,
+                          onStats: () -> Unit, onReview: (() -> Unit)? = null,
                           /** Counted again when this changes (the screen shown: back from Review). */
                           refresh: Any? = null,
                           onSettings: () -> Unit): Pair<List<Dest>, List<Dest>> {
@@ -136,10 +135,8 @@ internal fun destinations(homeLang: String, onDiscover: () -> Unit,
         Dest(Icons.Default.Explore, tr("Discover"), onDiscover).takeIf { homeLang == "ja" },
         onReview?.let { Dest(Icons.Default.Style, tr("Review"), it, badge = due) },
     )
-    // Cards that don't stick (German Core 1000) only in German.
     val extra = listOfNotNull(
         Dest(Icons.Default.BarChart, tr("Stats"), onStats),
-        Dest(Icons.Default.Healing, tr("Cards that don't stick"), onImprove, short = tr("Hard cards")),
         Dest(Icons.Default.Settings, tr("Settings"), onSettings),
     )
     return main to extra
@@ -162,7 +159,6 @@ fun HomeScreen(
     onShows: (List<Show>) -> Unit,
     onShow: (Show) -> Unit,
     onStats: () -> Unit,
-    onImprove: () -> Unit,
     onSettings: (section: String?) -> Unit,
     /** Review: kumapie's own cards (no PC); null: no Review (with a PC, kuma3 reviews). */
     onReview: (() -> Unit)? = null,
@@ -199,7 +195,7 @@ fun HomeScreen(
     }
 
     val wide = wide()
-    val (main, extra) = destinations(homeLang, onDiscover, onStats, onImprove, onReview) { onSettings(null) }
+    val (main, extra) = destinations(homeLang, onDiscover, onStats, onReview) { onSettings(null) }
 
     val all = shows.orEmpty()
     val langs = io.github.pedrubik2000.kumapie.data.Lang.SHOWN

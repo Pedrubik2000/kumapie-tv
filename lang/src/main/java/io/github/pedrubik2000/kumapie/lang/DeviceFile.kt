@@ -337,19 +337,19 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     private fun streams(): Map<String, Any?> = settings.prefs.all.filterKeys { it.startsWith("alone_") && it != DeviceFile.DONE }
 
     fun carded(): JSONObject {
-        val keys = HashSet<String>()
-        val forms = HashMap<String, MutableSet<String>>()
-        for ((l, s) in snaps()) {
-            val index = languages.firstOrNull { it.lang == l }?.known?.cardForms().orEmpty()
-            for (c in s.cards) {
+        val snaps = snaps()
+        val index = snaps.map { (l, _) -> languages.firstOrNull { it.lang == l }?.known?.cardForms().orEmpty() }
+        return DeviceCache.carded(snaps.map { it.second } + index + DeviceCache.text(cardedFile), progress.device) {
+            val keys = HashSet<String>()
+            val forms = HashMap<String, MutableSet<String>>()
+            for ((i, s) in snaps.withIndex()) for (c in s.second.cards) {
                 val k = c.key ?: continue
                 keys += k
                 val main = k.substringAfter('|').lowercase().let { setOf(it, it.substringBefore('\t')) }
-                index[c.note]?.map { it.lowercase() }?.filter { '\t' !in it && it !in main }?.takeIf { it.isNotEmpty() }?.let { forms.getOrPut(k) { HashSet() } += it }
+                index[i][c.note]?.map { it.lowercase() }?.filter { '\t' !in it && it !in main }?.takeIf { it.isNotEmpty() }?.let { forms.getOrPut(k) { HashSet() } += it }
             }
+            JSONObject(DeviceCache.text(cardedFile)?.text ?: "{}").put(progress.device, WordSync.own(progress.device, System.currentTimeMillis(), keys, forms).getJSONObject(progress.device))
         }
-        val stored = JSONObject(DeviceCache.text(cardedFile)?.text ?: "{}")
-        return stored.put(progress.device, WordSync.own(progress.device, System.currentTimeMillis(), keys, forms).getJSONObject(progress.device))
     }
 
     fun share() {

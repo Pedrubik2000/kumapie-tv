@@ -27,7 +27,28 @@ internal object DeviceCache {
     private var union: Triple<JSONArray, List<Snap>, JSONArray>? = null
     private val known = HashMap<String, Triple<Set<String>, Long, JSONObject>>()
 
-    @Synchronized fun clear() { snaps.clear(); texts.clear(); union = null; known.clear() }
+    private var carded: Pair<List<Any?>, JSONObject>? = null
+    private val parsed = HashMap<String, Pair<Text, Any>>()
+
+    @Synchronized fun clear() { snaps.clear(); texts.clear(); union = null; known.clear(); carded = null; parsed.clear() }
+
+    /**
+     * The carded map (own keys + the stored peers'), the same object again while every input in [key] is the very same object (strings: equal).
+     * A rebuild keeps [device]'s previous entry (its `made`) when only `made` differs, so carded.json isn't rewritten on every sync.
+     */
+    @Synchronized fun carded(key: List<Any?>, device: String, build: () -> JSONObject): JSONObject {
+        carded?.takeIf { (k, _) -> k.size == key.size && k.indices.all { i -> k[i] === key[i] || (k[i] is String && k[i] == key[i]) } }?.let { return it.second }
+        val old = carded?.second?.optJSONObject(device)
+        return build().also { o -> if (old != null && bare(old) == bare(o.optJSONObject(device))) o.put(device, old); carded = key to o }
+    }
+
+    private fun bare(o: JSONObject?) = o?.let { JSONObject(it.toString()).apply { remove("made") }.toString() }
+
+    /** [f] parsed once per content ([text]'s cached [Text] object); null when the file doesn't exist. */
+    @Suppress("UNCHECKED_CAST")
+    @Synchronized fun <T : Any> parsed(f: File, parse: (String) -> T): T? = text(f)?.let { t ->
+        (parsed[f.path]?.takeIf { it.first === t }?.second as T?) ?: parse(t.text).also { parsed[f.path] = t to it }
+    }
 
     @Synchronized fun snap(db: File, build: () -> Snap?): Snap? {
         val s = Stamp(listOf(db, File(db.path + "-wal"), File(db.path + "-journal")))

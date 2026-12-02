@@ -105,6 +105,37 @@ class DeviceCacheTest {
         assertEquals(3, built)
     }
 
+    @Test fun cardedIsRebuiltWhenAnInputIsAnotherObject() {
+        val snap = Any()
+        var built = 0
+        fun get(vararg k: Any?) = DeviceCache.carded(k.toList(), "tab") { built++; JSONObject() }
+        val a = get(snap, null, "tab")
+        assertSame(a, get(snap, null, String("tab".toCharArray())))
+        get(Any(), null, "tab"); get(snap, null, "phone")
+        assertEquals(3, built)
+    }
+
+    @Test fun cardedKeepsTheOldMadeWhenOnlyMadeChanged() {
+        var made = 1L
+        var keys = listOf("ja|a")
+        fun get() = DeviceCache.carded(listOf(Any()), "tab") { JSONObject().put("tab", JSONObject().put("made", made++).put("keys", JSONArray(keys))) }
+        assertEquals(1L, get().getJSONObject("tab").getLong("made"))
+        assertEquals(1L, get().getJSONObject("tab").getLong("made"))
+        keys = listOf("ja|a", "ja|b")
+        assertEquals(3L, get().getJSONObject("tab").getLong("made"))
+    }
+
+    @Test fun parsedIsReusedUntilTheFileChanges() {
+        val f = old("k.json", "1")
+        var parsed = 0
+        fun get() = DeviceCache.parsed(f) { parsed++; it.toInt() }
+        assertEquals(1, get()); assertEquals(1, get()); assertEquals(1, parsed)
+        f.writeText("22"); f.setLastModified(2_000_000L)
+        assertEquals(22, get()); assertEquals(2, parsed)
+        f.delete()
+        assertEquals(null, get())
+    }
+
     @Test fun unionIsTheSameArrayWhenNothingIsNew() {
         fun e(id: Long) = JSONObject().put("id", id).put("key", "k").put("time", id).put("ease", 3)
         val a = JSONArray().put(e(1)).put(e(2))

@@ -581,9 +581,9 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         return out
     }
 
-    fun cardForms(): Map<Long, List<String>> = runCatching { JSONObject(keysCache.readText()) }.getOrNull()?.let { o ->
-        o.keys().asSequence().associate { id -> id.toLong() to o.getJSONObject(id).getJSONArray("k").let { a -> List(a.length()) { a.getString(it) } } }
-    }.orEmpty()
+    fun cardForms(): Map<Long, List<String>> = runCatching { DeviceCache.parsed(keysCache) { t -> JSONObject(t).let { o ->
+        o.keys().asSequence().associate { id -> id.toLong() to o.getJSONObject(id).getJSONArray("k").let { a -> List(a.length()) { a.getString(it) } } } } } }
+        .getOrNull().orEmpty()
 
     private fun cardKeys(notes: List<AnkiCards.Note>) = cachedCardKeys(language, keysCache, notes)
 

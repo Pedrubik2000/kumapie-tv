@@ -347,7 +347,7 @@ object DeviceSync {
     }
 
     internal fun requested(prefs: SharedPreferences, who: String, asked: String, pub: String, me: String, now: Long = System.currentTimeMillis()): Answer {
-        val reply = JSONObject().put("device", me).put("setup", true).toString().toByteArray()
+        val reply = JSONObject().put("device", me).put("setup", true).put("app", kumahub.srs.SyncProtocol.KUMAPIE).put("caps", org.json.JSONArray(kumahub.srs.SyncProtocol.CAPS)).toString().toByteArray()
         if (peers(prefs).optString(who) == asked) return Answer(200, reply)
         asking.value = asking.value.filter { now - it.seen <= DEAD_MS }
         if (who in conflicts.value && now - (conflictAt[who] ?: 0L) > CONFLICT_MS) dismissConflict(who)

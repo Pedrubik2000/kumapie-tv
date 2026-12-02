@@ -105,6 +105,33 @@ class DeviceFileTest {
         assertEquals(4800.0, tab.view().watch["2026-11-20"]!!, 0.0) // the relayed older Chromecast part didn't replace the newer one
     }
 
+    /** Tablet holds part "K" (watch [mine]); a relay brings another copy of "K" (watch [theirs]). Whose watch survives. */
+    private fun survivor(mine: JSONObject, theirs: JSONObject): Double {
+        val tab = tablet().apply { parts.put("K", mine) }
+        val relay = Dev("Phone-ccc", JSONObject().put("Phone-ccc", part(0.0)).put("K", theirs), emptyMap(), emptyList(), mutableMapOf(), JSONArray())
+        tab.import(relay.export())
+        return tab.parts.getJSONObject("K").getJSONObject("watch").getDouble("2026-11-20")
+    }
+    private fun withRead(watch: Double, at: Long, map: String = "read") = part(watch).put(map, JSONObject().put("al:1", JSONObject().put("at", at)))
+
+    @Test fun oldPartsWithoutReadOrBooksOrderAsBefore() {
+        assertEquals(2.0, survivor(part(1.0, mapOf("e" to (1.0 to 100L))), part(2.0, mapOf("e" to (1.0 to 200L)))), 0.0) // newer stamp wins
+        assertEquals(1.0, survivor(part(1.0, mapOf("e" to (1.0 to 200L))), part(2.0, mapOf("e" to (1.0 to 100L)))), 0.0) // older copy never wins
+        assertEquals(2.0, survivor(part(1.0, mapOf("e" to (1.0 to 100L))), part(2.0, mapOf("e" to (1.0 to 100L)))), 0.0) // tie: more watch time
+    }
+
+    @Test fun aReadingOnlyChangeInMsWinsOverAnOlderSecondsStamp() {
+        val older = part(1.0, mapOf("e" to (1.0 to 1_700_000_100L))) // seconds
+        assertEquals(2.0, survivor(older, withRead(2.0, 1_700_000_200_000L)), 0.0) // kumahon read place, 100 s later, in ms
+        assertEquals(2.0, survivor(older, withRead(2.0, 1_700_000_200_000L, "books")), 0.0)
+    }
+
+    @Test fun secondsAndMsCompareRight() {
+        val seconds = part(1.0, mapOf("e" to (1.0 to 1_700_000_100L)))
+        assertEquals(1.0, survivor(seconds, withRead(2.0, 1_700_000_050_000L)), 0.0) // 50 s earlier in ms: must NOT win by its bigger number
+        assertEquals(2.0, survivor(withRead(1.0, 1_700_000_050_000L), part(2.0, mapOf("e" to (1.0 to 1_700_000_100L)))), 0.0)
+    }
+
     @Test fun aDeleteOnOneSideWinsWhenItIsNewer() {
         val cc = chromecast()
         val tab = tablet()

@@ -53,6 +53,16 @@ internal val esOther: Map<String, String> = mapOf(
     "just now" to "justo ahora",
     "%d min ago" to "hace %d min",
     "%d h ago" to "hace %d h",
+    "%d days ago" to "hace %d días",
+    "Your shows come from AniList" to "Tus series vienen de AniList",
+    "Log in with AniList to see your lists here: Home, Library and Discover follow your AniList list." to
+        "Inicia sesión con AniList para ver tus listas aquí: Inicio, Biblioteca y Descubrir siguen tu lista de AniList.",
+    "Read in %s" to "Leído en %s",
+    "Read" to "Leído",
+    "vol %s" to "vol. %s",
+    "p %1\$d / %2\$d" to "p. %1\$d / %2\$d",
+    "p %d" to "p. %d",
+    "%d characters in" to "%d caracteres leídos",
     "%1\$d known, %2\$d new (%3\$d notes, read %4\$s)." to
         "%1\$d conocidas, %2\$d nuevas (%3\$d notas, leído %4\$s).",
     // Voice

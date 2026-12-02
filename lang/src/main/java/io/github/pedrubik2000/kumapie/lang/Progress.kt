@@ -162,6 +162,9 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
 
     internal fun parts(): JSONObject = JSONObject(others.toString()).put(device, JSONObject(data.toString()))
 
+    /** One line for a title's page: its newest reading place from any device (kumahon's `read` / `books`), or null. */
+    fun readPlace(keys: List<String>): String? = ReadPlaceLine.of(parts(), keys)
+
     internal fun useOthers(o: JSONObject) = synchronized(this) {
         others = o
         othersFile.replaceText(o.toString())

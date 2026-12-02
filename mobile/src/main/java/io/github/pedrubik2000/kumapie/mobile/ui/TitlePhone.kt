@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,3 +70,20 @@ internal fun BlockField(value: String, onChange: (String) -> Unit, label: String
                 unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, cursorColor = Colors.accent,
                 focusedTextColor = Colors.text, unfocusedTextColor = Colors.text, focusedPlaceholderColor = Colors.dim, unfocusedPlaceholderColor = Colors.dim))
     }
+
+/** kumahon's / hoshi's newest reading place for [show], read-only (KumaHub step 3), worked out off the main thread
+ *  (it copies every device's part). kumahon keys places by the MANGA's AniList id, so only an anilist-manga match can
+ *  hit on al:; otherwise the titles. */
+@Composable
+internal fun rememberReadPlace(show: io.github.pedrubik2000.kumapie.data.Show, meta: org.json.JSONObject?): String? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val line by androidx.compose.runtime.produceState<String?>(null, show.id, meta) {
+        val al = meta?.takeIf { it.optString("source") == "anilist-manga" }?.optString("id")?.toLongOrNull()
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            io.github.pedrubik2000.kumapie.lang.Progress.of(context).readPlace(listOfNotNull(
+                al?.let { kumahub.srs.SyncProtocol.itemKey(it, show.title) }, kumahub.srs.SyncProtocol.itemKey(null, show.title),
+                show.titleJa.takeIf { it.isNotBlank() }?.let { kumahub.srs.SyncProtocol.itemKey(null, it) }))
+        }
+    }
+    return line
+}

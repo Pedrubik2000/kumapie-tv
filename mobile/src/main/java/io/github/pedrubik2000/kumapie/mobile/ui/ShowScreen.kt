@@ -258,6 +258,7 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
             .padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(show.title, fontSize = if (wide) 30.sp else 28.sp, lineHeight = if (wide) 36.sp else 34.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            val placeLine = rememberReadPlace(show, meta)
             val n = show.episodes.size
             val total = show.episodes.sumOf { it.duration }
             val seen = show.episodes.sumOf { it.seen }
@@ -265,6 +266,7 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
             Text(listOfNotNull(if (n == 1) tr("1 episode") else tr("%d episodes", n), minutes(total).takeIf { total > 0 },
                 tr("%1\$d of %2\$d lines heard", seen, scenes).takeIf { seen > 0 }).joinToString(" · "),
                 fontSize = 12.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
+            placeLine?.let { CapsLabel(it, color = Colors.dim) }
             (meta?.let { io.github.pedrubik2000.kumapie.mobile.local.ShowMeta.description(it, io.github.pedrubik2000.kumapie.data.Lang.speaker) }
                 ?: show.description.ifBlank { null })?.let { text ->
                 var all by remember { mutableStateOf(false) }

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.SyncProtocol
 import kumahub.srs.Srs
 
 import kumahub.srs.Fsrs6
@@ -178,12 +179,14 @@ object DeviceFile {
 
     private fun age(p: JSONObject): Pair<Long, Double> {
         var t = 0L
-        fun each(name: String, time: (Any) -> Long) { p.optJSONObject(name)?.let { o -> for (k in o.keys()) t = maxOf(t, runCatching { time(o.get(k)) }.getOrDefault(0)) } }
+        fun each(name: String, time: (Any) -> Long) { p.optJSONObject(name)?.let { o -> for (k in o.keys()) t = maxOf(t, runCatching { SyncProtocol.toMs(time(o.get(k))) }.getOrDefault(0)) } }
         each("pos") { (it as JSONArray).optLong(1) }
         each("marked") { (it as JSONArray).optLong(1) }
         each("ranges") { (it as JSONArray).optLong(0) }
         each("done") { (it as Number).toLong() }
         each("unwatched") { (it as Number).toLong() }
+        each("read") { (it as JSONObject).optLong("at") } // a reading-only change from kumahon makes the part newer too (stamps in ms)
+        each("books") { (it as JSONObject).optLong("at") }
         val watch = p.optJSONObject("watch")?.let { o -> o.keys().asSequence().sumOf { o.optDouble(it, 0.0) } } ?: 0.0
         return t to watch
     }
@@ -240,6 +243,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         val media = CardMedia.dir(context).listFiles().orEmpty().filter { it.isFile }
         return JSONObject().put("format", DeviceFile.FORMAT).put("device", progress.device).put("model", android.os.Build.MODEL)
             .put("person", srs.person()).put("made", System.currentTimeMillis())
+            .put("app", SyncProtocol.KUMAPIE).put("caps", JSONArray(SyncProtocol.CAPS))
             .put("progress", progress.parts())
             .put("known", JSONObject().apply { languages.forEach { put(it.lang.code, JSONObject().put("time", it.known.importedTime()).put("words", JSONArray(it.known.importedWords.sorted()))) } })
             .put("personal", personal.entries())

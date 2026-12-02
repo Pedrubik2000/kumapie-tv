@@ -2,13 +2,9 @@ package io.github.pedrubik2000.kumapie.i18n
 
 internal val esAdd: Map<String, String> = mapOf(
     // Add an episode (AddEpisodeSheet)
-    "Add an episode" to "Agregar un episodio",
-    "YouTube, TikTok, AniWorld, magnet or Real-Debrid links (one or several)" to "Enlaces de YouTube, TikTok, AniWorld, magnet o Real-Debrid (uno o varios)",
     "AniWorld: the PC downloads the %s dub, transcribes it (Parakeet) and adds it to its shows, a few minutes an episode. A season link brings the whole season, the show's own link every season." to
         "AniWorld: el PC descarga el doblaje en %s, lo transcribe (Parakeet) y lo añade a sus series, unos minutos por episodio. Un enlace de temporada trae la temporada entera; el de la serie, todas las temporadas.",
-    "Make it on" to "Hacerlo en",
     "This device" to "Este dispositivo",
-    "The PC" to "El PC",
     "On the PC: it downloads (video files are sent there first), uses the video's own subtitles, else Jimaku's for Japanese, else transcribes it with Parakeet (free); the line under it only from subtitles. The episode comes to this device with the PC's shows, on Wi-Fi. Jobs run there one after another." to
         "En el PC: descarga (los archivos de video se envían primero), usa los subtítulos del propio video, si no los de Jimaku para japonés, si no lo transcribe con Parakeet (gratis); la línea de abajo solo sale de subtítulos. El episodio llega a este dispositivo con las series del PC, con Wi-Fi. Los trabajos se hacen allí uno tras otro.",
     "Making it on the PC needs Settings > server and whose device it is." to "Hacerlo en el PC necesita Ajustes > servidor y de quién es el dispositivo.",
@@ -18,26 +14,12 @@ internal val esAdd: Map<String, String> = mapOf(
     "Sent to the PC: %s" to "Enviado al PC: %s",
     "Sent to the PC as %s" to "Enviado al PC en %s",
     "done" to "listo",
-    "failed: %s" to "falló: %s",
-    "waiting" to "en espera",
     "Season %d" to "Temporada %d",
-    "%d links" to "%d enlaces",
-    "This video" to "Este video",
-    "Channel's shorts" to "Shorts del canal",
-    "Channel's videos" to "Videos del canal",
-    "Playlist" to "Lista de reproducción",
-    "How many (newest first)" to "Cuántos (los más nuevos primero)",
     "Follow: new ones (and older ones not here) download by themselves, at night (Settings)" to
         "Seguir: los nuevos (y los anteriores que no estén aquí) se descargan solos, de noche (Ajustes)",
-    "Show (blank: the channel's / file's name)" to "Serie (vacío: el nombre del canal / del archivo)",
     "Transcription" to "Transcripción",
     "Soniox (best, paid)" to "Soniox (el mejor, de pago)",
-    "Parakeet (free, offline)" to "Parakeet (gratis, sin conexión)",
     "%s subtitles" to "Subtítulos: %s",
-    "Soniox (with the transcription)" to "Soniox (con la transcripción)",
-    "Gemma (good, ~3 s a line)" to "Gemma (bueno, ~3 s por línea)",
-    "Google's translator (instant)" to "Traductor de Google (instantáneo)",
-    "Video quality" to "Calidad de video",
     "For YouTube. Higher takes more space (roughly 5 / 8 / 15 / 30 MB a minute); YouTube has H.264 up to 1080p." to
         "Para YouTube. Más calidad ocupa más espacio (unos 5 / 8 / 15 / 30 MB por minuto); YouTube tiene H.264 hasta 1080p.",
     "First: Settings > download the translation model (Gemma), or pick another %s source." to
@@ -46,36 +28,19 @@ internal val esAdd: Map<String, String> = mapOf(
         "Primero: Ajustes > el diccionario de palabras japonesas y tu clave de API de Jimaku.",
     "First: Settings > the %s model and the speech model (Parakeet)." to
         "Primero: Ajustes > el modelo de %s y el modelo de voz (Parakeet).",
-    "First: Settings > the %s model, and your Soniox key." to "Primero: Ajustes > el modelo de %s y tu clave de Soniox.",
     "For magnets and Real-Debrid links: Settings > your Real-Debrid token." to
         "Para magnets y enlaces de Real-Debrid: Ajustes > tu token de Real-Debrid.",
-    "Or make it on the PC." to "O hazlo en el PC.",
     "Open Settings" to "Abrir Ajustes",
-    "Make it on the PC" to "Hacerlo en el PC",
     "Sent to the PC. Each episode comes to this device on Wi-Fi when it's done." to
         "Enviado al PC. Cada episodio llega a este dispositivo con Wi-Fi cuando esté listo.",
     "Added. Each episode appears on Home when it's done; progress is below." to
         "Agregado. Cada episodio aparece en Inicio cuando esté listo; el progreso está abajo.",
-    "Higher takes more space: roughly 5 / 8 / 15 / 30 MB a minute." to "Más calidad ocupa más espacio: unos 5 / 8 / 15 / 30 MB por minuto.",
-    "The PC makes it; it comes to this device on Wi-Fi when it's ready." to "El PC lo hace; llega a este dispositivo con Wi-Fi cuando esté listo.",
-    "Takes a few minutes. Each episode shows up on Home when it's ready." to "Tarda unos minutos. Cada episodio aparece en Inicio cuando esté listo.",
     "How it works" to "Cómo funciona",
     "Hide how it works" to "Ocultar cómo funciona",
-    "Make them episodes" to "Convertirlos en episodios",
-    "Make it an episode" to "Convertirlo en episodio",
-    "Video files…" to "Archivos de video…",
     "Download → Japanese subtitles from Jimaku, fitted to the audio → " to
         "Descarga → subtítulos en japonés de Jimaku, ajustados al audio → ",
-    "no %s (Settings)" to "sin %s (Ajustes)",
-    "%s (Gemma on this device, about 3 s a line)" to "%s (Gemma en este dispositivo, unos 3 s por línea)",
-    "%s (the device's translator)" to "%s (el traductor del dispositivo)",
-    "%s (Soniox)" to "%s (Soniox)",
     " → lines. Show blank: its AniList name. MKV files keep their Japanese audio. Jobs run one after another in the background." to
         " → líneas. Serie vacía: su nombre de AniList. Los archivos MKV conservan su audio en japonés. Las tareas se hacen una tras otra en segundo plano.",
-    "Download → " to "Descarga → ",
-    "Parakeet on this device (free)" to "Parakeet en este dispositivo (gratis)",
-    "Soniox (paid, about \$0.10 an hour)" to "Soniox (de pago, unos \$0.10 por hora)",
-    " → %s subtitles → " to " → subtítulos en %s → ",
     " → lines. A season (magnet) becomes one episode per file; MKV files keep their %s audio. Jobs run one after another in the background; each episode appears on the home screen when done." to
         " → líneas. Una temporada (magnet) se vuelve un episodio por archivo; los archivos MKV conservan su audio en %s. Las tareas se hacen una tras otra en segundo plano; cada episodio aparece en la pantalla de inicio al terminar.",
     // Making an episode (ProcessWorker): Downloads page and notification
@@ -111,7 +76,6 @@ internal val esAdd: Map<String, String> = mapOf(
     "Downloads" to "Descargas",
     "New episode" to "Episodio nuevo",
     "Episode" to "Episodio",
-    "Waiting for a connection" to "Esperando conexión",
     "Queued" to "En cola",
     "Done" to "Listo",
     // Parakeet, Gemma, subtitle sync
@@ -121,7 +85,6 @@ internal val esAdd: Map<String, String> = mapOf(
     "the speech model (Parakeet)" to "el modelo de voz (Parakeet)",
     "the Japanese speech model (Parakeet)" to "el modelo de voz japonés (Parakeet)",
     "Download the Japanese speech model (Parakeet) in Settings first." to "Primero descarga el modelo de voz japonés (Parakeet) en Ajustes.",
-    "First: Settings > the Japanese words dictionary, and Parakeet ja." to "Primero: Ajustes > el diccionario de palabras japonesas y Parakeet ja.",
     "Download → the video's Japanese subtitles, else Parakeet ja on this device (free) → " to
         "Descarga → los subtítulos japoneses del video, si no Parakeet ja en este dispositivo (gratis) → ",
     "the translation model (Gemma)" to "el modelo de traducción (Gemma)",

@@ -113,8 +113,6 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Pause after each line" to "Pausa después de cada línea",
     "Wait only on lines with a new or due word" to "Esperar solo en líneas con una palabra nueva o pendiente",
     "Upright: line by line, swipe left" to "Vertical: línea por línea, desliza a la izquierda",
-    "Reels" to "Reels",
-    "No reels yet." to "Aún no hay reels.",
     "Play / pause" to "Reproducir / pausa",
     "Next line" to "Línea siguiente",
     "Previous line" to "Línea anterior",

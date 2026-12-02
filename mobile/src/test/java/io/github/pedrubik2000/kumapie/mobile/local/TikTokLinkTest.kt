@@ -12,11 +12,4 @@ class TikTokLinkTest {
         assertEquals("reels", LocalEpisodes.category(link, "ja", null))
         assertEquals("youtube", LocalEpisodes.category("https://www.youtube.com/watch?v=jNQXAC9IVRw", "ja", null))
     }
-
-    @Test fun anAccountIsNotAVideo() {
-        assertTrue(ProcessWorker.isTikTokAccount("https://www.tiktok.com/@tagesschau"))
-        assertTrue(ProcessWorker.isTikTokAccount("https://www.tiktok.com/@ard.de/?lang=de"))
-        assertTrue(!ProcessWorker.isTikTokAccount("https://www.tiktok.com/@tagesschau/video/7695816255625874710"))
-        assertTrue(!ProcessWorker.isTikTokAccount("https://www.youtube.com/@tagesschau"))
-    }
 }

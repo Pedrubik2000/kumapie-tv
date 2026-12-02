@@ -609,8 +609,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
         fun isYouTube(url: String) = Regex("""^https?://([\w-]+\.)?(youtube\.com|youtu\.be)/""").containsMatchIn(url)
         fun isTikTok(url: String) = Regex("""^https?://([\w-]+\.)?tiktok\.com/""").containsMatchIn(url)
-        /** A TikTok account (not one video): the PC makes its newest videos, and following it goes through the PC. */
-        fun isTikTokAccount(url: String) = Regex("""^https://((www|m)\.)?tiktok\.com/@[\w.-]+/?(\?[\w=&.%-]*)?$""").matches(url.trim())
         /** Downloaded by yt-dlp (python/youtube.py), not Real-Debrid: YouTube, and single TikTok videos (reels). */
         fun viaYtDlp(url: String) = isYouTube(url) || isTikTok(url)
 
@@ -621,13 +619,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             return "local-" + MessageDigest.getInstance("SHA-1").digest((video ?: url.trim()).toByteArray())
                 .joinToString("") { "%02x".format(it) }.take(12)
         }
-
-        /** A magnet's show, guessed from its name (realdebrid.py), to pre-fill the Add sheet's search; "" when unknown. */
-        fun guessShow(context: Context, link: String): String = runCatching {
-            val name = android.net.Uri.parse(link).getQueryParameter("dn") ?: return ""
-            if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
-            Python.getInstance().getModule("realdebrid").callAttr("show_name", name).toString()
-        }.getOrDefault("")
 
         /** Queues [url] (YouTube / magnet / Real-Debrid link / content:// file) after the jobs already waiting. */
         fun start(context: Context, url: String, show: String?, height: Int, lang: Lang, transcriber: String, english: String,
@@ -649,51 +640,11 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             WorkManager.getInstance(context).enqueueUniqueWork(QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
         }
 
-        /** A failed job queued again with its own choices ([Job.again]). */
-        fun again(context: Context, failed: Data) {
-            val input = Data.Builder().putAll(failed.keyValueMap.filterKeys { it.startsWith(AGAIN) }.mapKeys { it.key.removePrefix(AGAIN) }).build()
-            val url = input.getString(URL) ?: return
-            if (input.getString(LANG) != "ja") return
-            enqueue(context, url, input.getString(SHOW), input.getInt(HEIGHT, 720), Lang.of(input.getString(LANG)),
-                input.getString(TRANSCRIBER) ?: "soniox", input.getString(ENGLISH) ?: "device", input.getBoolean(PART, false),
-                input.getString(KIND), input.getInt(COUNT, 10), input.getString(LABEL), input.getString(TYPE), input.getString(MATCH),
-                pc = input.getBoolean(PC, false)) // a PC job goes to the PC again (a TikTok account can't be listed here)
-        }
-
         /** The connection was gone (no DNS, no route): worth waiting for, unlike a real failure. */
         private fun offline(e: Throwable) = generateSequence(e) { it.cause }.any {
             it is java.net.UnknownHostException || it is java.net.ConnectException ||
                 listOf("No address associated with hostname", "Network is unreachable", "download cut off").any { m -> it.message?.contains(m) == true }
         }
-
-        /** Every job's line for the home screen: "<url>: stage" / failed / done. */
-        /** One job for the Downloads page. [state]: "running", "waiting", "done", "failed". */
-        data class Job(val id: java.util.UUID, val label: String, val state: String, val stage: String, val progress: Float,
-                       val again: Data? = null)
-
-        /** Every job, running first, then waiting (in queue order), then finished. */
-        fun jobs(context: Context): Flow<List<Job>> = WorkManager.getInstance(context).getWorkInfosByTagFlow(TAG).map { infos ->
-            infos.filter { it.state != WorkInfo.State.CANCELLED }.map { info ->
-                val label = info.tags.firstOrNull { it.startsWith("label:") }?.removePrefix("label:") ?: tr("Episode")
-                when (info.state) {
-                    WorkInfo.State.RUNNING -> Job(info.id, label, "running", info.progress.getString(STAGE) ?: tr("Starting…"),
-                        info.progress.getFloat(PROGRESS, 0f))
-                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> Job(info.id, label, "waiting",
-                        if (info.state == WorkInfo.State.ENQUEUED) tr("Waiting for a connection") else tr("Queued"), 0f)
-                    else -> {
-                        val out = info.outputData.getString(STAGE) ?: "Done"
-                        Job(info.id, label, if (out.startsWith("Failed")) "failed" else "done", info.outputData.getString(SHOWN) ?: tr(out), 1f,
-                            info.outputData.takeIf { out.startsWith("Failed") && it.getString(AGAIN + URL) != null })
-                    }
-                }
-            }.sortedBy { listOf("running", "waiting", "done", "failed").indexOf(it.state) }
-        }
-
-        /** Stops every job (the queue is one chain: stopping one would stop those after it anyway). */
-        fun stopAll(context: Context) = WorkManager.getInstance(context).cancelUniqueWork(QUEUE)
-
-        /** Forgets finished jobs. */
-        fun clearFinished(context: Context) = WorkManager.getInstance(context).pruneWork()
 
         fun states(context: Context): Flow<List<String>> = WorkManager.getInstance(context).getWorkInfosByTagFlow(TAG).map { infos ->
             infos.filter { it.state != WorkInfo.State.CANCELLED }.sortedBy { it.state.isFinished }.map { info ->

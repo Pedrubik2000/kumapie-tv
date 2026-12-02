@@ -122,17 +122,9 @@ internal class Dest(val icon: ImageVector, val label: String, val go: () -> Unit
 @Composable
 internal fun wide(): Boolean = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp >= 600 && it.screenHeightDp >= 560 }
 
-/** Episodes being made on this device (the Downloads badge). */
-@Composable
-internal fun activeJobs(): Int {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val jobList by remember { io.github.pedrubik2000.kumapie.mobile.local.ProcessWorker.jobs(context) }.collectAsState(initial = emptyList())
-    return jobList.count { it.state == "running" || it.state == "waiting" }
-}
-
 /** The menu's destinations: the main ones (round buttons / bottom bar), then More's. */
 @Composable
-internal fun destinations(homeLang: String, onDiscover: () -> Unit, onFeed: () -> Unit, onDownloads: () -> Unit,
+internal fun destinations(homeLang: String, onDiscover: () -> Unit,
                           onStats: () -> Unit, onImprove: () -> Unit, onSearch: () -> Unit, onReview: (() -> Unit)? = null,
                           /** Counted again when this changes (the screen shown: back from Review). */
                           refresh: Any? = null,
@@ -145,8 +137,6 @@ internal fun destinations(homeLang: String, onDiscover: () -> Unit, onFeed: () -
     val main = listOfNotNull(
         Dest(Icons.Default.Explore, tr("Discover"), onDiscover).takeIf { homeLang == "ja" },
         onReview?.let { Dest(Icons.Default.Style, tr("Review"), it, badge = due) },
-        Dest(Icons.Default.Swipe, tr("Reels"), onFeed),
-        Dest(Icons.Default.Download, tr("Downloads"), onDownloads, badge = activeJobs()),
     )
     // Cards that don't stick (German Core 1000) only in German; the Japanese dictionary only in Japanese.
     val extra = listOfNotNull(
@@ -187,11 +177,9 @@ fun HomeScreen(
     onShows: (List<Show>) -> Unit,
     onShow: (Show) -> Unit,
     onStats: () -> Unit,
-    onFeed: () -> Unit,
     onImprove: () -> Unit,
     onSettings: (section: String?) -> Unit,
     onSearch: () -> Unit = {},
-    onDownloads: () -> Unit = {},
     /** Review: kumapie's own cards (no PC); null: no Review (with a PC, kuma3 reviews). */
     onReview: (() -> Unit)? = null,
     /** Discover (Japanese): Stremio-like catalog, streamed from Real-Debrid. */
@@ -203,10 +191,7 @@ fun HomeScreen(
     /** The language Home, the feed and i+1 show ([io.github.pedrubik2000.kumapie.data.Lang.code]). */
     homeLang: String = "ja",
     onHomeLang: (String) -> Unit = {},
-    /** A link shared to kumapie (YouTube): opens "Add an episode" with it. */
-    sharedLink: String? = null,
 ) {
-    var adding by remember { mutableStateOf(sharedLink != null) }
     var shows by remember { mutableStateOf<List<Show>?>(null) }
     var offline by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -233,7 +218,7 @@ fun HomeScreen(
     }
 
     val wide = wide()
-    val (main, extra) = destinations(homeLang, onDiscover, onFeed, onDownloads, onStats, onImprove, onSearch, onReview) { onSettings(null) }
+    val (main, extra) = destinations(homeLang, onDiscover, onStats, onImprove, onSearch, onReview) { onSettings(null) }
 
     val all = shows.orEmpty()
     val langs = io.github.pedrubik2000.kumapie.data.Lang.SHOWN
@@ -289,23 +274,19 @@ fun HomeScreen(
                         Streaming(library, onDiscovered)
                         if (library.settings.anilistToken.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Bottom) {
                             PhoneAniListCard(onLogIn = { onSettings("anilist") }, onDiscover = onDiscover, modifier = Modifier.padding(bottom = 24.dp))
-                            TextButton(onClick = { adding = true }, modifier = Modifier.padding(start = 10.dp)) { Text(tr("Add an episode")) }
                         } else Column(Modifier.fillMaxWidth().weight(1f).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                             Text(tr("Find something to watch in Discover."), color = Colors.dim, style = MaterialTheme.typography.bodyMedium)
                             Button(onClick = onDiscover) { Text(tr("Discover")) }
-                            TextButton(onClick = { adding = true }) { Text(tr("Add an episode")) }
                         }
                     }
                     all.isEmpty() && library.settings.server.isNotEmpty() -> Column(Modifier.align(Alignment.Center).then(edge).padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(tr("No episodes yet"), style = MaterialTheme.typography.titleLarge)
-                        Text(tr("Add a YouTube link or a video file."), color = Colors.dim, style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { adding = true }) { Text(tr("Add an episode")) }
                     }
                     else -> Rows(library, all.filter { it.lang == lang }, streams, states, wide, onShow, onPlay,
                         streaming = { if (lang == "ja") Streaming(library, onDiscovered) }, top = top,
-                        phoneTop = { if (heroUp) PhoneHeader({ adding = true }, { attempt++ }) }) { LangCard(library, lang, all, onStats) }
+                        phoneTop = { if (heroUp) PhoneHeader { attempt++ } }) { LangCard(library, lang, all, onStats) }
                 }
             }
         }
@@ -320,19 +301,13 @@ fun HomeScreen(
             GlassMenu(main, "", {}, { more = true }, Modifier.align(Alignment.CenterStart))
         }
     } } else Scaffold(
-        topBar = { if (!heroUp) PhoneHeader({ adding = true }, { attempt++ }) },
+        topBar = { if (!heroUp) PhoneHeader { attempt++ } },
         bottomBar = { PhoneTabBar(main) { more = true } },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
     ) { content(it) }
 
     // The tablet's More also holds what the rail's "+" and the top bar's refresh did.
-    if (more) MoreSheet(extra + if (wide) listOf(Dest(Icons.Default.Add, tr("Add an episode"), { adding = true }),
-        Dest(Icons.Default.Refresh, tr("Refresh"), { attempt++ })) else emptyList()) { more = false }
-    if (adding) {
-        ModalBottomSheet(properties = DarkSheet, onDismissRequest = { adding = false; attempt++ }) {
-            AddEpisodeSheet(library, sharedLink, homeLang, onSettings = { adding = false; onSettings(it) })
-        }
-    }
+    if (more) MoreSheet(extra + if (wide) listOf(Dest(Icons.Default.Refresh, tr("Refresh"), { attempt++ })) else emptyList()) { more = false }
 }
 
 private val shownProgress = mutableMapOf<String, io.github.pedrubik2000.kumapie.data.LangTotal>()

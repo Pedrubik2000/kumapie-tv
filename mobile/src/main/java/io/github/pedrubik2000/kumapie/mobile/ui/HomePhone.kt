@@ -61,11 +61,10 @@ internal fun CapsLabel(text: String, modifier: Modifier = Modifier, color: Color
     Text(text.uppercase(), color = color, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 2.5.sp, modifier = modifier)
 
 @Composable
-internal fun PhoneHeader(onAdd: () -> Unit, onRefresh: () -> Unit) =
+internal fun PhoneHeader(onRefresh: () -> Unit) =
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 6.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("KUMAPIE", color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = 4.sp,
             modifier = Modifier.weight(1f))
-        IconButton(onClick = onAdd) { Icon(Icons.Default.Add, tr("Add an episode"), tint = Colors.text) }
         IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, tr("Refresh"), tint = Colors.text) }
     }
 

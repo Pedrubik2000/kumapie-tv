@@ -35,7 +35,6 @@ import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
-import io.github.pedrubik2000.kumapie.mobile.ui.FeedScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.ImproveScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.HomeScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.MobileTheme
@@ -59,12 +58,10 @@ sealed interface Screen {
     data class Discover(val open: io.github.pedrubik2000.kumapie.data.Found? = null) : Screen
     /** A Discover file: the PC makes its words, then it streams (the next episode at the video's end). */
     data class Watch(val query: Map<String, String>) : Screen
-    data object Feed : Screen
     data object Improve : Screen
     data class Settings(val section: String? = null) : Screen
     data object Stats : Screen
     data object Search : Screen
-    data object Downloads : Screen
     /** Review of kumapie's own cards (no PC). */
     data object Review : Screen
     /** A kumapie://prepare link's query: the PC makes the episode, then it plays. */
@@ -98,9 +95,6 @@ class MainActivity : ComponentActivity() {
         // kumapie://prepare?person&lang&type&id (the kumapie add-on's stream in Stremio): the PC makes the episode, then it plays.
         val prepare = intent?.takeIf { it.action == android.content.Intent.ACTION_VIEW }?.data?.takeIf { it.host == "prepare" }
             ?.let { u -> u.queryParameterNames.associateWith { u.getQueryParameter(it).orEmpty() } }
-        // A link shared to kumapie, or a magnet link opened in the browser, opens "Add an episode" with it.
-        val shared = intent?.takeIf { it.action == android.content.Intent.ACTION_SEND }?.getStringExtra(android.content.Intent.EXTRA_TEXT)
-            ?: intent?.takeIf { it.action == android.content.Intent.ACTION_VIEW && prepare == null && !aniListLogin(it) }?.dataString
         // Japanese text to look up (other apps' "share" or `am start ... --es search 本当に`): opens the dictionary search.
         val search = intent?.getStringExtra("search")
             ?: intent?.takeIf { it.action == android.content.Intent.ACTION_PROCESS_TEXT }?.getCharSequenceExtra(android.content.Intent.EXTRA_PROCESS_TEXT)?.toString()
@@ -120,7 +114,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         improveWord?.let { settings.prefs.edit().putString("improve_word", it).apply() }
-        setContent { MobileTheme { App(library, shared, openSearch = search != null, openImprove = improve != 0L || improveWord != null, prepare = prepare) } }
+        setContent { MobileTheme { App(library, openSearch = search != null, openImprove = improve != 0L || improveWord != null, prepare = prepare) } }
     }
 
     private fun aniListLogin(intent: android.content.Intent): Boolean {
@@ -162,7 +156,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun App(library: Library, sharedLink: String? = null, openSearch: Boolean = false, openImprove: Boolean = false, prepare: Map<String, String>? = null) {
+fun App(library: Library, openSearch: Boolean = false, openImprove: Boolean = false, prepare: Map<String, String>? = null) {
     val settings = library.settings
     var server by remember { mutableStateOf(settings.server) }
     var onboarded by remember { mutableStateOf(io.github.pedrubik2000.kumapie.data.Startup.onboarded(settings.prefs.all)) }
@@ -209,12 +203,10 @@ fun App(library: Library, sharedLink: String? = null, openSearch: Boolean = fals
     // Glass menu (tablet) beside the top-level screens: a button goes there from Home, so Back returns Home.
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
     var more by remember { mutableStateOf(false) }
-    val (main, extra) = destinations(homeLang, { top(Screen.Discover()) }, { top(Screen.Feed) }, { top(Screen.Downloads) },
+    val (main, extra) = destinations(homeLang, { top(Screen.Discover()) },
         { top(Screen.Stats) }, { top(Screen.Improve) }, { top(Screen.Search) }, if (server.isEmpty()) ({ top(Screen.Review) }) else null, refresh = stack.last()) { top(Screen.Settings(null)) }
     val tab: String? = when (stack.last()) { // the button shown selected: "" = Home, null = More, "-" = no menu
         is Screen.Discover -> tr("Discover")
-        // Feed: upright and fullscreen like the player, so no menu beside it (it squeezed the video).
-        Screen.Downloads -> tr("Downloads")
         Screen.Review -> tr("Review")
         Screen.Stats, Screen.Improve, Screen.Search, is Screen.Settings -> null
         is Screen.ShowEpisodes -> ""
@@ -222,7 +214,7 @@ fun App(library: Library, sharedLink: String? = null, openSearch: Boolean = fals
     }
 
     Row(Modifier.fillMaxSize().background(io.github.pedrubik2000.kumapie.ui.Colors.background)) {
-    io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch || it == Screen.Feed }, onSettings = { stack += Screen.Settings("device") })
+    io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch}, onSettings = { stack += Screen.Settings("device") })
     io.github.pedrubik2000.kumapie.mobile.ui.CrashPrompt(show = gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last() == Screen.Home)
     if (wide() && tab != "-") Box(Modifier.fillMaxHeight().width(98.dp), contentAlignment = Alignment.CenterStart) {
         GlassMenu(main, tab, { top(null) }, { more = true })
@@ -247,16 +239,13 @@ fun App(library: Library, sharedLink: String? = null, openSearch: Boolean = fals
                     }
                 },
                 onStats = { stack += Screen.Stats },
-                onFeed = { stack += Screen.Feed },
                 onImprove = { stack += Screen.Improve },
                 onSearch = { stack += Screen.Search },
                 onDiscover = { stack += Screen.Discover() },
                 onDiscovered = { stack += Screen.Discover(it) },
-                onDownloads = { stack += Screen.Downloads },
                 onReview = if (server.isEmpty()) ({ stack += Screen.Review }) else null,
                 homeLang = homeLang,
                 onHomeLang = { homeLang = it; settings.prefs.edit().putString("home_lang", it).apply() },
-                sharedLink = sharedLink,
                 onSettings = { stack += Screen.Settings(it) },
             )
             is Screen.ShowEpisodes -> shows.firstOrNull { it.id == screen.showId }?.let { show ->
@@ -268,14 +257,12 @@ fun App(library: Library, sharedLink: String? = null, openSearch: Boolean = fals
                 WatchScreen(library, screen.query, onNext = { stack[stack.lastIndex] = Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) })
             }
             is Screen.Prepare -> PrepareScreen(library, screen.query, onPlay = { s, e -> stack[stack.lastIndex] = Screen.Player(s, e) }, onBack = { stack.removeAt(stack.lastIndex) })
-            Screen.Feed -> FeedScreen(library, langShows, homeLang, onBack = { stack.removeAt(stack.lastIndex) })
             is Screen.Settings -> SettingsScreen(library, onSaved = { server = settings.server },
                 onUpdate = { update = it }, section = screen.section)
             Screen.Improve -> ImproveScreen(library, langShows, homeLang, onPlay = { s, e, at -> stack += Screen.Player(s, e, at) },
                 onBack = { stack.removeAt(stack.lastIndex) })
             Screen.Stats -> StatsScreen(library)
             Screen.Search -> io.github.pedrubik2000.kumapie.mobile.ui.SearchScreen(library, onBack = { stack.removeAt(stack.lastIndex) })
-            Screen.Downloads -> io.github.pedrubik2000.kumapie.mobile.ui.DownloadsScreen(onBack = { stack.removeAt(stack.lastIndex) })
             Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) })
         }
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last().let { it == Screen.Home || it is Screen.Discover })

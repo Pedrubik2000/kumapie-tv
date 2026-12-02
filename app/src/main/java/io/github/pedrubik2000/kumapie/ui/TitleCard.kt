@@ -54,8 +54,11 @@ internal class AniState(val phase: AniPhase, val data: CardData?, val format: St
 internal fun AniListCard(state: AniState, edits: TitleEdits, finished: Boolean, next: Int?, focus: TitleFocus, modifier: Modifier,
                          sync: AniListSync.SyncState = AniListSync.SyncState.NONE) {
     Column(modifier.width(280.dp).background(PANEL).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Caps("AniList", Modifier.padding(horizontal = 4.dp, vertical = 4.dp), Arcade.accent, 12.sp, mono = true)
         val data = state.data
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Caps("AniList", Modifier.weight(1f), Arcade.accent, 12.sp, mono = true)
+            data?.average?.takeIf { it > 0 }?.let { Text("$it", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+        }
         when {
             state.phase == AniPhase.LOGGED_OUT -> CardNote(tr("Log in with AniList to see your list here"))
             state.phase == AniPhase.FAILED -> {
@@ -112,14 +115,13 @@ private fun CardRows(data: CardData, format: String, edits: TitleEdits, finished
 @Composable
 private fun Progress(data: CardData) {
     val total = data.episodes
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
-        if (total != null) {
+    if (total != null) {
+        Row(Modifier.padding(start = 4.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
             Text("${data.progress}", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("  / " + tr("%d episodes", total), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(bottom = 3.dp))
-        } else Text(tr("%d episodes", data.progress), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        if (data.average > 0) Text("★ ${data.average}%", color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
-    }
-    if (total != null) ProgressBar(data.progress.toFloat() / total, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+            Text("  / " + tr("%d episodes", total), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
+        }
+        ProgressBar(data.progress.toFloat() / total, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+    } else Text(tr("%d episodes", data.progress), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
 }
 
 @Composable

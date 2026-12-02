@@ -54,7 +54,7 @@ class HomeLogicTest {
 
     @Test fun theStatsLineSaysEveryFigureWithItsLabel() {
         val line = statsLine(LangTotal(today = 17 * 60.0, week = (9 * 60 + 22) * 60.0, total = 132480.0, known = 17445))
-        assertEquals("17 min today · 9 h 22 min last 7 days · ${"%.1f".format(36.8)} h in total · ${"%,d".format(17445)} words known", line)
+        assertEquals("17 min today · 9 h 22 min last 7 days · ${"%.1f".format(36.8)} h of Japanese · ${"%,d".format(17445)} words known", line)
     }
 
     @Test fun theAniListCardsSayTheirProgressAndStatus() {

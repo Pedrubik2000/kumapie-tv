@@ -77,7 +77,7 @@ private fun StatsContent(s: Stats, first: FocusRequester) {
     Row(Modifier.padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Tile(tr("Today"), hoursMinutes(s.today), Modifier.focusRequester(first))
                     Tile(tr("Last 7 days"), hoursMinutes(s.week))
-                    Tile(tr("Total"), hoursMinutes(s.total))
+                    Tile(tr("Total"), if (s.total < 36000) hoursMinutes(s.total) else "${"%.1f".format(s.total / 3600)} h")
                     Tile(tr("Streak"), if (s.streak == 1) tr("1 day") else tr("%d days", s.streak))
     }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -152,8 +152,8 @@ private fun Tile(label: String, value: String, modifier: Modifier = Modifier) {
     val raw = remember { mutableStateOf(false) }
     val focused by remember { derivedStateOf { raw.value } }
     Column(modifier.onFocusChanged { raw.value = it.isFocused }.focusable().background(if (focused) Arcade.accent else block(6))
-        .padding(horizontal = 26.dp, vertical = 12.dp)) {
-        Text(value, fontSize = 26.sp, color = if (focused) Color.Black else Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold)
+        .padding(horizontal = 22.dp, vertical = 12.dp)) {
+        Text(value, fontSize = 22.sp, color = if (focused) Color.Black else Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         Caps(label, color = if (focused) Color.Black else Colors.dim, fontSize = 13.sp, mono = true)
     }
 }

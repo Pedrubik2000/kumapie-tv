@@ -30,7 +30,7 @@ fun rowNav(names: List<String>, at: Int): RowNav? =
 fun statsLine(s: LangTotal): String = listOf(
     hoursMinutes(s.today) + " " + tr("Today").lowercase(),
     hoursMinutes(s.week) + " " + tr("Last 7 days").lowercase(),
-    (if (s.total < 36000) hoursMinutes(s.total) else "${"%.1f".format(s.total / 3600)} h") + " " + tr("In total").lowercase(),
+    (if (s.total < 36000) hoursMinutes(s.total) else "${"%.1f".format(s.total / 3600)} h") + " " + tr("of Japanese"),
     "%,d".format(s.known) + " " + tr("Words known").lowercase(),
 ).joinToString(" · ")
 

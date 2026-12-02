@@ -151,7 +151,7 @@ private fun Winner(env: DiscoverEnv, m: Mine, onAgain: () -> Unit) {
             env.levels?.of(m.kitsuId)?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
         }
         Column {
-            Text(m.shown(), color = Colors.text, fontSize = 40.sp, lineHeight = 46.sp, fontFamily = lookFace(m.shown()), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(m.shown(), color = Colors.text, fontSize = 40.sp, lineHeight = 46.sp, fontFamily = lookFace(m.shown()), fontWeight = FontWeight.Bold, maxLines = 2, style = BALANCED, overflow = TextOverflow.Ellipsis)
             Text(pickFacts(m), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { env.open(found, "open") },

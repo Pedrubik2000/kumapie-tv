@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 
+internal val BALANCED = androidx.compose.ui.text.TextStyle(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
+
 @Composable
 internal fun LookCaption(caption: String, modifier: Modifier = Modifier, right: String? = null) =
     Row(modifier.fillMaxWidth().padding(end = 32.dp, top = PAGE_TOP), verticalAlignment = Alignment.CenterVertically) {

@@ -136,7 +136,7 @@ private fun PickTitle(env: DiscoverEnv, m: Mine, title: FocusRequester, cover: F
         colors = CardDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Arcade.accent, pressedContainerColor = Arcade.accent), scale = CardDefaults.scale(focusedScale = 1f),
         modifier = Modifier.hint(HintKind.COVER).fillMaxWidth().focusRequester(title).onFocusChanged { on = it.isFocused }
             .focusProperties { left = cover; right = FocusRequester.Cancel; down = env.link.to; up = MissingKeyLine.up(title) }) {
-        Text(name, color = if (on) Color.Black else Colors.text, fontSize = 40.sp, lineHeight = 46.sp, fontFamily = lookFace(name), fontWeight = FontWeight.Bold, maxLines = 2,
+        Text(name, color = if (on) Color.Black else Colors.text, fontSize = 40.sp, lineHeight = 46.sp, fontFamily = lookFace(name), fontWeight = FontWeight.Bold, maxLines = 2, style = BALANCED,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }

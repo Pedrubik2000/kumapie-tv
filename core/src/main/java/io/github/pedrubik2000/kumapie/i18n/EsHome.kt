@@ -6,6 +6,7 @@ internal val esHome: Map<String, String> = mapOf(
     "Cards that don't stick" to "Tarjetas que no se quedan",
     "Stats" to "Estadísticas",
     "In total" to "En total",
+    "of Japanese" to "de japonés",
     "Words known" to "Palabras conocidas",
     "Books" to "Libros",
     "Importing…" to "Importando…",

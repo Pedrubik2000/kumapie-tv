@@ -163,7 +163,9 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
     internal fun parts(): JSONObject = JSONObject(others.toString()).put(device, JSONObject(data.toString()))
 
     /** One line for a title's page: its newest reading place from any device (kumahon's `read` / `books`), or null. */
-    fun readPlace(keys: List<String>): String? = ReadPlaceLine.of(parts(), keys)
+    fun readPlace(keys: List<String>): String? = ReadPlaceLine.of(parts(), keys, labels = runCatching { JSONObject(labelsFile.readText()) }.getOrNull())
+
+    private val labelsFile = File(dir, DeviceFiles.LABELS)
 
     /** For the log: each device's part and the item keys of its `read` / `books` places ("kumahon Tab: read=[al:1, t:x] books=[]"). */
     fun placeKeys(): String = parts().let { p -> p.keys().asSequence().joinToString("; ") { d ->

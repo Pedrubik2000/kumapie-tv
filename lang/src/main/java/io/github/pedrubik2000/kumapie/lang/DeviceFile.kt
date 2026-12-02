@@ -301,7 +301,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         t.time("apply.useOthers") { progress.useOthers(plan.others) }
         t.time("apply.known") {
             languages.forEach { l -> plan.known[l.lang.code]?.let { (time, words) -> l.known.setImported(ImportedSources.PEERS, words, time) } }
-            languages.forEach { l -> l.known.useMarked(progress.merged.marked.mapNotNull(l::wordOfMark).toSet(), refresh = false) }
+            languages.forEach { l -> progress.merged.let { v -> if (DeviceCache.changed(l.known, v)) l.known.useMarked(v.marked.mapNotNull(l::wordOfMark).toSet(), refresh = false) } }
         }
         t.time("apply.personal") { personal.take(plan.personal) }
         t.time("apply.prefs") {

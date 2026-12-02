@@ -30,7 +30,7 @@ internal object DeviceCache {
     private var carded: Pair<List<Any?>, JSONObject>? = null
     private val parsed = HashMap<String, Pair<Text, Any>>()
 
-    @Synchronized fun clear() { snaps.clear(); texts.clear(); union = null; known.clear(); carded = null; parsed.clear() }
+    @Synchronized fun clear() { snaps.clear(); texts.clear(); union = null; known.clear(); carded = null; parsed.clear(); seen.clear() }
 
     /**
      * The carded map (own keys + the stored peers'), the same object again while every input in [key] is the very same object (strings: equal).
@@ -49,6 +49,11 @@ internal object DeviceCache {
     @Synchronized fun <T : Any> parsed(f: File, parse: (String) -> T): T? = text(f)?.let { t ->
         (parsed[f.path]?.takeIf { it.first === t }?.second as T?) ?: parse(t.text).also { parsed[f.path] = t to it }
     }
+
+    private val seen = java.util.WeakHashMap<Any, Any>()
+
+    /** True (and remembered) when [value] is not the very object last seen for [key]: work that only depends on [value] can be skipped. */
+    @Synchronized fun changed(key: Any, value: Any): Boolean = (seen[key] !== value).also { if (it) seen[key] = value }
 
     /** A new map with [stored]'s entries (the very same objects, [stored] itself is never changed) and [device] -> [own]. */
     fun withOwn(stored: JSONObject?, device: String, own: JSONObject): JSONObject =

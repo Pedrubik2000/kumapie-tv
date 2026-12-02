@@ -128,6 +128,8 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
             Log.i("kumapie", "progress: ${fromPc.length()} devices from the PC")
             others = o
             othersFile.writeText(o.toString())
+            File(othersFile.parentFile, DeviceSync.SINCE).delete() // the PC's copies may be older than a hub's: the next hub sync gets every part
+
             merged = merge()
             // The PC (and so the TV) learns what counts as seen here: it blurs and counts episodes by it (item 14).
             if (api != null) {
@@ -173,8 +175,10 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
         "$d: " + listOf("read", "books").joinToString(" ") { m -> "$m=" + (p.optJSONObject(d)?.optJSONObject(m)?.keys()?.asSequence()?.toList() ?: emptyList<String>()) } } }
 
     internal fun useOthers(o: JSONObject) = synchronized(this) {
+        val old = others
+        if (o.length() == old.length() && o.keys().asSequence().all { old.opt(it) === o.get(it) }) return@synchronized // the very same parts: nothing to write
+        othersFile.replaceText(o.toString()) // first: a failed write leaves others as on disk, so the next sync tries again
         others = o
-        othersFile.replaceText(o.toString())
         merged = merge()
     }
 

@@ -125,7 +125,7 @@ internal fun wide(): Boolean = androidx.compose.ui.platform.LocalConfiguration.c
 /** The menu's destinations: the main ones (round buttons / bottom bar), then More's. */
 @Composable
 internal fun destinations(homeLang: String, onDiscover: () -> Unit,
-                          onStats: () -> Unit, onImprove: () -> Unit, onSearch: () -> Unit, onReview: (() -> Unit)? = null,
+                          onStats: () -> Unit, onImprove: () -> Unit, onReview: (() -> Unit)? = null,
                           /** Counted again when this changes (the screen shown: back from Review). */
                           refresh: Any? = null,
                           onSettings: () -> Unit): Pair<List<Dest>, List<Dest>> {
@@ -138,11 +138,10 @@ internal fun destinations(homeLang: String, onDiscover: () -> Unit,
         Dest(Icons.Default.Explore, tr("Discover"), onDiscover).takeIf { homeLang == "ja" },
         onReview?.let { Dest(Icons.Default.Style, tr("Review"), it, badge = due) },
     )
-    // Cards that don't stick (German Core 1000) only in German; the Japanese dictionary only in Japanese.
+    // Cards that don't stick (German Core 1000) only in German.
     val extra = listOfNotNull(
         Dest(Icons.Default.BarChart, tr("Stats"), onStats),
         Dest(Icons.Default.Healing, tr("Cards that don't stick"), onImprove, short = tr("Hard cards")),
-        Dest(Icons.Default.Translate, tr("Japanese dictionary"), onSearch, short = tr("Dictionary")).takeIf { homeLang == "ja" },
         Dest(Icons.Default.Settings, tr("Settings"), onSettings),
     )
     return main to extra
@@ -179,7 +178,6 @@ fun HomeScreen(
     onStats: () -> Unit,
     onImprove: () -> Unit,
     onSettings: (section: String?) -> Unit,
-    onSearch: () -> Unit = {},
     /** Review: kumapie's own cards (no PC); null: no Review (with a PC, kuma3 reviews). */
     onReview: (() -> Unit)? = null,
     /** Discover (Japanese): Stremio-like catalog, streamed from Real-Debrid. */
@@ -193,8 +191,6 @@ fun HomeScreen(
     onHomeLang: (String) -> Unit = {},
 ) {
     var shows by remember { mutableStateOf<List<Show>?>(null) }
-    var offline by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var more by remember { mutableStateOf(false) }
     val states by library.downloads.states().collectAsState(initial = emptyMap())
@@ -206,19 +202,18 @@ fun HomeScreen(
     LaunchedEffect(finished) { if (finished > 0) attempt++ }
 
     LaunchedEffect(attempt) {
-        error = null
         // The saved list at once, then the PC's: the PC answers in ~0.3 s at home, 8 s when it can't be reached.
         if (shows == null) runCatching { library.shows(saved = true) }.onSuccess { (s, _) -> shows = s; onShows(s) }
         runCatching { library.shows() }
-            .onSuccess { (s, off) ->
-                shows = s; offline = off; onShows(s)
+            .onSuccess { (s, _) ->
+                shows = s; onShows(s)
                 if (s.isNotEmpty()) library.settings.prefs.edit().putStringSet("learning", s.map { it.lang }.toSet()).apply()
             }
-            .onFailure { error = it.message ?: it.toString() }
+            .onFailure { if (shows == null) shows = emptyList() }
     }
 
     val wide = wide()
-    val (main, extra) = destinations(homeLang, onDiscover, onStats, onImprove, onSearch, onReview) { onSettings(null) }
+    val (main, extra) = destinations(homeLang, onDiscover, onStats, onImprove, onReview) { onSettings(null) }
 
     val all = shows.orEmpty()
     val langs = io.github.pedrubik2000.kumapie.data.Lang.SHOWN
@@ -242,8 +237,8 @@ fun HomeScreen(
         }
     }
 
-    val rowsShown = shows != null && !(all.isEmpty() && (library.settings.server.isNotEmpty() || streams.isEmpty()))
-    val heroUp = rowsShown && !(langs.size > 1) && !(offline && library.settings.server.isNotEmpty()) &&
+    val rowsShown = shows != null // the AniList card (the only other branch) has no streams, so no hero there
+    val heroUp = rowsShown && !(langs.size > 1) &&
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 840 &&
         io.github.pedrubik2000.kumapie.data.continueRow(all.filter { it.lang == lang }, streams).isNotEmpty()
 
@@ -254,35 +249,17 @@ fun HomeScreen(
                 langs.forEach { l -> FilterChip(selected = lang == l.code, onClick = { onHomeLang(l.code) }, label = { Text(tr(l.name)) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Colors.accent, selectedLabelColor = Color.Black)) }
             }
-            if (offline && library.settings.server.isNotEmpty()) Row(Modifier.fillMaxWidth().then(if (wide) Modifier.statusBarsPadding().padding(start = 112.dp, end = 200.dp) else Modifier.padding(start = 16.dp, end = 8.dp)),verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Offline: only episodes on this device play."), color = Colors.dim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { attempt++ }) { Text(tr("Try again")) }
-            }
             Box(Modifier.fillMaxSize()) {
                 // Glass (tablet): the page runs under the status bar and the round buttons, as the rows' own top does.
                 val edge = if (wide) Modifier.statusBarsPadding().padding(start = GUTTER) else Modifier
                 when {
-                    error != null && shows == null -> Column(Modifier.align(Alignment.Center).then(edge).padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(tr("Can't reach the PC"), style = MaterialTheme.typography.titleLarge)
-                        Text(error ?: "", color = Colors.dim, style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { attempt++ }) { Text(tr("Try again")) }
-                    }
                     shows == null -> CircularProgressIndicator(Modifier.align(Alignment.Center).then(edge))
-                    // Without a PC there are no episodes: what was kept from Discover, and Discover to find more.
-                    all.isEmpty() && library.settings.server.isEmpty() && streams.isEmpty() -> Column(Modifier.fillMaxSize().then(edge)) {
+                    // The one empty Home: not logged in to AniList (what was kept from Discover, then the log-in card).
+                    all.isEmpty() && library.settings.server.isEmpty() && streams.isEmpty() && library.settings.anilistToken.isEmpty() -> Column(Modifier.fillMaxSize().then(edge)) {
                         Streaming(library, onDiscovered)
-                        if (library.settings.anilistToken.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Bottom) {
+                        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Bottom) {
                             PhoneAniListCard(onLogIn = { onSettings("anilist") }, onDiscover = onDiscover, modifier = Modifier.padding(bottom = 24.dp))
-                        } else Column(Modifier.fillMaxWidth().weight(1f).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-                            Text(tr("Find something to watch in Discover."), color = Colors.dim, style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = onDiscover) { Text(tr("Discover")) }
                         }
-                    }
-                    all.isEmpty() && library.settings.server.isNotEmpty() -> Column(Modifier.align(Alignment.Center).then(edge).padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(tr("No episodes yet"), style = MaterialTheme.typography.titleLarge)
                     }
                     else -> Rows(library, all.filter { it.lang == lang }, streams, states, wide, onShow, onPlay,
                         streaming = { if (lang == "ja") Streaming(library, onDiscovered) }, top = top,

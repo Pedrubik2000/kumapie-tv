@@ -61,7 +61,6 @@ sealed interface Screen {
     data object Improve : Screen
     data class Settings(val section: String? = null) : Screen
     data object Stats : Screen
-    data object Search : Screen
     /** Review of kumapie's own cards (no PC). */
     data object Review : Screen
     /** A kumapie://prepare link's query: the PC makes the episode, then it plays. */
@@ -95,10 +94,6 @@ class MainActivity : ComponentActivity() {
         // kumapie://prepare?person&lang&type&id (the kumapie add-on's stream in Stremio): the PC makes the episode, then it plays.
         val prepare = intent?.takeIf { it.action == android.content.Intent.ACTION_VIEW }?.data?.takeIf { it.host == "prepare" }
             ?.let { u -> u.queryParameterNames.associateWith { u.getQueryParameter(it).orEmpty() } }
-        // Japanese text to look up (other apps' "share" or `am start ... --es search 本当に`): opens the dictionary search.
-        val search = intent?.getStringExtra("search")
-            ?: intent?.takeIf { it.action == android.content.Intent.ACTION_PROCESS_TEXT }?.getCharSequenceExtra(android.content.Intent.EXTRA_PROCESS_TEXT)?.toString()
-        search?.let { settings.prefs.edit().putString("search_text", it).apply() }
         // A card to improve (Anki XP's "Improve this card first": `--el improve_note <note id>`): opens "Cards that don't stick" on it.
         // Or any card of the Home language's Mined deck by its word: `--es improve_word helfen`.
         val improve = intent?.getLongExtra("improve_note", 0L) ?: 0L
@@ -114,7 +109,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         improveWord?.let { settings.prefs.edit().putString("improve_word", it).apply() }
-        setContent { MobileTheme { App(library, openSearch = search != null, openImprove = improve != 0L || improveWord != null, prepare = prepare) } }
+        setContent { MobileTheme { App(library, openImprove = improve != 0L || improveWord != null, prepare = prepare) } }
     }
 
     private fun aniListLogin(intent: android.content.Intent): Boolean {
@@ -156,11 +151,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun App(library: Library, openSearch: Boolean = false, openImprove: Boolean = false, prepare: Map<String, String>? = null) {
+fun App(library: Library, openImprove: Boolean = false, prepare: Map<String, String>? = null) {
     val settings = library.settings
     var server by remember { mutableStateOf(settings.server) }
     var onboarded by remember { mutableStateOf(io.github.pedrubik2000.kumapie.data.Startup.onboarded(settings.prefs.all)) }
-    val stack = remember { mutableStateListOf<Screen>(Screen.Home).apply { if (openSearch) add(Screen.Search); if (openImprove) add(Screen.Improve); if (prepare != null) add(Screen.Prepare(prepare)) } }
+    val stack = remember { mutableStateListOf<Screen>(Screen.Home).apply { if (openImprove) add(Screen.Improve); if (prepare != null) add(Screen.Prepare(prepare)) } }
     val context = androidx.compose.ui.platform.LocalContext.current
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     // The show list, kept here so the episode list and the player see the same (refreshed) shows.
@@ -204,11 +199,11 @@ fun App(library: Library, openSearch: Boolean = false, openImprove: Boolean = fa
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
     var more by remember { mutableStateOf(false) }
     val (main, extra) = destinations(homeLang, { top(Screen.Discover()) },
-        { top(Screen.Stats) }, { top(Screen.Improve) }, { top(Screen.Search) }, if (server.isEmpty()) ({ top(Screen.Review) }) else null, refresh = stack.last()) { top(Screen.Settings(null)) }
+        { top(Screen.Stats) }, { top(Screen.Improve) }, if (server.isEmpty()) ({ top(Screen.Review) }) else null, refresh = stack.last()) { top(Screen.Settings(null)) }
     val tab: String? = when (stack.last()) { // the button shown selected: "" = Home, null = More, "-" = no menu
         is Screen.Discover -> tr("Discover")
         Screen.Review -> tr("Review")
-        Screen.Stats, Screen.Improve, Screen.Search, is Screen.Settings -> null
+        Screen.Stats, Screen.Improve, is Screen.Settings -> null
         is Screen.ShowEpisodes -> ""
         else -> "-"
     }
@@ -240,7 +235,6 @@ fun App(library: Library, openSearch: Boolean = false, openImprove: Boolean = fa
                 },
                 onStats = { stack += Screen.Stats },
                 onImprove = { stack += Screen.Improve },
-                onSearch = { stack += Screen.Search },
                 onDiscover = { stack += Screen.Discover() },
                 onDiscovered = { stack += Screen.Discover(it) },
                 onReview = if (server.isEmpty()) ({ stack += Screen.Review }) else null,
@@ -262,7 +256,6 @@ fun App(library: Library, openSearch: Boolean = false, openImprove: Boolean = fa
             Screen.Improve -> ImproveScreen(library, langShows, homeLang, onPlay = { s, e, at -> stack += Screen.Player(s, e, at) },
                 onBack = { stack.removeAt(stack.lastIndex) })
             Screen.Stats -> StatsScreen(library)
-            Screen.Search -> io.github.pedrubik2000.kumapie.mobile.ui.SearchScreen(library, onBack = { stack.removeAt(stack.lastIndex) })
             Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) })
         }
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last().let { it == Screen.Home || it is Screen.Discover })

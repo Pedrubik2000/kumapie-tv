@@ -45,7 +45,7 @@ object SyncListener {
     }
 
     @Synchronized fun stop(context: Context) {
-        server?.let { s -> s.stop(); if (KumapieHub.current === s) KumapieHub.current = null }
+        server?.let { s -> s.stop(wait = false); if (KumapieHub.current === s) KumapieHub.current = null }
         server = null
         registration?.let { r -> runCatching { context.applicationContext.getSystemService(NsdManager::class.java).unregisterService(r) } }
         registration = null

@@ -90,7 +90,9 @@ object KumapieHub {
             store.merge(req) // validates first: nothing here has changed yet if it throws
             files.apply(plan, req, files.isNew(plan.from))
             DeviceSync.say(Settings(context), tr("%1\$s %2\$s synced · took: %3\$s", DeviceSync.now(), plan.from, DeviceSync.moved(plan.counts)))
-            store.merge(files.payload()).put("moved", DeviceSync.counts(plan))
+            val own = files.payload()
+            // the hub's label at the top, where kumapie clients read it (DeviceFiles.apply); HubStore keeps it only under devices
+            store.merge(own).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label"))
         }
     }
 }

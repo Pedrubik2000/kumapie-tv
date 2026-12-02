@@ -80,6 +80,7 @@ class KumapieHubTest {
             assertTrue(File(ctx.filesDir, "devices/Tab-aaaaaa.json").readText().contains("\"cards\""))
             assertEquals("Galaxy Tab S7+", JSONObject(File(ctx.filesDir, "devices/labels.json").readText()).getString("Tab-aaaaaa"))
             assertEquals("Galaxy Tab S7+", o.getJSONObject("devices").getJSONObject("Tab-aaaaaa").optString("label"))
+            assertTrue("the hub sends its own label at the top (clients read it there)", o.optString("label").isNotBlank())
             val again = post("/sync", body, "Tab-aaaaaa", PeerSync.sign(secret, body), s.localPort)
             assertEquals(0, JSONObject(again.second).getJSONArray("moved").getJSONObject(1).getInt("add"))
         } finally { s.stop() }
@@ -134,7 +135,7 @@ class KumapieHubTest {
     }
 
     @Test fun anAllowedDeviceIsPairedInTheStoreAndInTheOldPrefsMap() {
-        DeviceSync.allow(ctx, DeviceSync.Asking("Phone-dddddd", "e".repeat(64), ""))
+        DeviceSync.allow(ctx, DeviceSync.Asking("Phone-dddddd", "e".repeat(64), "")).join()
         assertEquals("e".repeat(64), store.secretOf("Phone-dddddd"))
         assertTrue(Settings(ctx).prefs.getString("sync_peers", "").orEmpty().contains("Phone-dddddd"))
     }

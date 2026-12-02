@@ -48,7 +48,6 @@ import io.github.pedrubik2000.kumapie.mobile.ui.ShowScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.StatsScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.UpdateDialog
 import io.github.pedrubik2000.kumapie.ui.Colors
-import io.github.pedrubik2000.kumapie.ui.pageBackdrop
 import io.github.pedrubik2000.kumapie.update.Updater
 import kotlinx.coroutines.launch
 
@@ -222,7 +221,7 @@ fun App(library: Library, sharedLink: String? = null, openSearch: Boolean = fals
         else -> "-"
     }
 
-    Row(Modifier.fillMaxSize().pageBackdrop()) {
+    Row(Modifier.fillMaxSize().background(io.github.pedrubik2000.kumapie.ui.Colors.background)) {
     io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch || it == Screen.Feed }, onSettings = { stack += Screen.Settings("device") })
     io.github.pedrubik2000.kumapie.mobile.ui.CrashPrompt(show = gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last() == Screen.Home)
     if (wide() && tab != "-") Box(Modifier.fillMaxHeight().width(98.dp), contentAlignment = Alignment.CenterStart) {

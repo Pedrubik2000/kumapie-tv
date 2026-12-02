@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -24,159 +21,129 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.composed
-import dev.chrisbanes.haze.blur.hazeBlur
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.Font
-import io.github.pedrubik2000.kumapie.mobile.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.ui.Colors
+import io.github.pedrubik2000.kumapie.ui.LookFonts
+import io.github.pedrubik2000.kumapie.ui.accentPreset
+import io.github.pedrubik2000.kumapie.ui.block
 
 /**
- * The "Glass" look (N9, user 2026-11-17): a near-black page, translucent white surfaces with a thin white border,
- * white pills, ice blue only for small accents (today, sense numbers, ticks). The TV keeps its own (`Colors` are vars
- * it sets itself); subtitle word colours are not touched. Text is Roboto, the TV's font, bundled (res/font, its OFL
- * in assets): a Samsung font style replaces the system's sans-serif too (serif on Pedro's tablet).
+ * The app's look (DESIGN.md, 2026-11-30): true black, light blocks (the text colour at low opacity) instead of outlines,
+ * square corners, one accent the user picks ([Colors.accent], stored in Settings). The name [Glass] stays because
+ * ~70 screen call sites read it: they recolour from here; [Glass.line] is transparent so their borders and dividers
+ * show nothing until each screen's own stage. Subtitle word colours are not touched.
  */
 object Glass {
-    val page = Color(0xFF07090D)
-    val fill = Color.White.copy(alpha = 0.12f)
-    val line = Color.White.copy(alpha = 0.18f)
-    val accent = Color(0xFF9CC9FF)
-    val dim = Color(0xFFA8A8A8)
-    /** Opaque stand-in for [fill] over [page], for Material surfaces (sheets, dialogs, menus). */
-    val solid = Color(0xFF1B1D22)
+    val page = Color.Black
+    val fill get() = block(6)
+    val line = Color.Transparent
+    val accent get() = Colors.accent
+    val dim get() = Colors.dim
+    val solid = Color.Black
 }
 
-/**
- * The picture glass blurs (Haze, user 2026-11-17): a screen marks its picture `Modifier.hazeSource(state)` and provides
- * the state here around the glass drawn over it. None provided = plain translucent fill. Android 11 and older (the
- * Boox) get Haze's tinted fallback without blur. A video (SurfaceView) can't be captured: the player's glass stays plain.
- */
+/** Kept so screens that provide it still compile: a see-through blurred panel is not part of the look any more. */
 val LocalHaze = androidx.compose.runtime.staticCompositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
 
-private val GlassBlur = dev.chrisbanes.haze.blur.HazeBlurStyle {
-    blurRadius(24.dp)
-    noiseFactor(0f)
-    backgroundColor(Glass.page)
-    colorEffects(listOf(dev.chrisbanes.haze.blur.HazeColorEffect.tint(Glass.fill)))
-}
+fun Modifier.glass(shape: Shape = RectangleShape, percent: Int = 6) = clip(shape).background(block(percent))
 
-fun Modifier.glass(shape: Shape = RoundedCornerShape(18.dp)) = composed {
-    val haze = LocalHaze.current
-    clip(shape).then(if (haze == null) Modifier.background(Glass.fill)
-        else Modifier.hazeBlur(dev.chrisbanes.haze.HazeInput.Sources(haze), GlassBlur))
-        .border(1.dp, Glass.line, shape)
-}
+private val Sq = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
 
-private val Roboto = FontFamily(Font(R.font.roboto_regular, FontWeight.Normal), Font(R.font.roboto_medium, FontWeight.Medium),
-    Font(R.font.roboto_bold, FontWeight.Bold))
-
-private val RobotoType = Typography().run {
-    fun TextStyle.r() = copy(fontFamily = Roboto)
+private val LookType = Typography().run {
+    fun TextStyle.r() = copy(fontFamily = LookFonts.ui)
     Typography(displayLarge.r(), displayMedium.r(), displaySmall.r(), headlineLarge.r(), headlineMedium.r(), headlineSmall.r(),
         titleLarge.r(), titleMedium.r(), titleSmall.r(), bodyLarge.r(), bodyMedium.r(), bodySmall.r(), labelLarge.r(), labelMedium.r(), labelSmall.r())
 }
 
 @Composable
 fun MobileTheme(content: @Composable () -> Unit) {
-    io.github.pedrubik2000.kumapie.ui.uiFont = Roboto
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember(context) { Colors.accent = accentPreset(io.github.pedrubik2000.kumapie.data.Settings(context).accent).color }
+    Colors.text = Color(0xFFF2F2EF)
+    Colors.dim = Color(0xFF8D8D88)
+    Colors.levelOne = Color(0xFFE8C547)
+    io.github.pedrubik2000.kumapie.ui.uiFont = LookFonts.ui
     Colors.background = Glass.page
     Colors.surface = Glass.solid
-    Colors.accent = Glass.accent
     Colors.pickedSoft = true
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color.White,
+            primary = Colors.accent,
             onPrimary = Color.Black,
-            primaryContainer = Color.White,
+            primaryContainer = Colors.accent,
             onPrimaryContainer = Color.Black,
-            secondary = Glass.accent,
+            secondary = Colors.accent,
+            onSecondary = Color.Black,
             background = Color.Transparent,
             onBackground = Colors.text,
             surface = Color.Transparent,
             onSurface = Colors.text,
             surfaceContainer = Glass.solid,
             surfaceContainerHigh = Glass.solid,
-            surfaceContainerHighest = Glass.solid,
+            surfaceContainerHighest = block(14),
             surfaceContainerLow = Glass.solid,
             onSurfaceVariant = Glass.dim,
-            // Every stock chip, outlined button, text field and card in the Glass vocabulary: a picked chip is white
-            // with black text, outlines are the thin white glass line.
-            secondaryContainer = Color.White,
+            secondaryContainer = Colors.accent,
             onSecondaryContainer = Color.Black,
-            outline = Glass.line,
-            outlineVariant = Glass.line,
-            surfaceVariant = Glass.solid,
+            outline = block(30),
+            outlineVariant = Color.Transparent,
+            surfaceVariant = block(8),
         ),
-        // Chips radius 18, cards and sheets 16-22 (Material's 8 and 12 read as boxes next to the pills).
-        shapes = androidx.compose.material3.Shapes(
-            extraSmall = RoundedCornerShape(12.dp),
-            small = RoundedCornerShape(18.dp),
-            medium = RoundedCornerShape(16.dp),
-            large = RoundedCornerShape(22.dp),
-            extraLarge = RoundedCornerShape(28.dp),
-        ),
-        typography = RobotoType,
+        shapes = androidx.compose.material3.Shapes(Sq, Sq, Sq, Sq, Sq),
+        typography = LookType,
         content = content,
     )
 }
 
-/** A pill button: white with black text for the main action, glass for the rest. */
 @Composable
 fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, icon: ImageVector? = null) {
-    val shape = RoundedCornerShape(24.dp)
-    val ink = if (primary) Color.Black else Color.White
-    Row(modifier.height(48.dp).then(if (primary) Modifier.clip(shape).background(Color.White) else Modifier.glass(shape))
+    val ink = if (primary) Color.Black else Colors.text
+    Row(modifier.height(48.dp).background(if (primary) Colors.accent else block(14))
         .clickable(onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         icon?.let { Icon(it, null, tint = ink, modifier = Modifier.size(24.dp)) }
-        Text(text, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false))
+        Text(text.uppercase(), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
-/** A small selectable chip (radius 18): white when picked. */
 @Composable
 fun GlassChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Text(text, color = if (selected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.then(if (selected) Modifier.clip(shape).background(Color.White) else Modifier.glass(shape))
+    Text(text, color = if (selected) Color.Black else Colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+        modifier = Modifier.background(if (selected) Colors.accent else block(10))
             .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
-/** A big number with its label on glass (Home's stats). */
 @Composable
 fun StatChip(value: String, label: String, accent: Boolean = false, onClick: () -> Unit) =
     Column(Modifier.glass().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Text(value, color = if (accent) Glass.accent else Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = Colors.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text(label, color = Glass.dim, fontSize = 13.sp)
     }
 
-/** The menu: a round 54 dp glass button, icon only; the current screen's is filled white with a black icon. */
 @Composable
 fun RoundButton(icon: ImageVector, label: String, selected: Boolean = false, badge: Int = 0, onClick: () -> Unit) {
-    Box(Modifier.size(54.dp).then(if (selected) Modifier.clip(CircleShape).background(Color.White) else Modifier.glass(CircleShape))
-        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) {
-            Icon(icon, label, tint = if (selected) Color.Black else Color.White, modifier = Modifier.size(26.dp))
+    Box(Modifier.size(54.dp).background(if (selected) Colors.accent else block(10)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        BadgedBox(badge = { if (badge > 0) Badge(containerColor = Colors.accent, contentColor = Color.Black) { Text("$badge") } }) {
+            Icon(icon, label, tint = if (selected) Color.Black else Colors.text, modifier = Modifier.size(26.dp))
         }
     }
 }
 
-/** A thin progress bar (episode watched, show progress): white on a faint track. */
 @Composable
 fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
-    Box(modifier.height(4.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(2.dp))) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White, RoundedCornerShape(2.dp)))
+    Box(modifier.height(4.dp).background(block(12))) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(Colors.accent))
     }
 }
 

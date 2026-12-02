@@ -67,7 +67,7 @@ fun nextUp(eps: List<org.json.JSONObject>, going: String?): org.json.JSONObject?
     nextUp(eps, going) { Watching(it.optString("id"), it.optBoolean("watched"), null, 0.0, 0) }
 
 /** Home's categories, in this order (the PC's library folders). Reels (YouTube shorts made on a phone) are feed-only. */
-val KINDS = listOf("anime" to "Anime", "shows" to "Shows", "movies" to "Movies", "youtube" to "YouTube", "visual_novels" to "Visual novels")
+val KINDS = listOf("anime" to "Anime", "shows" to "Shows", "movies" to "Movies", "youtube" to "YouTube")
 
 /**
  * Home's library, the TV's rows and the phone's tabs: each of [KINDS] then "Other" (labels in English: tr them), the

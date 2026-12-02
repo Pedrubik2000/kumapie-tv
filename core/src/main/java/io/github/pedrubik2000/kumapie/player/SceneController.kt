@@ -93,7 +93,7 @@ class SceneController(
     /** Lines played to their end since the episode opened. */
     private val seenHere = mutableSetOf<String>()
 
-    /** Seen before (any device) or since the episode opened: a novel's Skip goes through these. */
+    /** Seen before (any device) or since the episode opened: Skip-through goes by these. */
     fun wasSeen(s: Scene) = s.seen || s.id in seenHere
 
     /** Called once per scene the first time it plays to its end here (kumapie's own cards log the words heard in it). */
@@ -210,7 +210,7 @@ class SceneController(
      * ending song, with its lyrics or not: 45 s+): the next such scene's start, or the video's end after the last one. Null elsewhere.
      */
     fun skipTarget(): Double? {
-        if (episode.novel || scenes.isEmpty()) return null
+        if (scenes.isEmpty()) return null
         val pos = position
         val from = scenes.lastOrNull { it.spoken && it.start <= pos }?.end ?: 0.0
         if (pos < from) return null // inside a scene
@@ -234,10 +234,9 @@ class SceneController(
         when {
             playing -> player.pause()
             // After a line's end pause the video plays on by itself (the silence too) into the next line.
-            atSceneEnd && !episode.novel -> {
+            atSceneEnd -> {
                 atSceneEnd = false; stopAt = null; player.play(); playing = true
             }
-            atSceneEnd -> if (index < scenes.lastIndex) nextScene() else replayScene()
             player.playbackState == Player.STATE_ENDED -> replayScene() // the video's end: the scene again
             // Past the scene's end (in the ending): no end pause to wait for.
             else -> { if (position < scene.end) stopAtSceneEnd() else stopAt = null; player.play(); playing = true }
@@ -373,7 +372,7 @@ class SceneController(
         // After the stop: a next scene starting at (or within a tick of) this one's end moved on first and replaced
         // this scene's end pause, so Skip nothing played through (2026-10-15). Paused at the end: stay on this scene.
         // Playing past the scene's end without its end pause (a seek, or play in the ending) follows the video too.
-        if (!atSceneEnd && (!pausesAtEnd(scene) || !episode.novel || (playing && position > scene.end))) { // playing on: follow the video into the next scene
+        if (!atSceneEnd) { // playing on: follow the video into the next scene
             val i = scenes.indexOfLast { it.start <= position }
             // Scenes often overlap by ~0.2 s (their padding): move on only once this one has ended, unless its end
             // doesn't pause anyway; moving on early dropped every end pause (2026-10-15, 74 of 133 in an episode).
@@ -430,9 +429,8 @@ class SceneController(
         position = seconds
     }
 
-    // A novel waits after every line until a tap, like the game: the modes don't apply.
-    private fun pausesAtStart(s: Scene) = !episode.novel && pauseAtSceneStart && !known(s)
-    private fun pausesAtEnd(s: Scene) = episode.novel || (pauseAtSceneEnd && !known(s))
+    private fun pausesAtStart(s: Scene) = pauseAtSceneStart && !known(s)
+    private fun pausesAtEnd(s: Scene) = pauseAtSceneEnd && !known(s)
     // A due word (green) counts as not known: its scene stops, so it can be rated there (user, 2026-11-06).
     private fun known(s: Scene) = playThroughKnown && levelOf(s) == 0 &&
         s.cues.none { c -> c.segments.any { seg -> seg.word?.let { words[it]?.shownFor(seg.text) } == "d" } }

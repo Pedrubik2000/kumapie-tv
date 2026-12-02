@@ -1,8 +1,6 @@
 package io.github.pedrubik2000.kumapie.i18n
 
 internal val esPlayer: Map<String, String> = mapOf(
-    "Backlog" to "Historial",
-    "Auto" to "Auto",
     "Skip" to "Saltar",
     // Player
     "Its spoken audio (%1\$s) can't play on this device: choose another source" to "Su audio hablado (%1\$s) no se puede reproducir en este dispositivo: elige otra fuente",

@@ -213,6 +213,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     private val dir = File(context.filesDir, "devices").apply { mkdirs() }
     private val eventsFile = File(dir, "events.json")
     private val cardedFile = File(dir, "carded.json")
+    private val labelsFile = File(context.filesDir, LABELS)
     private val shared: File? get() = context.getExternalFilesDir(null)
 
     class Exported(val file: File, val cards: Int, val reviews: Int, val mediaFiles: Int, val mediaBytes: Long) {
@@ -242,6 +243,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         val own = cards.keys().asSequence().flatMap { DeviceFile.events(it, cards.getJSONObject(it)) }.toList()
         val media = CardMedia.dir(context).listFiles().orEmpty().filter { it.isFile }
         return JSONObject().put("format", DeviceFile.FORMAT).put("device", progress.device).put("model", android.os.Build.MODEL)
+            .put("label", android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: android.os.Build.MODEL)
             .put("person", srs.person()).put("made", System.currentTimeMillis())
             .put("app", SyncProtocol.KUMAPIE).put("caps", JSONArray(SyncProtocol.CAPS))
             .put("progress", progress.parts())
@@ -288,6 +290,10 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         File(eventsFile.path + ".part").apply { writeText(plan.events.toString()) }.renameTo(eventsFile)
         if (plan.backup) File(dir, safe(plan.from) + ".json").let { f -> File(f.path + ".part").apply { writeText(o.toString()) }.renameTo(f) }
         File(cardedFile.path + ".part").apply { writeText(plan.carded.toString()) }.renameTo(cardedFile)
+        o.optString("label").takeIf { it.isNotBlank() }?.let { l ->
+            val all = runCatching { JSONObject(labelsFile.readText()) }.getOrElse { JSONObject() }
+            if (all.optString(plan.from) != l) File(labelsFile.path + ".part").apply { writeText(all.put(plan.from, l).toString()) }.renameTo(labelsFile)
+        }
         share()
         return copy
     }
@@ -354,6 +360,8 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
 
     companion object {
         const val BACKUPS = 5
+        /** Each device's display name ("Galaxy Tab S7+"), from the "label" of its last sync: device -> label. */
+        const val LABELS = "devices/labels.json"
         private val reloads = java.util.WeakHashMap<KnownWords, SyncDebounce>()
     }
 }

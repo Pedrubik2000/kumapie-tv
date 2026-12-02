@@ -102,7 +102,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
     val (german, english, current) = shown
     val picking = picker.isOpen
     val scene = ctl.scene
-    val paused = !ctl.playing || picking || ctl.episode.novel
+    val paused = !ctl.playing || picking
 
     // The German as one text; remember where the picker's word starts and ends in it.
     var selectedRange: IntRange? = null
@@ -290,10 +290,7 @@ private fun shown(ctl: SceneController, picker: WordPicker): Shown? {
     val scene = ctl.scene
     val current = if (picking) scene.cues.getOrNull(picker.line) else ctl.currentCue()
     val pos = ctl.position
-    // A novel's scene starts with the game's transition into the line (fades, wipes, waits): no text box yet.
-    if (ctl.episode.novel && !picking && scene.cues.firstOrNull()?.let { pos < it.start - 0.05 } == true) return null
-    // A novel's scene is one line: shown whole from its text on (no flicker while the voice catches up).
-    val paused = !ctl.playing || picking || ctl.episode.novel
+    val paused = !ctl.playing || picking
     if (ctl.onlyPaused && !paused) return null
     val german: List<Cue> = when {
         picking -> scene.cues

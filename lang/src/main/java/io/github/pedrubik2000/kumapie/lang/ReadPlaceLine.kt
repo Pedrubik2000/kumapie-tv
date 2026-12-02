@@ -6,7 +6,7 @@ import kumahub.srs.SyncProtocol
 /** The newest reading place of a title across the devices' progress parts, as one dim line for its page (read-only: never written back). */
 object ReadPlaceLine {
     /** [keys]: the item keys to try in order (`SyncProtocol.itemKey`); null when no device has a place for any of them. */
-    fun of(progress: org.json.JSONObject, keys: List<String>, now: Long = System.currentTimeMillis()): String? {
+    fun of(progress: org.json.JSONObject, keys: List<String>, now: Long = System.currentTimeMillis(), labels: org.json.JSONObject? = null): String? {
         val m = SyncProtocol.merged(progress)
         val (n, manga) = keys.firstNotNullOfOrNull { k -> (m.read[k] ?: m.books[k])?.let { it to (k in m.read) } } ?: return null
         val p = n.place
@@ -20,6 +20,11 @@ object ReadPlaceLine {
         val ago = (now - SyncProtocol.toMs(at)) / 60_000
         val whenText = when { at <= 0 -> null; ago < 1 -> tr("just now"); ago < 120 -> tr("%d min ago", ago); ago < 2880 -> tr("%d h ago", ago / 60); else -> tr("%d days ago", ago / 1440) }
         val app = n.device.substringBefore(' ').takeIf { it == SyncProtocol.KUMAHON || it == SyncProtocol.HOSHI }
-        return listOfNotNull(if (app != null) tr("Read in %s", app) else tr("Read"), where, n.device, whenText).joinToString(" · ")
+        val model = if (app != null) n.device.removePrefix(app).trim() else n.device
+        val shown = labels?.optString(n.device)?.ifBlank { null } ?: NAMES[model] ?: model.ifBlank { null }
+        return listOfNotNull(if (app != null) tr("Read in %s", app) else tr("Read"), where, shown, whenText).joinToString(" · ")
     }
+
+    /** Model codes in device names ("kumahon SM-T970") as people say them. */
+    private val NAMES = mapOf("SM-T970" to "Tab S7+", "sdk_gphone64_x86_64" to "emulator")
 }

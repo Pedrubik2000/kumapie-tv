@@ -32,7 +32,7 @@ class Api(private val base: String, private val person: String = "") : Backend, 
 
     fun parseShows(json: String): List<Show> {
         val shows = JSONObject(json).getJSONArray("shows")
-        return shows.objects().map { s ->
+        return shows.objects().filter { it.optString("kind") != "visual_novels" }.map { s ->
             Show(
                 id = s.getString("id"), title = s.getString("title"), kind = s.optString("kind"),
                 poster = url(s.getString("poster")), lang = s.optString("lang", "de"),
@@ -120,18 +120,14 @@ class Api(private val base: String, private val person: String = "") : Backend, 
                         }
                     }
                 } ?: emptyMap(),
-                bgm = s.optString("bgm").takeIf { it.isNotEmpty() }?.let(::url),
-                base = s.optString("base").takeIf { it.isNotEmpty() }?.let(::url),
-                pics = s.optJSONArray("pics")?.let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { p ->
-                    Pic(p.getDouble(0), p.getDouble(1), url(p.getString(2)), if (p.isNull(3)) null else url(p.getString(3))) } } }.orEmpty(),
             )
         }
         return EpisodeDetail(
             id = e.getString("id"), show = e.getString("show"), title = episodeTitle(e.getString("title")), lang = e.optString("lang", "de"),
             duration = e.optDouble("duration", 0.0), video = url(e.getString("video")),
             resume = if (e.isNull("resume")) null else e.getDouble("resume"),
-            scenes = if (e.optBoolean("novel")) scenes else lines(scenes, Ranges.parse(e.optJSONArray("ranges"))), words = words,
-            novel = e.optBoolean("novel"), work = e.optString("work"), srs = e.optBoolean("srs"),
+            scenes = lines(scenes, Ranges.parse(e.optJSONArray("ranges"))), words = words,
+            work = e.optString("work"), srs = e.optBoolean("srs"),
             ranges = Ranges.parse(e.optJSONArray("ranges")),
             marked = e.optJSONArray("marked")?.let { a -> (0 until a.length()).map(a::getString).toSet() }.orEmpty(),
         )
@@ -527,8 +523,6 @@ data class EpisodeDetail(
     val scenes: List<Scene>,
     /** Every word of the episode: known/learning/unknown today and its meaning. */
     val words: Map<String, Word>,
-    /** A visual novel (tools/vn on the PC): one line per scene, it waits after every line, music under it ([Scene.bgm]). */
-    val novel: Boolean = false,
     /** Characters' faces by word key (壬氏), from this device's character dictionary: drawn before the name in the subtitles. */
     val portraits: Map<String, androidx.compose.ui.graphics.ImageBitmap> = emptyMap(),
     /** The show's Japanese title (AniList), "" when unknown: faces only for this work's characters. */
@@ -592,14 +586,9 @@ data class Scene(
     val meanings: Map<String, String>,
     /** Per-line definitions, by "<line>|<word>" (definitions v2). */
     val defs: Map<String, LineDef> = emptyMap(),
-    /** A novel's music under this line (URL), played on its own so it goes on while the line waits. */
-    val bgm: String? = null,
-    /** A novel kumapie draws (item 46): the screen when the line starts (URL), then its changes in order. */
-    val base: String? = null,
-    val pics: List<Pic> = emptyList(),
     /**
      * The PC's scene this line was cut from and the line's place in it ([lines]): what the PC's calls still take
-     * (definition audio, lookups, its cards) until it has no scenes. A novel's scene is its own.
+     * (definition audio, lookups, its cards) until it has no scenes.
      */
     val source: String = id,
     val sourceLine: Int = 0,
@@ -625,13 +614,7 @@ data class Scene(
 
     /** Has lines that are said, in the episode's language. */
     val spoken: Boolean get() = target && !song
-
-    /** The novel's screen showing at [t] (episode seconds), done fading in; null when the episode has a picture video. */
-    fun picAt(t: Double): String? = pics.lastOrNull { it.start + it.fade <= t }?.url ?: base
 }
-
-/** A novel's screen change: from [start] (episode seconds) [url] fades in over [fade] s ([mask]: the game's wipe). */
-data class Pic(val start: Double, val fade: Double, val url: String, val mask: String?)
 
 /**
  * A word's definition in one line: dictionary form, English (translation + explanation), a dictionary-style

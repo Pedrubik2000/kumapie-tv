@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.widthIn
@@ -169,14 +172,8 @@ internal fun GlassMenu(main: List<Dest>, selected: String?, onHome: () -> Unit, 
 }
 
 /** More's list as a bottom sheet. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MoreSheet(items: List<Dest>, onClose: () -> Unit) = ModalBottomSheet(onDismissRequest = onClose, properties = DarkSheet) {
-    items.forEach { d ->
-        ListItem(headlineContent = { Text(d.label) }, leadingContent = { Icon(d.icon, null) }, colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clickable { onClose(); d.go() })
-    }
-}
+internal fun MoreSheet(items: List<Dest>, onClose: () -> Unit) = PhoneMoreSheet(items, onClose)
 
 /**
  * Home: the language switch, then rows of posters (streaming-app style): "Continue watching", then one row per category.
@@ -260,6 +257,11 @@ fun HomeScreen(
         }
     }
 
+    val rowsShown = shows != null && !(all.isEmpty() && (library.settings.server.isNotEmpty() || streams.isEmpty()))
+    val heroUp = rowsShown && !(langs.size > 1) && !(offline && library.settings.server.isNotEmpty()) &&
+        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 840 &&
+        io.github.pedrubik2000.kumapie.data.continueRow(all.filter { it.lang == lang }, streams).isNotEmpty()
+
     val content = @Composable { padding: PaddingValues ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (langs.size > 1 && !wide) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -285,7 +287,10 @@ fun HomeScreen(
                     // Without a PC there are no episodes: what was kept from Discover, and Discover to find more.
                     all.isEmpty() && library.settings.server.isEmpty() && streams.isEmpty() -> Column(Modifier.fillMaxSize().then(edge)) {
                         Streaming(library, onDiscovered)
-                        Column(Modifier.fillMaxWidth().weight(1f).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        if (library.settings.anilistToken.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Bottom) {
+                            PhoneAniListCard(onLogIn = { onSettings("anilist") }, onDiscover = onDiscover, modifier = Modifier.padding(bottom = 24.dp))
+                            TextButton(onClick = { adding = true }, modifier = Modifier.padding(start = 10.dp)) { Text(tr("Add an episode")) }
+                        } else Column(Modifier.fillMaxWidth().weight(1f).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                             Text(tr("Find something to watch in Discover."), color = Colors.dim, style = MaterialTheme.typography.bodyMedium)
                             Button(onClick = onDiscover) { Text(tr("Discover")) }
@@ -299,7 +304,8 @@ fun HomeScreen(
                         Button(onClick = { adding = true }) { Text(tr("Add an episode")) }
                     }
                     else -> Rows(library, all.filter { it.lang == lang }, streams, states, wide, onShow, onPlay,
-                        streaming = { if (lang == "ja") Streaming(library, onDiscovered) }, top = top) { LangCard(library, lang, all, onStats) }
+                        streaming = { if (lang == "ja") Streaming(library, onDiscovered) }, top = top,
+                        phoneTop = { if (heroUp) PhoneHeader({ adding = true }, { attempt++ }) }) { LangCard(library, lang, all, onStats) }
                 }
             }
         }
@@ -314,17 +320,9 @@ fun HomeScreen(
             GlassMenu(main, "", {}, { more = true }, Modifier.align(Alignment.CenterStart))
         }
     } } else Scaffold(
-        topBar = { HomeBar(onAdd = { adding = true }) { attempt++ } },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(selected = true, onClick = {}, icon = { Icon(Icons.Default.Home, null) }, label = { Text(tr("Home")) })
-                main.forEach { d ->
-                    NavigationBarItem(selected = false, onClick = d.go, label = { Text(d.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        icon = { BadgedBox(badge = { if (d.badge > 0) Badge { Text("${d.badge}") } }) { Icon(d.icon, d.label) } })
-                }
-                NavigationBarItem(selected = false, onClick = { more = true }, icon = { Icon(Icons.Default.MoreHoriz, null) }, label = { Text(tr("More")) })
-            }
-        },
+        topBar = { if (!heroUp) PhoneHeader({ adding = true }, { attempt++ }) },
+        bottomBar = { PhoneTabBar(main) { more = true } },
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
     ) { content(it) }
 
     // The tablet's More also holds what the rail's "+" and the top bar's refresh did.
@@ -349,24 +347,7 @@ private fun LangCard(library: Library, lang: String, shows: List<Show>, onStats:
     var p by remember(lang) { mutableStateOf(shownProgress[lang]) }
     LaunchedEffect(lang, shows) { p = runCatching { library.langProgress(lang, shows) }.getOrNull()?.also { shownProgress[lang] = it } }
     val s = p ?: return
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatChip(minutes(s.today), tr("Today"), accent = true, onClick = onStats)
-        StatChip(minutes(s.week), tr("Last 7 days"), onClick = onStats)
-        StatChip(String.format(java.util.Locale.ROOT, "%.1f h", s.total / 3600), tr("In total"), onClick = onStats)
-        StatChip("%,d".format(s.known), tr("Words known"), onClick = onStats)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HomeBar(onAdd: (() -> Unit)? = null, onRefresh: () -> Unit) {
-    TopAppBar(
-        title = { Text("kumapie", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        actions = {
-            if (onAdd != null) IconButton(onClick = onAdd) { Icon(Icons.Default.Add, tr("Add an episode")) }
-            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, tr("Refresh")) }
-        },
-    )
+    PhoneStatsLine(minutes(s.today), minutes(s.week), String.format(java.util.Locale.ROOT, "%.1f h", s.total / 3600), "%,d".format(s.known), onStats)
 }
 
 /**
@@ -378,7 +359,7 @@ private fun HomeBar(onAdd: (() -> Unit)? = null, onRefresh: () -> Unit) {
 private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, Episode>>, states: Map<String, DownloadState>, wide: Boolean,
                  onShow: (Show) -> Unit, onPlay: (Show, Episode) -> Unit,
                  /** Discover titles kept on Home: after the episodes in progress (Home is for resuming fast). */
-                 streaming: @Composable () -> Unit = {}, top: @Composable () -> Unit = {}, header: @Composable () -> Unit) {
+                 streaming: @Composable () -> Unit = {}, top: @Composable () -> Unit = {}, phoneTop: @Composable () -> Unit = {}, header: @Composable () -> Unit) {
     val going = io.github.pedrubik2000.kumapie.data.continueRow(shows, streams) // novels are read, not watched: they count too
     // Resume column beside the library only at expanded width (a tablet on its side); upright it's one column.
     val split = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
@@ -422,13 +403,11 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
         }
         }
         Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState())) { streaming(); shelves(16.dp, posterWidth(true)) }
-    } } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-        if (going.isNotEmpty()) item(key = "resume") { Box(Modifier.widthIn(max = 600.dp)) { resume() } } // on its side: not a screen-tall card
-        item(key = "card") { Box(Modifier.padding(start = 16.dp, top = 12.dp)) { header() } } // the stats under it, as the TV's
+    } } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (going.isNotEmpty()) item(key = "resume") { going[0].let { (s, e) -> PhoneHero(art(library, s, e), s, e, { onShow(s) }, { onPlay(s, e) }, phoneTop, header) } }
+        else item(key = "card") { Box(Modifier.padding(start = 18.dp, top = 12.dp)) { header() } }
         if (going.size > 1) item(key = "going") {
-            Column(Modifier.widthIn(max = 600.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                going.drop(1).forEach { (s, e) -> Tile(library.poster(s.id, s.poster), s, e, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { onPlay(s, e) } }
-            }
+            PhoneGoing(going.drop(1).map { (s, e) -> Triple(library.poster(s.id, s.poster), s, e) }, going.size, onPlay)
         }
         item(key = "streaming") { streaming() }
         item(key = "shelves") { shelves(16.dp, posterWidth(false)) }

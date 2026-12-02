@@ -14,7 +14,7 @@ object ReadPlaceLine {
             val v = p.optDouble("vol").takeUnless { it.isNaN() } ?: return null // a place without a volume says nothing
             val vol = if (v == Math.rint(v)) v.toInt().toString() else v.toString()
             val pages = p.optInt("pages").takeIf { it > 0 }
-            listOf(tr("vol %s", vol), if (pages != null) tr("p %1\$d / %2\$d", p.optInt("page"), pages) else tr("p %d", p.optInt("page"))).joinToString(", ")
+            listOf(tr("vol %s", vol), if (pages != null) tr("p %1\$d / %2\$d", p.optInt("page") + 1, pages) else tr("p %d", p.optInt("page") + 1)).joinToString(", ")
         } else p.optLong("len").takeIf { it > 0 }?.let { "${p.optLong("pos") * 100 / it}%" } ?: tr("%d characters in", p.optLong("pos"))
         val at = p.optLong("at")
         val ago = (now - SyncProtocol.toMs(at)) / 60_000

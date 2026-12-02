@@ -13,9 +13,14 @@ class ReadPlaceLineTest {
         val p = JSONObject()
             .put("kumahon Tab", JSONObject().put("read", JSONObject().put("al:1", SyncProtocol.readPlace(3.0, 42, 180, 1_700_000_000_000L))))
             .put("Pixel-a1", JSONObject().put("pos", JSONObject()))
-        assertEquals("Read in kumahon · vol 3, p 42 / 180 · kumahon Tab · 2 h ago", ReadPlaceLine.of(p, listOf("al:2", "al:1"), now))
+        assertEquals("Read in kumahon · vol 3, p 43 / 180 · kumahon Tab · 2 h ago", ReadPlaceLine.of(p, listOf("al:2", "al:1"), now))
         assertNull(ReadPlaceLine.of(p, listOf("al:2", "t:x"), now))
         assertEquals(1, p.length() - 1) // untouched
+    }
+
+    @Test fun pageIsZeroBasedSoTheLineShowsTheNextNumber() {
+        val p = JSONObject().put("kumahon Tab", JSONObject().put("read", JSONObject().put("al:59211", SyncProtocol.readPlace(18.0, 5, null, 1_700_000_000_000L))))
+        assertEquals("Read in kumahon · vol 18, p 6 · kumahon Tab · 2 h ago", ReadPlaceLine.of(p, listOf("al:59211"), now))
     }
 
     @Test fun aSecondsStampFromAnotherDeviceCountsInMs() {

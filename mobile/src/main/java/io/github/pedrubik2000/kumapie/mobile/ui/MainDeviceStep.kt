@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,12 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +34,8 @@ import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow.Hub
 import io.github.pedrubik2000.kumapie.lang.SetupBundle
 import io.github.pedrubik2000.kumapie.lang.SetupBundle.Got
 import io.github.pedrubik2000.kumapie.ui.Colors
+import io.github.pedrubik2000.kumapie.ui.LookFonts
+import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,14 +76,11 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
     LaunchedEffect(chosen != null) { onPcSelected(chosen != null) }
     LaunchedEffect(shownNow is Phase.PcDone) { if (shownNow is Phase.PcDone) onPc() }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).glass(RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Sync, null, tint = Color.White) }
-            Column {
-                ColourCaption(caption)
-                Text(tr("Set up from your main device or PC?"), color = Colors.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OnbCaption(caption)
+            Text(tr("Set up from your main device or PC?"), color = Colors.text, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
         }
-        Text(tr("A kumapie or a kumapie PC on the home Wi-Fi already has your AniList, keys and known words."), color = Glass.dim, fontSize = 15.sp)
+        Text(tr("A kumapie or a kumapie PC on the home Wi-Fi already has your AniList, keys and known words."), color = Glass.dim, fontSize = 13.sp, lineHeight = 18.sp)
         val shown = phase
         val hub = when (shown) {
             is Phase.Waiting -> shown.hub
@@ -107,16 +100,16 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
             is Phase.Ready -> if (shown.got is Got.Pc) Text(tr("This hub uses a PC: there is nothing to copy from it. Set this device up here."), color = Colors.text)
         }
         val deviceChosen = !typing && (shown as? Phase.Pick)?.let { p -> p.hubs.any { it.address == (picked ?: p.auto) } } == true
-        if ((shown is Phase.Ready && got !is Got.Pc) || shown is Phase.Waiting || deviceChosen) Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp))) {
-            ColourCaption(tr("Copy from it · untick to set up here instead"), Modifier.padding(16.dp, 14.dp, 16.dp, 0.dp))
+        if ((shown is Phase.Ready && got !is Got.Pc) || shown is Phase.Waiting || deviceChosen) Column(Modifier.fillMaxWidth()) {
+            CapsLabel(tr("Copy from it · untick to set up here instead"), Modifier.padding(top = 6.dp, bottom = 4.dp), Colors.dim)
             MainDeviceFlow.ROWS.forEach { row ->
                 val on = available(row, got)
                 val sub = rowSub(row, hub ?: Hub("", ""), got)
-                Row(Modifier.fillMaxWidth().alpha(if (on) 1f else 0.5f).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ColourCheck(on && row !in unticked, rowLabel(row), on) { unticked = if (it) unticked - row else unticked + row }
+                Row(Modifier.fillMaxWidth().alpha(if (on) 1f else 0.5f), verticalAlignment = Alignment.CenterVertically) {
+                    OnbCheck(on && row !in unticked, rowLabel(row), on) { unticked = if (it) unticked - row else unticked + row }
                     Column(Modifier.padding(vertical = 8.dp)) {
-                        Text(rowLabel(row), color = Colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        if (sub != null) Text(sub, color = Glass.dim, fontSize = 14.sp)
+                        Text(rowLabel(row), color = Colors.text, fontSize = 14.sp)
+                        if (sub != null) Text(sub, color = Glass.dim, fontSize = 12.sp)
                     }
                 }
             }
@@ -150,15 +143,13 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                 }, primary = true)
                 if (canFresh && shown !is Phase.Done) {
                     Text(tr("or"), color = Glass.dim, fontSize = 14.sp)
-                    Text(tr("Start fresh"), color = Glass.dim, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
-                        modifier = Modifier.sizeIn(minHeight = 48.dp).clickable { fresh() }.padding(vertical = 14.dp))
+                    TextCaps(tr("Start fresh"), { fresh() })
                 }
             } else if (canFresh && shown is Phase.Pick) Column {
                 Pill(tr("Start fresh"), { fresh() }, primary = true)
-                Text(tr("this is my first device"), color = Glass.dim, fontSize = 13.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
+                Text(tr("this is my first device"), color = Glass.dim, fontSize = 11.sp, fontFamily = LookFonts.mono, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
             } else if (canFresh && shown !is Phase.Connecting && shown !is Phase.PcDone && shown !is Phase.Done) {
-                Text(tr("Start fresh"), color = Glass.dim, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
-                    modifier = Modifier.sizeIn(minHeight = 48.dp).clickable { fresh() }.padding(vertical = 14.dp))
+                TextCaps(tr("Start fresh"), { fresh() })
             }
         }
     }
@@ -169,14 +160,14 @@ private fun PickHub(pick: Phase.Pick, selected: String?, typing: Boolean, typed:
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (pick.notice.isNotEmpty()) Text(pick.notice, color = Colors.unknown, fontSize = 15.sp)
         pick.hubs.forEach { h ->
-            ColourRadioCard(!typing && h.address == selected, tr("kumapie on %s", h.name), tr("%1\$s · main server · found on this network", h.address)) { onPick(h.address) }
+            OnbRadioCard(!typing && h.address == selected, tr("kumapie on %s", h.name), tr("%1\$s · main server · found on this network", h.address)) { onPick(h.address) }
         }
         pick.pcs.forEach { (a) ->
             val on = !typing && a == selected
-            ColourRadioCard(on, tr("kumapie PC at %s", a), tr("everything comes from the PC · found on this network")) { onPick(a) }
-            if (on) Text(tr("AniList, keys, word colouring and downloads all come from the PC: setup ends here."), color = Glass.dim, fontSize = 14.sp)
+            OnbRadioCard(on, tr("kumapie PC at %s", a), tr("everything comes from the PC · found on this network")) { onPick(a) }
+            if (on) Text(tr("AniList, keys, word colouring and downloads all come from the PC: setup ends here."), color = Glass.dim, fontSize = 13.sp)
         }
-        if (typing) OutlinedTextField(typed, onTyped, Modifier.fillMaxWidth(), label = { Text(tr("Address of the main device (ip:port)")) }, singleLine = true)
+        if (typing) androidx.compose.material3.TextField(typed, onTyped, Modifier.fillMaxWidth(), label = { OnbFieldLabel(tr("Address of the main device (ip:port)")) }, singleLine = true, shape = androidx.compose.ui.graphics.RectangleShape, colors = onbFieldColors())
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             if (!typing) LinkText(tr("Type the address"), onType)
             LinkText(tr("Search again"), onAgain)
@@ -186,17 +177,17 @@ private fun PickHub(pick: Phase.Pick, selected: String?, typing: Boolean, typed:
 
 @Composable
 private fun LinkText(text: String, onClick: () -> Unit) =
-    Text(text, color = Glass.accent, fontSize = 15.sp, modifier = Modifier.sizeIn(minHeight = 48.dp).clickable(onClick = onClick).padding(vertical = 14.dp))
+    Text(text.uppercase(), color = Colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.sizeIn(minHeight = 48.dp).clickable(onClick = onClick).padding(vertical = 14.dp))
 
 @Composable
 private fun WaitingHub(w: Phase.Waiting) {
     val name = w.hub.name.ifEmpty { w.hub.address }
-    Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().background(block(6)).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(tr("kumapie on %s", name), color = Colors.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(tr("%1\$s · main server · found on this network", w.hub.address), color = Glass.dim, fontSize = 14.sp)
+            Text(tr("kumapie on %s", name), color = Colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tr("%1\$s · main server · found on this network", w.hub.address), color = Glass.dim, fontSize = 11.sp, fontFamily = LookFonts.mono)
         }
-        w.code.forEach { d -> Box(Modifier.size(34.dp, 44.dp).glass(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Text("$d", color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold) } }
+        w.code.forEach { d -> Box(Modifier.size(34.dp, 44.dp).background(block(12)), contentAlignment = Alignment.Center) { Text("$d", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 22.sp, fontWeight = FontWeight.Bold) } }
     }
     if (w.code.isNotEmpty()) Text(tr("Pair code: tap Allow on %1\$s when it shows %2\$s.", name, w.code), color = Glass.dim, fontSize = 15.sp)
     Text(tr("Waiting for you to tap Allow on %s…", name), color = Colors.text, fontSize = 15.sp)
@@ -211,5 +202,5 @@ private fun DoneCard(done: Phase.Done) {
         copied.isEmpty() -> tr("Paired with %s", done.hub)
         else -> tr("Copied from %1\$s: %2\$s", done.hub, copied)
     }
-    Text(line, color = Colors.text, fontSize = 17.sp, modifier = Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp)).padding(16.dp))
+    Text(line, color = Colors.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().background(block(6)).padding(16.dp))
 }

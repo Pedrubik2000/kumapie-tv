@@ -495,10 +495,10 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     /** Words marked known in kumapie (and the PC's), as [Progress] merged them from every device. */
     val markedWords: Set<String> get() = marked
 
-    @Synchronized fun useMarked(words: Set<String>) {
-        if (words == marked) return
-        setMarked(words)
-        _status.value = describe()
+    @Synchronized fun useMarked(words: Set<String>, refresh: Boolean = true) {
+        val changed = words != marked
+        if (changed) setMarked(words)
+        if (changed || refresh) _status.value = describe()
     }
 
     private fun setMarked(words: Set<String>) {

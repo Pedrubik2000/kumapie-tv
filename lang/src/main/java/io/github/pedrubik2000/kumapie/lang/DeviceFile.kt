@@ -57,8 +57,8 @@ object DeviceFile {
         }.sortedBy { it.getLong("id") }
     }
 
-    fun union(a: JSONArray, b: List<JSONObject>): JSONArray =
-        JSONArray((a.objects() + b).associateBy { it.getLong("id") }.toSortedMap().values.toList())
+    fun union(a: JSONArray, b: List<JSONObject>): JSONArray = a.objects().mapTo(HashSet()) { it.getLong("id") }.let { ids ->
+        if (b.all { it.getLong("id") in ids }) a else JSONArray((a.objects() + b).associateBy { it.getLong("id") }.toSortedMap().values.toList()) }
 
     fun replay(events: JSONArray, fsrs: Fsrs6): Map<String, Srs.Replayed?> = events.objects()
         .groupBy({ it.getString("key") }, { it.getLong("time") to it.getInt("ease") })
@@ -70,7 +70,7 @@ object DeviceFile {
         val person = file.optString("person", mine.person)
         require(person == mine.person) { tr("This file is %1\$s's and this device is %2\$s's: not merged.", person, mine.person) }
         val theirs = file.optJSONObject("progress") ?: JSONObject()
-        val others = JSONObject(mine.parts.toString()).apply { remove(mine.device) }
+        val others = JSONObject().apply { for (k in mine.parts.keys()) if (k != mine.device) put(k, mine.parts.get(k)) }
         for (k in theirs.keys()) {
             val t = theirs.getJSONObject(k)
             if (k != mine.device && others.optJSONObject(k)?.let { newer(t, it) } != false) others.put(k, t)
@@ -301,7 +301,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         t.time("apply.useOthers") { progress.useOthers(plan.others) }
         t.time("apply.known") {
             languages.forEach { l -> plan.known[l.lang.code]?.let { (time, words) -> l.known.setImported(ImportedSources.PEERS, words, time) } }
-            languages.forEach { l -> l.known.useMarked(progress.merged.marked.mapNotNull(l::wordOfMark).toSet()) }
+            languages.forEach { l -> l.known.useMarked(progress.merged.marked.mapNotNull(l::wordOfMark).toSet(), refresh = false) }
         }
         t.time("apply.personal") { personal.take(plan.personal) }
         t.time("apply.prefs") {

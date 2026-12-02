@@ -104,4 +104,13 @@ class DeviceCacheTest {
         get(words, 2); get(setOf("a"), 2)
         assertEquals(3, built)
     }
+
+    @Test fun unionIsTheSameArrayWhenNothingIsNew() {
+        fun e(id: Long) = JSONObject().put("id", id).put("key", "k").put("time", id).put("ease", 3)
+        val a = JSONArray().put(e(1)).put(e(2))
+        assertSame(a, DeviceFile.union(a, listOf(e(2))))
+        assertSame(a, DeviceFile.union(a, emptyList()))
+        val more = DeviceFile.union(a, listOf(e(3), e(0)))
+        assertEquals(listOf(0L, 1L, 2L, 3L), (0 until more.length()).map { more.getJSONObject(it).getLong("id") })
+    }
 }

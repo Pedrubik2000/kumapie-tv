@@ -137,6 +137,7 @@ internal fun SimilarPage(state: SimilarState, pick: SimilarPick, info: WaitInfo,
         Caps(tr("If you like %s…", info.show), color = Arcade.accent, fontSize = 13.sp, mono = true, modifier = Modifier.padding(top = 24.dp))
         Text(tr("A pick from AniList while it loads"), color = Colors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         PickBody(pick, state)
+        PickCountdown(state)
         Box(Modifier.weight(1f))
         WaitProgress(status, text)
     }
@@ -145,16 +146,15 @@ internal fun SimilarPage(state: SimilarState, pick: SimilarPick, info: WaitInfo,
 @Composable
 private fun PickBody(pick: SimilarPick, state: SimilarState) {
     val name = pick.native.ifEmpty { pick.romaji }
-    val meta = listOf(SimilarPicks.stats(pick), pick.genres.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" · ")
+    val meta = listOf(SimilarPicks.stats(pick), pick.genres.joinToString(", ")).filter { it.isNotEmpty() }
     Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         coil3.compose.AsyncImage(model = pick.cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(150.dp, 225.dp).background(block(6)))
         Column(Modifier.weight(1f).padding(top = 8.dp)) {
             Text(name, color = Colors.text, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, fontFamily = lookFace(name), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(meta, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-            if (pick.reasons.isNotEmpty()) Text(pick.reasons.joinToString(" · "), color = Colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            meta.forEachIndexed { i, m -> Text(m, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = if (i == 0) 8.dp else 2.dp)) }
+            if (pick.reasons.isNotEmpty()) Text(pick.reasons.joinToString(" · "), color = Colors.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 12.dp))
             PickButtons(pick, state)
-            PickCountdown(state)
         }
     }
 }

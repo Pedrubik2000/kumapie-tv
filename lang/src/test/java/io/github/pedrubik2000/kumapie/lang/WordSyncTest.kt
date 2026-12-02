@@ -88,4 +88,15 @@ class WordSyncTest {
         assertEquals("the shared card's form is the higher state", "k", WordSync.state("ja", "魚"))
         assertTrue("but 魚 is carded only on the other device: still refused", WordSync.refusal("ja", fish)!!.contains("Chromecast-aaa"))
     }
+
+    @Test fun dueIsKeptForTheSameEventsAndWorkedOutAgainForNewOnes() {
+        fun ev(id: Long, time: Long, ease: Int) = JSONObject().put("id", id).put("key", "ja|猫").put("time", time).put("ease", ease)
+        val once = JSONArray().put(ev(1, 1000L, 3))
+        val due = WordSync.dueOf(once, "ja|猫", fsrs)
+        assertEquals(due, WordSync.dueOf(once, "ja|猫", fsrs))
+        assertNull(WordSync.dueOf(once, "ja|犬", fsrs))
+        val twice = JSONArray().put(ev(1, 1000L, 3)).put(ev(2, 5_000_000L, 3))
+        assertNotEquals(due, WordSync.dueOf(twice, "ja|猫", fsrs))
+        assertNotEquals(due, WordSync.dueOf(once, "ja|猫", Fsrs6(Fsrs6.DEFAULT, 0.7)))
+    }
 }

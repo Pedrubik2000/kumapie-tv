@@ -63,21 +63,33 @@ object WordSync {
             o.optJSONArray("keys")?.let { a -> for (i in 0 until a.length()) where.putIfAbsent(a.getString(i), d) }
             o.optJSONObject("forms")?.let { f -> for (k in f.keys()) f.getJSONArray(k).let { a -> forms.getOrPut(k) { HashSet() } += List(a.length()) { a.getString(it).lowercase() } } }
         }
-        val rows = events.objects().filter { it.getString("key") in where }
-            .groupBy({ it.getString("key") }, { it.getLong("time") to it.getInt("ease") })
         val out = HashMap<String, HashMap<String, Elsewhere>>()
         for ((key, d) in where) {
             val lang = key.substringBefore('|')
-            val f = fsrs(lang)
-            val r = rows[key]?.let { Srs.replay(it.sortedBy { p -> p.first }, f) }
             val shared = key in here
-            val e = Elsewhere(Srs.state(r?.let { it.lastReview + f.interval(it.state.stability) * Srs.DAY }, now), d, shared)
+            val e = Elsewhere(Srs.state(dueOf(events, key, fsrs(lang)), now), d, shared)
             val form = key.substringAfter('|').lowercase()
             val main = setOf(form, form.substringBefore('\t'))
             for (w in if (shared) forms[key].orEmpty() - main else main + forms[key].orEmpty())
                 out.getOrPut(lang) { HashMap() }.merge(w, e) { a, b -> Elsewhere(max(a.state, b.state)!!, (listOf(a, b).firstOrNull { !it.shared } ?: a).device, a.shared && b.shared) }
         }
         return out
+    }
+
+    private var dueEvents: JSONArray? = null
+    private var dueRows: Map<String, List<Pair<Long, Int>>> = emptyMap()
+    private val dues = HashMap<String, Pair<Fsrs6, Long?>>()
+
+    /** A card's due time (ms) from [events]' reviews of [key]; kept while [events] and [f] are the very same objects (a sync's arrays are not edited in place). */
+    @Synchronized internal fun dueOf(events: JSONArray, key: String, f: Fsrs6): Long? {
+        if (events !== dueEvents) {
+            dueEvents = events
+            dueRows = events.objects().groupBy({ it.getString("key") }, { it.getLong("time") to it.getInt("ease") })
+            dues.clear()
+        }
+        dues[key]?.takeIf { it.first === f }?.let { return it.second }
+        val r = dueRows[key]?.let { Srs.replay(it.sortedBy { p -> p.first }, f) }
+        return r?.let { it.lastReview + f.interval(it.state.stability) * Srs.DAY }.also { dues[key] = f to it }
     }
 
     fun refusal(lang: String, key: String?): String? {

@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 
 internal object SettingsFocus { var returning = false; var group = 0; var reopen = false }
 
-internal class SettingsActions(val onSaved: () -> Unit, val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit)
+internal class SettingsActions(val onSaved: () -> Unit, val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit, val onStyle: () -> Unit)
 
 internal enum class SettingsCat {
     SUBTITLES, WORDS, SHOWS, SOURCES, REMOTE, LANGUAGE, SYNC, THIS_TV;
@@ -93,11 +93,13 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var colouring by remember { mutableStateOf(false) }
     var fromColouring by remember { mutableStateOf(false) }
+    var styling by remember { mutableStateOf(false) }
+    if (styling) return SubtitleStylePage(settings, english = true, onBack = { styling = false; fromColouring = true }, sample = true)
     if (colouring) return TvWordColouring(settings, onboarding = false, onBack = {
         colouring = false
         fromColouring = true
     })
-    val actions = SettingsActions(onSaved, onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.group = cats[group].ordinal; onButtons() })
+    val actions = SettingsActions(onSaved, onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.group = cats[group].ordinal; onButtons() }, { styling = true })
     TvPage(api, RailAt.SETTINGS, nav, toContent = groups[group]) {
         CompositionLocalProvider(LocalToGroups provides { runCatching { groups[group].requestFocus() } },
             LocalRowHint provides { hint.value = it }) {
@@ -184,7 +186,7 @@ private fun SettingsPage(cat: SettingsCat, settings: Settings, t: FocusTargets, 
             .focusGroup().verticalScroll(scroll).padding(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(cat.title(), color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.ui, modifier = Modifier.padding(bottom = 4.dp))
             when (cat) {
-                SettingsCat.SUBTITLES -> SubtitlesGroup(settings, t.first)
+                SettingsCat.SUBTITLES -> SubtitlesGroup(settings, t.first, t.colour, actions.onStyle)
                 SettingsCat.WORDS -> WordsGroup(settings, t.first, t.colour, actions.onColouring)
                 SettingsCat.SHOWS -> ShowsGroup(settings, t.first)
                 SettingsCat.SOURCES -> SourcesGroup(settings, t.first)

@@ -53,8 +53,8 @@ import io.github.pedrubik2000.kumapie.ui.block
 /** The player's look pieces (DESIGN.md): black band under one accent line for every sheet, square switch, block field. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LookSheet(onDismiss: () -> Unit, sheetState: SheetState = rememberModalBottomSheetState(), content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, properties = DarkSheet, shape = RectangleShape, containerColor = Color.Black,
+internal fun LookSheet(onDismiss: () -> Unit, sheetState: SheetState = rememberModalBottomSheetState(), scrim: Color = androidx.compose.material3.BottomSheetDefaults.ScrimColor, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, properties = DarkSheet, shape = RectangleShape, containerColor = Color.Black, scrimColor = scrim,
         sheetMaxWidth = androidx.compose.ui.unit.Dp.Unspecified, // full width in landscape too (Material caps it at 640 dp)
         dragHandle = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

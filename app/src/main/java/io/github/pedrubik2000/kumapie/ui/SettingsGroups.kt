@@ -32,7 +32,7 @@ import io.github.pedrubik2000.kumapie.update.Updater
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun SubtitlesGroup(settings: Settings, first: FocusRequester) {
+internal fun SubtitlesGroup(settings: Settings, first: FocusRequester, style: FocusRequester, onStyle: () -> Unit) {
     var font by remember { mutableStateOf(settings.japaneseFont) }
     StepperRow(tr("Japanese subtitle font"), tr("Shown in the line below"), JapaneseFonts.label(font), Modifier.focusRequester(first)) { by ->
         font = JapaneseFonts.NAMES[(JapaneseFonts.NAMES.indexOf(font) + by).mod(JapaneseFonts.NAMES.size)]
@@ -40,6 +40,9 @@ internal fun SubtitlesGroup(settings: Settings, first: FocusRequester) {
     }
     Text(JapaneseFonts.SAMPLE, fontSize = 26.sp, color = Colors.text, fontFamily = JapaneseFonts.family(font), maxLines = 1, softWrap = false,
         modifier = Modifier.padding(horizontal = 16.dp))
+    SetRow(tr("Subtitle style"), tr("Size, edge, place, English line."), Modifier.focusRequester(style), RowHint.OPEN, onOk = onStyle) {
+        SetValue(settings.subtitleStyle.summary(JapaneseFonts.label(settings.japaneseFont)) + "  ›", it)
+    }
     if (settings.server.isEmpty()) JimakuRows(settings)
 }
 

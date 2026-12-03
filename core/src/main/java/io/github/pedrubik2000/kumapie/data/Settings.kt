@@ -1,6 +1,9 @@
 package io.github.pedrubik2000.kumapie.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** Everything the app remembers on the device itself. Progress (resume, scenes seen, minutes) lives on the server. */
 class Settings(context: Context) {
@@ -162,10 +165,20 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("show_help", true)
         set(value) = prefs.edit().putBoolean("show_help", value).apply()
 
-    /** Japanese subtitles' font: a Google Fonts name ([io.github.pedrubik2000.kumapie.ui.JapaneseFonts]); "" = the system's. */
     var japaneseFont: String
-        get() = prefs.getString("ja_font", "") ?: ""
-        set(value) = prefs.edit().putString("ja_font", value).apply()
+        get() = SubtitleStyleChanges.tick.let { prefs.getString("ja_font", "") ?: "" }
+        set(value) { prefs.edit().putString("ja_font", value).apply(); SubtitleStyleChanges.tick++ }
+
+    var subtitleStyle: SubtitleStyle
+        get() = SubtitleStyleChanges.tick.let { SubtitleStyle.decode(prefs.getString("sub_style", null)) }
+        set(value) { prefs.edit().putString("sub_style", value.encode()).apply(); SubtitleStyleChanges.tick++ }
+
+    var subtitleStyleOpen by mutableStateOf(false)
+
+    fun resetSubtitleStyle() {
+        subtitleStyle = SubtitleStyle()
+        japaneseFont = ""
+    }
 
     var frequencyStyle: String
         get() = prefs.getString("frequency_style", "bar")?.takeIf { it == "lists" } ?: "bar"

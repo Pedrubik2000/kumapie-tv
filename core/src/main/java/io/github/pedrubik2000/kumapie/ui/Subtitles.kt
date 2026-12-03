@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,11 +10,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
@@ -59,15 +57,17 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import io.github.pedrubik2000.kumapie.data.Cue
 import io.github.pedrubik2000.kumapie.data.Line
+import io.github.pedrubik2000.kumapie.data.Segment
+import io.github.pedrubik2000.kumapie.data.SubtitleStyle
 import io.github.pedrubik2000.kumapie.data.Word
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 
-/** Subtitle sizes to try, largest first; English is set at ENGLISH_SCALE of the German. */
+/** Subtitle sizes to try, largest first; English is set at the style's share of the German. */
 private val SIZES = listOf(34, 31, 28, 25, 22, 20, 18)
-private const val ENGLISH_SCALE = 0.72f
 
 /**
  * While playing: the line being said. Paused: every line of the scene (the current one bright), then the
@@ -90,7 +90,9 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
               /** Long press and drag on paused subtitles: the selected text of one line (the personal dictionary, phone/tablet). */
               onSelect: ((String) -> Unit)? = null,
               bottomGap: androidx.compose.ui.unit.Dp = 40.dp,
-              bare: Boolean = false) {
+              bare: Boolean = false,
+              endShare: Float = 0f,
+              lift: androidx.compose.ui.unit.Dp = 0.dp) {
     // The position moves every 40 ms, the lines shown a few times a scene: read inside derivedStateOf, the subtitles
     // recompose (and measure their text) only when their lines change, not 25 times a second.
     val lines by remember(ctl, picker) { derivedStateOf { shown(ctl, picker) } }
@@ -103,6 +105,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
     val picking = picker.isOpen
     val scene = ctl.scene
     val paused = !ctl.playing || picking
+    val style = ctl.settings.subtitleStyle
 
     // The German as one text; remember where the picker's word starts and ends in it.
     var selectedRange: IntRange? = null
@@ -125,7 +128,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                 if (seg.word != null) wordRanges += (at until at + seg.text.length) to SubtitleTap.Word(lineIndex, s)
                 at += seg.text.length
             }
-            append(colored(cue, ctl.words, dim = paused && cue != current, selected = selectedSeg, faces = faces.keys, plain = ctl.plainWords, bare = bare))
+            append(colored(cue, ctl.words, dim = paused && cue != current, selected = selectedSeg, faces = faces.keys, plain = ctl.plainWords, bare = bare, plainColor = plainColor(style.color)))
             if (selectedSeg >= 0) {
                 if (bare && !ctl.plainWords) pickTag = tagOf(bareState(cue.segments[selectedSeg], ctl.words))
                 val before = cue.segments.take(selectedSeg).sumOf { it.text.length } + cue.segments.take(selectedSeg + 1).count { it.word in faces }
@@ -163,35 +166,39 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
         }
     } }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxHeight().fillMaxWidth(1f - endShare)) {
         val padH = 28.dp
         val padV = 14.dp
-        val bottom = bottomGap
+        val bottom = bottomGap + lift + if (picking || lift > 0.dp) 0.dp else maxHeight * SubtitleStyle.LIFT[style.position]
         val boxWidth = minOf(maxWidth - 64.dp, 900.dp)
         // While picking, leave room above for the meaning box.
         val share = if (picking) (if (bare) 0.45f else 0.55f) else if (paused) 2f / 3f else 1f / 3f
-        val budget = maxHeight * share - bottom - padV * 2
+        val budget = minOf(maxHeight * share - bottomGap, maxHeight * 0.9f - bottom) - padV * 2
         val (textWidth, budgetPx) = with(density) { (boxWidth - padH * 2).roundToPx() to budget.toPx() }
         // Japanese lines in the font picked in Settings (JapaneseFonts); other languages keep the system's.
-        val jaFont = remember(ctl.lang) {
-            if (ctl.lang == io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) JapaneseFonts.family(ctl.settings.japaneseFont) else null
+        val fontName = ctl.settings.japaneseFont
+        val jaFont = remember(ctl.lang, fontName) {
+            if (ctl.lang == io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) JapaneseFonts.family(fontName) else null
         }
         val jaLocale = if (ctl.lang == io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) JapaneseFonts.LOCALE else null
-        fun germanStyle(size: Int) = TextStyle(fontSize = size.sp, lineHeight = (size * 1.22f).sp, textAlign = TextAlign.Center,
-            fontFamily = jaFont, localeList = jaLocale, fontWeight = if (bare) FontWeight.Bold else null)
-        fun englishStyle(size: Int) = TextStyle(fontSize = (size * ENGLISH_SCALE).sp,
-            lineHeight = (size * ENGLISH_SCALE * 1.22f).sp, textAlign = TextAlign.Center)
-        val size = SIZES.firstOrNull { s ->
+        fun germanStyle(size: Int) = TextStyle(fontSize = size.sp, lineHeight = (size * 1.22f * SubtitleStyle.SPACING[style.spacing]).sp, textAlign = TextAlign.Center,
+            fontFamily = jaFont, localeList = jaLocale, fontWeight = if (style.boldOn(bare)) FontWeight.Bold else null)
+        fun englishStyle(size: Int) = TextStyle(fontSize = (size * style.english / 100f).sp,
+            lineHeight = (size * style.english / 100f * 1.22f * SubtitleStyle.SPACING[style.spacing]).sp, textAlign = TextAlign.Center)
+        val scaled = SIZES.map { (it * style.size / 100f).roundToInt() }
+        val sizes = scaled + SIZES.filter { it < scaled.last() }
+        val size = sizes.firstOrNull { s ->
             val limits = Constraints(maxWidth = textWidth)
             val g = if (germanText.isEmpty()) 0 else measurer.measure(germanText, germanStyle(s), constraints = limits).size.height
             val e = if (englishText.isEmpty()) 0 else measurer.measure(englishText, englishStyle(s), constraints = limits).size.height
             g + e + with(density) { 8.dp.toPx() } <= budgetPx
         } ?: SIZES.last()
+        val strokePx = with(density) { style.borderDp(bare).dp.toPx() }
         if (bare) BottomShade()
         Column(
             Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).widthIn(max = boxWidth)
                 .onGloballyPositioned { boxTop = it.boundsInRoot().top }
-                .then(if (bare) Modifier else Modifier.background(Color(0xB3000000), RoundedCornerShape(12.dp)))
+                .then(styleBox(style.boxIndex(bare)))
                 .then(if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
                     detectTapGestures { tapHandler?.invoke(SubtitleTap.Box) }
                 })
@@ -206,10 +213,10 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                 val shadow = if (blurred) shadowOnly(germanText, with(density) { 20.dp.toPx() }) else null
                 Box(contentAlignment = Alignment.Center) {
                 if (shadow != null) repeat(3) { Text(shadow, style = germanStyle(size), inlineContent = faceContent) }
-                if (bare && shadow == null) Text(bareOutline(germanText), color = Color.Black, inlineContent = faceContent, modifier = Modifier.clearAndSetSemantics { },
-                    style = germanStyle(size).copy(drawStyle = Stroke(with(density) { 3.dp.toPx() }, join = StrokeJoin.Round)))
+                if (strokePx > 0f && shadow == null) Text(bareOutline(germanText), color = Color.Black, inlineContent = faceContent, modifier = Modifier.clearAndSetSemantics { },
+                    style = germanStyle(size).copy(drawStyle = Stroke(strokePx, join = StrokeJoin.Round)))
                 Text(shadow ?: germanText,
-                    style = germanStyle(size), color = Colors.text,
+                    style = germanStyle(size).copy(shadow = if (shadow == null) textShadow(style.shadow) else null), color = plainColor(style.color),
                     onTextLayout = { layout = it }, inlineContent = faceContent,
                     modifier = Modifier
                         // The box moves when its size changes (opening the picker shrinks the text): report the
@@ -270,7 +277,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                     with(density) { 20.dp.toPx() }) else null
                 Box(Modifier.padding(top = if (germanText.isEmpty()) 0.dp else 8.dp), contentAlignment = Alignment.Center) {
                     if (shadow != null) repeat(3) { Text(shadow, style = englishStyle(size)) }
-                    Text(shadow ?: AnnotatedString(englishText), style = englishStyle(size), color = Colors.dim)
+                    Text(shadow ?: AnnotatedString(englishText), style = englishStyle(size).copy(shadow = if (shadow == null) textShadow(style.shadow) else null), color = Colors.dim)
                 }
             }
         }
@@ -284,7 +291,12 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
 private data class Shown(val german: List<Cue>, val english: List<Line>, val current: Cue?)
 
 /** What the subtitles show now; null for nothing. */
-private fun shown(ctl: SceneController, picker: WordPicker): Shown? {
+private fun shown(ctl: SceneController, picker: WordPicker): Shown? = lines(ctl, picker) ?: SAMPLE.takeIf { ctl.settings.subtitleStyleOpen }
+
+private val SAMPLE_CUE = Cue(0.0, 1.0, listOf(Segment(SAMPLE_JAPANESE, null)))
+private val SAMPLE = Shown(listOf(SAMPLE_CUE), listOf(Line(0.0, 1.0, SAMPLE_ENGLISH)), SAMPLE_CUE)
+
+private fun lines(ctl: SceneController, picker: WordPicker): Shown? {
     val picking = picker.isOpen
     if (!picking && !ctl.showTarget && !ctl.showEnglish) return null
     val scene = ctl.scene
@@ -360,9 +372,10 @@ private fun anchorOf(c: LayoutCoordinates, l: TextLayoutResult?, range: IntRange
 /** The character a face stands for in the subtitles' text. */
 private const val FACE = "�"
 
-private fun colored(cue: Cue, words: Map<String, Word>, dim: Boolean, selected: Int = -1, faces: Set<String> = emptySet(), plain: Boolean = false, bare: Boolean = false): AnnotatedString =
+private fun colored(cue: Cue, words: Map<String, Word>, dim: Boolean, selected: Int = -1, faces: Set<String> = emptySet(), plain: Boolean = false, bare: Boolean = false,
+                    plainColor: Color = Colors.text): AnnotatedString =
     buildAnnotatedString {
-        val base = if (dim) Colors.dim else Colors.text
+        val base = if (dim) Colors.dim else plainColor
         cue.segments.forEachIndexed { i, seg ->
             if (seg.word in faces) appendInlineContent(seg.word!!, FACE)
             val shown = wordColor(if (plain) "k" else seg.word?.let { words[it]?.shownFor(seg.text) ?: "u" }, base)

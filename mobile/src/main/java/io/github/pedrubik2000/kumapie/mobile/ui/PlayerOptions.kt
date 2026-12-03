@@ -63,6 +63,7 @@ internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> U
                 GlassChip(m.label(ctl.lang), ctl.subtitles == m) { ctl.changeSubtitles(m) }
             }
         }
+        SubtitleStyleLink(ctl)
         Text(
             tr("Tap the line number at the top: all lines, to jump to one · tap the video: play / pause · swipe ← →: next / previous line · double-tap: replay the line" +
                 " · ⟲ ⟳ in the middle: back / forward (seconds set here) · Skip intro / ending: shown in a long part without lines · tap the subtitles: play / pause (the mode is set here; blurred ones are readable while paused) · " +

@@ -287,7 +287,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             modifier = Modifier.fillMaxSize(),
         )
         if ((!ctl.playing || picker.isOpen) && TvMining.note == null) BareTopBar(ctl, title = shortTitle(ctl.episode.show))
-        Subtitles(ctl, picker, onAnchor = { anchor = it }, aboveBox = true, bottomGap = subtitleGap, bare = true)
+        Subtitles(ctl, picker, onAnchor = { anchor = it }, aboveBox = true, bottomGap = subtitleGap, bare = true, endShare = if (settings.subtitleStyleOpen) STYLE_SHARE else 0f)
         if (picker.isOpen && ctl.lang == Lang.JAPANESE) TvLookAheadEffect(settings, ctl, picker)
         if (picker.isOpen && picker.cardOpen) anchor?.let {
             val japanese = ctl.lang == Lang.JAPANESE

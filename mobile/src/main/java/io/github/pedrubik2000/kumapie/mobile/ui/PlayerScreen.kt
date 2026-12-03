@@ -376,7 +376,7 @@ internal fun ScenePlayer(
                 is SubtitleTap.Word -> picker.tap(tap.line, tap.seg)
                 SubtitleTap.Box -> videoTap()
             }
-        }, onSelect = { selected = it })
+        }, onSelect = { selected = it }, lift = if (settings.subtitleStyleOpen) (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp else 0.dp)
         if (picker.isOpen && picker.cardOpen) anchor?.let {
             // With imported dictionaries the popup below has the meanings: no second, episode-made meaning above it.
             val dictionaries = remember { library.yomitan.of(ctl.lang).any { d -> d.enabled && d.terms > 0 } }
@@ -407,8 +407,8 @@ internal fun ScenePlayer(
     var shiftedHere by remember { androidx.compose.runtime.mutableDoubleStateOf(if (shiftsHere) io.github.pedrubik2000.kumapie.lang.AloneStream.nudge(settings.prefs, episode.id) else 0.0) }
     var reporting by remember { mutableStateOf(false) }
     if (options) {
-        LookSheet({ options = false }) {
-            Options(ctl, seekStep, { seekStep = it; settings.seekStep = it }, if (onUpright == null) null else ({ options = false; onUpright() }), uprightNow,
+        StyleAwareSheet(settings, { options = false }) {
+            if (settings.subtitleStyleOpen) SubtitleStyleList(ctl) else Options(ctl, seekStep, { seekStep = it; settings.seekStep = it }, if (onUpright == null) null else ({ options = false; onUpright() }), uprightNow,
                 onShift?.let { f -> { secs: Double -> options = false; ctl.report(); f(secs, ctl.position) } }
                     ?: if (shiftsHere) ({ secs: Double ->
                         io.github.pedrubik2000.kumapie.lang.AloneStream.shift(ctl, settings.prefs, secs); shiftedHere += secs // shared with the TV

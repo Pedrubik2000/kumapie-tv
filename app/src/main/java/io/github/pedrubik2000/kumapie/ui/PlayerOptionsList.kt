@@ -46,7 +46,16 @@ private fun settingLabel(english: String) = tr(english, "").trim().trimEnd(':').
 @Composable
 internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: () -> Unit) {
     val first = remember { FocusRequester() }
-    BackHandler(onBack = onClose)
+    val styleRow = remember { FocusRequester() }
+    var page by remember { mutableStateOf(false) }
+    var fromStyle by remember { mutableStateOf(false) }
+    BackHandler(enabled = !page, onBack = onClose)
+    LaunchedEffect(page) { if (!page) (if (fromStyle) styleRow else first).requestFocus() }
+    LaunchedEffect(page, ctl.playing) { if (page && ctl.playing) ctl.pause() }
+    if (page) {
+        SubtitleStylePage(ctl.settings, ctl.showEnglish, onBack = { page = false })
+        return
+    }
     val tail: @Composable () -> Unit = {
         OptionRow(tr("Help: the buttons"), null, onHelp)
         OptionRow(tr("Close"), null, onClose)
@@ -64,6 +73,8 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
                 OptionRow(settingLabel("Speed: %s"), if (ctl.slow) "0.75x" else tr("normal"), ctl::toggleSlow, { ctl.toggleSlow() })
                 OptionRow(settingLabel("Subtitles: %s"), ctl.subtitles.label(ctl.lang), { ctl.changeSubtitles(ctl.subtitles.next()) },
                     { ctl.changeSubtitles(ctl.subtitles.next()) })
+                OptionRow(tr("Subtitle style"), ctl.settings.subtitleStyle.summary(JapaneseFonts.label(ctl.settings.japaneseFont)), { fromStyle = true; page = true }, null,
+                    Modifier.focusRequester(styleRow), pushes = true)
                 if (ctl.episode.id.startsWith("alone:")) SyncNudge(ctl, tail) else {
                     OptionsDivider()
                     tail()
@@ -72,7 +83,6 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
         }
         BareHints(listOf(moveHint("Choose", "↑↓"), moveHint("Change", "←→"), backHint("Close")), Modifier.align(Alignment.BottomStart).fillMaxWidth(1f - PANEL_SHARE))
     }
-    LaunchedEffect(Unit) { first.requestFocus() }
 }
 
 private const val PANEL_SHARE = 0.45f
@@ -83,15 +93,16 @@ internal fun OptionsDivider() {
 }
 
 @Composable
-internal fun OptionRow(label: String, value: String?, onOk: () -> Unit, onStep: ((Int) -> Unit)? = null, modifier: Modifier = Modifier, note: String? = null) {
+internal fun OptionRow(label: String, value: String?, onOk: () -> Unit, onStep: ((Int) -> Unit)? = null, modifier: Modifier = Modifier, note: String? = null,
+                      pushes: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
     val ink = if (focused) Color.Black else Colors.text
     Row(modifier.padding(bottom = 4.dp).fillMaxWidth().heightIn(min = 44.dp)
         .onFocusChanged { focused = it.isFocused }
         .onKeyEvent { e ->
             val by = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
-            if (by == 0 || onStep == null) false else {
-                if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) onStep(by)
+            if (by == 0) false else {
+                if (onStep != null && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) onStep(by)
                 true
             }
         }
@@ -102,7 +113,7 @@ internal fun OptionRow(label: String, value: String?, onOk: () -> Unit, onStep: 
             Text(label, color = ink, fontSize = 15.sp, fontFamily = LookFonts.ui, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             note?.let { Text("  $it", color = if (focused) Color.Black else Colors.dim, fontSize = 11.sp, fontFamily = LookFonts.mono) }
         }
-        if (value != null) Text(if (focused) "‹ $value ›" else value, color = ink, fontSize = 13.sp, fontFamily = LookFonts.mono, maxLines = 1,
+        if (value != null) Text(if (pushes) "$value  ›" else if (focused) "‹ $value ›" else value, color = ink, fontSize = 13.sp, fontFamily = LookFonts.mono, maxLines = 1,
             modifier = Modifier.padding(start = 12.dp))
     }
 }

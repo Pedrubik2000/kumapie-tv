@@ -184,7 +184,7 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
             WordColouringRow(settings, onColouring)
             LookGap(Modifier.padding(vertical = 8.dp))
             PopupSize(settings)
-            if ("ja" in learning) { LookGap(Modifier.padding(vertical = 8.dp)); JapaneseFont(settings) }
+            if ("ja" in learning) { LookGap(Modifier.padding(vertical = 8.dp)); JapaneseFont(settings); LookGap(Modifier.padding(vertical = 8.dp)); SubtitleStyleInline(settings) }
         }
         "device" -> {
             MenuLanguage(settings)
@@ -519,13 +519,13 @@ private fun FollowedChannels(library: Library) {
 /** Japanese subtitles' font (JapaneseFonts): each chip in its own font, the sample line in the one picked. */
 @Composable
 private fun JapaneseFont(settings: Settings) {
-    var font by remember { mutableStateOf(settings.japaneseFont) }
+    val font = settings.japaneseFont
     CapsLabel(tr("Japanese subtitle font"), Modifier, Colors.dim)
     Text(io.github.pedrubik2000.kumapie.ui.JapaneseFonts.SAMPLE, fontSize = 22.sp,
         fontFamily = io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(font))
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         io.github.pedrubik2000.kumapie.ui.JapaneseFonts.NAMES.forEach { name ->
-            LookChip(selected = font == name, onClick = { font = name; settings.japaneseFont = name },
+            LookChip(selected = font == name, onClick = { settings.japaneseFont = name },
                 label = { Text(io.github.pedrubik2000.kumapie.ui.JapaneseFonts.label(name),
                     fontFamily = io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(name)) })
         }

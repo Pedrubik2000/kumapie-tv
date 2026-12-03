@@ -71,21 +71,13 @@ internal fun BlockField(value: String, onChange: (String) -> Unit, label: String
                 focusedTextColor = Colors.text, unfocusedTextColor = Colors.text, focusedPlaceholderColor = Colors.dim, unfocusedPlaceholderColor = Colors.dim))
     }
 
-/** kumahon's / hoshi's newest reading place, read-only (KumaHub step 3), worked out off the main thread (it copies every
- *  device's part). kumahon keys places by the MANGA's AniList id: [manga] when the match is a manga, else [anime]'s
- *  SOURCE manga on AniList (asked once, kept); then the [titles]. */
+/** kumahon's / hoshi's newest reading place, read-only (KumaHub step 3): [io.github.pedrubik2000.kumapie.lang.Progress.readPlaceFor]. */
 @Composable
 internal fun rememberReadPlace(key: Any, titles: List<String>, prefs: android.content.SharedPreferences, manga: Long? = null, anime: suspend () -> Int? = { null }): String? {
     val context = androidx.compose.ui.platform.LocalContext.current
     val line by androidx.compose.runtime.produceState<String?>(null, key, manga) {
-        suspend fun look(al: Long?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val keys = listOfNotNull(al?.let { "al:$it" }) + titles.filter { it.isNotBlank() }.mapNotNull { kumahub.srs.SyncProtocol.itemKey(null, it) }
-            val progress = io.github.pedrubik2000.kumapie.lang.Progress.of(context)
-            progress.readPlace(keys).also { android.util.Log.i("kumapie", "place: asked $keys -> $it; held ${progress.placeKeys()}") }
-        }
-        value = look(manga)
-        if (manga == null) runCatching { anime()?.let { io.github.pedrubik2000.kumapie.data.AniList.sourceManga(it, prefs) } }
-            .onFailure { android.util.Log.w("kumapie", "place: no manga id: $it") }.getOrNull()?.let { al -> look(al)?.let { value = it } }
+        val progress = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { io.github.pedrubik2000.kumapie.lang.Progress.of(context) }
+        value = progress.readPlaceFor(titles, prefs, manga, anime)
     }
     return line
 }

@@ -168,6 +168,17 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
     /** One line for a title's page: its newest reading place from any device (kumahon's `read` / `books`), or null. */
     fun readPlace(keys: List<String>): String? = ReadPlaceLine.of(parts(), keys, labels = runCatching { JSONObject(labelsFile.readText()) }.getOrNull())
 
+    /**
+     * The same for a title page (phone, tablet and TV): kumahon keys places by the MANGA's AniList id, so [manga] when
+     * the match is a manga, else [anime]'s source manga on AniList (asked once, kept); then the [titles].
+     */
+    suspend fun readPlaceFor(titles: List<String>, prefs: android.content.SharedPreferences, manga: Long? = null, anime: suspend () -> Int? = { null }): String? {
+        val al = manga ?: runCatching { anime()?.let { io.github.pedrubik2000.kumapie.data.AniList.sourceManga(it, prefs) } }
+            .onFailure { Log.w("kumapie", "place: no manga id: $it") }.getOrNull()
+        val keys = listOfNotNull(al?.let { "al:$it" }) + titles.filter { it.isNotBlank() }.mapNotNull { kumahub.srs.SyncProtocol.itemKey(null, it) }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { readPlace(keys) }
+    }
+
     private val labelsFile = File(dir, DeviceFiles.LABELS)
 
     /** For the log: each device's part and the item keys of its `read` / `books` places ("kumahon Tab: read=[al:1, t:x] books=[]"). */

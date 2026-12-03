@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +14,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -25,6 +28,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -35,7 +40,9 @@ import io.github.pedrubik2000.kumapie.data.StreamFacts
 import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.streamFacts
 import io.github.pedrubik2000.kumapie.i18n.tr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
@@ -78,8 +85,13 @@ private fun PickFiles(api: Discovery, page: TitlePage, pick: Pair<String, String
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val rows = remember(page.files) { page.files?.let { page.fileRows(it) } }
+    val place by produceState<String?>(null, page.title.id) {
+        val prefs = io.github.pedrubik2000.kumapie.data.Settings(context).prefs
+        val progress = withContext(Dispatchers.Default) { io.github.pedrubik2000.kumapie.lang.Progress.of(context) }
+        value = progress.readPlaceFor(listOf(page.title.name, page.title.nameJa), prefs, anime = { io.github.pedrubik2000.kumapie.data.AniList.idOfKitsu(page.title.id, prefs) })
+    }
     Column {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Caps(pick.second.removePrefix(page.title.name).trim().toIntOrNull()?.let { tr("Episode %1\$d", it) } ?: pick.second, color = Colors.text, fontSize = 20.sp)
             val count = rows?.size ?: 0
             if (count > 0) Text(if (count == 1) tr("1 file") else tr("%1\$d files", count), color = Arcade.accent, fontFamily = LookFonts.mono, fontSize = 14.sp)
@@ -89,6 +101,9 @@ private fun PickFiles(api: Discovery, page: TitlePage, pick: Pair<String, String
                 else -> null
             }
             status?.let { Text(it, color = Colors.dim, fontFamily = LookFonts.ui, fontSize = 14.sp) }
+            place?.let { p -> Text(androidx.compose.ui.text.buildAnnotatedString {
+                p.split(" · ").forEachIndexed { i, s -> if (i > 0) append(" · "); if (i == 1) withStyle(androidx.compose.ui.text.SpanStyle(color = Colors.text)) { append(s) } else append(s) }
+            }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.weight(1f)) }
         }
         if (!rows.isNullOrEmpty()) {
             val list = rememberLazyListState()

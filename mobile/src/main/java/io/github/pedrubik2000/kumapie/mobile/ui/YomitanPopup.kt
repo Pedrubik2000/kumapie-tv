@@ -1,31 +1,17 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.view.ViewGroup
-import android.webkit.JavascriptInterface
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -33,25 +19,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.ui.block
-import androidx.compose.ui.viewinterop.AndroidView
 import io.github.pedrubik2000.kumapie.data.Lang
-import io.github.pedrubik2000.kumapie.lang.GlossaryHtml
 import io.github.pedrubik2000.kumapie.lang.Headword
 import io.github.pedrubik2000.kumapie.lang.Tap
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
-import org.json.JSONObject
-import java.io.ByteArrayInputStream
 import kotlinx.coroutines.launch
 import io.github.pedrubik2000.kumapie.i18n.tr
 
@@ -59,10 +39,9 @@ import io.github.pedrubik2000.kumapie.i18n.tr
  * The word popup for many Yomitan dictionaries, laid out like Hachidori's (bee-san/hachidori, docs/assets): headword
  * tabs when the lookup found several words; a header with the reading and its pitch drawn over the word, a one-line
  * summary of the first meanings and 🔊; badges for frequency ranks and pitch patterns; chips per dictionary group
- * (only groups with a result); then one rounded, collapsible card per dictionary in the user's order, with the
- * dictionary's own CSS. The first [OPEN_FIRST] cards are open the first time; after that each dictionary stays open or
- * closed the way it was left. The cards scroll in one WebView kept for the app's life ([PopupWeb]): a tap swaps them
- * in, nothing is rebuilt.
+ * (only groups with a result); then one collapsible native card per dictionary in the user's order ([NativeEntry]).
+ * The first [OPEN_FIRST] cards are open the first time; after that each dictionary stays open or closed the way it
+ * was left.
  */
 @Composable
 fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpeak: (Headword) -> Unit,
@@ -95,14 +74,14 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
     val language = library.languages.of(lang)
     // The AI ✓ (user, 2026-11-14): a Daijirin entry with many or long senses gets a box over the cards, "loading" while
     // three cloud models vote on the PC (dojo-feed /api/sense), then the sense they agree on. The cards show meanwhile.
-    var ai by remember(hw, sentence) { mutableStateOf("") }
+    var ai by remember(hw, sentence) { mutableStateOf<Ai?>(null) }
     if (sentence != null) androidx.compose.runtime.LaunchedEffect(hw, sentence) {
         val api = runCatching { library.api }.getOrNull() ?: return@LaunchedEffect
         val wanted = runCatching { api.sense(hw.expression, hw.reading, sentence, true).optBoolean("pick") }.getOrDefault(false)
         if (!wanted) return@LaunchedEffect
-        ai = aiBox(null, loading = true)
+        ai = Ai(loading = true)
         val r = runCatching { api.sense(hw.expression, hw.reading, sentence, false) }.getOrNull()
-        ai = aiBox(r?.optJSONObject("sense"), loading = false, failed = r == null)
+        ai = Ai(r?.optJSONObject("sense"), failed = r == null)
     }
 
     val top = @Composable {
@@ -127,15 +106,18 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
         }
     }
     val cards = @Composable { modifier: Modifier, height: Int ->
-        Glossaries(library, lang, hw, group, modifier, height, ai,
-            onOpen = { w -> shown.indexOfFirst { it.expression == w }.takeIf { it >= 0 }?.let { selected = it } },
-            onTapText = { text, offset ->
-                // A tap in a definition (Japanese scans from there; spaced languages find nothing without a picked word).
-                scope.launch {
-                    val found = runCatching { language.lookup(Tap(text, offset)) }.getOrDefault(emptyList())
-                    if (found.isNotEmpty() && found.first().expression != hw.expression) nested = nested + listOf(found)
-                }
-            })
+        val tap = { text: String, offset: Int ->
+            // A tap in a definition (Japanese scans from there; spaced languages find nothing without a picked word).
+            scope.launch {
+                val found = runCatching { language.lookup(Tap(text, offset)) }.getOrDefault(emptyList())
+                if (found.isNotEmpty() && found.first().expression != hw.expression) nested = nested + listOf(found)
+            }
+            Unit
+        }
+        // An entry link: its tab when the lookup found it, else look the word up.
+        NativeEntry(library, lang, hw, group, ai, modifier, height,
+            onOpen = { w -> shown.indexOfFirst { it.expression == w }.takeIf { it >= 0 }?.let { selected = it } ?: tap(w, 0) },
+            onTapText = tap)
     }
     // In the word card: the popup's max height (Settings) and the screen's.
     val tall = minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp, library.settings.popupHeight)
@@ -203,175 +185,6 @@ private fun PitchReading(reading: String, downstep: Int?) {
 // Pitch: shared with the TV's word card (lang JapaneseLookup).
 private fun high(i: Int, n: Int) = io.github.pedrubik2000.kumapie.lang.JapaneseLookup.high(i, n)
 private fun morae(kana: String) = io.github.pedrubik2000.kumapie.lang.JapaneseLookup.morae(kana)
-
-/** The headword's cards in the shared WebView; chips hide the other groups; open/closed is remembered. */
-@Composable
-private fun Glossaries(library: Library, lang: Lang, hw: Headword, group: String?, modifier: Modifier, height: Int, ai: String,
-                       onOpen: (String) -> Unit, onTapText: (String, Int) -> Unit = { _, _ -> }) {
-    val opener by rememberUpdatedState(onOpen)
-    val tapper by rememberUpdatedState(onTapText)
-    val prefs = library.settings.prefs
-    val (cards, css) = remember(hw, ai) {
-        val byDict = LinkedHashMap<String, MutableList<String>>()
-        val seen = HashSet<String>()
-        for (t in hw.terms) for (g in t.glossaries) if (seen.add(g.dict + " " + g.raw)) byDict.getOrPut(g.dict) { ArrayList() } += GlossaryHtml.glossary(g.raw, g.dict)
-        val styles = library.yomitan.styles(lang).filterKeys { it in byDict }
-        // A picture dictionary's first picture, full width over the cards; a tap shows it whole.
-        val picture = byDict.entries.filter { library.yomitan.groupOf(lang, it.key) == GlossaryHtml.PICTURES }
-            .firstNotNullOfOrNull { e -> e.value.firstNotNullOfOrNull(GlossaryHtml::firstPicture) }
-            ?.let { "<img class=\"top\" src=\"$it\" onclick=\"this.classList.toggle('whole')\">" }.orEmpty()
-        ai + picture + byDict.entries.mapIndexed { i, (dict, items) ->
-            val open = prefs.getBoolean("popup_open_$dict", i < OPEN_FIRST)
-            val grp = library.yomitan.groupOf(lang, dict)
-            "<details data-dictionary=\"${attr(dict)}\" data-group=\"${attr(grp)}\"${if (open) " open" else ""}>" +
-                "<summary>${GlossaryHtml.esc(shortDictName(dict))}${if (grp.isNotBlank()) " <span class=\"grp\">${GlossaryHtml.esc(grp)}</span>" else ""}</summary>" +
-                "<div class=\"body\">${items.joinToString("<hr>")}</div></details>"
-        }.joinToString("") to GlossaryHtml.styles(styles)
-    }
-    PopupWeb.onToggle = { dict, open -> prefs.edit().putBoolean("popup_open_$dict", open).apply() }
-    PopupWeb.onOpen = { opener(it) }
-    PopupWeb.onTapText = { t, o -> tapper(t, o) }
-    PopupWeb.media = { dict, path -> library.yomitan.media(lang, dict, path) }
-    Box(modifier.fillMaxWidth().height(height.dp)) {
-        AndroidView(modifier = Modifier.fillMaxSize(),
-            factory = { ctx -> PopupWeb.get(ctx).also { (it.parent as? ViewGroup)?.removeView(it) } },
-            onRelease = { (it.parent as? ViewGroup)?.removeView(it) },
-            update = { PopupWeb.show(cards, css, group) })
-    }
-}
-
-/** The AI box's HTML: "loading", the voted sense (Spanish, Japanese, Daijirin's examples), or why there's none. */
-private fun aiBox(sense: org.json.JSONObject?, loading: Boolean, failed: Boolean = false): String {
-    fun dim(s: String) = "<span style=\"opacity:.7\">${GlossaryHtml.esc(s)}</span>"
-    val body = when {
-        loading -> dim(tr("AI: picking the meaning in this line…"))
-        failed -> dim(tr("AI: couldn't ask the PC."))
-        sense == null -> dim(tr("AI: no clear meaning in this line."))
-        else -> {
-            val ex = sense.optJSONArray("ex")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty().take(2)
-            "<b>✓</b> ${GlossaryHtml.esc(sense.optString("es"))}<br>${GlossaryHtml.esc(sense.optString("ja"))}" +
-                ex.joinToString("") { "<br>${dim(it)}" }
-        }
-    }
-    return "<div class=\"ai\" style=\"background:rgba(242,242,239,.06);" +
-        "padding:6px 10px;margin:0 0 10px\">$body</div>"
-}
-
-/** Makes the popup's WebView ahead of the first tap (the player opening a Japanese episode), so the first popup is quick. */
-fun prewarmPopup(context: Context) { PopupWeb.get(context) }
-
-/** One WebView for every popup, made once: a lookup only swaps the cards in by JavaScript (no new view, no page load). */
-@SuppressLint("SetJavaScriptEnabled", "StaticFieldLeak")
-private object PopupWeb {
-    private var web: WebView? = null
-    private var loaded = false
-    private var pending: String? = null
-    private var shown: Triple<String, String, String?>? = null
-    var onToggle: (String, Boolean) -> Unit = { _, _ -> }
-    var onOpen: (String) -> Unit = {}
-    var onTapText: (String, Int) -> Unit = { _, _ -> }
-    var media: (String, String) -> ByteArray? = { _, _ -> null }
-
-    fun get(context: Context): WebView = web ?: WebView(context.applicationContext).apply {
-        setBackgroundColor(0)
-        settings.javaScriptEnabled = true
-        // A drag that starts on the cards scrolls the cards: the feed's pager (or any scroll around the card) mustn't take
-        // it (user, 2026-10-24: in the feed a drag on a meaning moved the page half way and back; the cards never scrolled).
-        setOnTouchListener { v, e ->
-            if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
-            false
-        }
-        addJavascriptInterface(object {
-            @JavascriptInterface fun toggled(dict: String, open: Boolean) = onToggle(dict, open)
-            /** A word in a card (form-of "... of denken"): show its tab. */
-            @JavascriptInterface fun open(word: String) { post { onOpen(word.trim()) } }
-            /** A tap inside a definition: the text around it and where (a word inside a monolingual definition). */
-            @JavascriptInterface fun tapText(text: String, offset: Int) { post { onTapText(text, offset) } }
-        }, "kumapie")
-        webChromeClient = object : android.webkit.WebChromeClient() {
-            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                android.util.Log.i("kumapie", "popup web: ${m.message()} @${m.lineNumber()}")
-                return true
-            }
-        }
-        webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String?) {
-                loaded = true
-                pending?.let { view.evaluateJavascript(it, null) }
-                pending = null
-            }
-
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                val u = request.url
-                if (u.scheme != "kumapie-media") return null
-                val parts = u.encodedPath.orEmpty().removePrefix("/").split('/', limit = 2)
-                if (parts.size < 2) return null
-                val bytes = media(android.net.Uri.decode(parts[0]), android.net.Uri.decode(parts[1])) ?: return null
-                val type = when (parts[1].substringAfterLast('.').lowercase()) { "svg" -> "image/svg+xml"; "png" -> "image/png"; "gif" -> "image/gif"; "webp" -> "image/webp"; else -> "image/jpeg" }
-                return WebResourceResponse(type, null, ByteArrayInputStream(bytes))
-            }
-        }
-        loadDataWithBaseURL("https://kumapie.local/", PAGE, "text/html", "utf-8", null)
-    }.also { web = it }
-
-    fun show(cards: String, css: String, group: String?) {
-        val now = Triple(cards, css, group)
-        if (now == shown) return
-        val js = if (shown?.first == cards && shown?.second == css) "showGroup(${JSONObject.quote(group ?: "")})"
-            else "render(${JSONObject.quote(css)}, ${JSONObject.quote(cards)}, ${JSONObject.quote(group ?: "")})"
-        shown = now
-        val w = web ?: return
-        if (loaded) w.evaluateJavascript(js, null) else pending = js
-    }
-}
-
-private fun attr(s: String) = GlossaryHtml.esc(s).replace("\"", "&quot;")
-
-private const val OPEN_FIRST = 2
-
-/** Hachidori's card look: each dictionary a rounded box with a small "▾ name" header. */
-private val PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<style>
-body { margin: 0; padding: 2px; background: transparent; color: #e8e6e3; font: 15px/1.45 sans-serif; }
-#cards > details { background: rgba(242,242,239,0.06); border: 0; border-radius: 0; margin: 0 0 3px; padding: 6px 10px; }
-#cards > details > summary { color: #8D8D88; font-family: monospace; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; cursor: pointer; list-style: none; }
-#cards > details > summary::before { content: "▸ "; } #cards > details[open] > summary::before { content: "▾ "; }
-summary .grp { color: #777; font-size: 11px; margin-left: 6px; }
-.body { padding: 4px 0 2px; }
-ol.glossary-list { margin: 0; padding-left: 1.3em; }
-hr { border: 0; margin: 8px 0; }
-img { max-width: 100%; }
-#cards > img.top { display: block; max-width: 100%; max-height: 240px; border-radius: 0; margin: 0 auto 8px; }
-#cards > img.top.whole { width: 100%; max-height: none; }
-a, .gloss-sc-a { color: #8ab4f8; }
-table { border-collapse: collapse; } td, th { border: 1px solid rgba(255,255,255,0.15); padding: 2px 4px; }
-.form-of { color: #d9a25b; text-decoration: underline dotted; cursor: pointer; }
-</style><style id="dict"></style></head><body><div id="cards"></div>
-<script>
-// A tap on text inside a card (not its header, not a form-of link): look up the word there.
-document.addEventListener('click', e => {
-  if (e.target.closest('summary') || e.target.closest('.form-of') || !e.target.closest('.body')) return;
-  // The text node and offset under the finger (caretPositionFromPoint in newer WebViews, caretRangeFromPoint before).
-  let node = null, at = 0;
-  const p = document.caretPositionFromPoint && document.caretPositionFromPoint(e.clientX, e.clientY);
-  if (p) { node = p.offsetNode; at = p.offset; }
-  else { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) { node = r.startContainer; at = r.startOffset; } }
-  if (node && node.nodeType !== 3) { const c = node.childNodes[Math.max(0, at - 1)]; if (c && c.nodeType === 3) { node = c; at = Math.max(0, c.length - 1); } }
-  if (!node || node.nodeType !== 3) return;
-  const text = node.textContent;
-  const ja = i => /[\u3040-\u30ff\u3400-\u9fff]/.test(text.charAt(i));
-  if (!ja(at) && at > 0 && ja(at - 1)) at -= 1; // the caret sits just after the tapped character
-  if (!ja(at)) return;
-  kumapie.tapText(text, at);
-});
-function showGroup(g) { document.querySelectorAll('#cards > details').forEach(d => d.style.display = (!g || d.dataset.group === g) ? '' : 'none'); }
-function render(css, html, g) {
-  document.getElementById('dict').textContent = css;
-  const c = document.getElementById('cards'); c.innerHTML = html; window.scrollTo(0, 0);
-  c.querySelectorAll(':scope > details').forEach(d => d.addEventListener('toggle', () => kumapie.toggled(d.dataset.dictionary, d.open)));
-  showGroup(g);
-}
-</script></body></html>"""
 
 /**
  * A dictionary as a reader names it: "sankoku8-gpt-5.6-luna en-jp" -> "Sankoku", "Jitendex.org [2026-10-03]" ->

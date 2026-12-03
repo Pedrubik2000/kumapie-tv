@@ -277,14 +277,11 @@ internal fun ScenePlayer(
     }
     var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = SystemClock.uptimeMillis(); delay(250) } }
-    // The dictionary popup's WebView ready before the first tap (any language with dictionaries: German's first tap
-    // started Chromium, a 200 ms frame on a Pixel 8a); Japanese: Sudachi and Jiten's splitter too (a few seconds).
-    // Made at the first pause after the player's first frames: making it (~150 ms on the main thread) while they drew
-    // doubled the janky frames of opening an episode, and during playback it held the subtitles; paused, nothing moves.
+    // Japanese: Sudachi and Jiten's splitter ready before the first tap (a few seconds). Made at the first pause after
+    // the player's first frames: during playback it held the subtitles; paused, nothing moves.
     LaunchedEffect(Unit) {
         delay(3_000)
         androidx.compose.runtime.snapshotFlow { ctl.playing }.first { !it }
-        if (library.yomitan.of(ctl.lang).any { it.enabled && it.terms > 0 }) prewarmPopup(context)
         if (ctl.lang == io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 runCatching { library.languages.japanese.model.words(listOf("準備")) }

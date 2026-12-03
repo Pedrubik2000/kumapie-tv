@@ -96,11 +96,6 @@ object GlossaryHtml {
         k.replace(Regex("[A-Z]")) { "-" + it.value.lowercase() } + ":" + st.opt(k).let { if (it is Number) "${it}em" else it.toString() }
     }
 
-    /** Every dictionary's CSS, each inside its own [data-dictionary="..."] block (CSS nesting). */
-    fun styles(byDict: Map<String, String>): String = byDict.entries.joinToString("\n") { (dict, css) ->
-        "[data-dictionary=\"${dict.replace("\\", "\\\\").replace("\"", "\\\"")}\"] {\n${css.replace("</", "<\\/")}\n}"
-    }
-
     /**
      * The first picture in a picture dictionary's entries ([html] from [glossary]), as its src: the popup shows it full
      * width over the cards (user, 2026-11-13). Not a letter drawn as an image (EPWING gaiji: sized in em).

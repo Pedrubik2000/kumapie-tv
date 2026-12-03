@@ -41,6 +41,8 @@ class YomitanDictionaries private constructor(private val context: Context) {
     val base = File(context.getExternalFilesDir(null) ?: context.filesDir, "yomitan").apply { mkdirs() }
     private val listFile = File(base, "dictionaries.json")
     private val handles = HashMap<String, Long>()
+    /** Goes up with every change of the list: answers kept about words (faces, names) are stale then. */
+    @Volatile var version = 0; private set
     /** One import, download or update at a time (they share the temporary import folder). */
     private val work = kotlinx.coroutines.sync.Mutex()
 
@@ -348,7 +350,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     }
 
     private fun save(list: List<Dict>) {
-        _all.value = list; _shown.value = list.filterNot { it.hidden }
+        _all.value = list; _shown.value = list.filterNot { it.hidden }; version++
         listFile.writeText(JSONArray(list.map(::toJson)).toString())
     }
 

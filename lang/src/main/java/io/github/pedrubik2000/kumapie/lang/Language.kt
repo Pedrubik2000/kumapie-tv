@@ -125,14 +125,27 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
     }
 
     private val auto = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    @Volatile private var dictsSeen = -1
+
+    /** Forgets what was kept about words (names, faces) once the dictionaries changed: a series' characters just came in. */
+    private fun fresh() {
+        if (yomitan.version == dictsSeen) return
+        dictsSeen = yomitan.version
+        auto.clear()
+        synchronized(faces) { faces.clear(); noFace.clear() }
+    }
 
     /**
      * Names (固有名詞; a character only a character dictionary has) and interjections/fillers (感動詞: えっと, ああ) count as
      * known: Sudachi's part of speech of the word alone.
      */
-    override fun autoKnown(word: String): Boolean = model.isReady && auto.getOrPut(word) {
-        yomitan.characterName(lang, word) != null || runCatching { model.parse(listOf(word)).first() }.getOrNull()?.singleOrNull()
-            ?.let { it.pos == "感動詞" || it.sub == "固有名詞" } ?: false
+    override fun autoKnown(word: String): Boolean {
+        if (!model.isReady) return false
+        fresh()
+        return auto.getOrPut(word) {
+            yomitan.characterName(lang, word) != null || runCatching { model.parse(listOf(word)).first() }.getOrNull()?.singleOrNull()
+                ?.let { it.pos == "感動詞" || it.sub == "固有名詞" } ?: false
+        }
     }
 
     /**
@@ -140,6 +153,7 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
      * dictionary is this device's and changes with the person's AniList list.
      */
     override fun joinNames(episode: EpisodeDetail): EpisodeDetail {
+        fresh()
         val started = System.currentTimeMillis()
         val scenes = episode.scenes.map { s -> s.copy(cues = s.cues.map { c ->
             c.copy(segments = JapaneseLookup.joinNames(c.segments) { yomitan.characterName(lang, it) })

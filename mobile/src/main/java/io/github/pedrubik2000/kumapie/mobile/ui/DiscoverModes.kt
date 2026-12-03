@@ -206,14 +206,18 @@ internal fun DifficultyBadge(level: TitleDifficulty?, modifier: Modifier = Modif
 internal fun pickFacts(m: Mine): String =
     factLine(m.year.takeIf { it > 0 }?.toString(), m.episodes?.let { tr("%d ep", it) }, m.average.takeIf { it > 0 }?.let { tr("AniList %d", it) })
 
+/** Japanese lines wrap between phrases, never inside a word. */
+internal val JA_PHRASES = androidx.compose.ui.text.TextStyle(localeList = androidx.compose.ui.text.intl.LocaleList("ja"),
+    lineBreak = androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,
+        androidx.compose.ui.text.style.LineBreak.Strictness.Strict, androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase))
+
 internal fun jaFace(text: String) = if (text.any { it.code >= 0x3000 }) LookFonts.jpBig else LookFonts.ui
 
 @Composable
 internal fun Name(m: Mine, size: Int, modifier: Modifier = Modifier) {
     val name = m.shown()
     Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size + 6).sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier,
-        style = androidx.compose.ui.text.TextStyle(localeList = androidx.compose.ui.text.intl.LocaleList("ja"), lineBreak = androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,
-            androidx.compose.ui.text.style.LineBreak.Strictness.Strict, androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)))
+        style = JA_PHRASES)
     m.romaji.takeIf { it.isNotEmpty() && it != name }?.let { Text(it, color = Colors.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 

@@ -149,10 +149,16 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         val faceStart = System.currentTimeMillis()
         val keys = scenes.flatMap { s -> s.cues.flatMap { c -> c.segments.mapNotNull { it.word } } }.toSet()
         var faceMs = 0L
+        var charMs = 0L
+        var autoMs = 0L
+        var chars = 0
+        fun <T> timed(add: (Long) -> Unit, f: () -> T): T { val t = System.currentTimeMillis(); return f().also { add(System.currentTimeMillis() - t) } }
         val portraits = keys.mapNotNull { k ->
             // autoKnown asks characterName too and keeps the answer: the colours need it anyway (the TV has no parser).
-            if (!yomitan.isCharacter(lang, k) || !(if (model.isReady) autoKnown(k) else yomitan.characterName(lang, k) != null)) null
-            else System.currentTimeMillis().let { t -> face(k, episode.work).also { faceMs += System.currentTimeMillis() - t } }?.let { k to it }
+            if (!timed({ charMs += it }) { yomitan.isCharacter(lang, k) }) return@mapNotNull null
+            chars++
+            if (!timed({ autoMs += it }) { if (model.isReady) autoKnown(k) else yomitan.characterName(lang, k) != null }) null
+            else timed({ faceMs += it }) { face(k, episode.work) }?.let { k to it }
         }.toMap()
         // Pictures (user, 2026-11-16: イナゴ like the faces): words not known yet that a [Pictures] dictionary has. Known by
         // this device too ([KnownWords.status]): an episode just built here (a no-PC stream) has every word "u", and every
@@ -161,7 +167,7 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         val unknown = (keys - portraits.keys - names).filter { episode.words[it]?.let { w -> w.status == "k" || w.marked } != true && known.status(it) != "k" }
         val pictures = unknown.mapNotNull { k -> picture(k)?.let { k to it } }.toMap()
         android.util.Log.i("kumapie", "names: ${names.size} in ${faceStart - started} ms, faces: ${portraits.keys} of ${keys.size} words in " +
-            "${pictureStart - faceStart} ms (pictures of them $faceMs), pictures: ${pictures.size} of ${unknown.size} asked in ${System.currentTimeMillis() - pictureStart} ms")
+            "${pictureStart - faceStart} ms (isCharacter $charMs, $chars characters: autoKnown $autoMs, pictures $faceMs), pictures: ${pictures.size} of ${unknown.size} asked in ${System.currentTimeMillis() - pictureStart} ms")
         // Joined names (猫猫 from the PC's 猫|猫) are characters' names: known, as [autoKnown] says. Red here ignored every
         // mark on the TV, whose colours come only from the PC's split (user 2026-11-16: "marked mao mao a lot of times").
         return episode.copy(scenes = scenes, words = episode.words + names.associateWith { Word("k", "") }, portraits = pictures + portraits)

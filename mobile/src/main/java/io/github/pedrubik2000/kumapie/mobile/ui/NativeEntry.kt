@@ -219,9 +219,19 @@ private fun Run(inlines: List<GlossaryTree.Inline>, c: Ctx, small: Boolean, tap:
                 drawContent()
                 val l = layout ?: return@drawWithContent
                 rubies.forEach { (s, e, r) ->
-                    val a = l.getBoundingBox(s); val z = l.getBoundingBox(e - 1)
-                    val m = measurer.measure(r, TextStyle(fontSize = (fs * .5f).sp, color = Colors.dim))
-                    drawText(m, topLeft = Offset((a.left + z.right) / 2f - m.size.width / 2f, a.top))
+                    // a base that wraps: the reading is split over its lines by how many base characters each holds
+                    val first = l.getLineForOffset(s); val last = l.getLineForOffset(e - 1)
+                    var used = 0
+                    for (k in first..last) {
+                        val a0 = maxOf(s, l.getLineStart(k)); val z0 = minOf(e, l.getLineEnd(k, visibleEnd = true))
+                        if (z0 <= a0) continue
+                        val take = if (k == last) r.length - used else (r.length * (z0 - s) / (e - s) - used).coerceIn(0, r.length - used)
+                        val part = r.substring(used, used + take); used += take
+                        if (part.isEmpty()) continue
+                        val a = l.getBoundingBox(a0); val z = l.getBoundingBox(z0 - 1)
+                        val m = measurer.measure(part, TextStyle(fontSize = (fs * .5f).sp, color = Colors.dim))
+                        drawText(m, topLeft = Offset((a.left + z.right) / 2f - m.size.width / 2f, a.top))
+                    }
                 }
             }
             .let { m -> if (!tap) m else m.pointerInput(text) {

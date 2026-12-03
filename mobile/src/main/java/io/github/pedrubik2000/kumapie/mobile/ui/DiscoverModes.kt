@@ -211,7 +211,9 @@ internal fun jaFace(text: String) = if (text.any { it.code >= 0x3000 }) LookFont
 @Composable
 internal fun Name(m: Mine, size: Int, modifier: Modifier = Modifier) {
     val name = m.shown()
-    Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size + 6).sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size + 6).sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier,
+        style = androidx.compose.ui.text.TextStyle(localeList = androidx.compose.ui.text.intl.LocaleList("ja"), lineBreak = androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,
+            androidx.compose.ui.text.style.LineBreak.Strictness.Strict, androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)))
     m.romaji.takeIf { it.isNotEmpty() && it != name }?.let { Text(it, color = Colors.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 

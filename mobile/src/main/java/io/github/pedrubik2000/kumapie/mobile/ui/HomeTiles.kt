@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
@@ -85,7 +85,7 @@ internal fun Streaming(library: Library, onOpen: (io.github.pedrubik2000.kumapie
 /** The episode left most recently: the show's poster cropped wide, where it was left and how easy it is. */
 @Composable
 internal fun ResumeCard(image: Any?, s: Show, e: Episode, onPlay: () -> Unit) {
-    Surface(onClick = onPlay, shape = RoundedCornerShape(16.dp), color = Colors.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Surface(onClick = onPlay, shape = RectangleShape, color = Colors.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).zIndex(1f)) { // the play button sits on its bottom edge, over the text
                 NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)
@@ -111,9 +111,9 @@ internal fun ResumeCard(image: Any?, s: Show, e: Episode, onPlay: () -> Unit) {
 /** Another show in progress: a small poster, the episode, time left; one tap plays it. */
 @Composable
 internal fun Tile(image: Any?, s: Show, e: Episode, modifier: Modifier, onPlay: () -> Unit) {
-    Surface(onClick = onPlay, shape = RoundedCornerShape(12.dp), color = Colors.surface, modifier = modifier) {
+    Surface(onClick = onPlay, shape = RectangleShape, color = Colors.surface, modifier = modifier) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(48.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))) {
+            Box(Modifier.width(48.dp).aspectRatio(2f / 3f).clip(RectangleShape)) {
                 NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)
                 AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
             }
@@ -136,7 +136,7 @@ internal fun Poster(image: Any?, title: String, sub: String, width: Dp, progress
                     onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     Column(Modifier.width(width).combinedClickable(onLongClick = onLongClick, onClick = onClick)) {
         Box {
-            val art = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp))
+            val art = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RectangleShape)
             NeutralPoster(title, art, fontSize = 15.sp) // shows where there's no poster (never an episode frame)
             AsyncImage(image, title, contentScale = ContentScale.Crop, modifier = art)
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp))

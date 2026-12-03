@@ -112,8 +112,14 @@ internal fun DiscoverFrame(mode: DiscoverMode, onMode: (DiscoverMode) -> Unit, o
 
 private class Planning(val list: List<Mine>?, val failed: Boolean = false)
 
-@Composable
-internal fun rememberPick(settings: Settings): PickState = remember { PickState(PickStore(settings.prefs)).also { it.ready = true } }
+/** What one Discover visit keeps while a played title covers it: the open title, the pick and its duel, the scroll. */
+class DiscoverKeep(settings: Settings, start: Found?) {
+    val open = mutableStateOf(start)
+    val pick = PickState(PickStore(settings.prefs)).also { it.ready = true }
+    val column = androidx.compose.foundation.lazy.LazyListState()
+    val grid = androidx.compose.foundation.lazy.grid.LazyGridState()
+    val rows = mutableMapOf<Int, androidx.compose.foundation.lazy.LazyListState>()
+}
 
 @Composable
 private fun rememberPlanning(settings: Settings, attempt: Int): State<Planning> = produceState(Planning(null), settings.anilist, settings.anilistToken, attempt) {

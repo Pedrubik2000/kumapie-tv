@@ -99,16 +99,16 @@ import org.json.JSONObject
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onBack: () -> Unit, start: Found? = null) {
+fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onBack: () -> Unit, start: Found? = null, keep: DiscoverKeep = remember { DiscoverKeep(library.settings, start) }) {
     var query by rememberSaveable { mutableStateOf("") }
     var searched by rememberSaveable { mutableStateOf("") }
     var found by remember { mutableStateOf<List<Found>?>(null) }
     var rows by remember { mutableStateOf<List<Pair<String, List<Found>>>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var open by remember { mutableStateOf(start) }
+    var open by keep.open
     var mode by remember { mutableStateOf(library.settings.discoverMode()) }
-    val pick = rememberPick(library.settings)
-    val (column, grid, rowStates) = remember { Triple(androidx.compose.foundation.lazy.LazyListState(), androidx.compose.foundation.lazy.grid.LazyGridState(), mutableMapOf<Int, androidx.compose.foundation.lazy.LazyListState>()) }
+    val pick = keep.pick
+    val (column, grid, rowStates) = Triple(keep.column, keep.grid, keep.rows)
     LaunchedEffect(Unit) {
         if (start == null) {
             if (rows == null) rows = (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.lastBoard() // last time's rows at once (as the TV)

@@ -54,7 +54,7 @@ sealed interface Screen {
     data class ShowEpisodes(val showId: String) : Screen
     data class Player(val show: Show, val episode: Episode, val startAt: Double? = null) : Screen
     /** [open]: a title kept on Home, opened straight away. */
-    data class Discover(val open: io.github.pedrubik2000.kumapie.data.Found? = null) : Screen
+    data class Discover(val open: io.github.pedrubik2000.kumapie.data.Found? = null) : Screen { var keep: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep? = null }
     /** A Discover file: the PC makes its words, then it streams (the next episode at the video's end). */
     data class Watch(val query: Map<String, String>) : Screen
     data class Settings(val section: String? = null) : Screen
@@ -236,7 +236,8 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
                 ShowScreen(library, show, onPlay = { stack += Screen.Player(show, it) }, onBack = { stack.removeAt(stack.lastIndex) })
             }
             is Screen.Player -> PlayerScreen(library, screen.show, screen.episode, screen.startAt, onBack = { stack.removeAt(stack.lastIndex) })
-            is Screen.Discover -> DiscoverScreen(library, onWatch = { stack += Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, start = screen.open)
+            is Screen.Discover -> DiscoverScreen(library, onWatch = { stack += Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, start = screen.open,
+                keep = screen.keep ?: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep(library.settings, screen.open).also { screen.keep = it })
             is Screen.Watch -> androidx.compose.runtime.key(screen.query) { // the next episode: a new screen, not this one's state
                 WatchScreen(library, screen.query, onNext = { stack[stack.lastIndex] = Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) })
             }

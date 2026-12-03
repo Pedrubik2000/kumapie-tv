@@ -34,17 +34,11 @@ fun statsLine(s: LangTotal): String = listOf(
     "%,d".format(s.known) + " " + tr("Words known").lowercase(),
 ).joinToString(" · ")
 
-internal const val GENRES_SHOWN = 3
-
 fun capGenres(genres: String): String = genres.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(GENRES_SHOWN).joinToString(", ")
-
-fun factLine(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
 
 fun episodesText(total: Int?): String? = total?.takeIf { it > 1 }?.let { tr("%d episodes", it) }
 
 fun leftText(e: Episode): String = resumeLine(e).substringBefore(" · ")
-
-fun Mine.shown(): String = native.ifEmpty { romaji }
 
 fun Mine.progressLine(): String = episodes?.let { tr("Ep %1\$d/%2\$d", progress, it) } ?: tr("Ep %d", progress)
 
@@ -53,9 +47,6 @@ fun Mine.statusName(): String = when (status) {
     "PLANNING" -> tr("Planning")
     else -> tr("Watching")
 }
-
-fun Mine.found() = Found("kitsu:$kitsuId", "anime", shown(), cover, year.takeIf { it > 0 }?.toString().orEmpty(), banner, "", "",
-    genres.take(GENRES_SHOWN).joinToString(", "), average.takeIf { it > 0 }?.let { "%.1f".format(it / 10.0) }.orEmpty(), "", "")
 
 fun Show.kitsuId(): String? = id.takeIf { it.startsWith("kitsu:") }?.removePrefix("kitsu:")?.takeIf { it.isNotEmpty() }
 
@@ -123,15 +114,6 @@ fun HeroTarget.title(): String = when (this) {
     is ContinueTarget -> shortTitle(show.shown)
     is ListTarget -> mine.shown()
     is FoundTarget -> found.shownName
-}
-
-fun bandColour(band: Int): Color = when (band) {
-    0 -> DifficultyColours.blue
-    1 -> DifficultyColours.green
-    2 -> DifficultyColours.lime
-    3 -> DifficultyColours.orange
-    4 -> DifficultyColours.red
-    else -> DifficultyColours.purple
 }
 
 fun difficultyColour(d: io.github.pedrubik2000.kumapie.lang.TitleDifficulty): Color = bandColour(d.band)

@@ -86,6 +86,7 @@ import io.github.pedrubik2000.kumapie.data.objects
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
+import io.github.pedrubik2000.kumapie.ui.DiscoverMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -105,6 +106,8 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
     var rows by remember { mutableStateOf<List<Pair<String, List<Found>>>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf(start) }
+    var mode by remember { mutableStateOf(library.settings.discoverMode()) }
+    val pick = rememberPick(library.settings)
     val (column, grid, rowStates) = remember { Triple(androidx.compose.foundation.lazy.LazyListState(), androidx.compose.foundation.lazy.grid.LazyGridState(), mutableMapOf<Int, androidx.compose.foundation.lazy.LazyListState>()) }
     LaunchedEffect(Unit) {
         if (start == null) {
@@ -123,14 +126,15 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
         BackHandler(onBack = back)
         return TitleScreen(library, title, onWatch, onBack = back)
     }
-    BackHandler { if (searched.isNotEmpty()) { searched = ""; query = "" } else onBack() }
+    BackHandler { if (mode == DiscoverMode.BROWSE && searched.isNotEmpty()) { searched = ""; query = "" } else onBack() }
+    val switch = { to: DiscoverMode -> pick.modeChanged(mode, to); if (to != DiscoverMode.BROWSE) { searched = ""; query = "" }; mode = to; library.settings.saveDiscoverMode(to) }
     val wide = wide()
     val search = @Composable { m: Modifier -> DiscoverSearch(query, { query = it }, { searched = query.trim() }, m) }
     val body = @Composable { m: Modifier ->
         Box(m) {
             val list = found
             val board = rows
-            val top = if (wide) 96.dp else 12.dp
+            val top = if (wide) 16.dp else 12.dp
             when {
                 error != null -> Box(Modifier.padding(top = top)) { Message(error!!) }
                 searched.isNotEmpty() && list == null || searched.isEmpty() && board == null ->
@@ -160,14 +164,8 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
             }
         }
     }
-    if (wide) Box(Modifier.fillMaxSize().background(Colors.background)) {
-        body(Modifier.fillMaxSize())
-        search(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 16.dp, end = 24.dp).width(360.dp))
-    } else Scaffold(containerColor = Colors.background, topBar = { DiscoverHeader(onBack) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            search(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp))
-            body(Modifier.weight(1f).fillMaxWidth())
-        }
+    DiscoverFrame(mode, switch, onBack, search) { m ->
+        if (mode == DiscoverMode.BROWSE) body(m) else DiscoverModes(library, pick, mode, { open = it }, { switch(DiscoverMode.BROWSE) }, m)
     }
 }
 

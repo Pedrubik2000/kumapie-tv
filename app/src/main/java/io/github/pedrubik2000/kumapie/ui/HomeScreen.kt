@@ -66,6 +66,7 @@ import io.github.pedrubik2000.kumapie.data.savedEpisodeIds
 import io.github.pedrubik2000.kumapie.data.streamsThatExist
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
+import io.github.pedrubik2000.kumapie.BuildConfig
 import io.github.pedrubik2000.kumapie.data.TitleLevels
 import io.github.pedrubik2000.kumapie.data.ContinueHidden
 import io.github.pedrubik2000.kumapie.data.continueRow
@@ -137,7 +138,7 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
 @Composable
 internal fun rememberQueue(given: JitenQueue?): JitenQueue? {
     val context = LocalContext.current
-    val queue by produceState(given) { if (value == null) value = withContext(Dispatchers.IO) { TitleLevels.of(context) } }
+    val queue by produceState(given) { if (value == null) value = withContext(Dispatchers.IO) { TitleLevels.of(context, BuildConfig.VERSION_NAME) } }
     return queue
 }
 

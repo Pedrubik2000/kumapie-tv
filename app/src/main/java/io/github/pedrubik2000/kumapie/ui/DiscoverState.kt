@@ -23,8 +23,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal const val NEXT_PICKS = 4
-internal const val DUEL_SIZE = 8
 private const val RESTORE_LIMIT_MS = 2_000L
 
 @Stable
@@ -33,61 +31,7 @@ internal class Link {
     var ready by mutableStateOf(false)
 }
 
-internal class Ranked(val list: List<Mine>, val items: List<BestForYou.Item>)
-
-internal class Picks(val current: Mine?, val next: List<Mine>)
-
-
-internal const val UNDO_MS = 6_000L
-
-internal class Undo(val skip: Boolean, val id: Int, val until: Long)
-
 internal fun <T> Result<T>.rethrowCancel(): Result<T> = onFailure { if (it is CancellationException) throw it }
-
-@Stable
-internal class PickState(private val store: PickStore, val clock: () -> Long = System::currentTimeMillis) {
-    var hidden by mutableStateOf(store.hidden())
-    var chosen by mutableStateOf<Int?>(null)
-    var ready by mutableStateOf(false)
-    var duel: Knockout? = null
-    var undo by mutableStateOf<Undo?>(null)
-
-
-    fun notForMe(id: Int, name: String) {
-        store.notForMe(id, name)
-        hidden = store.hidden()
-        chosen = null
-        duel = null
-        undo = Undo(false, id, clock() + UNDO_MS)
-    }
-
-    fun skip(id: Int) {
-        store.skip(id)
-        hidden = store.hidden()
-        chosen = null
-        duel = null
-        undo = Undo(true, id, clock() + UNDO_MS)
-    }
-
-    fun modeChanged(from: DiscoverMode, to: DiscoverMode) {
-        if (from != to) undo = null
-    }
-
-    var toHome = false
-
-    fun liveUndo(): Undo? = undo?.takeIf { clock() < it.until }
-
-    fun undoLast(): Boolean {
-        val u = undo ?: return false
-        if (u.skip) store.undoSkip(u.id) else store.undoNotForMe(u.id)
-        hidden = store.hidden()
-        chosen = u.id
-        duel = null
-        undo = null
-        return true
-    }
-
-}
 
 internal typealias BrowseFetch = suspend (AniListBrowse.Query, Int) -> AniListBrowse.Page
 

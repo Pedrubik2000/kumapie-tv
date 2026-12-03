@@ -150,4 +150,12 @@ internal val esHome: Map<String, String> = mapOf(
     "%1\$d titles · %2\$d left" to "%1\$d títulos · quedan %2\$d",
     "%1\$d of %2\$d shown" to "%1\$d de %2\$d mostrados",
     "%d titles" to "%d títulos",
+    "Another" to "Otra",
+    "Open Browse" to "Abrir Explorar",
+    "Skipped" to "Omitida",
+    "Nothing left to pick right now." to "No queda nada por elegir ahora.",
+    "Add titles to your Planning list on AniList, or open Browse." to "Agrega títulos a tu lista Planeado en AniList o abre Explorar.",
+    "Tap the one you'd rather watch. The winner goes on to the next round." to "Toca la que prefieras ver. La ganadora pasa a la siguiente ronda.",
+    "Couldn't load your Planning list" to "No se pudo cargar tu lista Planeado",
+    "Tap a title to put it back in your picks." to "Toca un título para devolverlo a tus opciones.",
 )

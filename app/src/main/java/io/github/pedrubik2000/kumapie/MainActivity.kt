@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         val settings = Settings(this)
         Restart.consume(settings)?.let(::startActivity)
         io.github.pedrubik2000.kumapie.data.AniListSync(settings.prefs).retry()
-        io.github.pedrubik2000.kumapie.data.TitleLevels.start(applicationContext)
+        io.github.pedrubik2000.kumapie.data.TitleLevels.start(applicationContext, BuildConfig.VERSION_NAME)
         fromAdb(intent, settings)
         io.github.pedrubik2000.kumapie.lang.DeviceSync.listen(applicationContext)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.schedule(applicationContext) }, 60000)

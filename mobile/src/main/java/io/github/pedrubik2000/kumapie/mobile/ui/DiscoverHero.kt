@@ -53,7 +53,7 @@ import io.github.pedrubik2000.kumapie.ui.Colors
  */
 @Composable
 internal fun DiscoverHero(library: Library, f: Found, row: String, onOpen: () -> Unit) {
-    Column(Modifier.statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp).fillMaxWidth(if (wide()) 0.55f else 1f)) {
+    Column((if (wide()) Modifier else Modifier.statusBarsPadding()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp).fillMaxWidth(if (wide()) 0.55f else 1f)) {
         CapsLabel(tr(row))
         if (f.logo.isNotEmpty()) TitleLogo(f)
         else Text(f.shownName, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.data
 
 import android.content.Context
-import io.github.pedrubik2000.kumapie.BuildConfig
 import io.github.pedrubik2000.kumapie.lang.Jiten
 import io.github.pedrubik2000.kumapie.lang.JitenApi
 import io.github.pedrubik2000.kumapie.lang.JitenHttp
@@ -19,16 +18,16 @@ object TitleLevels {
     private val started = AtomicBoolean(false)
 
     @Synchronized
-    fun of(context: Context): JitenQueue = queue ?: build(context.applicationContext).also { queue = it }
+    fun of(context: Context, version: String): JitenQueue = queue ?: build(context.applicationContext, version).also { queue = it }
 
-    private fun build(app: Context): JitenQueue {
-        Jiten.appVersion = BuildConfig.VERSION_NAME
+    private fun build(app: Context, version: String): JitenQueue {
+        Jiten.appVersion = version
         val prefs = Settings(app).prefs
         return JitenQueue(JitenStore(File(app.filesDir, "jiten.json")), JitenApi(JitenPaced(JitenHttp)),
             resolve = { AniList.idOfKitsu(it, prefs) }, idle = { !Playing.on })
     }
 
-    fun start(context: Context) {
-        if (started.compareAndSet(false, true)) CoroutineScope(Dispatchers.IO).launch { of(context).run() }
+    fun start(context: Context, version: String) {
+        if (started.compareAndSet(false, true)) CoroutineScope(Dispatchers.IO).launch { of(context, version).run() }
     }
 }

@@ -115,11 +115,6 @@ private fun DiscoverBody(api: Discovery, settings: Settings, jiten: JitenQueue?,
     }
 }
 
-private fun pickFrom(field: List<Mine>, chosen: Int?): Picks {
-    val current = field.firstOrNull { it.anilistId == chosen } ?: field.firstOrNull()
-    return Picks(current, field.filter { it !== current }.take(NEXT_PICKS))
-}
-
 @Composable
 private fun rememberRanked(lists: List<Mine>?): Ranked? {
     val ranked by produceState<Ranked?>(null, lists) {

@@ -1,6 +1,6 @@
 package io.github.pedrubik2000.kumapie.ui
 
-internal class Knockout private constructor(
+class Knockout private constructor(
     val entrants: List<Int>, private val alive: List<Int>, private val won: List<Int>, private val at: Int, val round: Int, val dropped: Set<Int>,
 ) {
     constructor(entrants: List<Int>) : this(entrants, entrants, emptyList(), 0, 1, emptySet()) {

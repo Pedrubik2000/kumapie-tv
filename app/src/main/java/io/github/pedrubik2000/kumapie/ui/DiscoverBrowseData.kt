@@ -7,16 +7,6 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.TitleDifficulty
 
-internal enum class DiscoverMode {
-    PICK, DUEL, BROWSE;
-
-    fun label(): String = when (this) {
-        PICK -> tr("Pick for me")
-        DUEL -> tr("This or that")
-        BROWSE -> tr("Browse")
-    }
-}
-
 internal enum class BrowseSort(val anilist: String) {
     POPULAR("POPULARITY_DESC"), TRENDING("TRENDING_DESC"), SCORE("SCORE_DESC"), NEWEST("START_DATE_DESC");
 

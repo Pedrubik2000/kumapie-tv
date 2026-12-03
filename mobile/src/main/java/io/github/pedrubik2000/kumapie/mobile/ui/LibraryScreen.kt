@@ -72,20 +72,24 @@ private const val REFRESH_EVERY_MS = 10 * 60_000L
 private val SORTS = listOf(LibrarySort.MINE, LibrarySort.EASIEST, LibrarySort.SCORE)
 
 /**
- * The AniList lists: the cached ones at once, then fresh ones (not again within 10 minutes). Null while loading, empty when not
- * logged in. Read only: nothing is ever written to AniList from here.
+ * The AniList lists: the cached ones at once, then fresh ones (not again within 10 minutes, unless this app changed the
+ * list since ([AniList.wroteAt]): a play that moves a title to Watching shows at once; changes made on another device
+ * wait). Null while loading, empty when not logged in. Read only: nothing is ever written to AniList from here.
  */
 @Composable
-internal fun rememberLists(settings: Settings): State<List<Mine>?> = produceState<List<Mine>?>(null, settings.anilist, settings.anilistToken) {
-    val user = settings.anilist
-    if (settings.anilistToken.isEmpty() || user.isEmpty()) return@produceState run { value = emptyList() }
-    val cached = withContext(Dispatchers.IO) { AniListLists.cached(settings.prefs, user) }
-    value = cached
-    if (LibraryMemory.account == user && System.currentTimeMillis() - LibraryMemory.at < REFRESH_EVERY_MS) return@produceState
-    runCatching { AniListLists.refresh(settings.prefs, user, settings.anilistToken) }.onSuccess {
-        LibraryMemory.account = user
-        LibraryMemory.at = System.currentTimeMillis()
-        value = it
+internal fun rememberLists(settings: Settings): State<List<Mine>?> {
+    val wrote = io.github.pedrubik2000.kumapie.data.AniList.wroteAt
+    return produceState<List<Mine>?>(null, settings.anilist, settings.anilistToken, wrote) {
+        val user = settings.anilist
+        if (settings.anilistToken.isEmpty() || user.isEmpty()) return@produceState run { value = emptyList() }
+        val cached = withContext(Dispatchers.IO) { AniListLists.cached(settings.prefs, user) }
+        if (value == null) value = cached // a refetch after a change keeps the rows on screen until the fresh ones come
+        if (LibraryMemory.account == user && System.currentTimeMillis() - LibraryMemory.at < REFRESH_EVERY_MS && wrote < LibraryMemory.at) return@produceState
+        runCatching { AniListLists.refresh(settings.prefs, user, settings.anilistToken) }.onSuccess {
+            LibraryMemory.account = user
+            LibraryMemory.at = System.currentTimeMillis()
+            value = it
+        }
     }
 }
 

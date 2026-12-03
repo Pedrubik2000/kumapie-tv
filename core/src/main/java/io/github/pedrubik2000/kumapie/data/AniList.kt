@@ -1,6 +1,9 @@
 package io.github.pedrubik2000.kumapie.data
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -180,12 +183,17 @@ object AniList {
         val q = "mutation(\$id:Int,\$s:MediaListStatus,\$sc:Float,\$p:Int,\$r:Int,\$a:FuzzyDateInput,\$c:FuzzyDateInput)" +
             "{SaveMediaListEntry(mediaId:\$id,status:\$s,score:\$sc,progress:\$p,repeat:\$r,startedAt:\$a,completedAt:\$c){$FIELDS}}"
         entryOf(gqlCancellable(token, q, saveVars(media, e, before)).getJSONObject("SaveMediaListEntry")).copy(episodes = e.episodes)
+            .also { wroteAt = System.currentTimeMillis() }
     }
 
     suspend fun removePlanning(token: String, media: Int) = withContext(Dispatchers.IO) {
         val e = gqlCancellable(token, "query(\$id:Int){Media(id:\$id){mediaListEntry{id status}}}", JSONObject().put("id", media)).getJSONObject("Media").optJSONObject("mediaListEntry")
         if (e != null && e.optString("status") == "PLANNING") gqlCancellable(token, "mutation(\$id:Int){DeleteMediaListEntry(id:\$id){deleted}}", JSONObject().put("id", e.getInt("id")))
+            .also { wroteAt = System.currentTimeMillis() }
     }
+
+    /** When this app last changed the user's list (Compose state: screens showing the lists refetch when it moves). */
+    var wroteAt by mutableLongStateOf(0L)
 
     fun saveVars(media: Int, e: Entry, before: Entry? = null): JSONObject {
         val v = JSONObject().put("id", media).put("s", e.status ?: "CURRENT").put("sc", e.score).put("p", e.progress).put("r", e.repeat)

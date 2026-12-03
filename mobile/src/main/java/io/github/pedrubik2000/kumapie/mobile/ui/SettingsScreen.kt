@@ -227,7 +227,7 @@ private fun ServerSection(library: Library, onSaved: () -> Unit) {
     var server by remember { mutableStateOf(settings.server) }
     var message by remember { mutableStateOf("") }
     CapsLabel(tr("Server"), Modifier, Colors.dim)
-    LookTextField(server, { server = it }, label = { Text("https://my-pc.my-tailnet.ts.net:8445") },
+    LookTextField(server, { server = it }, placeholder = "https://my-pc.my-tailnet.ts.net:8445",
         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
     LookButton(primary = true, onClick = {
         val url = Settings.normalizeServer(server)
@@ -262,11 +262,12 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
     Text(tr("Downloads: %.1f GB", used / 1e9), fontSize = 15.sp)
     var confirmRemove by remember { mutableStateOf(false) }
     LookButton(enabled = used > 0, onClick = { confirmRemove = true }) { CapsText(tr("Remove all downloads")) }
-    if (confirmRemove) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmRemove = false },
-        title = { Text(tr("Remove all downloads?")) },
-        text = { Text(tr("This deletes %.1f GB of episodes saved on this device. You can download them again on Wi-Fi.", used / 1e9)) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { library.downloads.deleteAll(); refresh++; confirmRemove = false }) { Text(tr("Remove downloads")) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRemove = false }) { Text(tr("Keep them")) } })
+    if (confirmRemove) LookDialog(tr("Remove all downloads?"), { confirmRemove = false },
+        body = { Text(tr("This deletes %.1f GB of episodes saved on this device. You can download them again on Wi-Fi.", used / 1e9)) },
+        buttons = {
+            Pill(tr("Keep them"), { confirmRemove = false })
+            Pill(tr("Remove downloads"), { library.downloads.deleteAll(); refresh++; confirmRemove = false }, primary = true)
+        })
     // No PC: nothing is ever sent, so no line about it.
     if (library.settings.server.isNotEmpty()) Text(if (waiting == 0) tr("Nothing waiting to be sent to the PC.") else tr("%d reports waiting for the PC (sent when it answers).", waiting),
         fontSize = 15.sp, color = Colors.dim)
@@ -367,10 +368,11 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
     Text(tr("Dictionaries that can update themselves are checked weekly on Wi-Fi."), fontSize = 12.sp, color = Colors.dim)
     if (said.isNotEmpty()) Text(said, fontSize = 13.sp, color = Colors.dim)
     deleting?.let { d ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { deleting = null },
-            title = { Text(tr("Delete %s?", d.title)) }, text = { Text(tr("You can import it again later.")) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { scope.launch(Dispatchers.IO) { dicts.delete(d.folder) }; deleting = null }) { Text(tr("Delete")) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text(tr("Cancel")) } })
+        LookDialog(tr("Delete %s?", d.title), { deleting = null }, body = { Text(tr("You can import it again later.")) },
+            buttons = {
+                Pill(tr("Cancel"), { deleting = null })
+                Pill(tr("Delete"), { scope.launch(Dispatchers.IO) { dicts.delete(d.folder) }; deleting = null }, primary = true)
+            })
     }
 }
 
@@ -577,13 +579,13 @@ internal fun MenuLanguage(settings: Settings) {
         }
     }
     asking?.let { (key, name) ->
-        androidx.compose.material3.AlertDialog(onDismissRequest = { asking = null },
-            title = { Text(if (key.isBlank()) tr("Stop syncing this device?") else tr("Make this %s's device?", name)) },
-            text = { Text(if (key.isBlank()) tr("Episodes made here stay on this device, and the PC's new episodes stop coming here.")
+        LookDialog(if (key.isBlank()) tr("Stop syncing this device?") else tr("Make this %s's device?", name), { asking = null },
+            body = { Text(if (key.isBlank()) tr("Episodes made here stay on this device, and the PC's new episodes stop coming here.")
                 else tr("Episodes made here will go to %1\$s's library on the PC, and this device's known words will count as %1\$s's.", name)) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { setOwner(key); asking = null }) {
-                Text(if (key.isBlank()) tr("Stop syncing") else tr("Yes, it's %s's", name)) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text(tr("Cancel")) } })
+            buttons = {
+                Pill(tr("Cancel"), { asking = null })
+                Pill(if (key.isBlank()) tr("Stop syncing") else tr("Yes, it's %s's", name), { setOwner(key); asking = null }, primary = true)
+            })
     }
 }
 
@@ -669,38 +671,29 @@ private fun ReceiveDialog(onDismiss: () -> Unit) {
     }
     val labels = mapOf("episodes" to tr("Episodes"), "dictionaries" to tr("Dictionaries"),
         "models" to tr("Models (speech, translation, words)"), "keys" to tr("Keys and the PC's address"))
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Receive from another device")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (found.isEmpty()) tr("Looking for a device that is sending… (or type its address)") else tr("Found:"),
-                    fontSize = 14.sp, color = Colors.dim)
-                found.forEach { (name, a) ->
-                    LookChip(selected = address == a, onClick = { address = a }, label = { Text(name) })
-                }
-                LookTextField(address, { address = it.trim() }, label = { Text(tr("Address")) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                LookTextField(code, { code = it.filter(Char::isDigit).take(4) }, label = { Text(tr("Code")) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                Transfer.CATEGORIES.forEach { c ->
-                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        LookCheck(c in chosen, { if (it) chosen += c else chosen -= c })
-                        Text(labels.getValue(c))
-                    }
-                }
-                Text(tr("Only what this device doesn't have yet is copied; keys only where this device has none."),
-                    fontSize = 13.sp, color = Colors.dim)
+    LookDialog(tr("Receive from another device"), onDismiss, body = {
+        Text(if (found.isEmpty()) tr("Looking for a device that is sending… (or type its address)") else tr("Found:"),
+            fontSize = 14.sp, color = Colors.dim)
+        found.forEach { (name, a) ->
+            LookChip(selected = address == a, onClick = { address = a }, label = { Text(name) })
+        }
+        LookTextField(address, { address = it.trim() }, Modifier.fillMaxWidth(), label = tr("Address"), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        LookTextField(code, { code = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), label = tr("Code"), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        Transfer.CATEGORIES.forEach { c ->
+            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                LookCheck(c in chosen, { if (it) chosen += c else chosen -= c })
+                Text(labels.getValue(c))
             }
-        },
-        confirmButton = {
-            LookButton(primary = true, enabled = address.isNotBlank() && code.length == 4 && chosen.isNotEmpty(), onClick = {
-                Transfer.receive(context, address, code, chosen.toSet())
-                onDismiss()
-            }) { CapsText(tr("Copy")) }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
-    )
+        }
+        Text(tr("Only what this device doesn't have yet is copied; keys only where this device has none."),
+            fontSize = 13.sp, color = Colors.dim)
+    }, buttons = {
+        Pill(tr("Cancel"), onDismiss)
+        Pill(tr("Copy"), { Transfer.receive(context, address, code, chosen.toSet()); onDismiss() }, primary = true,
+            enabled = address.isNotBlank() && code.length == 4 && chosen.isNotEmpty())
+    })
 }
 
 /** The player's word popup: at most this wide and tall (dp). */
@@ -759,7 +752,7 @@ private fun AddonsField(settings: Settings) {
             androidx.compose.material3.TextButton(onClick = { addons = addons - a; settings.addons = addons }) { Text(tr("Remove")) }
         }
     }
-    LookTextField(typed, { typed = it }, label = { Text("https://…/manifest.json") }, singleLine = true,
+    LookTextField(typed, { typed = it }, placeholder = "https://…/manifest.json", singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
     LookButton(onClick = {
         if (typed.isNotBlank()) { addons = (addons + typed.trim()).distinct(); settings.addons = addons; typed = "" }

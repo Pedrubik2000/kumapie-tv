@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,7 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.Composable
@@ -187,36 +185,29 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
             deleting = null
             if (show.episodes.isEmpty()) onBack() // nothing left to show
         }
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(ep.title) },
-            text = { Text((if (copy) tr("Delete here: only this device's copy goes; the episode stays and plays from the PC.") + "\n\n" else "") +
+        LookDialog(ep.title, { deleting = null },
+            body = { Text((if (copy) tr("Delete here: only this device's copy goes; the episode stays and plays from the PC.") + "\n\n" else "") +
                 if (library.settings.server.isEmpty()) tr("Delete it from this device?") else tr("Delete everywhere: off the PC and all your devices.")) },
-            confirmButton = {
-                Row {
-                    if (copy) TextButton(onClick = { sync.removeCopy(ep.id); deleting = null; reload++ }) { Text(tr("Delete here")) }
-                    TextButton(onClick = {
+            buttons = {
+                Pill(tr("Keep"), { deleting = null })
+                if (copy) Pill(tr("Delete here"), { sync.removeCopy(ep.id); deleting = null; reload++ })
+                Pill(if (library.settings.server.isEmpty()) tr("Delete") else tr("Delete everywhere"), {
                         scope.launch {
                             runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 sync.deleteEverywhere(library.settings.server, library.settings.owner, ep.id) } }
                                 .onSuccess { gone() }
                                 .onFailure { android.widget.Toast.makeText(context, tr("Couldn't reach the PC: %s", it.message ?: it.toString()), android.widget.Toast.LENGTH_LONG).show() }
                         }
-                    }) { Text(if (library.settings.server.isEmpty()) tr("Delete") else tr("Delete everywhere")) }
-                }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Keep")) } },
-        )
+                }, primary = true)
+            })
         return
     }
     deleting?.let { ep ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(tr("Remove the download?")) },
-            text = { Text(tr("%s will need the PC again to play.", ep.title)) },
-            confirmButton = { TextButton(onClick = { library.downloads.delete(ep.id); deleting = null }) { Text(tr("Remove")) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Keep")) } },
-        )
+        LookDialog(tr("Remove the download?"), { deleting = null }, body = { Text(tr("%s will need the PC again to play.", ep.title)) },
+            buttons = {
+                Pill(tr("Keep"), { deleting = null })
+                Pill(tr("Remove"), { library.downloads.delete(ep.id); deleting = null }, primary = true)
+            })
     }
 }
 

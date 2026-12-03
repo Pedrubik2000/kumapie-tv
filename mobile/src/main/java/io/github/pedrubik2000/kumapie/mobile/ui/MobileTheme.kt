@@ -104,10 +104,10 @@ fun MobileTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, icon: ImageVector? = null) {
-    val ink = if (primary) Color.Black else Colors.text
-    Row(modifier.height(48.dp).background(if (primary) Colors.accent else block(14))
-        .clickable(onClick = onClick).padding(horizontal = 22.dp),
+fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, icon: ImageVector? = null, enabled: Boolean = true) {
+    val ink = if (!enabled) Colors.dim else if (primary) Color.Black else Colors.text
+    Row(modifier.height(48.dp).background(if (!enabled) block(5) else if (primary) Colors.accent else block(14))
+        .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         icon?.let { Icon(it, null, tint = ink, modifier = Modifier.size(24.dp)) }
         Text(text.uppercase(), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1,

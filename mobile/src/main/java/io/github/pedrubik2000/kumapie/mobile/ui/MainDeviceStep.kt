@@ -167,7 +167,7 @@ private fun PickHub(pick: Phase.Pick, selected: String?, typing: Boolean, typed:
             ColourRadioCard(on, tr("kumapie PC at %s", a), tr("everything comes from the PC · found on this network")) { onPick(a) }
             if (on) Text(tr("AniList, keys, word colouring and downloads all come from the PC: setup ends here."), color = Glass.dim, fontSize = 13.sp)
         }
-        if (typing) LookTextField(typed, onTyped, Modifier.fillMaxWidth(), label = { LookLabel(tr("Address of the main device (ip:port)")) }, singleLine = true)
+        if (typing) LookTextField(typed, onTyped, Modifier.fillMaxWidth(), label = tr("Address of the main device (ip:port)"), singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             if (!typing) LinkText(tr("Type the address"), onType)
             LinkText(tr("Search again"), onAgain)

@@ -144,7 +144,10 @@ private fun StatsContent(s: Stats) {
                 s.topLookups.forEachIndexed { n, t ->
                     Row(Modifier.fillMaxWidth().background(if (n % 2 == 0) block(6) else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("%02d".format(n + 1), color = Colors.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.width(34.dp))
-                        Text(t.meaning.ifBlank { t.word }, fontSize = 15.sp, color = Colors.text, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.word, fontSize = 15.sp, color = Colors.text)
+                            if (t.meaning.isNotBlank()) Text(t.meaning, fontSize = 13.sp, color = Colors.dim, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                         Text("${t.times}×", color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
                     }
                 }

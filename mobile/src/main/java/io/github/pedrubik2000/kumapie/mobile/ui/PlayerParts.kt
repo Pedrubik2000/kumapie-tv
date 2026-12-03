@@ -26,8 +26,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,14 +71,10 @@ internal fun LookSwitch(on: Boolean, onChange: ((Boolean) -> Unit)?) =
         }
     }
 
-/** A text field as a block: caps label, 8 % (14 % focused), accent caret and label, no line under it. */
+/** A text field as a block with its caps label above, 8 % (14 % focused), accent caret, no line under it. */
 @Composable
 internal fun LookField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, singleLine: Boolean = false) =
-    TextField(value, onChange, modifier, singleLine = singleLine, shape = RectangleShape,
-        label = { Text(label.uppercase(), fontFamily = LookFonts.mono, fontSize = 11.sp, letterSpacing = 1.5.sp) },
-        colors = TextFieldDefaults.colors(focusedContainerColor = block(14), unfocusedContainerColor = block(8),
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-            cursorColor = Colors.accent, focusedLabelColor = Colors.accent, unfocusedLabelColor = Colors.dim))
+    LookTextField(value, onChange, modifier, label = label, singleLine = singleLine)
 
 /** Back, show and episode in caps, the modes and Line n / N (mono; tap = the list), its level, and the menu. */
 @Composable

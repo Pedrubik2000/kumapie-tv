@@ -4,10 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -90,23 +92,28 @@ internal fun LookCheck(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, 
 @Composable
 internal fun LookGap(modifier: Modifier = Modifier) = Spacer(modifier)
 
-/** A field as a block (8 %, 14 % focused), accent caret; an error shows as a red line under it and a red-tinted block (Colors.unknown). */
+/**
+ * A field as a block (8 %, 14 % focused), accent caret; an error shows as a red line under it and a red-tinted block (Colors.unknown).
+ * Its [label] is a caps label above it (DESIGN.md), never inside; [placeholder] is the dim example in the empty field.
+ */
 @Composable
 internal fun LookTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-                           textStyle: TextStyle = LocalTextStyle.current, label: @Composable (() -> Unit)? = null,
+                           textStyle: TextStyle = LocalTextStyle.current, label: String? = null, placeholder: String? = null,
                            trailingIcon: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null,
                            isError: Boolean = false, visualTransformation: VisualTransformation = VisualTransformation.None,
                            keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
-                           singleLine: Boolean = false, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE) =
-    TextField(value, onValueChange, modifier, enabled, textStyle = textStyle, label = label, trailingIcon = trailingIcon, supportingText = supportingText,
-        isError = isError, visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-        singleLine = singleLine, maxLines = maxLines, shape = RectangleShape,
-        colors = TextFieldDefaults.colors(focusedContainerColor = block(14), unfocusedContainerColor = block(8),
-            errorContainerColor = Colors.unknown.copy(alpha = 0.14f),
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Colors.unknown, cursorColor = Colors.accent, errorCursorColor = Colors.unknown,
-            focusedLabelColor = Colors.accent, unfocusedLabelColor = Colors.dim, errorLabelColor = Colors.unknown))
-
-/** A field's label: caps mono. */
-@Composable
-internal fun LookLabel(text: String) = Text(text.uppercase(), fontFamily = LookFonts.mono, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                           singleLine: Boolean = false, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE) {
+    val field = @Composable { m: Modifier ->
+        TextField(value, onValueChange, m, enabled, textStyle = textStyle, placeholder = placeholder?.let { { Text(it) } },
+            trailingIcon = trailingIcon, supportingText = supportingText,
+            isError = isError, visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+            singleLine = singleLine, maxLines = maxLines, shape = RectangleShape,
+            colors = TextFieldDefaults.colors(focusedContainerColor = block(14), unfocusedContainerColor = block(8),
+                errorContainerColor = Colors.unknown.copy(alpha = 0.14f),
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+                errorIndicatorColor = Colors.unknown, cursorColor = Colors.accent, errorCursorColor = Colors.unknown,
+                focusedPlaceholderColor = Colors.dim, unfocusedPlaceholderColor = Colors.dim))
+    }
+    if (label == null) field(modifier)
+    else Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) { CapsLabel(label, color = if (isError) Colors.unknown else Colors.accent); field(Modifier.fillMaxWidth()) }
+}

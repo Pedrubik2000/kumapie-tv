@@ -2,6 +2,10 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -108,8 +112,7 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
 
     // The choices scroll; Add and its status stay at the bottom (user, 2026-10-14). A set height: the sheet sizes
     // itself on opening, before the meanings load, and doesn't grow after (Add went under the screen).
-    Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    MineColumns(main = {
         CapsLabel(addTitle(library, ctl.lang))
         Text(Miner.sentence(scene, line).first, color = Colors.text, fontSize = 18.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -141,7 +144,7 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
         } else {
             Text(tr("The sentence, a video clip of the line and the %s.", translationName()), color = Colors.dim, fontSize = 14.sp)
         }
-    }
+    }, side = {}, action = {
         Button(shape = androidx.compose.ui.graphics.RectangleShape, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !done && (!wordCard || looked), onClick = {
             busy = true
             val pick = choices.getOrNull(chosen)
@@ -161,7 +164,7 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
         }) { Text((if (done) tr("Added") else tr("Add")).uppercase(), letterSpacing = 1.sp) }
         if (status.isNotEmpty()) Text(status, color = if (done) Colors.levelZero else Colors.dim, fontSize = 14.sp)
         if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1200); onDone() }
-    }
+    })
 }
 
 /**
@@ -222,8 +225,7 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
     val hw = headword
     // The choices scroll; Add and its status stay at the bottom (user, 2026-10-14). A set height: the sheet sizes
     // itself on opening, before the meanings load, and doesn't grow after (Add went under the screen).
-    Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    MineColumns(main = {
         CapsLabel(addTitle(library, ja))
         Text(cue.text, color = Colors.text, fontSize = 20.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -257,6 +259,7 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
         } else {
             Text(tr("The line, its audio, a screenshot and the %s.", translationName()), color = Colors.dim, fontSize = 14.sp)
         }
+    }, side = {
         if (wordCard && hw != null) {
             CapsLabel(tr("Word audio"), Modifier.padding(top = 6.dp))
             if (audios == null) Text(tr("Looking for recordings…"), color = Colors.dim, fontSize = 14.sp)
@@ -274,7 +277,7 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
                 }
             }
         }
-    }
+    }, action = {
         Button(shape = androidx.compose.ui.graphics.RectangleShape, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !done && (!wordCard || looked), onClick = {
             busy = true
             val pick = choices.getOrNull(chosen)
@@ -293,6 +296,24 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
         }) { Text((if (done) tr("Added") else tr("Add")).uppercase(), letterSpacing = 1.sp) }
         if (status.isNotEmpty()) Text(status, color = if (done) Colors.levelZero else Colors.dim, fontSize = 14.sp)
         if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1200); onDone() }
+    })
+}
+
+/** The sheet's two columns (board PHONE 4): choices left, word audio and Add right (220 dp) when wide; one scrolling column on a narrow phone. */
+@Composable
+private fun MineColumns(main: @Composable ColumnScope.() -> Unit, side: @Composable ColumnScope.() -> Unit, action: @Composable ColumnScope.() -> Unit) {
+    val gap = Arrangement.spacedBy(8.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight(0.8f).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+        if (maxWidth >= 600.dp) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), gap, content = main)
+            Column(Modifier.width(220.dp).fillMaxHeight()) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), gap, content = side)
+                action()
+            }
+        } else Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), gap) { main(); side() }
+            action()
+        }
     }
 }
 

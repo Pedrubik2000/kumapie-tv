@@ -38,7 +38,7 @@ internal fun KeyField(value: String, onChange: (String) -> Unit, label: String, 
         scope.launch { result = checkKey(service, value) }
     }
     LookTextField(value, { v -> onChange(v.trim()); if (v.trim() != checked) result = null },
-        label = { LookLabel(label) }, singleLine = true, isError = result == "rejected",
+        label = label, singleLine = true, isError = result == "rejected",
         textStyle = androidx.compose.ui.text.TextStyle(fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, fontSize = 14.sp),
         visualTransformation = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
         trailingIcon = { IconButton(onClick = { shown = !shown }) {
@@ -51,7 +51,7 @@ internal fun KeyField(value: String, onChange: (String) -> Unit, label: String, 
             r == "offline" -> tr("Couldn't reach %s to check it. It's saved and will be tried when you make an episode.", service.label)
             else -> tr("%1\$s answered %2\$s. It's saved; try again later.", service.label, r.removePrefix("http "))
         }, color = if (r == "rejected") Colors.unknown else Colors.dim) } },
-        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) check() })
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) check() })
 }
 
 @Composable

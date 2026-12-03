@@ -34,7 +34,7 @@ internal fun JitenImport(known: io.github.pedrubik2000.kumapie.lang.KnownWords, 
     var said by remember { mutableStateOf(known.importedCount().takeIf { it > 0 }?.let { tr("%d words imported as known.", it) } ?: "") }
 
     CapsLabel(tr("Known words from jiten.moe"), Modifier.padding(top = 8.dp), Colors.dim)
-    LookTextField(top, { top = it.filter(Char::isDigit) }, label = { Text(tr("Most frequent words")) }, singleLine = true,
+    LookTextField(top, { top = it.filter(Char::isDigit) }, label = tr("Most frequent words"), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
     jiten.SETS.forEach { (slug, name) ->
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

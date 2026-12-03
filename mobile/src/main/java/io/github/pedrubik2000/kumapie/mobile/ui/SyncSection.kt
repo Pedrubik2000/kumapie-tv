@@ -66,8 +66,8 @@ internal fun SyncSection(settings: Settings) {
         withLan { looking = true; scope.launch { DeviceSync.discover(context, 8_000); looking = false } }
     }) { CapsText(if (looking) tr("Looking on the Wi-Fi…") else tr("Find devices")) }
     found.forEach { (name, a) -> LookButton(onClick = { pair(a) }) { CapsText(tr("Sync with %s", name)) } }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        LookTextField(address, { address = it }, Modifier.weight(1f), label = { Text(tr("Or its address (192.168.1.20:%d)", DeviceSync.PORT)) }, singleLine = true)
+    Row(verticalAlignment = Alignment.Bottom) {
+        LookTextField(address, { address = it }, Modifier.weight(1f), label = tr("Or its address (192.168.1.20:%d)", DeviceSync.PORT), singleLine = true)
         LookButton(enabled = address.isNotBlank(), onClick = { pair(address.trim()) }) { CapsText(tr("Pair")) }
     }
     if (message.isNotEmpty()) Text(message, fontSize = 15.sp)

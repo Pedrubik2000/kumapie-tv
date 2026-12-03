@@ -3,9 +3,7 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,16 +53,14 @@ internal fun DeviceFileSection(library: Library) {
     }) { CapsText(tr("Import from another device")) }
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
     asking?.let { (f, plan) ->
-        AlertDialog(onDismissRequest = { asking = null },
-            title = { Text(tr("Import from %1\$s (%2\$s)?", plan.from, plan.person)) },
-            text = { PlanTable(plan) },
-            confirmButton = {
-                TextButton(enabled = plan.changes, onClick = {
+        LookDialog(tr("Import from %1\$s (%2\$s)?", plan.from, plan.person), { asking = null }, body = { PlanTable(plan) },
+            buttons = {
+                Pill(tr("Cancel"), { asking = null })
+                Pill(tr("Import"), {
                     asking = null
                     run(tr("Importing…")) { tr("Imported. Your stores as they were: %s", withContext(Dispatchers.IO) { files.apply(plan, f) }.path) }
-                }) { CapsText(tr("Import")) }
-            },
-            dismissButton = { TextButton(onClick = { asking = null }) { CapsText(tr("Cancel")) } })
+                }, primary = true, enabled = plan.changes)
+            })
     }
 }
 

@@ -107,7 +107,7 @@ internal fun AniListPage(settings: Settings, caption: String, copiedFrom: String
     PageHead(caption, tr("AniList"), tr("Home, Library and Discover come from your AniList anime list."))
     if (copiedFrom != null) CopiedCard(settings.anilist, tr("%s · copied from %s", tr("AniList"), copiedFrom))
     else {
-        LookTextField(anilist, { anilist = it; said = null }, Modifier.fillMaxWidth(), label = { LookLabel(tr("AniList username")) }, singleLine = true,
+        LookTextField(anilist, { anilist = it; said = null }, Modifier.fillMaxWidth(), label = tr("AniList username"), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
         said?.let { Text(it, color = Colors.text, fontSize = 13.sp) }
         if (anilist.isNotBlank()) Pill(tr("Check"), {

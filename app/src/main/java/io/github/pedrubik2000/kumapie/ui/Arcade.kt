@@ -71,6 +71,7 @@ object Arcade {
     val slab = Color.Black
     val line = Color.Transparent
     val label = TextStyle(fontFamily = LookFonts.ui, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.em)
+    val caps = TextStyle(fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, letterSpacing = 0.08.em)
 }
 
 @Suppress("UNUSED_PARAMETER")

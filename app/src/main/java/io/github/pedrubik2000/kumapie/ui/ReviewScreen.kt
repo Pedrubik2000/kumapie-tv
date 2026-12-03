@@ -120,7 +120,7 @@ private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: (
     Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         CardPicture(card.image, Modifier.weight(1f, fill = false).padding(bottom = 20.dp).heightIn(max = 300.dp)) // own cards: the line's frame
         Text(marked(card.sentence, card.word), fontSize = 34.sp, lineHeight = 46.sp, color = Colors.text, textAlign = TextAlign.Center,
-            fontFamily = subtitles?.takeIf { face == LookFonts.jp } ?: face, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            fontFamily = subtitles?.takeIf { face == LookFonts.jpBig } ?: face, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (shown) {
             Column(Modifier.padding(top = 28.dp).background(block(6)).padding(horizontal = 32.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {

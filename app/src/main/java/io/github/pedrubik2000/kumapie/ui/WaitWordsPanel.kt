@@ -88,7 +88,7 @@ private fun WordList(rows: List<WaitWord>) = Column { rows.forEachIndexed { i, w
 private fun WordRow(w: WaitWord, index: Int) {
     Row(Modifier.fillMaxWidth().background(if (index % 2 == 0) block(6) else Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(w.word, color = Colors.text, fontFamily = LookFonts.jp, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(110.dp))
+        Text(w.word, color = Colors.text, fontFamily = LookFonts.jpBig, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(110.dp))
         Column(Modifier.weight(1f)) {
             if (w.reading.isNotEmpty()) Text(w.reading, color = Colors.dim, fontSize = 11.sp, maxLines = 1)
             Text(w.gloss, color = Colors.dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

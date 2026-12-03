@@ -74,11 +74,11 @@ private val POSTER_ORIGIN = TransformOrigin(0.5f, 0f)
 @Composable
 internal fun FocusLift.onState(): State<Boolean> = remember(this) { derivedStateOf { on } }
 
-internal fun lookFace(text: String): FontFamily = if (text.any { it.code >= 0x3000 }) LookFonts.jp else LookFonts.ui
+internal fun lookFace(text: String): FontFamily = if (text.any { it.code >= 0x3000 }) LookFonts.jpBig else LookFonts.ui
 
 @Composable
 internal fun HeadingCaps(text: String, modifier: Modifier = Modifier) =
-    Text(text.uppercase(), color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.em, maxLines = 1,
+    Text(text.uppercase(), color = Colors.text, fontSize = 20.sp, fontFamily = LookFonts.caps, letterSpacing = 0.14.em, maxLines = 1,
         overflow = TextOverflow.Ellipsis, modifier = modifier)
 
 @Composable

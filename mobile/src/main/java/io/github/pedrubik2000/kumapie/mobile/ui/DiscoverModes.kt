@@ -205,7 +205,7 @@ internal fun DifficultyBadge(level: TitleDifficulty?, modifier: Modifier = Modif
 internal fun pickFacts(m: Mine): String =
     factLine(m.year.takeIf { it > 0 }?.toString(), m.episodes?.let { tr("%d ep", it) }, m.average.takeIf { it > 0 }?.let { tr("AniList %d", it) })
 
-internal fun jaFace(text: String) = if (text.any { it.code >= 0x3000 }) LookFonts.jp else LookFonts.ui
+internal fun jaFace(text: String) = if (text.any { it.code >= 0x3000 }) LookFonts.jpBig else LookFonts.ui
 
 @Composable
 internal fun Name(m: Mine, size: Int, modifier: Modifier = Modifier) {

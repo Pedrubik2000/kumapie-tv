@@ -8,11 +8,14 @@ import androidx.compose.ui.text.font.FontWeight
 import io.github.pedrubik2000.kumapie.core.R
 
 object LookFonts {
-    private fun grotesk(weight: FontWeight) =
-        Font(R.font.spacegrotesk, weight, FontStyle.Normal, variationSettings = FontVariation.Settings(weight, FontStyle.Normal))
+    private fun variable(res: Int, weight: FontWeight) =
+        Font(res, weight, FontStyle.Normal, variationSettings = FontVariation.Settings(weight, FontStyle.Normal))
 
-    val ui = FontFamily(grotesk(FontWeight.Normal), grotesk(FontWeight.Medium), grotesk(FontWeight.SemiBold), grotesk(FontWeight.Bold))
-    val mono = FontFamily(Font(R.font.spacemono_regular, FontWeight.Normal), Font(R.font.spacemono_bold, FontWeight.Bold))
-    val jp = FontFamily(Font(R.font.zenkaku_medium, FontWeight.Normal), Font(R.font.zenkaku_medium, FontWeight.Medium),
-        Font(R.font.zenkaku_bold, FontWeight.Bold))
+    val ui = FontFamily(variable(R.font.inter, FontWeight.Normal), variable(R.font.inter, FontWeight.Medium), variable(R.font.inter, FontWeight.SemiBold),
+        variable(R.font.inter, FontWeight.Bold))
+    val caps = FontFamily(variable(R.font.oswald, FontWeight.Normal), variable(R.font.oswald, FontWeight.Medium), variable(R.font.oswald, FontWeight.SemiBold),
+        variable(R.font.oswald, FontWeight.Bold))
+    val mono = FontFamily(Font(R.font.plexmono_medium, FontWeight.Normal), Font(R.font.plexmono_medium, FontWeight.Medium), Font(R.font.plexmono_medium, FontWeight.Bold))
+    val jpBig = FontFamily(Font(R.font.notoserifjp_400, FontWeight.Normal), Font(R.font.notoserifjp_400, FontWeight.Medium),
+        Font(R.font.notoserifjp_700, FontWeight.Bold))
 }

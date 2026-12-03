@@ -188,7 +188,8 @@ tasks.register("slopCheck") {
 // then hoshidicts for two ABIs), phone 77.4 MB. The torrent sidecar (tools/torrsrv, Go, replaced libtorrent4j 2026-11-26):
 // TV 22.0 MB (arm + arm64, was 18.4 with libtorrent4j), phone 86.0 MB (arm64, was 84.8). Raise a limit only on purpose,
 // with the reason in the commit. 2026-11-30: TV 25.1 MB with the look's Japanese face (Zen Kaku, two weights, 2.9 MB).
-val apkBudgetMb = mapOf("app" to 26.0, "mobile" to 87.0)
+// 2026-12-03: TV 27.1 MB with the picked fonts (Inter, Oswald, Plex Mono, Noto Serif JP 400+700 JIS subsets, 8.9 MB raw).
+val apkBudgetMb = mapOf("app" to 28.0, "mobile" to 87.0)
 // A release APK without the torrent sidecar (gitignored, made by tools/torrsrv/build.sh) fails too.
 val sidecarAbis = mapOf("app" to listOf("arm64-v8a", "armeabi-v7a"), "mobile" to listOf("arm64-v8a"))
 subprojects {

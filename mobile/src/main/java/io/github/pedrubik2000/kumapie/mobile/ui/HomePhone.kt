@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.pedrubik2000.kumapie.data.Episode
@@ -61,7 +62,7 @@ import io.github.pedrubik2000.kumapie.ui.block
 
 @Composable
 internal fun CapsLabel(text: String, modifier: Modifier = Modifier, color: Color = Colors.accent) =
-    Text(text.uppercase(), color = color, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 2.5.sp, modifier = modifier)
+    Text(text.uppercase(), color = color, fontFamily = LookFonts.caps, fontSize = 12.sp, letterSpacing = 0.14.em, modifier = modifier)
 
 @Composable
 internal fun PhoneHeader(onRefresh: () -> Unit) =
@@ -180,7 +181,7 @@ private fun TabFace(icon: ImageVector, label: String, selected: Boolean, badge: 
             if (badge > 0) Text("$badge", color = Color.Black, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 10.sp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(start = 14.dp).background(Colors.accent).padding(horizontal = 3.dp))
         }
-        Text(label.uppercase(), color = ink, fontFamily = LookFonts.mono, fontSize = 9.sp, letterSpacing = 0.6.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(label.uppercase(), color = ink, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 10.sp, letterSpacing = 0.08.em, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp, bottom = 10.dp, start = 2.dp, end = 2.dp))
     }
 }

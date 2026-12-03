@@ -171,7 +171,7 @@ internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discove
                 HeroLabel("AniList")
                 Text(tr("Find something to watch in Discover: what you play shows up here."), color = Colors.text, fontSize = 20.sp)
                 Button(onClick = onDiscover, modifier = (if (emptyHome) Modifier.focusRequester(first) else Modifier).then(focus.forget()).then(focus.settled())
-                    .focusProperties { if (emptyHome) down = if (hasBelow) below else FocusRequester.Cancel }) { Text(tr("Find something to watch").uppercase()) }
+                    .focusProperties { if (emptyHome) down = if (hasBelow) below else FocusRequester.Cancel }) { Text(tr("Find something to watch").uppercase(), style = Arcade.caps) }
             }
         }
     }
@@ -209,7 +209,7 @@ internal fun heroPicture(target: HeroTarget?, api: Discovery): String {
 
 @Composable
 internal fun HeroLabel(text: String) =
-    Text(text.uppercase(), color = Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.2.em)
+    Text(text.uppercase(), color = Arcade.accent, fontFamily = LookFonts.caps, fontSize = 14.sp, letterSpacing = 0.14.em)
 
 private fun heroStyle(text: String, px: Int) = TextStyle(fontFamily = lookFace(text), fontWeight = FontWeight.Bold, fontSize = px.sp, lineHeight = (px * 9 / 8).sp)
 
@@ -243,9 +243,9 @@ private fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester,
         MetaLine(factLine(e.title, soon?.let { ContinueHidden.airsText(it, now) } ?: resumeLine(e), episodesText(t.mine?.episodes ?: t.show.episodes.size)))
         if (e.duration > 0) ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.width(380.dp).padding(top = 12.dp))
         Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (soon == null) Button(onClick = { onPlay(t.show, e) }, modifier = Modifier.hint(HintKind.HERO).focusRequester(first).then(focus.settled()).focusProperties { down = below }) { Text("▶  " + tr("Resume").uppercase()) }
+            if (soon == null) Button(onClick = { onPlay(t.show, e) }, modifier = Modifier.hint(HintKind.HERO).focusRequester(first).then(focus.settled()).focusProperties { down = below }) { Text("▶  " + tr("Resume").uppercase(), style = Arcade.caps) }
             else Text(soonPill(e, soon, now), color = Colors.dim, maxLines = 1, modifier = Modifier.background(block(10)).padding(horizontal = 20.dp, vertical = 12.dp))
-            Button(onClick = { onShow(t.show) }, modifier = (if (soon == null) Modifier else Modifier.focusRequester(first).then(focus.settled())).hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Episodes").uppercase()) }
+            Button(onClick = { onShow(t.show) }, modifier = (if (soon == null) Modifier else Modifier.focusRequester(first).then(focus.settled())).hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Episodes").uppercase(), style = Arcade.caps) }
         }
     }
 }

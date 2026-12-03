@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.pedrubik2000.kumapie.data.Found
@@ -37,7 +38,7 @@ internal fun DiscoverHeader(onBack: () -> Unit) =
 
 @Composable
 internal fun RowTitle(text: String) =
-    Text(text.uppercase(), color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 2.5.sp,
+    Text(text.uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontSize = 14.sp, letterSpacing = 0.14.em,
         modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 10.dp))
 
 @Composable

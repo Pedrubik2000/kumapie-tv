@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
@@ -52,7 +53,7 @@ import io.github.pedrubik2000.kumapie.ui.block
 @Composable
 internal fun CapsText(text: String) = Text(text.uppercase(), maxLines = 2, overflow = TextOverflow.Ellipsis)
 
-private val ButtonText = TextStyle(fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+private val ButtonText = TextStyle(fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = 0.08.em)
 
 /** A caps button: 14 % block, or accent fill with black text when [primary]. Disabled: 5 % block, muted text, still a (disabled) button. */
 @Composable

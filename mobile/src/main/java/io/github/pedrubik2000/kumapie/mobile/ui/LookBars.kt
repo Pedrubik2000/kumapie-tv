@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
@@ -31,7 +32,7 @@ internal fun LookTopBar(title: String, onBack: (() -> Unit)? = null, trailing: S
     Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(start = if (onBack == null) 18.dp else 6.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back"), tint = Colors.text) }
-        Text(title.uppercase(), color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 2.sp,
+        Text(title.uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontSize = 16.sp, letterSpacing = 0.14.em,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 4.dp))
         if (trailing.isNotEmpty()) Text(trailing, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp)
     }
@@ -40,5 +41,5 @@ internal fun LookTopBar(title: String, onBack: (() -> Unit)? = null, trailing: S
 @Composable
 internal fun RateButton(label: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Box(modifier.height(44.dp).background(color).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(label.uppercase(), color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label.uppercase(), color = Color.Black, fontSize = 13.sp, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, letterSpacing = 0.08.em, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

@@ -101,7 +101,7 @@ internal fun SetRow(label: String, line: String, modifier: Modifier = Modifier, 
 @Composable
 internal fun SetPill(text: String, focused: Boolean) =
     Box(Modifier.padding(start = 12.dp).clearAndSetSemantics { this.text = AnnotatedString(text) }.background(if (focused) BLACK_BLOCK else block(14)).padding(horizontal = 14.dp, vertical = 7.dp)) {
-        Text(text.uppercase(), color = if (focused) Color.Black else Colors.text, fontSize = 12.sp, style = Arcade.label, maxLines = 1)
+        Text(text.uppercase(), color = if (focused) Color.Black else Colors.text, fontSize = 12.sp, style = Arcade.caps, maxLines = 1)
     }
 
 @Composable
@@ -124,7 +124,7 @@ internal fun SetSwitch(on: Boolean, focused: Boolean) {
 
 @Composable
 internal fun SetHeading(text: String, modifier: Modifier = Modifier) =
-    Text(text.uppercase(), color = Colors.dim, fontSize = 12.sp, letterSpacing = 0.2.em, fontWeight = FontWeight.Medium, fontFamily = LookFonts.ui,
+    Text(text.uppercase(), color = Colors.dim, fontSize = 12.sp, letterSpacing = 0.14.em, fontFamily = LookFonts.caps,
         modifier = modifier.padding(start = 16.dp, top = 14.dp, bottom = 2.dp))
 
 @Composable

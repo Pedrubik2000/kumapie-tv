@@ -248,7 +248,7 @@ private fun LazyListScope.loginRow(c: RowCtx) = item(key = "login") {
 internal fun LoginLine(modifier: Modifier, button: Modifier, onLogin: () -> Unit) =
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("Log in with AniList to see your lists here"), color = Colors.text, fontSize = 20.sp)
-        Button(onClick = onLogin, modifier = button) { Text(tr("Log in").uppercase()) }
+        Button(onClick = onLogin, modifier = button) { Text(tr("Log in").uppercase(), style = Arcade.caps) }
     }
 
 private fun LazyListScope.libraryRows(c: RowCtx) {

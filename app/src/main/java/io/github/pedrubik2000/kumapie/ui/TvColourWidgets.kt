@@ -74,7 +74,7 @@ internal fun Modifier.tvRing(shape: Shape, source: MutableInteractionSource): Mo
 
 @Composable
 internal fun TvCaption(text: String, modifier: Modifier = Modifier) =
-    Text(text.uppercase(), color = Colors.dim, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = LookFonts.ui, letterSpacing = 0.2.em, modifier = modifier)
+    Text(text.uppercase(), color = Colors.dim, fontSize = 13.sp, fontFamily = LookFonts.caps, letterSpacing = 0.14.em, modifier = modifier)
 
 @Composable
 internal fun TvCheck(checked: Boolean, description: String, enabled: Boolean = true, modifier: Modifier = Modifier, onAccent: Boolean = false, onChange: (Boolean) -> Unit) {

@@ -74,7 +74,7 @@ internal fun LibraryColumn(all: List<Mine>, list: LibraryList, filters: LibraryF
 
 @Composable
 internal fun Section(text: String) =
-    Text(text.uppercase(), color = Colors.dim, fontSize = 12.sp, letterSpacing = 0.2.em, fontFamily = LookFonts.mono, fontWeight = FontWeight.Medium,
+    Text(text.uppercase(), color = Colors.dim, fontSize = 12.sp, letterSpacing = 0.14.em, fontFamily = LookFonts.caps,
         modifier = Modifier.padding(top = 12.dp, start = 12.dp, bottom = 2.dp))
 
 @Composable

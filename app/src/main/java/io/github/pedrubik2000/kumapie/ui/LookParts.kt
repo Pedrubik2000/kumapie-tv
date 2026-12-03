@@ -46,7 +46,7 @@ internal val BALANCED = androidx.compose.ui.text.TextStyle(lineBreak = androidx.
 @Composable
 internal fun LookCaption(caption: String, modifier: Modifier = Modifier, right: String? = null) =
     Row(modifier.fillMaxWidth().padding(end = 32.dp, top = PAGE_TOP), verticalAlignment = Alignment.CenterVertically) {
-        Text(caption.uppercase(), color = Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.2.em,
+        Text(caption.uppercase(), color = Arcade.accent, fontFamily = LookFonts.caps, fontSize = 14.sp, letterSpacing = 0.14.em,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         right?.let { Text(it, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 520.dp)) }
     }
@@ -54,7 +54,7 @@ internal fun LookCaption(caption: String, modifier: Modifier = Modifier, right: 
 @Composable
 internal fun Caps(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, fontSize: TextUnit = TextUnit.Unspecified, mono: Boolean = false) =
     Text(text.uppercase(), color = color, fontSize = fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = if (mono) CAPS_MONO else Arcade.label, modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) })
+        style = if (mono) CAPS_MONO else Arcade.caps, modifier = modifier.clearAndSetSemantics { this.text = AnnotatedString(text) })
 
 private val CAPS_MONO = androidx.compose.ui.text.TextStyle(fontFamily = LookFonts.mono, fontWeight = FontWeight.Medium, letterSpacing = 0.2.em)
 

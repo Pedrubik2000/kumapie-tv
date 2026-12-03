@@ -75,7 +75,7 @@ private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.L
             if (model is io.github.pedrubik2000.kumapie.lang.JapaneseModel && !model.splitterReady)
                 LookButton(onClick = { model.download() }) {
                     val noPc = io.github.pedrubik2000.kumapie.data.Settings(androidx.compose.ui.platform.LocalContext.current).server.isEmpty()
-                    Text(if (noPc) tr("Download Jiten's word splitter") else tr("Download Jiten's word splitter from the PC"))
+                    CapsText(if (noPc) tr("Download Jiten's word splitter") else tr("Download Jiten's word splitter from the PC"))
                 }
         }
         else -> {

@@ -47,7 +47,7 @@ internal val PAGE_BODY = PAGE_TOP + 32.dp
 internal fun PageHeader(overline: String, title: String? = null, meta: String? = null, modifier: Modifier = Modifier) =
     Column(modifier.fillMaxWidth().padding(end = 32.dp, top = PAGE_TOP)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(overline.uppercase(), color = Arcade.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.2.em,
+            Text(overline.uppercase(), color = Arcade.accent, fontFamily = LookFonts.caps, fontSize = 14.sp, letterSpacing = 0.14.em,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             meta?.let { Text(it, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1) }
         }

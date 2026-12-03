@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,11 +23,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +83,13 @@ internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, on
     val sub = p.episode.number?.let { tr("Episode %d", it) } ?: p.episode.title
     if (!wide) return PhoneMoreSheet(listOf(Dest(Icons.Default.Info, tr("Open title page"), onOpen), Dest(Icons.Default.Delete, tr("Remove from Continue watching"), onRemove)),
         onClose, p.show.shown + " · " + sub)
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)))
+    // The rest dimmed, the pressed card left bright (the anchor is in window coordinates: shift by where this layer sits).
+    val origin = remember { arrayOf(Offset.Zero) }
+    Canvas(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInWindow() }) {
+        clipRect(p.anchor.left - origin[0].x, p.anchor.top - origin[0].y, p.anchor.right - origin[0].x, p.anchor.bottom - origin[0].y, ClipOp.Difference) {
+            drawRect(Color.Black.copy(alpha = 0.8f))
+        }
+    }
     Popup(Above(p.anchor, with(LocalDensity.current) { GUTTER.roundToPx() }), onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         Column(Modifier.width(320.dp).background(Color.Black)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

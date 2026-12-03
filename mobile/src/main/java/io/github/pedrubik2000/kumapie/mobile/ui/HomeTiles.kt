@@ -70,8 +70,8 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
 
 /** The episode left most recently: the show's poster cropped wide, where it was left and how easy it is. */
 @Composable
-internal fun ResumeCard(image: Any?, s: Show, e: Episode, onPlay: () -> Unit) {
-    Surface(onClick = onPlay, shape = RectangleShape, color = Colors.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+internal fun ResumeCard(image: Any?, s: Show, e: Episode, onLongClick: () -> Unit, onPlay: () -> Unit) {
+    Surface(shape = RectangleShape, color = Colors.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).zIndex(1f)) { // the play button sits on its bottom edge, over the text
                 NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)
@@ -96,8 +96,8 @@ internal fun ResumeCard(image: Any?, s: Show, e: Episode, onPlay: () -> Unit) {
 
 /** Another show in progress: a small poster, the episode, time left; one tap plays it. */
 @Composable
-internal fun Tile(image: Any?, s: Show, e: Episode, modifier: Modifier, onPlay: () -> Unit) {
-    Surface(onClick = onPlay, shape = RectangleShape, color = Colors.surface, modifier = modifier) {
+internal fun Tile(image: Any?, s: Show, e: Episode, modifier: Modifier, onLongClick: () -> Unit, onPlay: () -> Unit) {
+    Surface(shape = RectangleShape, color = Colors.surface, modifier = modifier.combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(48.dp).aspectRatio(2f / 3f).clip(RectangleShape)) {
                 NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)

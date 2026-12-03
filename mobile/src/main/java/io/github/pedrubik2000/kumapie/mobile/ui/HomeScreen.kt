@@ -299,7 +299,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
     val shelves = @Composable { inset: Dp, width: Dp -> AniListRows(mines, inset, width, onMine) }
     val resume = @Composable {
         val (s, e) = going[0]
-        ResumeCard(library.poster(s.id, s.poster), s, e) { onPlay(s, e) }
+        ResumeCard(library.poster(s.id, s.poster), s, e, { onHold(ContinuePick(s, e)) }) { onPlay(s, e) }
     }
 
     if (wide) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
@@ -325,7 +325,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.width(cardWidth)) { resume() }
-            going.drop(1).forEach { (s, e) -> Tile(library.poster(s.id, s.poster), s, e, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { onPlay(s, e) } }
+            going.drop(1).forEach { (s, e) -> Tile(library.poster(s.id, s.poster), s, e, Modifier.fillMaxWidth().padding(horizontal = 16.dp), { onHold(ContinuePick(s, e)) }) { onPlay(s, e) } }
         }
         }
         Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState())) { shelves(16.dp, posterWidth(true)) }

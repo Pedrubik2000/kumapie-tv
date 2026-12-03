@@ -272,19 +272,22 @@ class YomitanDictionaries private constructor(private val context: Context) {
      */
     fun characterName(lang: Lang, word: String): String? = synchronized(this) {
         if (!isCharacter(lang, word)) return null
-        val glossaries = query(lang, word).flatMap { it.glossaries }
+        // No own entry: one look in the other dictionaries, entries read from the character ones only (all of them: ~68 ms a name, tablet 2026-12-03).
+        val glossaries = if (personal.entry(lang.code, word) != null) query(lang, word).flatMap { it.glossaries }
+            else if (has(group("others:", lang) { !isChar(it) }, word)) return null
+            else parseTerms(JSONArray(Hoshidicts.nativeQuery(handles.getValue("names:" + lang.code), word))).flatMap { it.glossaries }
         val found = glossaries.map { character(it.raw) ?: return null }
         word.removeSuffix(found.firstNotNullOfOrNull { it.second }.orEmpty()).takeIf { found.isNotEmpty() }
     }
 
     /** A character dictionary has [word]: one look in that dictionary alone. */
-    fun isCharacter(lang: Lang, word: String): Boolean = synchronized(this) {
-        val h = handles.getOrPut("names:" + lang.code) {
-            val dicts = of(lang).filter { it.enabled && it.terms > 0 && it.title.contains("character", ignoreCase = true) }
-            if (dicts.isEmpty()) return false
-            Hoshidicts.nativeOpen().also { h -> dicts.forEach { Hoshidicts.nativeAdd(h, File(base, it.folder).path, 0) } }
-        }
-        Hoshidicts.nativeQuery(h, word).length > 2 // "[]"
+    fun isCharacter(lang: Lang, word: String): Boolean = synchronized(this) { has(group("names:", lang, ::isChar), word) }
+    private fun isChar(d: Dict) = d.title.contains("character", ignoreCase = true)
+    private fun has(h: Long?, word: String) = h != null && Hoshidicts.nativeQuery(h, word).length > 2 // "[]"
+    /** One handle on [lang]'s enabled term dictionaries that [pick] keeps (kept as [key]), null when there are none. */ private fun group(key: String, lang: Lang, pick: (Dict) -> Boolean): Long? = handles.getOrPut(key + lang.code) {
+        val dicts = of(lang).filter { it.enabled && it.terms > 0 && pick(it) }
+        if (dicts.isEmpty()) return null
+        Hoshidicts.nativeOpen().also { h -> dicts.forEach { Hoshidicts.nativeAdd(h, File(base, it.folder).path, 0) } }
     }
 
     /**
@@ -306,11 +309,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
      * a character's face (user, 2026-11-16). Katakana words are looked up in hiragana too (the dictionaries' headwords).
      */
     fun wordPicture(lang: Lang, word: String): ByteArray? = synchronized(this) {
-        val h = handles["pictures:" + lang.code] ?: run {
-            val dicts = of(lang).filter { it.enabled && it.terms > 0 && it.group == GlossaryHtml.PICTURES }
-            if (dicts.isEmpty()) return null
-            Hoshidicts.nativeOpen().also { h -> dicts.forEach { Hoshidicts.nativeAdd(h, File(base, it.folder).path, 0) }; handles["pictures:" + lang.code] = h }
-        }
+        val h = group("pictures:", lang) { it.group == GlossaryHtml.PICTURES } ?: return null
         val hira = word.map { if (it in 'ァ'..'ヶ') it - 0x60 else it }.joinToString("")
         listOf(word, hira).distinct().asSequence()
             .flatMap { parseTerms(JSONArray(Hoshidicts.nativeQuery(h, it))).flatMap { t -> t.glossaries } }

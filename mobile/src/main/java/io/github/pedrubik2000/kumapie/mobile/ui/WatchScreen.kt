@@ -73,6 +73,8 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     var error by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) } // the video's first frame is ready: the waiting panel is over
+    var loaded by remember { mutableStateOf(false) } // the video could play (it may still be held for its words)
+    var dictWait by remember { mutableStateOf<String?>(null) }
     var videoFailed by remember { mutableStateOf(false) } // the player gave up before its first frame: the panel says so
     var detail by remember { mutableStateOf<EpisodeDetail?>(null) }
     var next by remember { mutableStateOf("") }
@@ -87,6 +89,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     DisposableEffect(Unit) { io.github.pedrubik2000.kumapie.data.Playing.on = true; onDispose { io.github.pedrubik2000.kumapie.data.Playing.on = false; player.release(); io.github.pedrubik2000.kumapie.torrent.TorrentEngine.release(player) } } // after ScenePlayer's own dispose (ownsPlayer = false)
     // An addon's link (no PC, kumapie for other people): no polling; Jimaku is asked on the phone with the user's key.
     val alone = remember { StreamStart.of(query, library.settings.prefs) as? StreamStart.Alone }
+    val torrent = alone?.url?.startsWith("${io.github.pedrubik2000.kumapie.torrent.TorrentRef.SCHEME}://") == true
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // No PC: lines, words at once, the late fit, the shift and the place, shared with the TV (AloneStream).
@@ -102,6 +105,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     DisposableEffect(Unit) {
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) loaded = true
                 if (state != Player.STATE_ENDED) return
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
                 // No PC: the next episode's file from the addons (core data/Streaming.kt, shared with the TV); with a PC, its next.
@@ -131,19 +135,30 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             // Where it was left on this device (no PC to keep it), as the TV does.
             player.setMediaItem(MediaItem.fromUri(s.video), ((alone?.resumeAt ?: 0.0) * 1000).toLong())
             player.prepare()
-            player.play()
-            playing = true
-            step = tr("Japanese lines from Jimaku…")
+            playing = true // fetched, held: the scene player starts it once the words are made
             s.keepPlace() // saved as it plays: the word player takes this player over, and releases it
+        }
+        // As the TV (rememberReady): plain after all when there are no lines, it failed, or 25 s after it could play.
+        var late by remember { mutableStateOf(false) }
+        LaunchedEffect(loaded) { if (loaded || !torrent) { delay(HOLD_MAX_MS); late = true } }
+        LaunchedEffect(late, live.noLines, error) {
+            if (detail != null || !(late || live.noLines || error != null)) return@LaunchedEffect
+            lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
+            player.play()
         }
         // Jimaku's lines are all there: the episode is made at once ([AloneStream.build]); the late fit moves its lines.
         LaunchedEffect(live.lines) {
             if (live.lines.isEmpty()) return@LaunchedEffect
             detail = runCatching {
                 s.build(context, library.languages, (player.duration.takeIf { it > 0 } ?: 0L) / 1000.0, { player.currentPosition / 1000.0 }) {
-                    step = tr("Words: downloading the Japanese dictionary (once)…")
+                    dictWait = tr("Words: downloading the Japanese dictionary (once)…")
                 }
             }.getOrElse { if (!videoFailed) error = it.message ?: it.toString(); return@LaunchedEffect }
+            // The scene player starts it; no scenes: plain, as the PC path.
+            if (androidx.compose.runtime.snapshotFlow { ctl }.filterNotNull().first().scenes.isEmpty()) {
+                lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
+                player.play()
+            }
         }
         LaunchedEffect(live.fitted, live.pieces, live.english, live.englishOpen, ctl, ctl?.scenes) { ctl?.let { s.fitLanded(it::shift); s.piecesLanded(it::shift); s.englishLanded(it) } }
     } else LaunchedEffect(Unit) {
@@ -186,11 +201,20 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     val stuck = error != null && (!playing || videoFailed) // nothing will play: the panel shows the reason at once
     if (playing) FullScreen( // one call for both: the bars stay hidden from plain to scenes
         if (library.settings.upright) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
-    // One Box for every stage, the panel last: without a PC it keeps its tab, open card and picks when [d] lands under it.
+    // One Box for every stage, the panel last.
     Box(Modifier.fillMaxSize()) {
         Stage(library, player, live, d, playing, error, step, onBack) { ctl = it }
-        if (!ready && (alone != null || d == null) && (slow || stuck)) // PC path: the words mean "play now" (begin may stay paused)
-            WaitPanel(library, query, step, error, playing && !videoFailed, alone?.url?.startsWith("${io.github.pedrubik2000.kumapie.torrent.TorrentRef.SCHEME}://") == true, d, live.noLines, onBack)
+        // The words mean "play now" (begin may stay paused); no PC: once the video could play too, as the TV.
+        if (!ready && (d == null || alone != null && !loaded) && (slow || stuck)) {
+            val shown = if (s == null) step else when { // the TV's steps (TorrentWait)
+                !loaded -> tr("Opening the video…")
+                live.lines.isEmpty() -> tr("Finding the Japanese subtitles…")
+                live.waitingFit -> tr("Fitting the subtitles…")
+                else -> s.step.value ?: dictWait ?: live.fitted?.let { tr("Subtitles fitted %s · colouring the words…", "%+.1f s".format(it)) } ?: tr("Colouring the words…")
+            }
+            // Held no-PC video: past "Opening the video…" (and the torrent's %) once it could play.
+            WaitPanel(library, query, shown, error, playing && !videoFailed && !(s != null && loaded), torrent, d, live.noLines, onBack)
+        }
     }
 }
 

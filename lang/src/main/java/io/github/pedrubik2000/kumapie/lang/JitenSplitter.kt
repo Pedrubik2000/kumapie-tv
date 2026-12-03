@@ -19,7 +19,7 @@ import java.io.File
 /**
  * Japanese words as Jiten splits them (kumapie_plan.md item 26b: the Kotlin port in jiten/), as [JapaneseModel.Token]s
  * covering the whole text: words, and the text between them as non-words, so a line's segments still add up to it.
- * The port loads on the first [split] (~95 MB heap, a few seconds on a phone): never call it on the main thread.
+ * The port loads on the first [split] (the very first time a few seconds, then mapped): never call it on the main thread.
  * One split at a time (the port isn't thread-safe).
  *
  * A word's [JapaneseModel.Token.base] (its known-word key) is the JMdict form Jiten picked for it (`readingIndex`):
@@ -30,7 +30,8 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
     private var parser: JitenParser? = null
     private var sudachi: Tokenizer? = null
 
-    private fun parser(): JitenParser = parser ?: lexicon.inputStream().use { JitenLexicon.load(it) }.let { lex ->
+    // mapped from jiten-lexicon.bin, written once beside the .tsv.gz (KumaHub 5aafcba): seconds -> ~0 ms
+    private fun parser(): JitenParser = parser ?: JitenLexicon.cached(lexicon, File(lexicon.parentFile, "jiten-lexicon.bin")).let { lex ->
         JitenParser(lex, MorphologicalAnalyser(lex, systemDic.toPath(), userDic?.toPath()))
     }.also { parser = it }
 

@@ -113,7 +113,7 @@ internal fun NativeEntry(library: Library, lang: Lang, hw: Headword, group: Stri
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(shortDictName(dict).uppercase(), color = Colors.dim, fontSize = 11.sp, letterSpacing = 1.sp, fontFamily = LookFonts.mono)
                     if (open) { if (grp.isNotBlank()) Text(grp.uppercase(), color = Colors.dim.copy(alpha = .6f), fontSize = 11.sp, fontFamily = LookFonts.mono) }
-                    else Text(items.firstNotNullOfOrNull { bs -> bs.firstNotNullOfOrNull(::firstText) }.orEmpty(), color = Colors.dim, fontSize = 12.sp,
+                    else Text(closedLine(items), color = Colors.dim, fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
                 if (open) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,10 +281,15 @@ private fun picture(b: Block): GlossaryTree.Img? = when (b) {
     is GlossaryTree.Table -> b.rows.firstNotNullOfOrNull { r -> r.firstNotNullOfOrNull { c -> c.blocks.firstNotNullOfOrNull(::picture) } }
 }
 
-/** The first line of text in a glossary: what a closed card shows. */
-private fun firstText(b: Block): String? = when (b) {
-    is GlossaryTree.Para -> b.text.replace('\n', ' ').trim().ifBlank { null }
-    is GlossaryTree.Box -> b.blocks.firstNotNullOfOrNull(::firstText)
-    is GlossaryTree.ListBlock -> b.items.firstNotNullOfOrNull { i -> i.blocks.firstNotNullOfOrNull(::firstText) }
-    is GlossaryTree.Table -> b.rows.firstNotNullOfOrNull { r -> r.firstNotNullOfOrNull { c -> c.blocks.firstNotNullOfOrNull(::firstText) } }
+/** What a closed card shows: the first line with a Latin letter (the meaning, not the headword/reading line), else the first line. */
+private fun closedLine(items: List<List<Block>>): String {
+    val lines = items.flatMap { bs -> bs.flatMap(::texts) }
+    return (lines.firstOrNull { l -> l.any { it in 'a'..'z' || it in 'A'..'Z' } } ?: lines.firstOrNull()).orEmpty()
+}
+
+private fun texts(b: Block): List<String> = when (b) {
+    is GlossaryTree.Para -> b.text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    is GlossaryTree.Box -> b.blocks.flatMap(::texts)
+    is GlossaryTree.ListBlock -> b.items.flatMap { i -> i.blocks.flatMap(::texts) }
+    is GlossaryTree.Table -> b.rows.flatMap { r -> r.flatMap { c -> c.blocks.flatMap(::texts) } }
 }

@@ -16,10 +16,16 @@ object WordCard {
     /** A word card's meanings, the one picked at first, monolingual definitions, and whether a meaning fit the line. */
     class Choices(val choices: List<Choice>, val chosen: Int, val monos: List<Choice>, val fits: Boolean = false)
 
-    /** A dictionary's short name in a list: its first word ("Jitendex", "JMdict"), else the title cut. */
+    /**
+     * A dictionary's short name in a list: its first word ("Jitendex", "JMdict"), else the title cut; plus " ES"/" EN"
+     * when the title names its language ("sankoku8-… es-jp", "JMdict (Spanish)"), so two editions don't look the same.
+     */
     fun shortDictName(dict: String): String {
         val word = Regex("^[A-Za-z]+").find(dict)?.value ?: return dict.take(24)
-        return if (word.any { it.isUpperCase() }) word else word.replaceFirstChar { it.uppercase() }
+        val name = if (word.any { it.isUpperCase() }) word else word.replaceFirstChar { it.uppercase() }
+        val lang = Regex("""\b(es|en)-j[ap]\b|\((Spanish|English)\)""").find(dict)?.let { m ->
+            m.groupValues[1].ifEmpty { if (m.groupValues[2] == "Spanish") "es" else "en" }.uppercase() }
+        return if (lang != null) "$name $lang" else name
     }
 
     /**

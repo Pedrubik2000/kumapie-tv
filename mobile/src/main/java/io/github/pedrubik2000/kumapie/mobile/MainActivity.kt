@@ -40,6 +40,7 @@ import io.github.pedrubik2000.kumapie.mobile.ui.MobileTheme
 import io.github.pedrubik2000.kumapie.mobile.ui.PlayerScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.PrepareScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.DiscoverScreen
+import io.github.pedrubik2000.kumapie.mobile.ui.LibraryScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.WatchScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.SettingsScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.ShowScreen
@@ -59,6 +60,8 @@ sealed interface Screen {
     data class Watch(val query: Map<String, String>) : Screen
     data class Settings(val section: String? = null) : Screen
     data object Stats : Screen
+    /** The AniList lists (read only); a title opens as a Discover title page. */
+    data object Library : Screen
     /** Review of kumapie's own cards (no PC). */
     data object Review : Screen
     /** A kumapie://prepare link's query: the PC makes the episode, then it plays. */
@@ -189,10 +192,11 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
     // Glass menu (tablet) beside the top-level screens: a button goes there from Home, so Back returns Home.
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
     var more by remember { mutableStateOf(false) }
-    val (main, extra) = destinations(homeLang, { top(Screen.Discover()) },
+    val (main, extra) = destinations(homeLang, { top(Screen.Discover()) }, { top(Screen.Library) },
         { top(Screen.Stats) }, if (server.isEmpty()) ({ top(Screen.Review) }) else null, refresh = stack.last()) { top(Screen.Settings(null)) }
     val tab: String? = when (stack.last()) { // the button shown selected: "" = Home, null = More, "-" = no menu
         is Screen.Discover -> tr("Discover")
+        Screen.Library -> tr("Library")
         Screen.Review -> tr("Review")
         Screen.Stats, is Screen.Settings -> null
         is Screen.ShowEpisodes -> ""
@@ -226,6 +230,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
                 },
                 onStats = { stack += Screen.Stats },
                 onDiscover = { stack += Screen.Discover() },
+                onLibrary = { stack += Screen.Library },
                 onDiscovered = { stack += Screen.Discover(it) },
                 onReview = if (server.isEmpty()) ({ stack += Screen.Review }) else null,
                 homeLang = homeLang,
@@ -245,6 +250,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
             is Screen.Settings -> SettingsScreen(library, onSaved = { server = settings.server },
                 onUpdate = { update = it }, section = screen.section)
             Screen.Stats -> StatsScreen(library)
+            Screen.Library -> LibraryScreen(library, onOpen = { stack += Screen.Discover(it) }, onLogin = { stack += Screen.Settings("anilist") }, onBack = { stack.removeAt(stack.lastIndex) })
             Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) })
         }
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last().let { it == Screen.Home || it is Screen.Discover })

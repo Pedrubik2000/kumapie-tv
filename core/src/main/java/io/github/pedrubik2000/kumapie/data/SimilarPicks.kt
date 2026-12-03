@@ -59,11 +59,26 @@ object SimilarPicks {
         p.episodes?.let { tr("%d eps", it) },
     ).joinToString(" · ")
 
-    suspend fun addToPlanning(id: Int, live: suspend (Int) -> AniList.Entry, save: suspend (Int, AniList.Entry) -> Unit): String {
-        live(id).status?.let { return it }
+    suspend fun addToPlanning(id: Int, live: suspend (Int) -> AniList.Entry, save: suspend (Int, AniList.Entry) -> Unit): Pair<String, Boolean> {
+        live(id).status?.let { return it to false }
         save(id, AniList.Entry(status = "PLANNING"))
-        return "PLANNING"
+        return "PLANNING" to true
     }
 
-    suspend fun addToPlanning(token: String, id: Int): String = addToPlanning(id, { AniList.entry(token, it) }) { m, e -> AniList.save(token, m, e) }
+    suspend fun around(settings: Settings, kitsu: String, show: String, search: String? = null): List<SimilarPick> {
+        val prefs = settings.prefs
+        val token = settings.anilistToken
+        val id = if (search == null) AniList.idOfKitsu(kitsu, prefs) else null
+        val query = when {
+            search != null -> AniListBrowse.Query(search = search)
+            id != null -> AniListBrowse.Query(idIn = listOf(id))
+            else -> AniListBrowse.Query(search = show)
+        }
+        val me = AniListBrowse.page(query, 1, token, prefs).items.firstOrNull() ?: return emptyList()
+        val candidates = AniListBrowse.page(query(me), 1, token, prefs).items
+        val mine = AniListLists.cached(prefs, settings.anilist).associate { it.anilistId to it.status }
+        return pick(me, candidates, mine)
+    }
+
+    suspend fun addToPlanning(token: String, id: Int): Pair<String, Boolean> = addToPlanning(id, { AniList.entry(token, it) }) { m, e -> AniList.save(token, m, e) }
 }

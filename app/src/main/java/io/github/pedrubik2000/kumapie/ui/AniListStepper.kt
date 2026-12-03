@@ -37,16 +37,6 @@ val STATUS_STEPS = listOf("PLANNING", "CURRENT", "COMPLETED", "PAUSED", "DROPPED
 fun statusSteps(status: String?): List<String> =
     if (status == "REPEATING") STATUS_STEPS.map { if (it == "CURRENT") "REPEATING" else it } else STATUS_STEPS
 
-fun statusLabel(status: String?): String = when (status) {
-    "PLANNING" -> tr("Planning")
-    "CURRENT" -> tr("Watching")
-    "REPEATING" -> tr("Rewatching")
-    "COMPLETED" -> tr("Completed")
-    "PAUSED" -> tr("Paused")
-    "DROPPED" -> tr("Dropped")
-    else -> tr("Not on your list")
-}
-
 fun scoreSteps(format: String): List<Double> =
     if (format == "POINT_10_DECIMAL") (0..100).map { it / 10.0 } else (0..AniList.maxScore(format)).map { it.toDouble() }
 

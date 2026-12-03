@@ -64,14 +64,15 @@ class SimilarPicksTest {
 
     @Test fun planToWatchWritesPlanningOnlyWhenTheLiveEntryIsEmpty() = runBlocking {
         val sent = ArrayList<Pair<Int, AniList.Entry>>()
-        assertEquals("PLANNING", SimilarPicks.addToPlanning(42, { AniList.Entry() }) { id, e -> sent += id to e })
+        assertEquals("PLANNING" to true, SimilarPicks.addToPlanning(42, { AniList.Entry() }) { id, e -> sent += id to e })
         assertEquals(listOf(42 to AniList.Entry(status = "PLANNING")), sent)
     }
 
     @Test fun anExistingEntryIsNeverWrittenOver() = runBlocking {
         val sent = ArrayList<Pair<Int, AniList.Entry>>()
         val done = AniList.Entry(status = "COMPLETED", progress = 12, score = 9.0)
-        assertEquals("COMPLETED", SimilarPicks.addToPlanning(42, { done }) { id, e -> sent += id to e })
+        assertEquals("COMPLETED" to false, SimilarPicks.addToPlanning(42, { done }) { id, e -> sent += id to e })
+        assertEquals("PLANNING" to false, SimilarPicks.addToPlanning(42, { AniList.Entry(status = "PLANNING") }) { id, e -> sent += id to e })
         assertEquals(emptyList<Pair<Int, AniList.Entry>>(), sent)
     }
 

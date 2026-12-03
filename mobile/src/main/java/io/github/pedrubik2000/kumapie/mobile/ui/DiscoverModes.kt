@@ -139,7 +139,7 @@ private fun rememberPlanning(settings: Settings, attempt: Int): State<Planning> 
 }
 
 @Composable
-private fun rememberLevelOf(all: List<Mine>?, ids: List<String>): (String) -> TitleDifficulty? {
+internal fun rememberLevelOf(all: List<Mine>?, ids: List<String>): (String) -> TitleDifficulty? {
     val context = LocalContext.current
     val queue by produceState<JitenQueue?>(null) {
         value = withContext(Dispatchers.IO) { TitleLevels.of(context, BuildConfig.VERSION_NAME).also { TitleLevels.start(context, BuildConfig.VERSION_NAME) } }

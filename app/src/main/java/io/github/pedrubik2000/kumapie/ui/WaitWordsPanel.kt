@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
-import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.WaitPick
@@ -61,16 +60,12 @@ internal fun rememberWaitWords(episode: EpisodeDetail?, settings: Settings, off:
     LaunchedEffect(episode, off) {
         val ep = episode?.takeUnless { off } ?: return@LaunchedEffect
         val langs = withContext(Dispatchers.Default) { TvMining.languages(context, settings) }
-        val named = named(langs)
-        val picked = withContext(Dispatchers.Default) { WaitPick.pick(ep, isName = named) }
+        val picked = withContext(Dispatchers.Default) { WaitPick.pick(ep, isName = WaitPick.named(langs.japanese, TvMining.yomitan)) }
         words = picked
         words = withContext(Dispatchers.Default) { WaitPick.fill(picked, langs.japanese, TvMining.yomitan) }
     }
     return words
 }
-
-private fun named(langs: io.github.pedrubik2000.kumapie.lang.Languages) =
-    { w: String -> langs.japanese.autoKnown(w) || (WaitPick.katakanaOnly(w) && runCatching { TvMining.yomitan.query(Lang.JAPANESE, w).isEmpty() }.getOrDefault(false)) }
 
 @Composable
 internal fun WordsPanel(number: Int?, words: WaitWords?, noLines: Boolean, modifier: Modifier) {

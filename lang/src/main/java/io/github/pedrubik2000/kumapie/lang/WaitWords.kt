@@ -1,6 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
+import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Word
 import io.github.pedrubik2000.kumapie.i18n.tr
 
@@ -36,6 +37,10 @@ object WaitPick {
     fun worthy(word: String): Boolean = word !in STOP && (word.any { it.code in 0x3400..0x9FFF } || word.length > SHORT_KANA)
 
     private class Seen(val text: String, val offset: Int, val length: Int, val first: Int, var count: Int)
+
+    /** A word that is a character's name (known, or katakana the dictionaries don't have): left out of the words list. */
+    fun named(japanese: Language, yomitan: YomitanDictionaries): (String) -> Boolean =
+        { w -> japanese.autoKnown(w) || (katakanaOnly(w) && runCatching { yomitan.query(Lang.JAPANESE, w).isEmpty() }.getOrDefault(false)) }
 
     fun hideTitle(blur: Boolean, seen: Set<String>, id: String): Boolean = blur && id !in seen
 

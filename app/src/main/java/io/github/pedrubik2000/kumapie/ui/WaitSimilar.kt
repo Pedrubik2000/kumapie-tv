@@ -38,9 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.data.AniList
-import io.github.pedrubik2000.kumapie.data.AniListBrowse
-import io.github.pedrubik2000.kumapie.data.AniListLists
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.SimilarPick
 import io.github.pedrubik2000.kumapie.data.SimilarPicks
@@ -80,7 +77,7 @@ class SimilarState(private val settings: Settings, private val scope: kotlinx.co
 
     fun add(p: SimilarPick) {
         scope.launch {
-            val status = runCatching { settings.withAniList { token -> SimilarPicks.addToPlanning(token, p.id) } }.getOrNull()
+            val status = runCatching { settings.withAniList { token -> SimilarPicks.addToPlanning(token, p.id).first } }.getOrNull()
             failed = status == null
             canAdd = settings.anilistToken.isNotEmpty()
             if (status != null) {
@@ -113,19 +110,8 @@ internal fun rememberSimilar(settings: Settings, info: WaitInfo, enabled: Boolea
 }
 
 private suspend fun load(context: Context, settings: Settings, info: WaitInfo): List<SimilarPick> {
-    val prefs = settings.prefs
-    val token = settings.anilistToken
     val debug = File(context.cacheDir, DEBUG_SEARCH).takeIf { context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 && it.exists() }?.readText()?.trim()
-    val id = if (debug == null) AniList.idOfKitsu(info.id, prefs) else null
-    val query = when {
-        debug != null -> AniListBrowse.Query(search = debug)
-        id != null -> AniListBrowse.Query(idIn = listOf(id))
-        else -> AniListBrowse.Query(search = info.show)
-    }
-    val me = AniListBrowse.page(query, 1, token, prefs).items.firstOrNull() ?: return emptyList()
-    val candidates = AniListBrowse.page(SimilarPicks.query(me), 1, token, prefs).items
-    val mine = AniListLists.cached(prefs, settings.anilist).associate { it.anilistId to it.status }
-    return SimilarPicks.pick(me, candidates, mine)
+    return SimilarPicks.around(settings, info.id, info.show, debug)
 }
 
 internal fun androidx.compose.ui.input.key.KeyEvent.pressedNext(): Boolean = type == KeyEventType.KeyDown &&

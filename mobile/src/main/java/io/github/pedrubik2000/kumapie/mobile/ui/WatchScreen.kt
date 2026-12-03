@@ -19,7 +19,6 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,8 +29,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +53,8 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val WAIT_AFTER_MS = 1500L
+
 /**
  * A picked Discover file (or, without hash/file/idx, the one the PC got ready for that episode): the PC gets
  * Real-Debrid's link and makes the episode's words (asked every 3 s, its step shown). The video plays as soon as the
@@ -70,6 +69,8 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     var step by remember { mutableStateOf(tr("Asking the PC…")) }
     var error by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) } // the video's first frame is ready: the waiting panel is over
+    var videoFailed by remember { mutableStateOf(false) } // the player gave up before its first frame: the panel says so
     var detail by remember { mutableStateOf<EpisodeDetail?>(null) }
     var next by remember { mutableStateOf("") }
     var file by remember { mutableStateOf(query["file"].orEmpty()) }
@@ -97,6 +98,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     DisposableEffect(Unit) {
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) ready = true
                 if (state != Player.STATE_ENDED) return
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
                 // No PC: the next episode's file from the addons (core data/Streaming.kt, shared with the TV); with a PC, its next.
@@ -109,7 +111,9 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
 
             // Plain playback had no word of it: the video just stood still under "Words coming".
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
-                if (!io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(player, e)) error = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
+                if (io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(player, e)) return
+                error = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
+                videoFailed = true
             }
         }
         player.addListener(ended)
@@ -133,7 +137,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
                 s.build(context, library.languages, (player.duration.takeIf { it > 0 } ?: 0L) / 1000.0, { player.currentPosition / 1000.0 }) {
                     step = tr("Words: downloading the Japanese dictionary (once)…")
                 }
-            }.getOrElse { error = it.message; return@LaunchedEffect }
+            }.getOrElse { if (!videoFailed) error = it.message ?: it.toString(); return@LaunchedEffect }
         }
         LaunchedEffect(live.fitted, live.pieces, live.english, live.englishOpen, ctl, ctl?.scenes) { ctl?.let { s.fitLanded(it::shift); s.piecesLanded(it::shift); s.englishLanded(it) } }
     } else LaunchedEffect(Unit) {
@@ -150,24 +154,38 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             val d = library.episode(r.getString("id"))
             live.stop() // the scenes draw the lines now
             detail = d.copy(video = r.getString("url"), resume = io.github.pedrubik2000.kumapie.data.resumeAt(player.currentPosition / 1000.0, d.resume))
-        }.onFailure { error = it.message ?: it.toString() }
+        }.onFailure { if (!videoFailed) error = it.message ?: it.toString() }
     }
     val d = detail
+    // "While you wait" over whatever shows until the first frame; not at all when that takes under 1.5 s (no flash).
+    val slow by androidx.compose.runtime.produceState(false) { delay(WAIT_AFTER_MS); value = true }
+    val stuck = error != null && (!playing || videoFailed) // nothing will play: the panel shows the reason at once
     if (playing) FullScreen( // one call for both: the bars stay hidden from plain to scenes
         if (library.settings.upright) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+    // One Box for every stage, the panel last: it keeps its tab, open card and picks when [d] lands under it.
+    Box(Modifier.fillMaxSize()) {
+        Stage(library, player, live, d, playing, error, step, onBack) { ctl = it }
+        if (!ready && (slow || stuck))
+            WaitPanel(library, query, step, error, playing && !videoFailed, alone?.url?.startsWith("${io.github.pedrubik2000.kumapie.torrent.TorrentRef.SCHEME}://") == true, d, live.noLines, onBack)
+    }
+}
+
+/** What shows under the waiting panel: the scene player once the words are made, else the plain video, else black. */
+@Composable
+private fun Stage(library: Library, player: androidx.media3.exoplayer.ExoPlayer, live: LiveLines, d: EpisodeDetail?,
+                  playing: Boolean, error: String?, step: String, onBack: () -> Unit, onController: (io.github.pedrubik2000.kumapie.player.SceneController) -> Unit) {
     if (d != null) {
-        return Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
             // A new [d] (another Jimaku file fitted: AloneStream) is a new ScenePlayer on the same player.
-            androidx.compose.runtime.key(d) { ScenePlayer(library, library.settings, library.backend(d.lang), d, startPaused = false, onBack, preloaded = player, ownsPlayer = false, onController = { ctl = it }) }
+            androidx.compose.runtime.key(d) { ScenePlayer(library, library.settings, library.backend(d.lang), d, startPaused = false, onBack, preloaded = player, ownsPlayer = false, onController = onController) }
             // The end of the episode still looks for the next one here (the listener above): its failure shown too.
             error?.let {
                 Text(it, color = Color.White, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.TopCenter).padding(12.dp).background(Color(0x99000000), RoundedCornerShape(18.dp)).border(1.dp, Glass.line, RoundedCornerShape(18.dp)).padding(14.dp, 6.dp))
             }
         }
-    }
-    if (playing) { // words failed: the video goes on plain, the reason on top
-        return Box(Modifier.fillMaxSize().background(Color.Black)) {
+    } else if (playing) { // words failed: the video goes on plain, the reason on top
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
             // Glass, as the scene player: no stock controls; a tap plays / pauses, paused shows ▶ and the timeline.
             AndroidView({ PlayerView(it).apply { this.player = player; useController = false; subtitleView?.visibility = android.view.View.GONE } },
                 Modifier.fillMaxSize(), onRelease = { it.player = null })
@@ -184,14 +202,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             Text(io.github.pedrubik2000.kumapie.torrent.torrentMessage(error) ?: tr("Words coming: %1\$s", step), color = Color.White, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.TopCenter).padding(12.dp).background(Color(0x99000000), RoundedCornerShape(18.dp)).border(1.dp, Glass.line, RoundedCornerShape(18.dp)).padding(14.dp, 6.dp))
         }
-    }
-    Column(Modifier.fillMaxSize().background(Colors.background).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically)) {
-        Text(query["title"].orEmpty(), color = Colors.text, fontSize = 18.sp, textAlign = TextAlign.Center)
-        if (error == null) CircularProgressIndicator(color = Colors.accent)
-        Text(error ?: step, color = if (error == null) Colors.dim else Colors.unknown, fontSize = 16.sp, textAlign = TextAlign.Center)
-        Button(onClick = onBack) { Text(if (error == null) tr("Not now") else tr("Back")) }
-    }
+    } else Box(Modifier.fillMaxSize().background(Colors.background))
 }
 
 /** The live line, its words coloured as the phone knows them (once the splitter is loaded: plain until then). */

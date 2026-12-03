@@ -2,6 +2,9 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -73,9 +76,9 @@ internal fun PhoneHeader(onRefresh: () -> Unit) =
     }
 
 @Composable
-internal fun PhoneHero(image: Any?, s: Show, e: Episode, onShow: () -> Unit, onPlay: () -> Unit, header: @Composable () -> Unit, stats: @Composable () -> Unit) {
+internal fun PhoneHero(image: Any?, s: Show, e: Episode, onShow: () -> Unit, onPlay: () -> Unit, onHold: () -> Unit, header: @Composable () -> Unit, stats: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(360.dp).clipToBounds()) {
+        Box(Modifier.fillMaxWidth().height(360.dp).clipToBounds().pointerInput(s, e) { detectTapGestures(onLongPress = { onHold() }) }) {
             NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)
             AsyncImage(image, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.22f to Color.Transparent, 0.4f to Color.Transparent, 0.7f to Color.Black.copy(alpha = 0.6f), 0.97f to Color.Black)))
@@ -114,7 +117,7 @@ internal fun PhoneStatsLine(today: String, week: String, total: String, known: S
 }
 
 @Composable
-internal fun PhoneGoing(items: List<Triple<Any?, Show, Episode>>, total: Int, onPlay: (Show, Episode) -> Unit) {
+internal fun PhoneGoing(items: List<Triple<Any?, Show, Episode>>, total: Int, onPlay: (Show, Episode) -> Unit, onHold: (Show, Episode) -> Unit) {
     Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Continue watching").uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontSize = 13.sp, letterSpacing = 0.14.em)
@@ -122,7 +125,7 @@ internal fun PhoneGoing(items: List<Triple<Any?, Show, Episode>>, total: Int, on
     }
     Column(Modifier.padding(horizontal = 18.dp)) {
         items.forEachIndexed { i, (image, s, e) ->
-            Row(Modifier.fillMaxWidth().then(if (i % 2 == 0) Modifier.background(block(6)) else Modifier).clickable { onPlay(s, e) }.padding(horizontal = 10.dp, vertical = 8.dp),
+            Row(Modifier.fillMaxWidth().then(if (i % 2 == 0) Modifier.background(block(6)) else Modifier).combinedClickable(onLongClick = { onHold(s, e) }) { onPlay(s, e) }.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("%02d".format(i + 1), color = Colors.accent, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Box(Modifier.width(46.dp).height(66.dp)) {
@@ -188,7 +191,7 @@ private fun TabFace(icon: ImageVector, label: String, selected: Boolean, badge: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PhoneMoreSheet(items: List<Dest>, onClose: () -> Unit) = ModalBottomSheet(
+internal fun PhoneMoreSheet(items: List<Dest>, onClose: () -> Unit, title: String = tr("More")) = ModalBottomSheet(
     onDismissRequest = onClose, properties = DarkSheet, shape = RectangleShape, containerColor = Color.Black,
     sheetMaxWidth = androidx.compose.ui.unit.Dp.Unspecified, scrimColor = Color.Black.copy(alpha = 0.8f),
     dragHandle = {
@@ -199,7 +202,7 @@ internal fun PhoneMoreSheet(items: List<Dest>, onClose: () -> Unit) = ModalBotto
     },
 ) {
     Column(Modifier.widthIn(max = 600.dp).padding(start = 18.dp, end = 18.dp, bottom = 26.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        CapsLabel(tr("More"), Modifier.padding(bottom = 6.dp), Colors.dim)
+        CapsLabel(title, Modifier.padding(bottom = 6.dp), Colors.dim)
         items.forEach { d ->
             Row(Modifier.fillMaxWidth().background(block(6)).clickable { onClose(); d.go() }.padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

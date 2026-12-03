@@ -5,7 +5,7 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.TitleDifficulty
 
-internal const val LIMIT_MAX = 5
+const val LIMIT_MAX = 5
 private const val RETURN_WINDOW_MS = 60 * 60_000L
 
 enum class LibraryList(private val statuses: Set<String>) {
@@ -132,7 +132,7 @@ data class LibraryFilters(
 
 class LibraryView(val items: List<Mine>, val total: Int, val unrated: Int)
 
-internal object LibraryMemory {
+object LibraryMemory {
     var list: LibraryList? = null
     var account: String = ""
     var at: Long = 0
@@ -159,7 +159,7 @@ internal object LibraryMemory {
     }
 }
 
-internal var Settings.library: LibraryFilters
+var Settings.library: LibraryFilters
     get() = LibraryFilters(inProgress = prefs.getBoolean("library_in_progress", false), limit = prefs.getInt("library_limit", 0).coerceIn(0, LIMIT_MAX),
         sort = LibrarySort.entries.getOrElse(prefs.getInt("library_sort", 0)) { LibrarySort.MINE })
     set(v) = prefs.edit().putBoolean("library_in_progress", v.inProgress).putInt("library_limit", v.limit).putInt("library_sort", v.sort.ordinal).apply()

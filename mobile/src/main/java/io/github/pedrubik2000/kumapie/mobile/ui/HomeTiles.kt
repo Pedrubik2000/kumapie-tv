@@ -68,20 +68,6 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
     }
 }
 
-/** The Discover titles kept on Home (+ Home on a title's page), to stream later; nothing when there are none. */
-@Composable
-internal fun Streaming(library: Library, onOpen: (io.github.pedrubik2000.kumapie.data.Found) -> Unit) {
-    var kept by remember { mutableStateOf(emptyList<io.github.pedrubik2000.kumapie.data.Found>()) }
-    LaunchedEffect(Unit) { runCatching { library.discovery.let { io.github.pedrubik2000.kumapie.data.streamingRow(it.saved(), it.playedAt()) } }.onSuccess { kept = it } }
-    if (kept.isEmpty()) return
-    Column {
-        Section(tr("Streaming"))
-        LazyRow(contentPadding = PaddingValues(horizontal = GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(kept.size, key = { kept[it].id }) { i -> kept[i].let { f -> Poster(f.poster, f.name, f.year, 110.dp) { onOpen(f) } } }
-        }
-    }
-}
-
 /** The episode left most recently: the show's poster cropped wide, where it was left and how easy it is. */
 @Composable
 internal fun ResumeCard(image: Any?, s: Show, e: Episode, onPlay: () -> Unit) {

@@ -182,6 +182,11 @@ object AniList {
         entryOf(gqlCancellable(token, q, saveVars(media, e, before)).getJSONObject("SaveMediaListEntry")).copy(episodes = e.episodes)
     }
 
+    suspend fun removePlanning(token: String, media: Int) = withContext(Dispatchers.IO) {
+        val e = gqlCancellable(token, "query(\$id:Int){Media(id:\$id){mediaListEntry{id status}}}", JSONObject().put("id", media)).getJSONObject("Media").optJSONObject("mediaListEntry")
+        if (e != null && e.optString("status") == "PLANNING") gqlCancellable(token, "mutation(\$id:Int){DeleteMediaListEntry(id:\$id){deleted}}", JSONObject().put("id", e.getInt("id")))
+    }
+
     fun saveVars(media: Int, e: Entry, before: Entry? = null): JSONObject {
         val v = JSONObject().put("id", media).put("s", e.status ?: "CURRENT").put("sc", e.score).put("p", e.progress).put("r", e.repeat)
         if (before == null || before.started != e.started) v.put("a", fuzzy(e.started))

@@ -182,7 +182,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
         }
         val jaLocale = if (ctl.lang == io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) JapaneseFonts.LOCALE else null
         fun germanStyle(size: Int) = TextStyle(fontSize = size.sp, lineHeight = (size * 1.22f * SubtitleStyle.SPACING[style.spacing]).sp, textAlign = TextAlign.Center,
-            fontFamily = jaFont, localeList = jaLocale, fontWeight = if (style.boldOn(bare)) FontWeight.Bold else null)
+            fontFamily = jaFont, localeList = jaLocale, fontWeight = if (style.boldOn(bare)) FontWeight.Bold else null, lineBreak = PHRASES)
         fun englishStyle(size: Int) = TextStyle(fontSize = (size * style.english / 100f).sp,
             lineHeight = (size * style.english / 100f * 1.22f * SubtitleStyle.SPACING[style.spacing]).sp, textAlign = TextAlign.Center)
         val scaled = SIZES.map { (it * style.size / 100f).roundToInt() }
@@ -385,3 +385,6 @@ private fun colored(cue: Cue, words: Map<String, Word>, dim: Boolean, selected: 
             withStyle(style) { append(seg.text) }
         }
     }
+
+private val PHRASES = androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,
+    androidx.compose.ui.text.style.LineBreak.Strictness.Strict, androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)

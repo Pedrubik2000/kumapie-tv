@@ -17,6 +17,12 @@ class SeriesCharactersTest {
 
     @Test fun switchOffRemovesAll() = assertEquals(titles, SeriesCharacters.stale(titles, false, emptyList()))
 
+    @Test fun portraitPathWithEscapedSlash() {
+        val raw = """[{"type":"structured-content","content":[{"tag":"div","data":{"id":"portrait-container"},"content":{"tag":"img","path":"img\/c31667.jpg"}}]}]"""
+        assertEquals("img/c31667.jpg", YomitanDictionaries.portraitPath(raw))
+        assertEquals("img/c1.jpg", YomitanDictionaries.portraitPath(raw.replace("img\\/c31667", "img/c1")))
+    }
+
     @Test fun idFromTitle() {
         assertEquals(21709, SeriesCharacters.idOf(SeriesCharacters.title(21709, "ベイビー ステップ")))
         assertEquals(null, SeriesCharacters.idOf("Bee's Characters"))

@@ -498,9 +498,9 @@ class YomitanDictionaries private constructor(private val context: Context) {
             return walk(runCatching { org.json.JSONTokener(glossary).nextValue() }.getOrNull())
         }
 
-        /** The image file of a character entry's portrait (not its voice actor's, which comes later), or null. */
+        /** The image file of a character entry's portrait (not its voice actor's, which comes later), or null. JSON may escape its slash ("img\/c1.jpg": kumahub.chardict). */
         fun portraitPath(glossary: String): String? =
-            if ("\"portrait-container\"" !in glossary) null else Regex(""""path"\s*:\s*"([^"]+)"""").find(glossary)?.groupValues?.get(1)
+            if ("\"portrait-container\"" !in glossary) null else Regex(""""path"\s*:\s*"([^"]+)"""").find(glossary)?.groupValues?.get(1)?.replace("\\/", "/")
 
         private fun glossSense(item: Any?): String? {
             if (item !is JSONObject || !item.toString().contains("\"sense-label\"")) return null

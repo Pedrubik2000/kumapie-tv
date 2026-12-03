@@ -166,16 +166,14 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         var charMs = 0L
         var autoMs = 0L
         var chars = 0
-        val why = ArrayList<String>() // a character word without a face: "word:not-a-name" or "word:no-picture"
         fun <T> timed(add: (Long) -> Unit, f: () -> T): T { val t = System.currentTimeMillis(); return f().also { add(System.currentTimeMillis() - t) } }
         val portraits = keys.mapNotNull { k ->
             // autoKnown asks characterName too and keeps the answer: the colours need it anyway (the TV has no parser).
             if (!timed({ charMs += it }) { yomitan.isCharacter(lang, k) }) return@mapNotNull null
             chars++
-            if (!timed({ autoMs += it }) { if (model.isReady) autoKnown(k) else yomitan.characterName(lang, k) != null }) null.also { why += "$k:not-a-name" }
-            else timed({ faceMs += it }) { face(k, episode.work) }?.let { k to it } ?: null.also { why += "$k:no-picture" }
+            if (!timed({ autoMs += it }) { if (model.isReady) autoKnown(k) else yomitan.characterName(lang, k) != null }) null
+            else timed({ faceMs += it }) { face(k, episode.work) }?.let { k to it }
         }.toMap()
-        android.util.Log.i("kumapie", "faces missing (work ${episode.work}): ${why.joinToString(" ")}")
         // Pictures (user, 2026-11-16: イナゴ like the faces): words not known yet that a [Pictures] dictionary has. Known by
         // this device too ([KnownWords.status]): an episode just built here (a no-PC stream) has every word "u", and every
         // word of Dandadan 10 was looked up (pictures 4.4 s of its 8.4 s open, Chromecast 2026-11-19).

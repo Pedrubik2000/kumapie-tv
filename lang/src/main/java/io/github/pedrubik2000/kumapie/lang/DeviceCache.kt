@@ -19,7 +19,10 @@ internal object DeviceCache {
     }
 
     class CardKey(val id: Long, val note: Long, val key: String?)
-    class Snap(val dump: JSONObject, val events: List<JSONObject>, val cards: List<CardKey>)
+    class Snap(dumpOf: () -> JSONObject, val events: List<JSONObject>, val cards: List<CardKey>) {
+        constructor(dump: JSONObject, events: List<JSONObject>, cards: List<CardKey>) : this({ dump }, events, cards)
+        val dump: JSONObject by lazy(dumpOf)
+    }
     class Text(val stamp: Stamp, val text: String, known: JSONArray? = null) { val array: JSONArray by lazy { known ?: JSONArray(text) } }
 
     private val snaps = HashMap<String, Pair<Stamp, Snap>>()
@@ -30,7 +33,9 @@ internal object DeviceCache {
     private var carded: Pair<List<Any?>, JSONObject>? = null
     private val parsed = HashMap<String, Pair<Text, Any>>()
 
-    @Synchronized fun clear() { snaps.clear(); texts.clear(); union = null; known.clear(); carded = null; parsed.clear(); seen.clear() }
+    private val carried = HashMap<String, Pair<Stamp, Snap>>()
+
+    @Synchronized fun clear() { snaps.clear(); carried.clear(); texts.clear(); union = null; known.clear(); carded = null; parsed.clear(); seen.clear() }
 
     /**
      * The carded map (own keys + the stored peers'), the same object again while every input in [key] is the very same object (strings: equal).
@@ -59,10 +64,26 @@ internal object DeviceCache {
     fun withOwn(stored: JSONObject?, device: String, own: JSONObject): JSONObject =
         JSONObject().apply { stored?.keys()?.forEach { put(it, stored.get(it)) } }.put(device, own)
 
-    @Synchronized fun snap(db: File, build: () -> Snap?): Snap? {
-        val s = Stamp(listOf(db, File(db.path + "-wal"), File(db.path + "-journal")))
+    private fun stamp(db: File) = Stamp(listOf(db, File(db.path + "-wal"), File(db.path + "-journal")))
+
+    /**
+     * A store just took peer events ([Srs.take]): its revlog grew and its cards were replayed, but no card or key came or went and every
+     * new event is already in events.json. So [old]'s events and card keys stay right for the unions and the carded map, and its dump is
+     * read again only if asked for. Kept only while the files are unsettled: then a real rebuild, which also catches a rating of this
+     * device's written in that window. Saves the full dumps (~1.4 s on the Tab S7+) on every /sync that brings ratings.
+     * Only after [current] said yes just before the take: a rating or card of this device's since [old] was built means a real rebuild.
+     */
+    @Synchronized fun carry(db: File, old: Snap, dump: () -> JSONObject) { carried[db.path] = stamp(db) to Snap(dump, old.events, old.cards) }
+
+    /** True when [snap] is what [db]'s files hold right now (the kept entry, its files unchanged since). */
+    @Synchronized fun current(db: File, snap: Snap): Boolean =
+        stamp(db).let { s -> listOfNotNull(snaps[db.path], carried[db.path]).any { it.second === snap && it.first.same(s) } }
+
+    @Synchronized fun snap(db: File, now: Long = System.currentTimeMillis(), build: () -> Snap?): Snap? {
+        val s = stamp(db)
         snaps[db.path]?.takeIf { it.first.same(s) }?.let { return it.second }
-        return build()?.also { if (s.settled()) snaps[db.path] = s to it else snaps.remove(db.path) }
+        carried[db.path]?.takeIf { it.first.same(s) && !s.settled(now) }?.let { return it.second }
+        return build()?.also { if (s.settled(now)) snaps[db.path] = s to it else snaps.remove(db.path) }
     }
 
     @Synchronized fun text(f: File): Text? {

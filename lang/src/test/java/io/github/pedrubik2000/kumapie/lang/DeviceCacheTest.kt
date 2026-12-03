@@ -33,6 +33,30 @@ class DeviceCacheTest {
         assertEquals(1, built)
     }
 
+    @Test fun aCarriedSnapshotServesOnlyWhileTheFilesAreUnsettled() {
+        val db = tmp.newFile("c.db").apply { writeText("x") } // just written: unsettled
+        val old = DeviceCache.Snap(JSONObject(), listOf(JSONObject().put("id", 1)), emptyList())
+        var dumps = 0
+        DeviceCache.carry(db, old) { dumps++; JSONObject().put("fresh", true) }
+        val c = DeviceCache.snap(db) { error("rebuilt") }!!
+        assertSame(old.events, c.events)
+        assertSame(old.cards, c.cards)
+        assertEquals(0, dumps)
+        assertEquals(true, c.dump.getBoolean("fresh"))
+        var built = 0 // the same files, settled now: a real rebuild
+        DeviceCache.snap(db, System.currentTimeMillis() + DeviceCache.RACY + 1) { built++; snap() }
+        assertEquals(1, built)
+    }
+
+    @Test fun onlyTheSnapshotTheFilesStillHoldIsCurrent() {
+        val db = old("d.db", "x")
+        val a = DeviceCache.snap(db) { snap() }!!
+        assertEquals(true, DeviceCache.current(db, a))
+        assertEquals(false, DeviceCache.current(db, snap()))
+        db.appendText("y") // a rating since: not current, no carry
+        assertEquals(false, DeviceCache.current(db, a))
+    }
+
     @Test fun changedMtimeLengthOrWalRebuilds() {
         val db = old("a.db", "x")
         var built = 0

@@ -237,10 +237,10 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     }
 
     private fun dumps(): JSONObject = JSONObject().apply { snaps().forEach { (l, s) -> put(l.code, s.dump) } }
-
+    private fun dbOf(l: Lang) = File(context.filesDir, "srs/${srs.person()}/${l.code}.db")
     /** Each store's dump, events and card keys: rebuilt only when its db files changed ([DeviceCache]). */
     private fun snaps(): List<Pair<Lang, DeviceCache.Snap>> = Lang.ALL.mapNotNull { l ->
-        File(context.filesDir, "srs/${srs.person()}/${l.code}.db").takeIf { it.exists() }?.let { db ->
+        dbOf(l).takeIf { it.exists() }?.let { db ->
             DeviceCache.snap(db) { srs.store(l)?.let { s -> s.dump().let { d -> DeviceCache.Snap(d, DeviceFile.events(l.code, d),
                 s.cards().map { DeviceCache.CardKey(it.id, it.note, DeviceFile.wordKey(l.code, it.word, it.fields)) }) } } }?.let { l to it }
         }
@@ -340,7 +340,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     fun carded(): JSONObject {
         val snaps = snaps()
         val index = snaps.map { (l, _) -> languages.firstOrNull { it.lang == l }?.known?.cardForms().orEmpty() }
-        val own = DeviceCache.carded(snaps.map { it.second } + index, progress.device) {
+        val own = DeviceCache.carded(snaps.map { it.second.cards } + index, progress.device) {
             val keys = HashSet<String>(); val forms = HashMap<String, MutableSet<String>>()
             for ((i, s) in snaps.withIndex()) for (c in s.second.cards) {
                 val k = c.key ?: continue
@@ -352,18 +352,18 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         }
         return DeviceCache.withOwn(DeviceCache.parsed(cardedFile) { JSONObject(it) }, progress.device, own.getJSONObject(progress.device))
     }
-
     fun share(later: Boolean = false) {
         val events = storedEvents()
         var took = false
         for ((l, snap) in steps.time("share.snaps") { snaps() }) {
             val s = srs.store(l) ?: continue
             val keys = snap.cards.associate { it.id to it.key }
-            WordSync.toAdd(events, keys, s.revlogIds()).takeIf { it.isNotEmpty() }?.let { s.take(it); took = true }
+            WordSync.toAdd(events, keys, s.revlogIds()).takeIf { it.isNotEmpty() }?.let {
+                val same = DeviceCache.current(dbOf(l), snap); s.take(it); took = true; if (same) DeviceCache.carry(dbOf(l), snap) { s.dump() } }
         }
         if (took) cardsChanged()
-        if (!later) steps.time("share.elsewhere") { elsewhere() }
-        else if (elsewhereDue.compareAndSet(false, true)) srs.background.launch { DeviceSync.lock.withLock { elsewhereDue.set(false); elsewhere() } }
+        if (!later) steps.time("share.elsewhere") { elsewhere() } // later: once the stores settled, so its rebuild of them is cached
+        else if (elsewhereDue.compareAndSet(false, true)) srs.background.launch { kotlinx.coroutines.delay(DeviceCache.RACY + 100); DeviceSync.lock.withLock { elsewhereDue.set(false); elsewhere() } }
     }
     private fun reloader(known: KnownWords, scope: kotlinx.coroutines.CoroutineScope): SyncDebounce = synchronized(reloads) {
         reloads.getOrPut(known) { SyncDebounce(scope, 0) { known.reloadCards() } }

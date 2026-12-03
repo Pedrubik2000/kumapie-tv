@@ -132,11 +132,6 @@ class JapaneseModel(private val context: Context) : Model {
             val t = android.os.SystemClock.elapsedRealtime()
             runCatching { splitter()?.let { s -> synchronized(SPLIT) { s.split("あ") } } }.onFailure { android.util.Log.w("kumapie", "jiten splitter warm failed: $it") }
             android.util.Log.i("kumapie", "jiten splitter warm in ${android.os.SystemClock.elapsedRealtime() - t} ms")
-            // Sudachi's own parse (names, fillers: autoKnown) loaded cold in a stream's faces: 2.6 s (tablet 2026-12-03).
-            if (!isReady) return@Thread
-            val t2 = android.os.SystemClock.elapsedRealtime()
-            runCatching { parse(listOf("あ")) }.onFailure { android.util.Log.w("kumapie", "sudachi warm failed: $it") }
-            android.util.Log.i("kumapie", "sudachi warm in ${android.os.SystemClock.elapsedRealtime() - t2} ms")
         }.apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
     }
 

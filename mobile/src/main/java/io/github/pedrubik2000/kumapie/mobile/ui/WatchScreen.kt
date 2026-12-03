@@ -52,8 +52,11 @@ import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 private const val WAIT_AFTER_MS = 1500L
+private const val HOLD_MAX_MS = 25_000L
 
 /**
  * A picked Discover file (or, without hash/file/idx, the one the PC got ready for that episode): the PC gets
@@ -85,6 +88,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     // An addon's link (no PC, kumapie for other people): no polling; Jimaku is asked on the phone with the user's key.
     val alone = remember { StreamStart.of(query, library.settings.prefs) as? StreamStart.Alone }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // No PC: lines, words at once, the late fit, the shift and the place, shared with the TV (AloneStream).
     val s = remember {
         alone?.let { io.github.pedrubik2000.kumapie.lang.AloneStream(library.settings.prefs,
@@ -98,7 +102,6 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     DisposableEffect(Unit) {
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) ready = true
                 if (state != Player.STATE_ENDED) return
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
                 // No PC: the next episode's file from the addons (core data/Streaming.kt, shared with the TV); with a PC, its next.
@@ -108,6 +111,9 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
                     runCatching { addons.next(query, player.duration) { step = tr("Next: episode %1\$d…", it) } }.onSuccess { it?.let(onNext) }.onFailure { error = it.message ?: it.toString() }
                 }
             }
+
+            // Playing, not just buffered: a held link (PC path) is ready long before it may play.
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) ready = true }
 
             // Plain playback had no word of it: the video just stood still under "Words coming".
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
@@ -141,20 +147,38 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         }
         LaunchedEffect(live.fitted, live.pieces, live.english, live.englishOpen, ctl, ctl?.scenes) { ctl?.let { s.fitLanded(it::shift); s.piecesLanded(it::shift); s.englishLanded(it) } }
     } else LaunchedEffect(Unit) {
+        // As the TV: the link is buffered under the waiting panel and plays once the PC's words are there (or after HOLD_MAX_MS).
+        var held = false
+        // Never starts the sound behind another app: waits until the screen is seen again.
+        val start: () -> Unit = { scope.launch {
+            lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
+            if (!playing) { player.play(); playing = true }
+        } }
         runCatching {
             // The polling is shared with the TV (core data/Streaming.kt).
             val r = library.api.watchReady(query, step = { step = it }, url = { u ->
-                if (!playing) {
+                if (!held) {
+                    held = true
                     player.setMediaItem(MediaItem.fromUri(u))
                     player.prepare()
-                    player.play()
-                    playing = true
+                    scope.launch { delay(HOLD_MAX_MS); start() }
                 }
             }, next = { next = it }, file = { file = it })
             val d = library.episode(r.getString("id"))
             live.stop() // the scenes draw the lines now
-            detail = d.copy(video = r.getString("url"), resume = io.github.pedrubik2000.kumapie.data.resumeAt(player.currentPosition / 1000.0, d.resume))
-        }.onFailure { if (!videoFailed) error = it.message ?: it.toString() }
+            val ep = d.copy(video = r.getString("url"), resume = io.github.pedrubik2000.kumapie.data.resumeAt(player.currentPosition / 1000.0, d.resume))
+            if (playing) { detail = ep; return@runCatching }
+            // Still held: the scene player starts it (begin: its scene, or paused for Primed Listening); no scenes: plain.
+            player.seekTo(((ep.resume ?: 0.0) * 1000).toLong())
+            playing = true
+            detail = ep
+            val c = androidx.compose.runtime.snapshotFlow { ctl }.filterNotNull().first()
+            if (c.scenes.isEmpty()) { lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }; player.play() }
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it // left the screen: the player is gone
+            if (!videoFailed) error = it.message ?: it.toString()
+            if (held) start()
+        }
     }
     val d = detail
     // "While you wait" over whatever shows until the first frame; not at all when that takes under 1.5 s (no flash).
@@ -162,10 +186,10 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     val stuck = error != null && (!playing || videoFailed) // nothing will play: the panel shows the reason at once
     if (playing) FullScreen( // one call for both: the bars stay hidden from plain to scenes
         if (library.settings.upright) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
-    // One Box for every stage, the panel last: it keeps its tab, open card and picks when [d] lands under it.
+    // One Box for every stage, the panel last: without a PC it keeps its tab, open card and picks when [d] lands under it.
     Box(Modifier.fillMaxSize()) {
         Stage(library, player, live, d, playing, error, step, onBack) { ctl = it }
-        if (!ready && (slow || stuck))
+        if (!ready && (alone != null || d == null) && (slow || stuck)) // PC path: the words mean "play now" (begin may stay paused)
             WaitPanel(library, query, step, error, playing && !videoFailed, alone?.url?.startsWith("${io.github.pedrubik2000.kumapie.torrent.TorrentRef.SCHEME}://") == true, d, live.noLines, onBack)
     }
 }

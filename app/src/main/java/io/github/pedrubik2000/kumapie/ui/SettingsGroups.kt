@@ -69,6 +69,11 @@ internal fun ShowsGroup(settings: Settings, first: FocusRequester) {
     TvAniList(settings, Modifier.focusRequester(first))
     var blur by remember { mutableStateOf(settings.blurUnwatched) }
     ToggleRow(tr("Blur episodes I haven't watched"), tr("No spoilers"), blur) { blur = !blur; settings.blurUnwatched = blur }
+    var series by remember { mutableStateOf(settings.seriesCharacters) }
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    ToggleRow(tr("Characters of each series"), tr("Faces and names, made when it first opens"), series) {
+        series = !series; settings.seriesCharacters = series; io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(app)
+    }
     TvNotForMe(settings)
 }
 

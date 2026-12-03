@@ -31,6 +31,34 @@ object SeriesCharacters {
         series.filter { it.title in drop }.forEach { dicts.delete(it.folder) }
     }
 
+    private val building = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<Int, Boolean>())
+
+    /**
+     * A stream of [streamId] ("kitsu:12345:21") opened: builds its series' dictionary in the background unless it has
+     * one or the switch is off. Only series on the AniList list as last read (that list maps Kitsu to AniList).
+     */
+    fun openedSoon(context: android.content.Context, streamId: String) = Thread {
+        val kitsu = io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(streamId)?.removePrefix("kitsu:") ?: return@Thread
+        val s = Settings(context)
+        if (!s.seriesCharacters) return@Thread
+        val work = io.github.pedrubik2000.kumapie.data.AniListLists.cached(s.prefs, s.anilist).firstOrNull { it.kitsuId == kitsu } ?: return@Thread
+        val dicts = YomitanDictionaries.get(context)
+        if (dicts.series.any { idOf(it.title) == work.anilistId } || !building.add(work.anilistId)) return@Thread
+        try {
+            val t = System.currentTimeMillis()
+            val (bytes, r) = kumahub.chardict.CharacterDictionaryBuilder(AndroidImages::download, AndroidImages.resizer)
+                .buildForWork(work.anilistId, "ANIME", title(work.anilistId, work.native.ifEmpty { work.romaji }))
+            if (r.characters == 0) { android.util.Log.w("kumapie", "series characters ${work.anilistId}: none (${r.error ?: r.failed})"); return@Thread }
+            val zip = java.io.File(context.cacheDir, "series-${work.anilistId}.zip").apply { writeBytes(bytes) }
+            val said = kotlinx.coroutines.runBlocking { dicts.importSeries(zip) }
+            android.util.Log.i("kumapie", "series characters ${work.anilistId}: ${r.characters} from ${r.media.size} media in ${System.currentTimeMillis() - t} ms: $said")
+        } catch (e: Exception) {
+            android.util.Log.w("kumapie", "series characters ${work.anilistId}: $e") // the next open tries again
+        } finally {
+            building.remove(work.anilistId)
+        }
+    }.apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+
     /** [prune] by the AniList list as last read (Home and Library refresh it), in the background: at app start. */
     fun pruneSoon(context: android.content.Context) = Thread {
         runCatching {

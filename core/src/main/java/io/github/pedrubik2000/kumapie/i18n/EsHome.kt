@@ -82,6 +82,7 @@ internal val esHome: Map<String, String> = mapOf(
     "%1\$s: mark all %2\$d as watched" to "%1\$s: marcar los %2\$d como vistos",
     "%1\$s: mark all %2\$d as not watched" to "%1\$s: marcar los %2\$d como no vistos",
     "Blur pictures of episodes I haven't watched (no spoilers)" to "Difuminar las imágenes de episodios que no he visto (sin spoilers)",
+    "Characters of each series: faces and names, made when it first opens" to "Personajes de cada serie: caras y nombres, hechos al abrirla por primera vez",
     "i+2 and up" to "i+2 y más",
     // Update
     "Allow kumapie to install apps on the page that opened, then tap Update again." to "Permite que kumapie instale apps en la página que se abrió y luego toca Actualizar otra vez.",

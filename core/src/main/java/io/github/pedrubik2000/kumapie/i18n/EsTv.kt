@@ -6,6 +6,8 @@ internal val esTv: Map<String, String> = mapOf(
     "paused · not Japanese" to "en pausa · no es japonés",
     "Help screen and key hints" to "Pantalla de ayuda y pistas de botones",
     "Blur episodes I haven't watched" to "Difuminar los episodios que no he visto",
+    "Characters of each series" to "Personajes de cada serie",
+    "Faces and names, made when it first opens" to "Caras y nombres, hechos al abrirla por primera vez",
     "Font" to "Fuente",
     "Kept on" to "Se guardan en",
     "USB drive" to "memoria USB",

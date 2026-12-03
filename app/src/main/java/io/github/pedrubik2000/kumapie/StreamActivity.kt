@@ -79,6 +79,7 @@ class StreamActivity : ComponentActivity() {
         if (intent.hasExtra(RESTART)) return if (intent.getStringExtra(RESTART) == token && Restart.wanted(settings)) restart(settings) else finish()
         if (Restart.owed && intent.getBooleanExtra(Restart.INSIDE, false) && Restart.wanted(settings)) { leaving = true; return Restart.pay(this, settings) }
         val video = intent.data?.toString()
+        if (savedInstanceState == null) video?.let { Uri.parse(it).getQueryParameter("id") }?.let { io.github.pedrubik2000.kumapie.lang.SeriesCharacters.openedSoon(applicationContext, it) }
         val start = video?.let(Uri::parse)?.takeIf { it.scheme == "kumapie" && it.host in setOf("play", "watch") }?.let { StreamStart.of(query(it), settings.prefs) }
         if (start is StreamStart.Alone) {
             Tr.use(if (settings.server.isEmpty()) settings.menuLanguage else settings.speaks)

@@ -166,6 +166,7 @@ private fun rememberSummaries(library: Library): Map<String, String> {
 @Composable
 private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit, onColouring: () -> Unit) {
     val settings = library.settings
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val learning = remember { settings.learning() } // only the languages this device learns (a parent's phone: English)
     when (key) {
         "anilist" -> AniListSection(settings); "episodes" -> NewEpisodesSection(library, learning)
@@ -175,11 +176,9 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
             LookGap(Modifier.padding(vertical = 8.dp)); VoiceSection()
         }
         "watching" -> {
-            var blur by remember { mutableStateOf(settings.blurUnwatched) }
-            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(tr("Blur pictures of episodes I haven't watched (no spoilers)"), fontSize = 15.sp, modifier = Modifier.weight(1f))
-                LookSwitch(blur) { blur = it; settings.blurUnwatched = it }
-            }
+            SwitchRow(tr("Blur pictures of episodes I haven't watched (no spoilers)"), { settings.blurUnwatched }) { settings.blurUnwatched = it }
+            SwitchRow(tr("Characters of each series: faces and names, made when it first opens"), { settings.seriesCharacters }) {
+                settings.seriesCharacters = it; io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(app) }
             LookGap(Modifier.padding(vertical = 8.dp))
             WordColouringRow(settings, onColouring)
             LookGap(Modifier.padding(vertical = 8.dp))

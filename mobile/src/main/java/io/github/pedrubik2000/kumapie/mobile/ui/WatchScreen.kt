@@ -90,6 +90,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     // An addon's link (no PC, kumapie for other people): no polling; Jimaku is asked on the phone with the user's key.
     val alone = remember { StreamStart.of(query, library.settings.prefs) as? StreamStart.Alone }
     val torrent = alone?.url?.startsWith("${io.github.pedrubik2000.kumapie.torrent.TorrentRef.SCHEME}://") == true
+    remember { io.github.pedrubik2000.kumapie.lang.SeriesCharacters.openedSoon(context.applicationContext, query["id"].orEmpty()) } // its series' characters, once
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // No PC: lines, words at once, the late fit, the shift and the place, shared with the TV (AloneStream).

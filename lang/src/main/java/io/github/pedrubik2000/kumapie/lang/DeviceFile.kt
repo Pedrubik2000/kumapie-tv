@@ -11,6 +11,7 @@ import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -321,7 +322,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
                 if (all.optString(plan.from) != l) File(labelsFile.path + ".part").apply { writeText(all.put(plan.from, l).toString()) }.renameTo(labelsFile)
             }
         }
-        t.time("apply.share") { share() }
+        t.time("apply.share") { share(later = true) } // the words seen elsewhere after the reply: ~1 s off every /sync
         return copy
     }
 
@@ -352,7 +353,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         return DeviceCache.withOwn(DeviceCache.parsed(cardedFile) { JSONObject(it) }, progress.device, own.getJSONObject(progress.device))
     }
 
-    fun share() {
+    fun share(later: Boolean = false) {
         val events = storedEvents()
         var took = false
         for ((l, snap) in steps.time("share.snaps") { snaps() }) {
@@ -361,9 +362,9 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
             WordSync.toAdd(events, keys, s.revlogIds()).takeIf { it.isNotEmpty() }?.let { s.take(it); took = true }
         }
         if (took) cardsChanged()
-        steps.time("share.elsewhere") { elsewhere() }
+        if (!later) steps.time("share.elsewhere") { elsewhere() }
+        else if (elsewhereDue.compareAndSet(false, true)) srs.background.launch { DeviceSync.lock.withLock { elsewhereDue.set(false); elsewhere() } }
     }
-
     private fun reloader(known: KnownWords, scope: kotlinx.coroutines.CoroutineScope): SyncDebounce = synchronized(reloads) {
         reloads.getOrPut(known) { SyncDebounce(scope, 0) { known.reloadCards() } }
     }
@@ -378,9 +379,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         val here = carded.getJSONObject(progress.device).getJSONArray("keys").let { a -> List(a.length()) { a.getString(it) }.toSet() }
         WordSync.words = WordSync.elsewhere(storedEvents(), carded, progress.device, here, { srs.store(Lang.of(it))?.fsrs ?: Fsrs6() })
     }
-
     fun fsrs(): JSONObject = JSONObject().apply { for ((l, s) in stores()) put(l.code, JSONObject().put("params", s.meta("params")).put("retention", s.meta("retention"))) }
-
     fun takeFsrs(o: JSONObject?) {
         for ((l, s) in stores()) o?.optJSONObject(l.code)?.let { s.useFsrs(it.optString("params").ifEmpty { null }, it.optString("retention").ifEmpty { null }) }
     }
@@ -396,5 +395,6 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         /** Each device's display name ("Galaxy Tab S7+"), from the "label" of its last sync: device -> label. */
         const val LABELS = "devices/labels.json"
         private val reloads = java.util.WeakHashMap<KnownWords, SyncDebounce>()
+        private val elsewhereDue = java.util.concurrent.atomic.AtomicBoolean()
     }
 }

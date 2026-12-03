@@ -116,8 +116,13 @@ class TvTitleFocusTest {
     private fun toStatus() {
         waitFocus { it?.startsWith("▶") == true }
         rule.waitUntil(5_000) { hasText("Status") }
-        repeat(2) { if (focused() != "Status") press(Key.DirectionRight) }
+        repeat(2) { if (focused() != "Status") press(Key.DirectionDown) }
         waitFocus { it == "Status" }
+    }
+
+    private fun downToEpisode() {
+        rule.waitUntil(5_000) { hasText("Status") }
+        repeat(3) { if (focused()?.startsWith("Episode") != true) press(Key.DirectionDown) }
     }
 
     private fun hasText(t: String) = rule.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
@@ -165,7 +170,7 @@ class TvTitleFocusTest {
         waitFocus { it?.startsWith("▶") == true }
     }
 
-    @Test fun rightFromTheButtonsReachesTheStatusRowEvenWithoutAUsername() {
+    @Test fun downFromPlayReachesTheStatusRowEvenWithoutAUsername() {
         logIn()
         open(listOf(true, false, false), FakeAniList({ entry("CURRENT", 1) }))
         toStatus()
@@ -210,19 +215,18 @@ class TvTitleFocusTest {
         open(listOf(true, false, false), fake)
         waitFocus { it?.startsWith("▶") == true }
         rule.waitUntil(5_000) { hasText("Couldn't read your AniList list") }
-        repeat(3) { press(Key.DirectionRight) }
+        press(Key.DirectionDown)
         assertEquals("Try again", focused())
         assertEquals(0, fake.saved.size)
     }
 
-    @Test fun theFailedCardOffersTryAgainWithRightFromTheButtonsAndItReReads() {
+    @Test fun theFailedCardOffersTryAgainWithDownFromPlayAndItReReads() {
         logIn()
         val fake = FakeAniList({ throw IOException("down") })
         open(listOf(true, false, false), fake)
         waitFocus { it?.startsWith("▶") == true }
         rule.waitUntil(5_000) { hasText("Couldn't read your AniList list") }
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
         assertEquals("Try again", focused())
         fake.entry = { entry("CURRENT", 1) }
         press(Key.DirectionCenter)
@@ -236,7 +240,7 @@ class TvTitleFocusTest {
         open(listOf(true, false, false), fake)
         waitFocus { it?.startsWith("▶") == true }
         rule.waitUntil(5_000) { hasText("Couldn't read your AniList list") }
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
         assertEquals("Try again", focused())
         fake.entry = { entry("CURRENT", 1) }
         rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
@@ -251,8 +255,7 @@ class TvTitleFocusTest {
         open(listOf(true, false, false), fake)
         waitFocus { it?.startsWith("▶") == true }
         rule.waitUntil(5_000) { hasText("Couldn't read your AniList list") }
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
         assertEquals("Try again", focused())
         val before = fake.reads
         press(Key.DirectionCenter)
@@ -419,16 +422,15 @@ class TvTitleFocusTest {
         logIn()
         open(List(30) { false }, FakeAniList({ entry("CURRENT", 1) }))
         waitFocus { it?.startsWith("▶") == true }
-        press(Key.DirectionDown)
+        downToEpisode()
         waitFocus { it == "Episode 2" }
         repeat(20) { press(Key.DirectionRight) }
         press(Key.DirectionUp)
         waitFocus { it?.startsWith("▶") == true }
-        press(Key.DirectionDown)
+        downToEpisode()
         waitFocus { it?.startsWith("Episode") == true }
         press(Key.DirectionUp)
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
+        press(Key.DirectionDown)
         waitFocus { it == "Status" }
         press(Key.DirectionDown)
         press(Key.DirectionDown)
@@ -439,7 +441,7 @@ class TvTitleFocusTest {
         logIn()
         open(List(24) { false }, FakeAniList({ AniList.Entry("CURRENT", 0.0, 12, 0, "", "", 24) }))
         waitFocus { it == "▶ Episode 13" }
-        press(Key.DirectionDown)
+        downToEpisode()
         waitFocus { it == "Episode 13" }
     }
 }

@@ -132,6 +132,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     BackHandler(onBack = onBack)
     if (s != null) {
         LaunchedEffect(Unit) {
+            s.warm(library.languages) {} // as the TV: saved cards and a fresh read while the video and lines load
             // Where it was left on this device (no PC to keep it), as the TV does.
             player.setMediaItem(MediaItem.fromUri(s.video), ((alone?.resumeAt ?: 0.0) * 1000).toLong())
             player.prepare()

@@ -101,12 +101,13 @@ class AloneStream(
 
     private var saved: kotlinx.coroutines.Deferred<Boolean>? = null
     private var font: kotlinx.coroutines.Deferred<Unit>? = null
+    @Volatile private var reading: kotlinx.coroutines.Deferred<Boolean>? = null
 
     fun warm(languages: Languages, loadFont: suspend () -> Unit) {
         if (saved != null) return
         val known = languages.of(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).known
         val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
-        saved = io.async { known.loadCards().also { known.startRead() } }
+        saved = io.async { known.loadCards().also { reading = known.startRead() } }
         font = io.async { runCatching { loadFont() }; Unit }
     }
 
@@ -130,13 +131,15 @@ class AloneStream(
         val tBuilt = android.os.SystemClock.elapsedRealtime()
         val known = languages.of(built0.lang).known
         wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved)
+        // This open's read already done: the second pass below would colour the same (~1 s, tablet 2026-12-03).
+        val readBefore = reading?.isCompleted == true
         ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } }
         built = live.offset - startNudge
         saveOffset()
         live.stopUnlessFitting()
         val warm = LookupWarm.run(languages, ep)
         wait(tr("Loading the subtitle font…"), CAP_FONT_MS, font)
-        if (wait(tr("Reading all your cards…"), CAP_READ_MS, known.startRead())) {
+        if (!readBefore && wait(tr("Reading all your cards…"), CAP_READ_MS, known.startRead())) {
             ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.apply(built0) }
         }
         step.value = null

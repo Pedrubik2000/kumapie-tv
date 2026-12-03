@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         io.github.pedrubik2000.kumapie.lang.OldStores.purge(filesDir, settings.owner).takeIf { it.isNotEmpty() }?.let { android.util.Log.i("kumapie", "old stores deleted: ${it.joinToString()}") }
         io.github.pedrubik2000.kumapie.data.AniListSync(settings.prefs).retry()
         if (settings.server.isBlank()) io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm() // no PC: streams' words
+        io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(applicationContext)
         io.github.pedrubik2000.kumapie.data.Jimaku.cache = cacheDir // an episode's lines kept for the next time it opens
         // Downloaded voices (Settings > Word audio) before the device's own: Thorsten (German), Michael (English).
         val voices = io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices(applicationContext)

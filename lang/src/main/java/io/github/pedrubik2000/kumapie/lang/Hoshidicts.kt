@@ -53,12 +53,20 @@ class YomitanDictionaries private constructor(private val context: Context) {
     ) {
         val kinds: String get() = listOfNotNull("meanings".takeIf { terms > 0 }, "frequency".takeIf { freq > 0 },
             "pitch".takeIf { pitch > 0 }, "kanji".takeIf { kanji > 0 }).joinToString(" · ")
+        /** A series' own characters ([SeriesCharacters]): out of the lists and the popup, still in faces and names. */
+        val hidden get() = title.startsWith(SeriesCharacters.TITLE)
     }
 
     private val _all = MutableStateFlow(load())
-    val all: StateFlow<List<Dict>> = _all
+    private val _shown = MutableStateFlow(_all.value.filterNot { it.hidden })
+    /** The dictionaries the user sees (lists, settings, backups): every one but the hidden series' characters. */
+    val all: StateFlow<List<Dict>> = _shown
+    val series get() = _all.value.filter { it.hidden }
 
-    fun of(lang: Lang): List<Dict> = _all.value.filter { it.lang == lang.code }
+    fun of(lang: Lang): List<Dict> = _shown.value.filter { it.lang == lang.code }
+
+    /** A series' characters' zip ([SeriesCharacters]), imported hidden (then deleted). */
+    suspend fun importSeries(zip: File) = work.withLock { withContext(Dispatchers.IO) { importFile(zip, Lang.JAPANESE, null) } }
 
     /** Every .zip under a folder the user picked (subfolders too), sorted by folder and name: for [import]. */
     fun zipsIn(tree: Uri): List<Uri> {
@@ -150,7 +158,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     /** Downloads [url] (a dictionary zip) and imports it for [lang]. */
     private fun install(url: String, lang: Lang, replacing: Dict?, progress: (String) -> Unit): String {
         val zip = File(context.cacheDir, "yomitan-download.zip")
-        download(url, zip) { mb -> progress(tr("Downloading… %d MB", mb)) }
+        DictFetch.download(url, zip) { mb -> progress(tr("Downloading… %d MB", mb)) }
         progress(tr("Importing…"))
         return importFile(zip, lang, replacing, replacing?.group ?: "")
     }
@@ -163,7 +171,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
                     return@runCatching if (Recommended.missingZips(listOf(indexUrl), of(lang)).isEmpty()) tr("%s: already there", t)
                         else install(indexUrl, lang, null) { progress("$t: $it") }
                 }
-                val index = JSONObject(fetchText(indexUrl))
+                val index = JSONObject(DictFetch.text(indexUrl))
                 val title = index.getString("title")
                 if (of(lang).any { it.title == title || it.indexUrl == indexUrl }) return@runCatching tr("%s: already there", title)
                 progress("$title…")
@@ -181,7 +189,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
         _all.value.filter { it.updatable && it.indexUrl != null }.mapNotNull { d ->
             runCatching {
                 progress(tr("Checking %s…", d.title))
-                val index = JSONObject(fetchText(d.indexUrl!!))
+                val index = JSONObject(DictFetch.text(d.indexUrl!!))
                 val revision = index.optString("revision")
                 if (revision.isBlank() || revision == d.revision) return@runCatching null
                 val url = index.optString("downloadUrl").ifBlank { d.downloadUrl ?: throw IOException(tr("no download link")) }
@@ -190,34 +198,6 @@ class YomitanDictionaries private constructor(private val context: Context) {
         }
     } }
 
-    private fun fetchText(url: String): String = open(url).use { it.readBytes().toString(Charsets.UTF_8) }
-
-    private fun download(url: String, out: File, progress: (Long) -> Unit) {
-        open(url).use { input ->
-            out.outputStream().use { output ->
-                val buf = ByteArray(1 shl 16)
-                var total = 0L
-                var shown = -1L
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    output.write(buf, 0, n)
-                    total += n
-                    if (total / 1_000_000 != shown) { shown = total / 1_000_000; progress(shown) }
-                }
-            }
-        }
-    }
-
-    private fun open(url: String): java.io.InputStream {
-        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-        conn.connectTimeout = 15_000
-        conn.readTimeout = 60_000
-        conn.setRequestProperty("User-Agent", AssetWorker.USER_AGENT)
-        if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
-        return conn.inputStream
-    }
-
     fun lacksRecommended(lang: Lang) = of(lang).isEmpty() || Recommended.missingZips(Recommended.of(lang), of(lang)).isNotEmpty()
 
     @Synchronized fun setEnabled(folder: String, on: Boolean) = edit { l -> l.map { if (it.folder == folder) it.copy(enabled = on) else it } }
@@ -225,13 +205,13 @@ class YomitanDictionaries private constructor(private val context: Context) {
     /** Moves a dictionary one place up (-1) or down (+1) among its language's dictionaries. */
     @Synchronized fun move(folder: String, by: Int) = edit { l ->
         val d = l.first { it.folder == folder }
-        val same = l.filter { it.lang == d.lang }
+        val same = l.filter { it.lang == d.lang && !it.hidden }
         val i = same.indexOf(d)
         val j = (i + by).coerceIn(0, same.lastIndex)
         if (i == j) l else {
             val reordered = same.toMutableList().apply { removeAt(i); add(j, d) }
             var k = 0
-            l.map { if (it.lang == d.lang) reordered[k++] else it }
+            l.map { if (it.lang == d.lang && !it.hidden) reordered[k++] else it }
         }
     }
 
@@ -285,7 +265,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private fun isChar(d: Dict) = d.title.contains("character", ignoreCase = true)
     private fun has(h: Long?, word: String) = h != null && Hoshidicts.nativeQuery(h, word).length > 2 // "[]"
     /** One handle on [lang]'s enabled term dictionaries that [pick] keeps (kept as [key]), null when there are none. */ private fun group(key: String, lang: Lang, pick: (Dict) -> Boolean): Long? = handles.getOrPut(key + lang.code) {
-        val dicts = of(lang).filter { it.enabled && it.terms > 0 && pick(it) }
+        val dicts = _all.value.filter { it.lang == lang.code && it.enabled && it.terms > 0 && pick(it) }
         if (dicts.isEmpty()) return null
         Hoshidicts.nativeOpen().also { h -> dicts.forEach { Hoshidicts.nativeAdd(h, File(base, it.folder).path, 0) } }
     }
@@ -368,7 +348,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     }
 
     private fun save(list: List<Dict>) {
-        _all.value = list
+        _all.value = list; _shown.value = list.filterNot { it.hidden }
         listFile.writeText(JSONArray(list.map(::toJson)).toString())
     }
 

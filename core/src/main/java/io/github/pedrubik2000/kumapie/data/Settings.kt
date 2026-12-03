@@ -160,6 +160,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("blur_unwatched", true)
         set(value) = prefs.edit().putBoolean("blur_unwatched", value).apply()
 
+    var seriesCharacters: Boolean
+        get() = prefs.getBoolean("series_characters", true)
+        set(value) = prefs.edit().putBoolean("series_characters", value).apply()
+
     /** The help screen when an episode opens, and the key hints at the top. Options > Help works either way. */
     var showHelp: Boolean
         get() = prefs.getBoolean("show_help", true)

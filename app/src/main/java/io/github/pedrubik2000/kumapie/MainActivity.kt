@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
         io.github.pedrubik2000.kumapie.lang.DeviceSync.listen(applicationContext)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.schedule(applicationContext) }, 60000)
         if (settings.server.isBlank()) window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm() }, 5000)
+        io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(applicationContext)
         window.decorView.postDelayed({ Thread { io.github.pedrubik2000.kumapie.data.Playable.device }.start() }, 3000)
         if (settings.server.isBlank()) window.decorView.postDelayed({ Thread { io.github.pedrubik2000.kumapie.lang.AloneStream.prefetch(applicationContext, settings.prefs,
             io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs).goingNow()) }.apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start() }, 8000)

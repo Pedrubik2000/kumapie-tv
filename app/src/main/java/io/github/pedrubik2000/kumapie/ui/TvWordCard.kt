@@ -108,18 +108,17 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
         val tFound = android.os.SystemClock.elapsedRealtime()
         TvReading.show(found, picker.line to picker.seg)
         val tShown = android.os.SystemClock.elapsedRealtime()
-        sections = if (found == null) emptyList() else withContext(Dispatchers.IO) { dictSections(found, settings.prefs, y.of(Lang.JAPANESE)) }
+        sections = if (found == null) emptyList() else withContext(Dispatchers.IO) { dictSections(found, y.of(Lang.JAPANESE)) }
         ui.more = moreMeanings(sections.orEmpty()) > 0
         android.util.Log.i("kumapie", "word card: found in ${tFound - t0} ms, readings ${tShown - tFound}, definition ${android.os.SystemClock.elapsedRealtime() - tShown}")
     }
 }
 
-private fun dictSections(found: Headword, prefs: android.content.SharedPreferences,
-                         dicts: List<io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.Dict>): List<DictSection> {
+private fun dictSections(found: Headword, dicts: List<io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.Dict>): List<DictSection> {
     val byDict = LinkedHashMap<String, MutableList<String>>()
     for (t in found.terms) for (g in t.glossaries) byDict.getOrPut(g.dict) { ArrayList() }.let { if (g.raw !in it) it += g.raw }
     val budget = GlossaryNodes.Budget(GlossaryNodes.MAX_CARD_CHARS, GlossaryNodes.MAX_CARD_BLOCKS)
-    return DictOrder.sorted(byDict.keys.toList(), DictOrder.read(prefs), { t -> dicts.firstOrNull { it.title == t }?.folder.orEmpty() }, { it }).map { d ->
+    return DictOrder.sorted(byDict.keys.toList(), dicts.map { it.folder }, { t -> dicts.firstOrNull { it.title == t }?.folder.orEmpty() }, { it }).map { d ->
         val blocks = byDict.getValue(d).flatMap { raw -> GlossaryNodes.build(raw, budget) }
         val tags = blocks.flatMap { b -> b.runs.filter { it.pill }.map { it.text.trim() } }.filter { it.isNotEmpty() }.distinct().take(MAX_TAGS).joinToString(", ")
         val lines = GlossaryNodes.meaningLines(blocks)

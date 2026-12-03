@@ -121,5 +121,5 @@ internal val esAdd: Map<String, String> = mapOf(
     "Move up" to "Subir",
     "Move down" to "Bajar",
     "Remove %s?" to "¿Quitar %s?",
-    "The top one shows first on the word card." to "El primero se muestra primero en la tarjeta de la palabra.",
+    "The top one shows first everywhere: lookups, the word card and new cards. Same order as on the phone." to "El primero se muestra primero en todas partes: búsquedas, la tarjeta de la palabra y las tarjetas nuevas. El mismo orden que en el teléfono.",
 )

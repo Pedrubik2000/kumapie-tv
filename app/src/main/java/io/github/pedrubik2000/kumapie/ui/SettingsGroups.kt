@@ -73,17 +73,9 @@ internal fun ShowsGroup(settings: Settings, first: FocusRequester) {
 }
 
 internal object DictOrder {
-    private const val KEY = "dict_order"
-
     fun <T> sorted(items: List<T>, stored: List<String>, folder: (T) -> String, title: (T) -> String): List<T> =
         items.sortedWith(compareBy({ stored.indexOf(folder(it)).let { i -> if (i < 0) Int.MAX_VALUE else i } },
             { io.github.pedrubik2000.kumapie.lang.CardDefinition.rank(title(it)) ?: Int.MAX_VALUE }))
-
-    fun read(prefs: android.content.SharedPreferences): List<String> = prefs.getString(KEY, "").orEmpty().split('\n').filter { it.isNotEmpty() }
-
-    fun write(prefs: android.content.SharedPreferences, folders: List<String>) = prefs.edit().putString(KEY, folders.joinToString("\n")).apply()
-
-    fun moved(folders: List<String>, at: Int, by: Int): List<String> = folders.toMutableList().also { it.add(at + by, it.removeAt(at)) }
 }
 
 @Composable
@@ -92,8 +84,7 @@ internal fun SetDictionaries(settings: Settings) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val yomitan = remember { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(context.applicationContext) }
     val all by yomitan.all.collectAsState()
-    var order by remember { mutableStateOf(DictOrder.read(settings.prefs)) }
-    val japanese = DictOrder.sorted(all.filter { it.lang == Lang.JAPANESE.code }, order, { it.folder }, { it.title })
+    val japanese = all.filter { it.lang == Lang.JAPANESE.code }
     val sizes by androidx.compose.runtime.produceState(emptyMap<String, Long>(), japanese) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             japanese.associate { d -> d.folder to java.io.File(yomitan.base, d.folder).walkTopDown().filter { it.isFile }.sumOf { it.length() } }
@@ -107,7 +98,7 @@ internal fun SetDictionaries(settings: Settings) {
     val add = remember { FocusRequester() }
     val mb = io.github.pedrubik2000.kumapie.lang.Recommended::mb
     SetHeading(tr("Japanese dictionaries"))
-    SetNote(tr("The top one shows first on the word card."))
+    SetNote(tr("The top one shows first everywhere: lookups, the word card and new cards. Same order as on the phone."))
     if (japanese.isEmpty()) SetPlain(tr("None yet."), "")
     japanese.forEach { d ->
         androidx.compose.runtime.key(d.folder) {
@@ -122,12 +113,10 @@ internal fun SetDictionaries(settings: Settings) {
     androidx.compose.runtime.LaunchedEffect(phone) { if (phone) { kotlinx.coroutines.delay(100); shown.bringIntoView() } }
     val at = japanese.indexOfFirst { it.folder == menu }
     if (menu != null && at >= 0) DictMenu(japanese[at].title, at, japanese.size, onClose = { returnTo = menu; menu = null },
-        onMove = { by -> order = DictOrder.moved(japanese.map { it.folder }, at, by); DictOrder.write(settings.prefs, order) },
+        onMove = { by -> yomitan.move(japanese[at].folder, by) },
         onRemove = {
             val folder = japanese[at].folder
             returnTo = (japanese.getOrNull(at + 1) ?: japanese.getOrNull(at - 1))?.folder ?: ""
-            order = order - folder
-            DictOrder.write(settings.prefs, order)
             scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { yomitan.delete(folder) }.onFailure { android.util.Log.w("kumapie", "dictionary not removed: $it") } }
             menu = null
         })

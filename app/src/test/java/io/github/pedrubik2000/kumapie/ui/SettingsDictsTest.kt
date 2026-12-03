@@ -77,13 +77,6 @@ class SettingsDictsTest {
         assertEquals(listOf("Jitendex", "Daijirin es-jp", "Other A", "Other B"), titles(listOf("f2"), items))
     }
 
-    @Test fun movedAndRemovedShapeTheStoredList() {
-        assertEquals(listOf("b", "a", "c"), DictOrder.moved(listOf("a", "b", "c"), 1, -1))
-        DictOrder.write(settings.prefs, listOf("a", "b"))
-        DictOrder.write(settings.prefs, DictOrder.read(settings.prefs) - "a")
-        assertEquals(listOf("b"), DictOrder.read(settings.prefs))
-    }
-
     @Test fun okOpensTheMenuMoveDownReordersAndBackReturnsToTheRow() {
         open()
         rule.onNodeWithText("Alpha").requestFocus()
@@ -91,7 +84,7 @@ class SettingsDictsTest {
         rule.onNodeWithText("Move down").assertExists()
         assertEquals("Move down", focused())
         press(Key.DirectionCenter)
-        assertEquals(listOf("t_beta", "t_alpha", "t_gamma"), DictOrder.read(settings.prefs))
+        assertEquals(listOf("t_beta", "t_alpha", "t_gamma"), yomitan.all.value.map { it.folder }.filter { it in folders })
         assertEquals("Move down", focused())
         rule.onNodeWithText("Move up").assertExists()
         press(Key.Back)
@@ -114,7 +107,7 @@ class SettingsDictsTest {
         press(Key.DirectionCenter)
         rule.waitUntil(5_000) { yomitan.all.value.count { it.folder in folders } == 2 }
         rule.waitForIdle()
-        assertTrue("t_beta" !in DictOrder.read(settings.prefs))
+        assertTrue(yomitan.all.value.none { it.folder == "t_beta" })
         assertEquals("Gamma", focused())
     }
 }

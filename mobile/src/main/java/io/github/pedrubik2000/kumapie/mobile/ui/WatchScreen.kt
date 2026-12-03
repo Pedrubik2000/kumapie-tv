@@ -198,7 +198,8 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     }
     val d = detail
     // "While you wait" over whatever shows until the first frame; not at all when that takes under 1.5 s (no flash).
-    val slow by androidx.compose.runtime.produceState(false) { delay(WAIT_AFTER_MS); value = true }
+    // No PC: at once, the video always waits for its words (the held player showed under it for 1.5 s, user 2026-12-03).
+    val slow by androidx.compose.runtime.produceState(s != null) { delay(WAIT_AFTER_MS); value = true }
     val stuck = error != null && (!playing || videoFailed) // nothing will play: the panel shows the reason at once
     if (playing) FullScreen( // one call for both: the bars stay hidden from plain to scenes
         if (library.settings.upright) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)

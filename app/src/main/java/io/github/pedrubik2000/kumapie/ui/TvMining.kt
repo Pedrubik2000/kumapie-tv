@@ -90,7 +90,7 @@ internal object TvMining {
         val prefs = settings.prefs
         work.launch {
             runCatching {
-                val names = yomitan.pcJapanese(settings.server) - prefs.getStringSet(FETCHED, emptySet()).orEmpty()
+                val names = yomitan.pcJapanese(settings.server).filterNot { settings.seriesCharacters && it.startsWith("bee_characters_library") } - prefs.getStringSet(FETCHED, emptySet()).orEmpty()
                 names.forEachIndexed { i, name ->
                     fetching = tr("Getting the Japanese dictionaries from the PC (%1\$d/%2\$d)…", i + 1, names.size)
                     yomitan.importFromPc(settings.server, name).forEach { Log.i("kumapie", "ja dictionary: $it") }

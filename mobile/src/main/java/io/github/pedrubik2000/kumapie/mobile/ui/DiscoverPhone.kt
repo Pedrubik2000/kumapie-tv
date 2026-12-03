@@ -33,7 +33,7 @@ import io.github.pedrubik2000.kumapie.ui.LookFonts
 internal fun DiscoverHeader(onBack: () -> Unit) =
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 6.dp, end = 18.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back"), tint = Colors.text) }
-        Text(tr("Discover").uppercase(), color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = 4.sp)
+        Text(tr("Discover").uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 22.sp, letterSpacing = 0.14.em)
     }
 
 @Composable

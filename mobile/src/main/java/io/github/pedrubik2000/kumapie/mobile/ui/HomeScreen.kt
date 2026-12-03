@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.pedrubik2000.kumapie.data.Episode
@@ -294,7 +295,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
                 }
             }
         }
-        item(key = "streaming") { Box(Modifier.padding(start = GUTTER - 16.dp)) { streaming() } }
+        item(key = "streaming") { streaming() }
         item(key = "shelves") { shelves(GUTTER, 150.dp) }
     } else if (split && going.isNotEmpty()) Column { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { header() }; Row(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(0.42f).fillMaxHeight()) {
@@ -349,7 +350,7 @@ private fun Hero(library: Library, s: Show, e: Episode, onShow: () -> Unit, onPl
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
             top()
             Column(Modifier.align(Alignment.BottomStart).padding(start = GUTTER, end = 24.dp, bottom = 24.dp).widthIn(max = 600.dp)) {
-                Text(tr("Continue watching").uppercase(), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
+                Text(tr("Continue watching").uppercase(), color = Color.White.copy(alpha = 0.85f), fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.caps, fontSize = 14.sp, letterSpacing = 0.14.em)
                 Text(s.shown, color = Color.White, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(listOf(e.title, resumeLine(e)).filter { it.isNotBlank() }.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))

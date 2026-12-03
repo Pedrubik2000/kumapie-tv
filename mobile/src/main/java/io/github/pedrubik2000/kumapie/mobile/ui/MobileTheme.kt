@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
+import androidx.compose.ui.unit.em
 import io.github.pedrubik2000.kumapie.ui.accentPreset
 import io.github.pedrubik2000.kumapie.ui.block
 
@@ -110,7 +111,7 @@ fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, prima
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         icon?.let { Icon(it, null, tint = ink, modifier = Modifier.size(24.dp)) }
-        Text(text.uppercase(), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1,
+        Text(text.uppercase(), color = ink, fontFamily = LookFonts.caps, fontSize = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.08.em, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
 }

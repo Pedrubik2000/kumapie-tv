@@ -57,6 +57,7 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.DUEL_SIZE
 import io.github.pedrubik2000.kumapie.ui.DiscoverMode
 import io.github.pedrubik2000.kumapie.ui.LookFonts
+import androidx.compose.ui.unit.em
 import io.github.pedrubik2000.kumapie.ui.PickState
 import io.github.pedrubik2000.kumapie.ui.PickStore
 import io.github.pedrubik2000.kumapie.ui.bandColour
@@ -94,7 +95,7 @@ internal fun DiscoverFrame(mode: DiscoverMode, onMode: (DiscoverMode) -> Unit, o
     val browsing = mode == DiscoverMode.BROWSE
     if (wide()) Column(Modifier.fillMaxSize().background(Colors.background)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Discover").uppercase(), color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = 4.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(tr("Discover").uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 22.sp, letterSpacing = 0.14.em, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (browsing) search(Modifier.width(240.dp))
                 DiscoverSegments(mode, onMode, Modifier.width(300.dp))

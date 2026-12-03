@@ -117,7 +117,7 @@ internal fun PhoneStatsLine(today: String, week: String, total: String, known: S
 internal fun PhoneGoing(items: List<Triple<Any?, Show, Episode>>, total: Int, onPlay: (Show, Episode) -> Unit) {
     Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("Continue watching").uppercase(), color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 2.5.sp)
+        Text(tr("Continue watching").uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontSize = 13.sp, letterSpacing = 0.14.em)
         Text(tr("%1\$d of %2\$d", 1, total), color = Colors.accent, fontFamily = LookFonts.mono, fontSize = 12.sp)
     }
     Column(Modifier.padding(horizontal = 18.dp)) {

@@ -101,9 +101,10 @@ private fun PickFiles(api: Discovery, page: TitlePage, pick: Pair<String, String
                 else -> null
             }
             status?.let { Text(it, color = Colors.dim, fontFamily = LookFonts.ui, fontSize = 14.sp) }
-            place?.let { p -> Text(androidx.compose.ui.text.buildAnnotatedString {
+            place?.let { p -> Box(Modifier.weight(1f), contentAlignment = Alignment.BottomEnd) { Text(androidx.compose.ui.text.buildAnnotatedString {
                 p.split(" · ").forEachIndexed { i, s -> if (i > 0) append(" · "); if (i == 1) withStyle(androidx.compose.ui.text.SpanStyle(color = Colors.text)) { append(s) } else append(s) }
-            }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.weight(1f)) }
+            }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.End,
+                modifier = Modifier.background(Colors.background.copy(alpha = 0.75f)).padding(horizontal = 10.dp, vertical = 4.dp)) } }
         }
         if (!rows.isNullOrEmpty()) {
             val list = rememberLazyListState()

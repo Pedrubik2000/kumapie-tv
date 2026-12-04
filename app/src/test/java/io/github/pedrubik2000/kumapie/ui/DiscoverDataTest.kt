@@ -69,6 +69,14 @@ class KnockoutTest {
         return seen
     }
 
+    @Test fun waitingIsEveryoneAliveButThePair() {
+        val three = Knockout(listOf(1, 2, 3))
+        assertEquals(listOf(3), three.waiting)
+        assertEquals(emptyList<Int>(), three.choose(true).waiting)
+        val eight = Knockout((1..8).toList()).choose(true).choose(false)
+        assertEquals(listOf(1, 4, 7, 8), eight.waiting)
+    }
+
     @Test fun eightGoToFourThenTwoThenOne() {
         val seen = play(8)
         assertEquals(listOf(1 to (1 to 2), 1 to (3 to 4), 1 to (5 to 6), 1 to (7 to 8), 2 to (1 to 3), 2 to (5 to 7), 3 to (1 to 5)), seen)

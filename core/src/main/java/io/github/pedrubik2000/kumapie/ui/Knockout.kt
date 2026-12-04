@@ -15,6 +15,8 @@ class Knockout private constructor(
 
     val left: Int get() = entrants.size - dropped.size
 
+    val waiting: List<Int> get() = entrants.filter { it !in dropped && it != pair?.first && it != pair?.second }
+
     fun usableWith(ids: Set<Int>): Boolean = entrants.all { it in dropped || it in ids }
 
     fun choose(first: Boolean): Knockout {

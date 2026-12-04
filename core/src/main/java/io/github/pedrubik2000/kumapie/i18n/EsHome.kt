@@ -127,6 +127,7 @@ internal val esHome: Map<String, String> = mapOf(
     "This or that" to "Esta o aquella",
     "Browse" to "Explorar",
     "Next picks" to "Siguientes",
+    "Waiting for the winner" to "Esperan al ganador",
     "Filters" to "Filtros",
     "Catalog" to "Catálogo",
     "My list" to "Mi lista",

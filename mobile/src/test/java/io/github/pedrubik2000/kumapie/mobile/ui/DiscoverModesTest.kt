@@ -54,7 +54,7 @@ class DiscoverModesTest {
     @Test fun notForMeShowsUndoAndUndoBringsTheTitleBack() {
         val pick = PickState(PickStore(settings.prefs)).also { it.ready = true }
         val all = listOf(mine(1, "Alpha"), mine(2, "Beta"))
-        rule.setContent { PickPhone(pick, remember(pick.hidden) { candidates(all, pick.hidden) }, { null }, { "" }, {}, {}) }
+        rule.setContent { PickPhone(pick, remember(pick.hidden) { candidates(all, pick.hidden) }, { null }, { "" }, { emptyList() }, {}, {}) }
         rule.onNodeWithText("Alpha").assertExists()
         rule.onNodeWithText("✕ NOT FOR ME").performClick()
         rule.onNodeWithText("Beta").assertExists()

@@ -71,7 +71,8 @@ internal fun DuelPhone(pick: PickState, field: List<Mine>, all: List<Mine>, leve
             val a = byId[pair.first]
             val b = byId[pair.second]
             if (a != null && b != null) {
-                if (wide()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (upright()) DuelUpright(game, a, b, game.waiting.mapNotNull { byId[it] }, levelOf, describe, choose)
+                else if (wide()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     DuelCard(a, levelOf(a.kitsuId), describe, true, Modifier.weight(1f)) { choose(true) }
                     Text(tr("or"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp)
                     DuelCard(b, levelOf(b.kitsuId), describe, true, Modifier.weight(1f)) { choose(false) }

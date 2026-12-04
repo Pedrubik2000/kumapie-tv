@@ -31,8 +31,9 @@ import io.github.pedrubik2000.kumapie.ui.shown
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun PickPhone(pick: PickState, field: List<Mine>, levelOf: (String) -> TitleDifficulty?, describe: suspend (Mine) -> String, onOpen: (Found) -> Unit, onBrowse: () -> Unit) {
-    val m = pickFrom(field, pick.chosen).current
+internal fun PickPhone(pick: PickState, field: List<Mine>, levelOf: (String) -> TitleDifficulty?, describe: suspend (Mine) -> String, whyOf: suspend (Mine) -> List<String>, onOpen: (Found) -> Unit, onBrowse: () -> Unit) {
+    val picks = pickFrom(field, pick.chosen)
+    val m = picks.current
     val undo = pick.liveUndo()
     LaunchedEffect(m?.anilistId) { m?.let { pick.chosen = it.anilistId } }
     LaunchedEffect(pick.undo) {
@@ -40,9 +41,13 @@ internal fun PickPhone(pick: PickState, field: List<Mine>, levelOf: (String) -> 
         delay((u.until - pick.clock()).coerceAtLeast(0))
         if (pick.undo === u) pick.undo = null
     }
+    val scroll = rememberScrollState()
+    val up = upright()
+    LaunchedEffect(m?.anilistId) { if (up) scroll.animateScrollTo(0) }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = if (wide()) 24.dp else 18.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal = if (wide()) 24.dp else 18.dp, vertical = 12.dp)) {
             if (m == null) NothingToPick(tr("Nothing left to pick right now."), tr("Add titles to your Planning list on AniList, or open Browse."), onBrowse)
+            else if (upright()) PickUpright(pick, m, picks.next, levelOf, describe, whyOf, onOpen)
             else {
                 CapsLabel(tr("Pick for me") + " · " + tr("From your Planning list"), Modifier.padding(bottom = 6.dp), Colors.dim)
                 TitleBlock(m, levelOf(m.kitsuId), describe, wide()) {

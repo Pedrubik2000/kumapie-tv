@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.pedrubik2000.kumapie.data.AniListLists
+import io.github.pedrubik2000.kumapie.data.BestForYou
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
@@ -62,6 +63,9 @@ import androidx.compose.ui.unit.em
 import io.github.pedrubik2000.kumapie.ui.PickState
 import io.github.pedrubik2000.kumapie.ui.PickStore
 import io.github.pedrubik2000.kumapie.ui.bandColour
+import io.github.pedrubik2000.kumapie.ui.bestItems
+import io.github.pedrubik2000.kumapie.ui.scaleTo10
+import io.github.pedrubik2000.kumapie.ui.whyLines
 import io.github.pedrubik2000.kumapie.ui.block
 import io.github.pedrubik2000.kumapie.ui.candidates
 import io.github.pedrubik2000.kumapie.ui.factLine
@@ -168,13 +172,16 @@ internal fun DiscoverModes(library: Library, pick: PickState, mode: DiscoverMode
     val describe: suspend (Mine) -> String = { m ->
         if (m.kitsuId.isEmpty()) "" else runCatching { library.discovery.discoverMeta("anime", "kitsu:" + m.kitsuId).optString("description") }.getOrDefault("")
     }
+    val items = remember(lists) { lists?.let(::bestItems).orEmpty() }
+    val format = settings.anilistFormat
+    val whyOf: suspend (Mine) -> List<String> = remember(items, format) { { m -> withContext(Dispatchers.Default) { whyLines(m, BestForYou.why(items, m.anilistId), scaleTo10(format)) } } }
     Box(modifier.fillMaxSize()) {
         when {
             settings.anilistToken.isEmpty() -> NothingToPick(tr("Log in with AniList to see your lists here"), "", onBrowse)
             plan.failed -> NothingToPick(tr("Couldn't load your Planning list"), "", { attempt++ }, tr("Try again"))
             field == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(24.dp))
             mode == DiscoverMode.DUEL -> DuelPhone(pick, field, ranked.orEmpty(), levelOf, describe, onOpen, onBrowse)
-            else -> PickPhone(pick, field, levelOf, describe, onOpen, onBrowse)
+            else -> PickPhone(pick, field, levelOf, describe, whyOf, onOpen, onBrowse)
         }
     }
 }

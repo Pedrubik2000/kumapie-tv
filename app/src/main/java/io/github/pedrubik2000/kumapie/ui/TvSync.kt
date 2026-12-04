@@ -241,7 +241,7 @@ private suspend fun scanAll(context: Context, onHubs: (List<Pair<String, String>
 @Composable
 private fun PairCode(code: String, who: String) {
     Column(Modifier.fillMaxWidth().background(block(6)).padding(16.dp)) {
-        Text(tr("Pair code").uppercase(), color = Colors.dim, fontSize = 12.sp, letterSpacing = 0.2.em, fontFamily = LookFonts.mono)
+        Text(tr("Pair code").uppercase(), color = Colors.dim, fontSize = 12.sp, letterSpacing = 0.2.em, fontFamily = LookFonts.caps)
         Text(code.ifEmpty { "····" }, color = Colors.text, fontSize = 64.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.1.em, fontFamily = LookFonts.mono)
         Text(tr("Tap Allow on %s when it shows this code", who), color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui)
         Text(tr("Waiting for %s…", who), color = Colors.dim, fontSize = 13.sp, fontFamily = LookFonts.mono)

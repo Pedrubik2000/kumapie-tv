@@ -220,7 +220,7 @@ private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going"
 @Composable
 private fun SoonDivider(card: @Composable () -> Unit) = Box {
     card()
-    Text(tr("Coming soon").uppercase(), color = Colors.dim, fontSize = 12.sp, style = Arcade.label, letterSpacing = 3.sp, maxLines = 1, softWrap = false,
+    Text(tr("Coming soon").uppercase(), color = Colors.dim, fontSize = 12.sp, style = Arcade.caps, letterSpacing = 3.sp, maxLines = 1, softWrap = false,
         modifier = Modifier.align(Alignment.TopStart).offset(y = (-16).dp))
 }
 

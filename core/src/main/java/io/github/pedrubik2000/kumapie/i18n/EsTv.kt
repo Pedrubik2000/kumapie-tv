@@ -143,6 +143,7 @@ internal val esTv: Map<String, String> = mapOf(
     "Japanese subtitle font" to "Letra de los subtítulos en japonés",
     "Font: %s" to "Letra: %s",
     "System font" to "Letra del sistema",
+    "Mincho (default)" to "Mincho (predeterminada)",
     " · hold ↑ again: see the card" to " · mantén ↑ otra vez: ver la tarjeta",
     "Close the picker" to "Cerrar",
     "Back: close the picker" to "Atrás: cerrar",

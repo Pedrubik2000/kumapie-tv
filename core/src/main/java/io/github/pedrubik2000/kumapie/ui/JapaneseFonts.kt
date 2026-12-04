@@ -14,10 +14,10 @@ import io.github.pedrubik2000.kumapie.core.R
  * drawn and keeps it, so the APK stays small and it works offline after. Until it is there, the system font shows.
  */
 object JapaneseFonts {
-    /** "" = the system's font; then plain gothic, rounded, mincho, textbook handwriting, playful, pixel. */
+    /** "" = the built-in Noto Serif JP (DESIGN.md default), SYSTEM = the system's; then gothic, rounded, mincho, handwriting, playful, pixel. */
     val NAMES = listOf(
-        "", "Noto Sans JP", "Zen Kaku Gothic New", "M PLUS Rounded 1c", "Zen Maru Gothic", "Kosugi Maru",
-        "Noto Serif JP", "Shippori Mincho", "Sawarabi Mincho", "Klee One", "Kiwi Maru", "Yomogi",
+        "", SYSTEM, "Noto Sans JP", "Zen Kaku Gothic New", "M PLUS Rounded 1c", "Zen Maru Gothic", "Kosugi Maru",
+        "Shippori Mincho", "Sawarabi Mincho", "Klee One", "Kiwi Maru", "Yomogi",
         "Hachi Maru Pop", "Dela Gothic One", "DotGothic16",
     )
 
@@ -31,15 +31,21 @@ object JapaneseFonts {
     )
     private val families = HashMap<String, FontFamily>()
 
-    /** [name]'s family (regular and bold), null for the system's. */
-    fun family(name: String): FontFamily? = name.takeIf { it.isNotEmpty() }?.let {
-        families.getOrPut(it) {
-            FontFamily(Font(GoogleFont(it), provider), Font(GoogleFont(it), provider, FontWeight.Bold))
-        }
+    /** [name]'s family (regular and bold): the built-in Mincho for "", null for [SYSTEM]. */
+    fun family(name: String): FontFamily? = when (name) {
+        "" -> LookFonts.jpBig
+        SYSTEM -> null
+        else -> families.getOrPut(name) { FontFamily(Font(GoogleFont(name), provider), Font(GoogleFont(name), provider, FontWeight.Bold)) }
     }
 
+    const val SYSTEM = "system"
+
     /** What Settings shows for [name]. */
-    fun label(name: String): String = name.ifEmpty { io.github.pedrubik2000.kumapie.i18n.tr("System font") }
+    fun label(name: String): String = when (name) {
+        "" -> io.github.pedrubik2000.kumapie.i18n.tr("Mincho (default)")
+        SYSTEM -> io.github.pedrubik2000.kumapie.i18n.tr("System font")
+        else -> name
+    }
 
     /** Kanji in their Japanese shapes: Android picks them by the text's locale, so a TV not set to Japanese draws Chinese ones. */
     val LOCALE = LocaleList("ja-JP")

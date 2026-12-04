@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -213,11 +214,29 @@ internal val JA_PHRASES = androidx.compose.ui.text.TextStyle(localeList = androi
 
 internal fun jaFace(text: String) = if (text.any { it.code >= 0x3000 }) LookFonts.jpBig else LookFonts.ui
 
+/**
+ * A Japanese name wrapping between phrases ([JA_PHRASES]); a katakana word with no break point inside it (プリンセスハート)
+ * that would still be cut mid-word shrinks the font 10 % a step, down to 70 %, until it fits (his pick, 2026-12-03).
+ */
+@Composable
+internal fun JaName(text: String, style: androidx.compose.ui.text.TextStyle, maxLines: Int, modifier: Modifier = Modifier) {
+    var scale by remember(text) { mutableStateOf(1f) }
+    var ready by remember(text) { mutableStateOf(false) }
+    val base = style.merge(JA_PHRASES)
+    Text(text, style = base.copy(fontSize = base.fontSize * scale, lineHeight = if (base.lineHeight.isSp) base.lineHeight * scale else base.lineHeight),
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier.drawWithContent { if (ready) drawContent() },
+        onTextLayout = { l -> if (scale > 0.75f && cutsKatakana(text, l)) scale -= 0.1f else ready = true })
+}
+
+private fun katakana(c: Char) = c in 'ァ'..'ヺ' || c == 'ー'
+
+internal fun cutsKatakana(text: String, l: androidx.compose.ui.text.TextLayoutResult) =
+    (0 until l.lineCount - 1).any { i -> val e = l.getLineEnd(i); e in 1 until text.length && katakana(text[e - 1]) && katakana(text[e]) }
+
 @Composable
 internal fun Name(m: Mine, size: Int, modifier: Modifier = Modifier) {
     val name = m.shown()
-    Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size + 6).sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier,
-        style = JA_PHRASES)
+    JaName(name, androidx.compose.ui.text.TextStyle(color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size + 6).sp), 2, modifier)
     m.romaji.takeIf { it.isNotEmpty() && it != name }?.let { Text(it, color = Colors.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 

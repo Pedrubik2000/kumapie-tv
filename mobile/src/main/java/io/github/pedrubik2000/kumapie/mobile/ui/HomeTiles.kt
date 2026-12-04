@@ -127,7 +127,7 @@ internal fun Poster(image: Any?, title: String, sub: String, width: Dp, progress
             AsyncImage(image, title, contentScale = ContentScale.Crop, modifier = art)
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp))
         }
-        Text(title, style = MaterialTheme.typography.titleSmall.merge(JA_PHRASES), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        JaName(title, MaterialTheme.typography.titleSmall.copy(color = Colors.text), 2, Modifier.padding(top = 6.dp))
         Text(sub, style = MaterialTheme.typography.bodySmall, color = Colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         more?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Colors.dim, maxLines = 1) }
     }

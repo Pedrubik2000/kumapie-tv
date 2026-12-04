@@ -339,7 +339,8 @@ class LiveLines(
             val (from, to) = refs.min() - 180 to refs.max() + 180
             val chance = refs.size * (1 - kotlin.math.exp(-2 * 0.15 * starts.count { it in from..to } / (to - from)))
             val clear = refs.size >= 20 && n * 3 >= refs.size * 2 && (if (n < 30) n >= other * 4 else n * 2 >= other * 5) && n >= chance * 3 + 6
-            return if (n >= 6 && n * 2 >= possible && (if (big) clear else n * 2 >= other * 3)) bin / 10.0 else null
+            val loose = n >= chance * 3 + 6
+            return if (n >= 6 && (n * 2 >= possible || loose) && (if (big) clear else n * 2 >= other * 3)) bin / 10.0 else null
         }
 
         fun pieces(refs: List<Double>, starts: List<Double>): List<Pair<Double, Double?>>? {

@@ -50,6 +50,15 @@ class LiveLinesFitTest {
         assertEquals(80.1, LiveLines.fit(english, japanese)!!, 0.11)
     }
 
+    @Test fun aLooseTvFileFitsWhenFarAboveChance() {
+        // Baby Steps 2 ep 1 (2026-12-04): Jimaku's only file, [TV], is 29.1 s late on the HorribleSubs video, but only 170 of
+        // its 382 lines land within 0.15 s of the English track's 466 starts: under half, so it never fitted.
+        val r = kotlin.random.Random(7)
+        val japanese = (0 until 380).runningFold(30.0) { t, _ -> t + 1.5 + r.nextDouble() * 4 }
+        val english = japanese.mapIndexed { i, t -> t - 29.1 + if (i % 3 == 0) (r.nextDouble() - 0.5) * 0.1 else (r.nextDouble() - 0.5) * 3 }
+        assertEquals(-29.1, LiveLines.fit(english.sorted(), japanese)!!, 0.11)
+    }
+
     @Test fun anotherEpisodesFileIsNotPlaced() =
         assertNull(LiveLines.place((0 until 120).map { 3.0 + it * 5.1 }, (0 until 100).map { 7.3 + it * it * 0.061 }))
 }

@@ -309,7 +309,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
                 LazyRow(contentPadding = PaddingValues(start = GUTTER, end = 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(going.drop(1), key = { it.first.id }) { (s, e) ->
                         HoldMenu({ onHold(ContinuePick(s, e, it)) }) { hold ->
-                            WideTile(art(library, s, e), s.shown, listOf(e.title, resumeLine(e)).filter { it.isNotBlank() }.joinToString(" · "), ((e.resume ?: 0.0) / e.duration).toFloat(), onLongClick = hold) { onPlay(s, e) }
+                            WideTile(heroArt(library, s, e), s.shown, listOf(e.title, resumeLine(e)).filter { it.isNotBlank() }.joinToString(" · "), ((e.resume ?: 0.0) / e.duration).toFloat(), onLongClick = hold) { onPlay(s, e) }
                         }
                     }
                 }

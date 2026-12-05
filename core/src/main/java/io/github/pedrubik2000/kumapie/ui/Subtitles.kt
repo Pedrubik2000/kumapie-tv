@@ -92,7 +92,8 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
               bottomGap: androidx.compose.ui.unit.Dp = 40.dp,
               bare: Boolean = false,
               endShare: Float = 0f,
-              lift: androidx.compose.ui.unit.Dp = 0.dp) {
+              lift: androidx.compose.ui.unit.Dp = 0.dp,
+              marks: Map<String, Boolean> = emptyMap()) {
     // The position moves every 40 ms, the lines shown a few times a scene: read inside derivedStateOf, the subtitles
     // recompose (and measure their text) only when their lines change, not 25 times a second.
     val lines by remember(ctl, picker) { derivedStateOf { shown(ctl, picker) } }
@@ -221,6 +222,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                     modifier = Modifier
                         // The box moves when its size changes (opening the picker shrinks the text): report the
                         // word's place again whenever the text is placed, not only when the cursor moves.
+                        .wordMarks({ layout }, { ranges }, scene, marks)
                         .onGloballyPositioned { coords = it; onAnchor(anchored(anchorOf(it, layout, range))) }
                         .then(if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
                             fun tap(p: Offset) {

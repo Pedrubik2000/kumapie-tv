@@ -15,6 +15,7 @@ import io.github.pedrubik2000.kumapie.lang.SensePick
 import io.github.pedrubik2000.kumapie.lang.WordCard
 import io.github.pedrubik2000.kumapie.player.PlayedAudio
 import io.github.pedrubik2000.kumapie.player.SceneController
+import io.github.pedrubik2000.kumapie.player.screenFrame
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

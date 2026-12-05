@@ -136,7 +136,7 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
 
 /** Reading with pitch over the word, then frequency, pitch and IPA badges on the same line, 🔊. */
 @Composable
-private fun Header(hw: Headword, onSpeak: (Headword) -> Unit) {
+internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit) {
     val downsteps = hw.pitches.flatMap { it.second }.distinct()
     val badges = buildList {
         hw.terms.flatMap { it.ipa }.distinct().take(2).forEach { add(it) }

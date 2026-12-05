@@ -218,7 +218,8 @@ internal fun ScenePlayer(
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var options by remember { mutableStateOf(false) }
     var sceneList by remember { mutableStateOf(false) }
-    var mining by remember { mutableStateOf(false) }
+    var resumeAfter by remember { mutableStateOf(false) }
+    val playerView = remember { arrayOfNulls<PlayerView>(1) }
     var seekStep by remember { mutableIntStateOf(settings.seekStep) }
     // Text selected in the subtitles, for the personal dictionary.
     var selected by remember { mutableStateOf<String?>(null) }
@@ -288,7 +289,8 @@ internal fun ScenePlayer(
             }
         }
     }
-    BackHandler { if (picker.isOpen) picker.close() else onBack() }
+    val closeCard = { picker.close(); if (resumeAfter) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
+    BackHandler { if (picker.isOpen) closeCard() else onBack() }
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
@@ -299,6 +301,7 @@ internal fun ScenePlayer(
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     this.player = player
+                    playerView[0] = this
                 }
             },
             modifier = Modifier.fillMaxSize(),
@@ -307,7 +310,7 @@ internal fun ScenePlayer(
         // A tap on the video or on the subtitles: closes the word card, else play/pause.
         val videoTap = {
             when {
-                picker.isOpen -> picker.close()
+                picker.isOpen -> closeCard()
                 else -> ctl.togglePlay()
             }
         }
@@ -370,27 +373,15 @@ internal fun ScenePlayer(
 
         Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { tap ->
             when (tap) {
-                is SubtitleTap.Word -> picker.tap(tap.line, tap.seg)
+                is SubtitleTap.Word -> { val was = ctl.playing; if (tapWord(ctl, picker, tap.line, tap.seg)) resumeAfter = was }
                 SubtitleTap.Box -> videoTap()
             }
-        }, onSelect = { selected = it }, lift = if (settings.subtitleStyleOpen) (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp else 0.dp)
+        }, onSelect = { selected = it }, lift = if (settings.subtitleStyleOpen) (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp else 0.dp,
+            marks = WordMining.marks)
         if (picker.isOpen && picker.cardOpen) anchor?.let {
-            // With imported dictionaries the popup below has the meanings: no second, episode-made meaning above it.
-            val dictionaries = remember { library.yomitan.of(ctl.lang).any { d -> d.enabled && d.terms > 0 } }
-            // Landscape with dictionaries: two columns, twice as wide (ratings and buttons left, meanings right).
-            val twoColumns = dictionaries && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            val actions = @Composable {
-                RatingRow(library, ctl, picker, ratings, rateFlow, queueScope, queueBusy)
-                CardButtons(ctl, picker, onMine = { mining = true })
-            }
-            MeaningCard(ctl, picker, it, maxWidth = library.settings.popupWidth.dp * if (twoColumns) 2 else 1, onTapDef = picker::tapInDef,
-                ownMeaning = !dictionaries, onClose = { picker.close() }, container = CardGlass, footer = {
-                    // The dictionaries get the height the other rows leave, so the buttons stay on screen.
-                    DictionaryPanel(library, ctl, picker, if (dictionaries) Modifier.weight(1f, fill = false) else Modifier,
-                        side = if (twoColumns) actions else null)
-                    if (!twoColumns) actions()
-                })
+            WordCardA(library, ctl, picker, it, { playerView[0] }, ratings, rateFlow, queueScope, queueBusy, closeCard)
         }
+        if (!picker.isOpen) MiningChip(context.applicationContext, library, ctl, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 100.dp))
 
         if (flash != null && now - flashAt < 900) {
             Text(flash ?: "", color = Colors.text, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center)
@@ -432,10 +423,6 @@ internal fun ScenePlayer(
             })
         }
     }
-    if (mining) {
-        // Opened full: half open hid the Add button under the screen.
-        LookSheet({ mining = false }, androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) { MineSheet(library, episode, ctl, picker, onDone = { mining = false }) }
-    }
 }
 
 /** "Skip intro" / "Skip ending" while [SceneController.skipTarget] has somewhere to go; the ending closes the player. */
@@ -449,61 +436,3 @@ private fun SkipButton(ctl: SceneController, modifier: Modifier, onEnding: () ->
 
 /** A round control over the video: dark see-through with the Glass border (white glass alone vanished on bright frames). */
 private val OverVideo = Modifier.background(Color(0xB3000000))
-
-/** The word card (Glass, radius 22): opaque as the TV's, so the dictionary's own page inside it doesn't show as a box. */
-private val CardGlass = Modifier.background(Glass.solid)
-
-/** Under the meaning: hear the word, hear the definition, mine, mark known. */
-@Composable
-private fun CardButtons(ctl: SceneController, picker: WordPicker, onMine: () -> Unit) {
-    val word = (picker.selectedInDef ?: picker.selected)?.word
-    val marked = word?.let { ctl.words[it]?.marked } == true
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (picker.definition != null) {
-            IconButton(onClick = picker::hearDefinition) { Icon(Icons.Default.RecordVoiceOver, tr("Hear the definition"), tint = Colors.text) }
-        }
-        // Labelled: a bare pickaxe was easy to miss next to "Mark known" (user, 2026-10-14).
-        Pill(tr("Mine"), onMine, icon = Pickaxe)
-        // Known takes the rest of the line (user, 2026-10-13); the TV's glass pills, white when on.
-        Pill(if (marked) tr("Known") else tr("Mark known"), picker::toggleKnown, Modifier.weight(1f), primary = marked,
-            icon = if (marked) Icons.Default.Check else null)
-    }
-}
-
-/**
- * The word card's rating rows ([RatingRows]): German and English one, the exact form (without a card: what the mine
- * sheet picks at first); Japanese up to three ([io.github.pedrubik2000.kumapie.lang.JapaneseLookup.forms]).
- */
-@Composable
-private fun RatingRow(library: io.github.pedrubik2000.kumapie.mobile.offline.Library, ctl: SceneController, picker: WordPicker,
-                      ratings: Ratings, rateFlow: io.github.pedrubik2000.kumapie.lang.RateFlow, queueScope: kotlinx.coroutines.CoroutineScope, queueBusy: androidx.compose.runtime.MutableState<Boolean>) {
-    val segment = picker.selectedInDef ?: picker.selected
-    val key = segment?.word ?: return
-    ctl.words[key] // read: the word's recolouring (a card mined meanwhile) redraws the rows below
-    val language = library.languages.of(ctl.lang)
-    val line = picker.line
-    val forms = if (language is io.github.pedrubik2000.kumapie.lang.Japanese) {
-        val cue = ctl.scene.cues.getOrNull(line)
-        val offset = cue?.segments?.take(picker.seg)?.sumOf { it.text.length } ?: 0
-        val found by androidx.compose.runtime.produceState(emptyList<io.github.pedrubik2000.kumapie.lang.JapaneseLookup.Form>(), cue?.text, offset) {
-            value = if (cue == null || picker.selectedInDef != null) emptyList() else runCatching { language.forms(cue.text, offset) }
-                .onFailure { android.util.Log.w("kumapie", "word card forms: $it") }.getOrDefault(emptyList())
-        }
-        japaneseRateForms(found)
-    } else listOf(RateForm(key, null)) // only a word with a card is rated (the TV alike, Pedro 2026-11-19)
-    // A word in a definition has no line: its rating doesn't move its card to this scene.
-    val at = if (picker.selectedInDef != null) null else io.github.pedrubik2000.kumapie.lang.Miner.Request(ctl.episode, ctl.scene, line,
-        io.github.pedrubik2000.kumapie.lang.Miner.Word(segment.text, key, null, ""))
-    // Rows show after a word was opened: looked up.
-    val watch = kumahub.srs.Srs.Watch(ctl.episode.id, ctl.scene.ms, library.settings.subtitles.name.lowercase(), true, ctl.speed.toDouble())
-    RatingRows(language.known, rateFlow, library.settings.prefs, forms, ratings, queueScope, queueBusy, at, watch) { repaintWords(ctl, language.known) }
-}
-
-/** Mining: a pickaxe (Material has none). Handle up to the right, the curved head across its top. */
-private val Pickaxe = androidx.compose.ui.graphics.vector.ImageVector.Builder("Pickaxe", 24.dp, 24.dp, 24f, 24f).addPath(
-    androidx.compose.ui.graphics.vector.PathBuilder().moveTo(3.5f, 20.5f).lineTo(15f, 9f)
-        .moveTo(9f, 3f).quadTo(19.5f, 4.5f, 21f, 15f).nodes,
-    stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 2.5f,
-    strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
-).build()

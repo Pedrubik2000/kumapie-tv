@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie.ui
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import io.github.pedrubik2000.kumapie.player.flat
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

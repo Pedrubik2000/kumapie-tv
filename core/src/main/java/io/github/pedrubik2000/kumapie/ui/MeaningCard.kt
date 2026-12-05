@@ -198,7 +198,7 @@ private fun days(d: Double) = if (d < 1) tr("under a day") else if (d.roundToInt
 
 /** Places [content] centred above [anchor] (screen coordinates), 10 dp up, kept inside the screen. */
 @Composable
-private fun AboveAnchor(anchor: Rect, content: @Composable () -> Unit) {
+fun AboveAnchor(anchor: Rect, content: @Composable () -> Unit) {
     val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
     val margin = with(LocalDensity.current) { 24.dp.roundToPx() }
     Layout(content = content, modifier = Modifier.fillMaxSize()) { measurables, constraints ->

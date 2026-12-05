@@ -30,5 +30,6 @@ dependencies {
     api("androidx.compose.foundation:foundation")
     api("androidx.compose.ui:ui-text-google-fonts") // Japanese subtitle fonts (JapaneseFonts.kt)
     api("androidx.media3:media3-common:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1") // player/ScreenFrame.kt: the video surface
     implementation("androidx.media3:media3-exoplayer:1.11.1") // player/Players.kt: the apps already have it
 }

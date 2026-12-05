@@ -13,6 +13,7 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.KnownWords
 import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.player.SceneController
+import io.github.pedrubik2000.kumapie.player.screenFrame
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.CoroutineScope
 import io.github.pedrubik2000.kumapie.lang.SensePick

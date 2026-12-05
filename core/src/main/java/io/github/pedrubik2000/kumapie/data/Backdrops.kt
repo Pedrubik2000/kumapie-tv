@@ -17,7 +17,15 @@ object Backdrops {
     private const val HERO = " hero" // not a title id
     private val missing = java.util.Collections.synchronizedSet(HashSet<String>())
 
-    private fun store(context: Context) = context.getSharedPreferences("backdrops_kitsu", Context.MODE_PRIVATE)
+    private fun store(context: Context) = context.getSharedPreferences("backdrops_kitsu", Context.MODE_PRIVATE).also { if (!it.getBoolean(BACKDROP_FIRST, false)) backdropFirst(it) }
+
+    private const val BACKDROP_FIRST = " backdrop first"
+
+    private fun backdropFirst(prefs: android.content.SharedPreferences) {
+        val keys = prefs.all.keys
+        val chosen = keys.filter { it.startsWith(CHOSEN) }.map { it.removePrefix(CHOSEN) }.toSet()
+        prefs.edit().apply { keys.filter { it != HERO && !it.startsWith(CHOSEN) && it !in chosen }.forEach(::remove) }.putBoolean(BACKDROP_FIRST, true).apply()
+    }
 
     /** The saved picture of [id], or null (not asked yet / none). */
     fun saved(context: Context, id: String): String? = store(context).getString(id, null)
@@ -42,7 +50,7 @@ object Backdrops {
 
     val noKitsuCover = setOf("10016", "49537", "50021", "46729")
 
-    /** The picture of [id], asked once (Kitsu's cover for a `kitsu:` title, else [api]'s meta); null when it has none. */
+    /** The picture of [id], asked once ([api]'s meta background, else Kitsu's cover for a `kitsu:` title); null when it has none. */
     suspend fun get(context: Context, api: Discovery, type: String, id: String): String? =
         get(context, id, ::kitsuCover) { api.discoverMeta(type, id).optString("background") }
 
@@ -50,15 +58,12 @@ object Backdrops {
         saved(context, id)?.let { return it }
         if (id in missing || Playing.holds()) return null
         var asked = true
-        val n = kitsuNumber(id)
-        if (n != null) {
-            val cover = runCatching { kitsu(n) }.onFailure { asked = false }.getOrDefault("")
-            if (cover.isNotEmpty()) { keep(context, id, cover); return cover }
-        }
         val image = runCatching { meta() }.onFailure { asked = false }.getOrDefault("")
-        if (image.isEmpty()) { if (asked) missing += id; return null }
-        if (asked) keep(context, id, image)
-        return image
+        if (image.isNotEmpty()) { keep(context, id, image); return image }
+        val cover = kitsuNumber(id)?.let { n -> runCatching { kitsu(n) }.onFailure { asked = false }.getOrDefault("") }.orEmpty()
+        if (cover.isEmpty()) { if (asked) missing += id; return null }
+        if (asked) keep(context, id, cover)
+        return cover
     }
 
     class Choice(val kind: String, val url: String, val episode: Int = 0)

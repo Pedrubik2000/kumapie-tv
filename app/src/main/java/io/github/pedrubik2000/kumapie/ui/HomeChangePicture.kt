@@ -66,7 +66,7 @@ internal fun pictureLabel(c: Backdrops.Choice): String = when (c.kind) {
 }
 
 internal fun withAutomatic(found: List<Backdrops.Choice>): List<Backdrops.Choice> =
-    listOf(Backdrops.Choice(AUTO, (found.firstOrNull { it.kind == "kitsu" } ?: found.firstOrNull { it.kind == "backdrop" })?.url.orEmpty())) + found
+    listOf(Backdrops.Choice(AUTO, (found.firstOrNull { it.kind == "backdrop" } ?: found.firstOrNull { it.kind == "kitsu" })?.url.orEmpty())) + found
 
 internal fun inUse(all: List<Backdrops.Choice>, chosen: String?): Int =
     chosen?.let { c -> all.indexOfFirst { it.kind != AUTO && it.url == c } }?.takeIf { it > 0 } ?: 0

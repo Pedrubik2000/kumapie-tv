@@ -7,9 +7,9 @@ import org.junit.Test
 class ChangePictureTest {
     private val found = listOf(Choice("kitsu", "http://k"), Choice("backdrop", "http://b"), Choice("episode", "http://e1", 1))
 
-    @Test fun automaticShowsKitsuFirstThenTheBackdrop() {
-        assertEquals("http://k", withAutomatic(found)[0].url)
-        assertEquals("http://b", withAutomatic(found.drop(1))[0].url)
+    @Test fun automaticShowsTheBackdropFirstThenKitsu() {
+        assertEquals("http://b", withAutomatic(found)[0].url)
+        assertEquals("http://k", withAutomatic(found.filter { it.kind != "backdrop" })[0].url)
         assertEquals("", withAutomatic(emptyList())[0].url)
     }
 

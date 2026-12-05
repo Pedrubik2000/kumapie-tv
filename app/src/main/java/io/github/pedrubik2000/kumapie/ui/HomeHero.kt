@@ -196,7 +196,7 @@ internal fun heroPicture(target: HeroTarget?, api: Discovery): String {
     val context = LocalContext.current
     var picture by remember { mutableStateOf(target?.let { Backdrops.saved(context, it.key) ?: it.fallback() }.orEmpty()) }
     var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(target?.key) {
+    LaunchedEffect(target?.key, PicturePreview.version) {
         val t = target ?: return@LaunchedEffect
         if (settled) delay(PICTURE_DEBOUNCE_MS)
         settled = true
@@ -204,7 +204,7 @@ internal fun heroPicture(target: HeroTarget?, api: Discovery): String {
         if (t.kitsu() != null) Backdrops.get(context, api, t.type(), t.key)?.let { picture = it }
         if (t is ResumeTarget) Backdrops.putHero(context, picture)
     }
-    return picture
+    return PicturePreview.of(target?.key) ?: picture
 }
 
 @Composable

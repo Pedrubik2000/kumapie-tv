@@ -146,6 +146,10 @@ object AniList {
         v.getString("name") to (v.optJSONObject("mediaListOptions")?.optString("scoreFormat")?.takeIf { it != "null" } ?: "POINT_10")
     }
 
+    suspend fun banner(media: Int): String = withContext(Dispatchers.IO) {
+        gqlCancellable("", "query(\$id:Int){Media(id:\$id){bannerImage}}", JSONObject().put("id", media)).getJSONObject("Media").optString("bannerImage").takeIf { it != "null" }.orEmpty()
+    }
+
     suspend fun idOfKitsu(kitsu: String, store: SharedPreferences): Int? = withContext(Dispatchers.IO) {
         val n = kitsu.removePrefix("kitsu:").substringBefore(':').takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return@withContext null
         val key = "anilist_of_kitsu_$n"

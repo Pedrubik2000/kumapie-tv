@@ -112,6 +112,7 @@ internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Lev
     SideEffect { focus.toTop = toTop }
     var menu by remember { mutableStateOf<ContinueMenu?>(null) }
     var removed by remember { mutableStateOf<Removed?>(null) }
+    var picture by remember { mutableStateOf<PictureAsk?>(null) }
     val pendingUp = remember { BooleanArray(1) }
     val ctx = remember(d, levels) { RowCtx(d, focus, api, levels, first, below, toTop, { i -> scope.launch { runCatching { list.animateScrollToItem(i) } }; Unit }, onShow, onPlay, onDiscovered, onLogin) { menu = it } }
     LaunchedEffect(d.resume) { if (focus.target == null || focus.target is ResumeTarget) focus.target = d.resume }
@@ -141,8 +142,9 @@ internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Lev
             }, onOpen = { menu = null; ctx.title(m.show, m.episode, m.index) }, onCancel = {
                 menu = null
                 scope.launch { withFrameNanos { }; focus.refocus(0, m.show.id) }
-            })
+            }, onPicture = { menu = null; picture = PictureAsk(m.show, m.episode, m.index) })
         }
+        picture?.let { p -> ChangePictureBand(p, api) { picture = null; scope.launch { withFrameNanos { }; focus.refocus(0, p.show.id) } } }
         removed?.let { RemovedToast(it) { removed = null } }
     }
     LaunchedEffect(d.going) {

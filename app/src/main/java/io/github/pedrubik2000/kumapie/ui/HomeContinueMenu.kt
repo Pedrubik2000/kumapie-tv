@@ -61,7 +61,7 @@ private fun MenuRow(label: String, modifier: Modifier = Modifier, onClick: () ->
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-internal fun ContinueMenuView(m: ContinueMenu, onRemove: () -> Unit, onOpen: () -> Unit, onCancel: () -> Unit) {
+internal fun ContinueMenuView(m: ContinueMenu, onRemove: () -> Unit, onOpen: () -> Unit, onCancel: () -> Unit, onPicture: () -> Unit = {}) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).swallowHeldOk().onPreviewKeyEvent { e ->
@@ -75,6 +75,7 @@ internal fun ContinueMenuView(m: ContinueMenu, onRemove: () -> Unit, onOpen: () 
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 14.dp))
             MenuRow(tr("Remove from Continue watching"), Modifier.focusRequester(first), onRemove)
             MenuRow(tr("Open title page"), onClick = onOpen)
+            MenuRow(tr("Change picture"), onClick = onPicture)
             MenuRow(tr("Cancel"), onClick = onCancel)
         }
     }

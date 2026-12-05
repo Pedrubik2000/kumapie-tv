@@ -615,9 +615,19 @@ class TvHomeFocusTest {
 
     @Test fun cancelInTheMenuLeavesTheCardInTheRow() {
         openRemoveMenu(DOWN, card = "Alpha")
-        press(DOWN, DOWN, OK)
+        press(DOWN, DOWN, DOWN, OK)
         rule.waitUntil(5_000) { focused() == "Alpha" }
         rule.onAllNodesWithContentDescription("Beta").fetchSemanticsNodes().let { assertEquals(1, it.size) }
+    }
+
+    @Test fun changePictureOpensTheBandAndBackLeavesThePictureAlone() {
+        openRemoveMenu(DOWN, card = "Alpha")
+        press(DOWN, DOWN, OK)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("CHANGE PICTURE").fetchSemanticsNodes().isNotEmpty() }
+        press(RIGHT, BACK)
+        rule.waitUntil(5_000) { focused() == "Alpha" }
+        assertEquals(0, rule.onAllNodesWithText("CHANGE PICTURE").fetchSemanticsNodes().size)
+        assertEquals(false, RuntimeEnvironment.getApplication().getSharedPreferences("backdrops_kitsu", 0).all.keys.any { it.startsWith(" chosen ") })
     }
 
     @Test fun removeTakesTheCardOutAndFocusGoesToTheNextOne() {

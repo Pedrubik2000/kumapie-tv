@@ -152,9 +152,9 @@ internal fun GlyphWarm(titles: String, lines: String, modifier: Modifier) {
 @Composable
 internal fun titlePicture(s: Show, e: Episode, api: io.github.pedrubik2000.kumapie.data.Discovery?): String? {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var big by androidx.compose.runtime.remember(s.id) { androidx.compose.runtime.mutableStateOf(io.github.pedrubik2000.kumapie.data.Backdrops.saved(context, s.id)) }
-    if (s.kind == "stream" && api != null) androidx.compose.runtime.LaunchedEffect(s.id) {
+    var big by androidx.compose.runtime.remember(s.id, PicturePreview.version) { androidx.compose.runtime.mutableStateOf(io.github.pedrubik2000.kumapie.data.Backdrops.saved(context, s.id)) }
+    if (s.kind == "stream" && api != null) androidx.compose.runtime.LaunchedEffect(s.id, PicturePreview.version) {
         if (big == null) big = io.github.pedrubik2000.kumapie.data.Backdrops.get(context, api, if (e.id == s.id) "movie" else "series", s.id)
     }
-    return big
+    return PicturePreview.of(s.id) ?: big
 }

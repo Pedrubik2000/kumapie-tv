@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -59,6 +60,30 @@ object Backdrops {
         if (asked) keep(context, id, image)
         return image
     }
+
+    class Choice(val kind: String, val url: String, val episode: Int = 0)
+
+    suspend fun choices(context: Context, api: Discovery, type: String, id: String): List<Choice> = kotlinx.coroutines.coroutineScope {
+        val meta = async { runCatching { api.discoverMeta(type, id) }.getOrNull() }
+        val cover = async { kitsuNumber(id)?.let { runCatching { kitsuCover(it) }.getOrNull() }.orEmpty() }
+        val banner = async { runCatching { AniList.idOfKitsu(id, Settings(context).prefs)?.let { AniList.banner(it) } }.getOrNull().orEmpty() }
+        val m = meta.await()
+        val stills = m?.optJSONArray("videos")?.objects().orEmpty().filter { it.optInt("season", 1) > 0 }
+            .map { Choice("episode", it.optString("thumbnail"), it.optInt("episode")) }.take(MAX_STILLS)
+        (listOf(Choice("kitsu", cover.await()), Choice("backdrop", m?.optString("background").orEmpty()), Choice("anilist", banner.await())) + stills)
+            .filter { it.url.startsWith("http") }.distinctBy { it.url }
+    }
+
+    private const val MAX_STILLS = 12
+
+    fun chosen(context: Context, id: String): String? = store(context).takeIf { it.getBoolean(CHOSEN + id, false) }?.getString(id, null)
+
+    fun choose(context: Context, id: String, url: String?) {
+        missing -= id
+        store(context).edit().apply { if (url == null) remove(id).remove(CHOSEN + id) else putString(id, url).putBoolean(CHOSEN + id, true) }.apply()
+    }
+
+    private const val CHOSEN = " chosen "
 
     private suspend fun kitsuCover(n: String): String = withContext(Dispatchers.IO) {
         val url = URL("https://kitsu.app/api/edge/anime/$n")

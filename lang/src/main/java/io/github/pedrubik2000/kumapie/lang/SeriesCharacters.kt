@@ -35,7 +35,8 @@ object SeriesCharacters {
 
     /**
      * A stream of [streamId] ("kitsu:12345:21") opened: builds its series' dictionary in the background unless it has
-     * one or the switch is off. Only series on the AniList list as last read (that list maps Kitsu to AniList).
+     * one or the switch is off. Its AniList id from the list as last read, else from Kitsu's mappings (a series not on the
+     * list, or added by this open, Fruits Basket 2026-12-04).
      * It waits while any audio plays: its downloads, resizes and import stalled the player's thread on GC (0.6-1.2 s,
      * Chromecast 2026-12-04), so a new series' characters come at a pause or after the episode.
      */
@@ -43,25 +44,26 @@ object SeriesCharacters {
         val kitsu = io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(streamId)?.removePrefix("kitsu:") ?: return@Thread
         val s = Settings(context)
         if (!s.seriesCharacters) return@Thread
-        val work = io.github.pedrubik2000.kumapie.data.AniListLists.cached(s.prefs, s.anilist).firstOrNull { it.kitsuId == kitsu } ?: return@Thread
+        val work = io.github.pedrubik2000.kumapie.data.AniListLists.cached(s.prefs, s.anilist).firstOrNull { it.kitsuId == kitsu }
+        val id = work?.anilistId ?: runCatching { kotlinx.coroutines.runBlocking { io.github.pedrubik2000.kumapie.data.AniList.idOfKitsu(kitsu, s.prefs) } }.getOrNull() ?: return@Thread
         val dicts = YomitanDictionaries.get(context)
         val audio = context.getSystemService(android.media.AudioManager::class.java)
         val quiet = { while (audio.isMusicActive) Thread.sleep(2000) }
-        if (dicts.series.any { idOf(it.title) == work.anilistId } || !building.add(work.anilistId)) return@Thread
+        if (dicts.series.any { idOf(it.title) == id } || !building.add(id)) return@Thread
         try {
             quiet()
             val t = System.currentTimeMillis()
             val (bytes, r) = kumahub.chardict.CharacterDictionaryBuilder({ quiet(); AndroidImages.download(it) }, AndroidImages.resizer)
-                .buildForWork(work.anilistId, "ANIME", title(work.anilistId, work.native.ifEmpty { work.romaji }))
-            if (r.characters == 0) { android.util.Log.w("kumapie", "series characters ${work.anilistId}: none (${r.error ?: r.failed})"); return@Thread }
-            val zip = java.io.File(context.cacheDir, "series-${work.anilistId}.zip").apply { writeBytes(bytes) }
+                .buildForWork(id, "ANIME", title(id, work?.let { w -> w.native.ifEmpty { w.romaji } }.orEmpty()))
+            if (r.characters == 0) { android.util.Log.w("kumapie", "series characters $id: none (${r.error ?: r.failed})"); return@Thread }
+            val zip = java.io.File(context.cacheDir, "series-$id.zip").apply { writeBytes(bytes) }
             quiet()
             val said = kotlinx.coroutines.runBlocking { dicts.importSeries(zip) }
-            android.util.Log.i("kumapie", "series characters ${work.anilistId}: ${r.characters} from ${r.media.size} media in ${System.currentTimeMillis() - t} ms: $said")
+            android.util.Log.i("kumapie", "series characters $id: ${r.characters} from ${r.media.size} media in ${System.currentTimeMillis() - t} ms: $said")
         } catch (e: Exception) {
-            android.util.Log.w("kumapie", "series characters ${work.anilistId}: $e") // the next open tries again
+            android.util.Log.w("kumapie", "series characters $id: $e") // the next open tries again
         } finally {
-            building.remove(work.anilistId)
+            building.remove(id)
         }
     }.apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
 

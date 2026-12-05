@@ -28,7 +28,7 @@ import io.github.pedrubik2000.kumapie.player.WordPicker
 internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRating, card: TvCardState, watch: Map<Binding, Action>,
                          pick: Map<Binding, Action>, modifier: Modifier) {
     fun hint(keys: Map<Binding, Action>, action: Action, label: String, on: Boolean = false, extra: String = ""): Hint? =
-        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label) + extra, on) { KeyHint(b, Colors.text) } }
+        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label) + extra, on, hold = b.long) { KeyHint(b, Colors.text, holdWord = false) } }
     fun line() = hint(pick, Action.PICK_READING, "Line") ?: hint(pick, Action.PICK_REPLAY_LINE, "Line")
     val picked = pickedCard(ctl, picker)
     val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }

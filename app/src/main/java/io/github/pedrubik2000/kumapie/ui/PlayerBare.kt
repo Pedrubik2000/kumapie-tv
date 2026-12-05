@@ -33,7 +33,7 @@ internal fun barTitle(show: String, episode: String): String {
 @Composable
 internal fun BareTopBar(ctl: SceneController, title: String) {
     val scene = ctl.scene
-    Box(Modifier.fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color(0x9E000000), Color.Transparent)))) {
+    Box(Modifier.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(Color(0xD9000000), Color(0x8C000000), Color.Transparent)))) {
         Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 22.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(end = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Caps(barTitle(title, ctl.episode.title), color = Colors.text, fontSize = 16.sp)
@@ -42,7 +42,7 @@ internal fun BareTopBar(ctl: SceneController, title: String) {
                     if (ctl.pauseAtSceneEnd && ctl.playThroughKnown) tr("i+0 plays through") else null,
                     if (ctl.slow) "0.75x" else null,
                 ).joinToString(" · ")
-                Text(modes, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(modes, color = Colors.text, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(tr("Line %1\$d / %2\$d", scene.index + 1, ctl.scenes.size), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val coloured = remember(ctl.episode) { ctl.episode.words.values.any { it.status != "k" } }
@@ -65,16 +65,24 @@ fun LevelBadge(level: Int?, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun BareHints(hints: List<Hint>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically) {
+    val (holds, presses) = hints.partition { it.hold }
+    Column(modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HintRow(presses, 13.sp)
+        if (holds.isNotEmpty()) HintRow(holds, 11.sp) { Caps(tr("hold"), color = Colors.accent, fontSize = 10.sp) }
+    }
+}
+
+@Composable
+private fun HintRow(hints: List<Hint>, size: androidx.compose.ui.unit.TextUnit, lead: (@Composable () -> Unit)? = null) =
+    Row(horizontalArrangement = Arrangement.spacedBy(if (lead == null) 20.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        lead?.invoke()
         hints.forEach { h ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 h.key?.invoke()
-                Text(h.label, color = Colors.text, fontSize = 13.sp, fontWeight = if (h.on) FontWeight.Bold else FontWeight.Normal, fontFamily = LookFonts.ui, maxLines = 1)
+                Text(h.label, color = Colors.text, fontSize = size, fontWeight = if (h.on) FontWeight.Bold else FontWeight.Normal, fontFamily = LookFonts.ui, maxLines = 1)
             }
         }
     }
-}
 
 internal fun moveHint(label: String, arrows: String) = Hint(tr(label)) { if (Pad.on) Glyph(DPAD) else KeyCap(arrows) }
 

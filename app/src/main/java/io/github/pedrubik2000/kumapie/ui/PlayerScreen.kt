@@ -304,7 +304,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
         }
         if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
             onHelp = { options = false; help = true; focus.requestFocus() })
-        if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp))
+        if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.TopCenter).padding(top = 80.dp))
         if ((settings.showHelp || rating.open) && !options && !help)
             PlayerHints(ctl, picker, rating, card, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart))
         if (!picker.isOpen && !options && !help) SkipPill(ctl)

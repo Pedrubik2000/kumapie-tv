@@ -281,8 +281,8 @@ fun KeyCap(name: String, color: Color = Colors.text) = Text(name, color = color,
 
 /** One button: its PS5 glyph, or its name on the remote; a small dim "hold" before a long press. */
 @Composable
-fun KeyHint(b: Binding, color: Color = Colors.text) = Row(verticalAlignment = Alignment.CenterVertically) {
-    if (b.long) Text(tr("hold"), color = color.copy(alpha = 0.65f), fontSize = 11.sp, modifier = Modifier.padding(end = 5.dp))
+fun KeyHint(b: Binding, color: Color = Colors.text, holdWord: Boolean = true) = Row(verticalAlignment = Alignment.CenterVertically) {
+    if (b.long && holdWord) Text(tr("hold"), color = color.copy(alpha = 0.65f), fontSize = 11.sp, modifier = Modifier.padding(end = 5.dp))
     if (KeyEvent.isGamepadButton(b.code)) Glyph(b.code) else KeyCap(keyLabel(b.code), color)
 }
 
@@ -295,7 +295,7 @@ fun KeyHints(bindings: Collection<Binding>, modifier: Modifier = Modifier, color
     }
 
 /** One slab of the [HintBar]: a button ([key]) and what it does; [on] = the chosen one (accent). */
-class Hint(val label: String, val on: Boolean = false, val key: (@Composable () -> Unit)? = null)
+class Hint(val label: String, val on: Boolean = false, val hold: Boolean = false, val key: (@Composable () -> Unit)? = null)
 
 
 private val NO_GROW = CardDefaults.scale(focusedScale = 1.001f)

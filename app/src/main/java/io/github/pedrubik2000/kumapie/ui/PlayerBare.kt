@@ -24,13 +24,19 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.player.SceneController
 
+internal fun barTitle(show: String, episode: String): String {
+    if (!episode.startsWith(show, ignoreCase = true)) return "$show · $episode"
+    val n = episode.drop(show.length).trim().toIntOrNull() ?: return episode
+    return "$show · " + tr("Ep %d", n)
+}
+
 @Composable
 internal fun BareTopBar(ctl: SceneController, title: String) {
     val scene = ctl.scene
     Box(Modifier.fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color(0x9E000000), Color.Transparent)))) {
         Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 22.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(end = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Caps(ctl.episode.title.let { if (it.startsWith(title, ignoreCase = true)) it else "$title · $it" }, color = Colors.text, fontSize = 16.sp)
+                Caps(barTitle(title, ctl.episode.title), color = Colors.text, fontSize = 16.sp)
                 val modes = listOfNotNull(
                     if (ctl.pauseAtSceneEnd) tr("pauses after each line") else tr("no pause after each line"),
                     if (ctl.pauseAtSceneEnd && ctl.playThroughKnown) tr("i+0 plays through") else null,

@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +52,8 @@ private fun altTitle(group: Int) = when (group) { 0 -> tr("Shorter"); OTHER_READ
 @Composable
 internal fun AltRows(ui: TvCardState, font: FontFamily?) {
     val stops = ui.stops
+    val shown = remember { BringIntoViewRequester() }
+    LaunchedEffect(ui.focus, ui.unfolded) { if (ui.focus >= 0) runCatching { shown.bringIntoView() } }
     var last = MEANINGS
     stops.forEachIndexed { i, s ->
         if (s.group == MEANINGS) return@forEachIndexed
@@ -56,10 +62,10 @@ internal fun AltRows(ui: TvCardState, font: FontFamily?) {
         val on = i == ui.focus
         val ink = if (on) Color.Black else Colors.text
         val dim = if (on) Color.Black else Colors.dim
-        val bg = if (on) Colors.accent else block(6)
-        if (s.hw == null) MoreRow(s.hidden, ink, dim, Modifier.padding(top = 3.dp).background(bg))
-        else if (on && ui.unfolded == altKey(s.hw)) Unfolded(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, Modifier.padding(top = 3.dp).background(bg))
-        else AltRow(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, ink, dim, Modifier.padding(top = 3.dp).background(bg))
+        val bg = Modifier.padding(top = 3.dp).then(if (on) Modifier.bringIntoViewRequester(shown) else Modifier).background(if (on) Colors.accent else block(6))
+        if (s.hw == null) MoreRow(s.hidden, ink, dim, bg)
+        else if (on && ui.unfolded == altKey(s.hw)) Unfolded(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, bg)
+        else AltRow(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, ink, dim, bg)
     }
 }
 
@@ -70,7 +76,7 @@ private fun AltRow(h: Headword, sections: List<DictSection>, font: FontFamily?, 
     Row(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(h.expression, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = font, maxLines = 1)
         if (h.reading != h.expression) PitchReading(h.reading, pitchOf(h), font, Modifier, 11.sp, dim)
-        Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty(), color = ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty().replace('\n', ' '), color = ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(dictsLabel(sections.size) + " ▸", color = dim, fontFamily = LookFonts.mono, fontSize = 9.sp, maxLines = 1)
     }
 }

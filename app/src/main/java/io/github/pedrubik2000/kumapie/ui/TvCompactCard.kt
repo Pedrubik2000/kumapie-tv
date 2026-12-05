@@ -141,7 +141,8 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
                     sections.firstOrNull()?.let { Tag(it.head) }
                     ClosedBody(sections, ui.stops.isNotEmpty(), ui.focus >= 0 && ui.stops.getOrNull(ui.focus)?.group == MEANINGS)
                 }
-                AltRows(ui, JapaneseFonts.family(word.font))
+                val rows = remember(ui.alts) { ScrollState(0) }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rows).fadeBottom(24.dp, rows)) { AltRows(ui, JapaneseFonts.family(word.font)) }
             }
         }
         if (message == null && !rating.open) AddLine(ui.focusedName() ?: word.expression)
@@ -226,7 +227,7 @@ private fun ColumnScope.OpenBody(sections: List<DictSection>) {
         setDictionaryStep(step)
         onDispose { clearDictionaryStep(step) }
     }
-    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
+    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).fadeBottom(24.dp, scroll)) {
         sections.forEach { s ->
             Tag(s.head)
             s.lines.forEachIndexed { i, line -> Meaning(i + 1, line) }

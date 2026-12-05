@@ -63,7 +63,7 @@ internal fun AltRows(ui: TvCardState, font: FontFamily?) {
         val ink = if (on) Color.Black else Colors.text
         val dim = if (on) Color.Black else Colors.dim
         val bg = Modifier.padding(top = 3.dp).then(if (on) Modifier.bringIntoViewRequester(shown) else Modifier).background(if (on) Colors.accent else block(6))
-        if (s.hw == null) MoreRow(s.hidden, ink, dim, bg)
+        if (s.hw == null) MoreRow(s.hidden.map { if (s.group == OTHER_READINGS) it.reading else it.expression }, ink, dim, bg)
         else if (on && ui.unfolded == altKey(s.hw)) Unfolded(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, bg)
         else AltRow(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, ink, dim, bg)
     }
@@ -101,9 +101,9 @@ private fun Unfolded(h: Headword, sections: List<DictSection>, font: FontFamily?
 private const val UNFOLDED_LINES = 3
 
 @Composable
-private fun MoreRow(hidden: List<Headword>, ink: Color, dim: Color, modifier: Modifier) {
+private fun MoreRow(hidden: List<String>, ink: Color, dim: Color, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("+%d more", hidden.size) + " · " + hidden.joinToString(" · ") { it.expression }, color = ink, fontFamily = LookFonts.mono, fontSize = 10.sp,
+        Text(tr("+%d more", hidden.size) + " · " + hidden.joinToString(" · "), color = ink, fontFamily = LookFonts.mono, fontSize = 10.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text("▾", color = dim, fontSize = 10.sp)
     }

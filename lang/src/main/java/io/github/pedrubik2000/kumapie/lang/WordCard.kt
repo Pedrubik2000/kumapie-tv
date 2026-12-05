@@ -80,6 +80,11 @@ object WordCard {
      * word, what the dictionaries find for a word inside a definition (or German, English).
      */
     suspend fun japaneseHeadwords(japanese: Japanese, text: String, offset: Int, written: String, word: String, reading: String): List<Headword> {
+        // A joined character name (丸尾栄一郎) is that character, not the splitter's 丸尾 (bedroom TV, 2026-12-05).
+        if (written.length > 1 && japanese.yomitan.isCharacter(Lang.JAPANESE, written)) {
+            val terms = japanese.yomitan.query(Lang.JAPANESE, written).filter { it.expression == written }
+            if (terms.isNotEmpty()) return listOf(Headword(written, terms.first().reading, terms))
+        }
         val forms = if (japanese.model.isReady) runCatching { japanese.forms(text, offset) }.getOrDefault(emptyList()) else emptyList()
         val first = headword(forms, reading, written, word) { japanese.yomitan.query(Lang.JAPANESE, it) } ?: return emptyList()
         return (listOf(first) + forms.mapNotNull { it.head }).distinctBy { it.expression to it.reading }

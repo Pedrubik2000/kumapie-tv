@@ -151,7 +151,7 @@ class Miner(
     private suspend fun cutScene(r: Request, pkg: String, fieldNames: Collection<String>, how: String, reading: String? = null,
                                  progress: (String) -> Unit = {}): HashMap<String, String> = withContext(Dispatchers.IO) {
         val japanese = languages.of(r.episode.lang) is Japanese
-        val (sentence, cues) = sentence(r.scene, r.line)
+        val (sentence, cues) = sentence(r.scene, r.line, r.word?.surface)
         val slug = slug(r.episode.show)
         dir.mkdirs()
         val fields = HashMap<String, String>()
@@ -460,7 +460,7 @@ class Miner(
         val language = languages.of(r.episode.lang)
         val pkg = SrsCards.PKG
         val japanese = language is Japanese
-        val text = plain(r.scene.cues[r.line].text)
+        val text = plain(sentence(r.scene, r.line, r.word?.surface).first)
         val stale = anki.notes(pkg, "nid:" + notes.joinToString(",")).filter { plain(it.fields["Sentence"].orEmpty()) != text }
         if (stale.isEmpty()) return@withContext 0
         // Every field of the note type (an own card keeps only its filled ones: one from the PC has no media yet).
@@ -497,8 +497,13 @@ class Miner(
     fun slug(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_')
 
     companion object {
-        /** The line [line] and its cue: Japanese lines are one sentence each. */
-        fun sentence(scene: Scene, line: Int): Pair<String, List<Cue>> = scene.cues[line].text.trim() to listOf(scene.cues[line])
+        /** The line [line] and its cue: Japanese lines are one sentence each; of a two-line cue, the line holding [surface]. */
+        fun sentence(scene: Scene, line: Int, surface: String? = null): Pair<String, List<Cue>> {
+            val text = scene.cues[line].text.trim()
+            val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            val own = surface?.takeIf { lines.size > 1 }?.let { s -> lines.firstOrNull { s in it } }
+            return (own ?: text) to listOf(scene.cues[line])
+        }
 
         fun lineMs(cues: List<Cue>): Pair<Long, Long> =
             ((cues.first().start - 0.25).coerceAtLeast(0.0) * 1000).toLong() to ((cues.last().end + 0.25) * 1000).toLong()

@@ -17,7 +17,7 @@ class WordPickerTest {
     private val scene = listOf(cue("ハリウッド", "系", "だ"), cue("日本人", "なかなか", "いない"))
 
     private fun stops(colours: Map<String, String>, here: Spot? = null) =
-        wordStops(scene, here) { s -> colours[scene[s.line].segments[s.seg].text] ?: "k" }
+        wordStops(scene, here, status = { s -> colours[scene[s.line].segments[s.seg].text] ?: "k" })
 
     @Test fun allKnownEveryWordInOrder() {
         val all = listOf(Spot(0, 0), Spot(0, 2), Spot(0, 4), Spot(1, 0), Spot(1, 2), Spot(1, 4))
@@ -44,6 +44,12 @@ class WordPickerTest {
     @Test fun firstColouredIsTheFirstBlueOrGreen() {
         assertEquals(Spot(0, 4), first(mapOf("だ" to "m", "いない" to "d")))
         assertEquals(Spot(1, 2), first(mapOf("なかなか" to "d")))
+    }
+
+    @Test fun particlesAreSkipped() {
+        val line = listOf(cue("部活", "休み", "だ", "って", "は"))
+        val got = wordStops(line, null, { "k" }) { Noise.opensCard(it, io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) }
+        assertEquals(listOf(Spot(0, 0), Spot(0, 2)), got)
     }
 
     @Test fun noneColouredFirstWord() = assertEquals(Spot(0, 0), first(emptyMap()))

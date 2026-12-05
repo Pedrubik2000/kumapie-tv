@@ -84,6 +84,7 @@ internal object TvMining {
                 }
                     .onFailure { Log.w("kumapie", "Japanese dictionaries: $it"); failed = (it.message ?: it.toString()) to System.currentTimeMillis() }
                 fetching = null
+                MineQueue.drain(context, settings)
             }
             return
         }
@@ -99,6 +100,7 @@ internal object TvMining {
                 }
             }.onFailure { Log.w("kumapie", "Japanese dictionaries: $it") }
             fetching = null
+            MineQueue.drain(context, settings)
         }
     }
 
@@ -129,7 +131,9 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     if (ctl.episode.srs) return mineOnPc(context, api as Api, ctl, picker, scope, key)
     val miner = TvMining.miner(context, settings)
     val japanese = TvMining.languages.of(ctl.lang) is Japanese
-    if (japanese) {
+    if (japanese && ownCards(context, settings, ctl.lang)) {
+        if (TvMining.yomitan.of(Lang.JAPANESE).isEmpty()) TvMining.fetchJapanese(context, settings)
+    } else if (japanese) {
         TvMining.fetching?.let { return say(it) }
         if (TvMining.yomitan.of(Lang.JAPANESE).isEmpty()) {
             TvMining.fetchJapanese(context, settings)

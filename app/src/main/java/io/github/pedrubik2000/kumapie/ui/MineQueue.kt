@@ -134,6 +134,7 @@ internal object MineQueue {
 
     fun drain(context: Context, settings: Settings) {
         val app = context.applicationContext
+        if (TvMining.fetching != null) return
         scope.launch {
             lock.withLock {
                 dir(app).listFiles { f -> f.extension == "json" && f.name !in failed && f.nameWithoutExtension !in shooting }.orEmpty()

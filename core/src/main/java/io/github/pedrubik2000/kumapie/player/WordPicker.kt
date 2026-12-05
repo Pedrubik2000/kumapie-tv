@@ -163,11 +163,13 @@ class WordPicker(
     private fun status(spot: Spot): String? =
         ctl.scene.cues[spot.line].segments[spot.seg].let { s -> s.word?.let { ctl.words[it]?.shownFor(s.text) ?: "u" } }
 
-    private fun spots(): List<Spot> = wordStops(ctl.scene.cues, Spot(line, seg).takeIf { isOpen }, ::status)
+    var stops: (String) -> Boolean = { true }
+
+    private fun spots(): List<Spot> = wordStops(ctl.scene.cues, Spot(line, seg).takeIf { isOpen }, ::status, stops)
 
     private fun step(by: Int, coloured: Boolean) {
         val here = Spot(line, seg)
-        val spots = everyWord(ctl.scene.cues).filter { !coloured || ctl.plainWords || it == here || status(it) != "k" }
+        val spots = everyWord(ctl.scene.cues, stops).filter { !coloured || ctl.plainWords || it == here || status(it) != "k" }
         val i = spots.indexOf(Spot(line, seg))
         spots.getOrNull(if (i < 0) 0 else i + by)?.let(::land)
     }
@@ -245,14 +247,14 @@ class WordAudio(private val backend: Backend? = null) {
     }
 }
 
-fun wordStops(cues: List<Cue>, here: WordPicker.Spot?, status: (WordPicker.Spot) -> String?): List<WordPicker.Spot> =
+fun wordStops(cues: List<Cue>, here: WordPicker.Spot?, status: (WordPicker.Spot) -> String?, stops: (String) -> Boolean = { true }): List<WordPicker.Spot> =
     cues.flatMapIndexed { l, cue ->
-        val all = cue.segments.indices.filter { cue.segments[it].word != null }.map { WordPicker.Spot(l, it) }
+        val all = everyWord(listOf(cue), stops).map { WordPicker.Spot(l, it.seg) }
         if (all.none { status(it).isRed() }) all else all.filter { status(it) != "k" || it == here }
     }
 
-fun everyWord(cues: List<Cue>): List<WordPicker.Spot> =
-    cues.flatMapIndexed { l, cue -> cue.segments.indices.filter { cue.segments[it].word != null }.map { WordPicker.Spot(l, it) } }
+fun everyWord(cues: List<Cue>, stops: (String) -> Boolean = { true }): List<WordPicker.Spot> =
+    cues.flatMapIndexed { l, cue -> cue.segments.indices.filter { cue.segments[it].word != null && stops(cue.segments[it].text) }.map { WordPicker.Spot(l, it) } }
 
 fun firstColoured(spots: List<WordPicker.Spot>, status: (WordPicker.Spot) -> String?): WordPicker.Spot =
     spots.firstOrNull { status(it) != "k" } ?: spots.first()

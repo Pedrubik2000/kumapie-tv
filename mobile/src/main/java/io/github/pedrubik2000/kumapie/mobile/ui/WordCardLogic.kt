@@ -11,9 +11,7 @@ internal fun cardKind(state: String?, marked: Boolean) = when {
     else -> CardKind.ADD
 }
 
-private const val PARTICLES = "はがをにのへでともやかて"
-
-internal fun opensCard(surface: String, lang: Lang) = !Noise.isNoise(surface, lang) && !(surface.length == 1 && surface[0] in PARTICLES)
+internal fun opensCard(surface: String, lang: Lang) = Noise.opensCard(surface, lang)
 
 internal fun <T> folded(rows: List<T>, expanded: Boolean): Pair<List<T>, Int> =
     if (expanded || rows.size < 4) rows to 0 else rows.take(2) to rows.size - 2

@@ -13,6 +13,9 @@ object Noise {
     fun white(w: io.github.pedrubik2000.kumapie.data.Word) =
         w.copy(status = "k", card = w.card?.takeUnless { it == "u" }, forms = w.forms?.mapValues { (_, s) -> if (s == "u") "" else s })
 
+    /** A word that opens a word card: not noise and not a one-kana particle (は, を, て…) or って. */
+    fun opensCard(surface: String, lang: Lang) = !isNoise(surface, lang) && surface.trim().let { w -> !(w.length == 1 && w[0] in PARTICLES) && w != "って" }
+
     fun isNoise(word: String, lang: Lang): Boolean {
         if (lang != Lang.JAPANESE) return false
         val w = word.trim()

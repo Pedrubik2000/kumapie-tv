@@ -29,6 +29,7 @@ import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal object TvLookAhead {
@@ -99,7 +100,7 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
         if (found != null) {
             val lemma = ctl.scene.def(picker.line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word.lemma.takeIf { it.isNotBlank() } ?: key
             val others = alternatives(TvMining.languages.japanese, found, segment.text, lemma)
-            ui.info = withContext(Dispatchers.IO) { (others.shorter + others.readings + others.words).associate { altKey(it) to dictSections(it, y.of(Lang.JAPANESE)) } }
+            ui.info = withContext(Dispatchers.IO) { (others.shorter + others.readings + others.words).associate { coroutineContext.ensureActive(); altKey(it) to dictSections(it, y.of(Lang.JAPANESE)) } }
             ui.alts = others
         }
         android.util.Log.i("kumapie", "word card: found in ${tFound - t0} ms, readings ${tShown - tFound}, definition ${android.os.SystemClock.elapsedRealtime() - tShown}")

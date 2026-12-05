@@ -51,7 +51,7 @@ enum class CardMove { LINE, OPEN, SCROLL_DOWN, SCROLL_UP, WALK_DOWN, WALK_UP }
 fun cardMove(action: Action, shown: Boolean, open: Boolean, more: Boolean, stops: Int = 0, at: Int = -1): CardMove = when {
     !shown -> CardMove.LINE
     open -> if (action == Action.PICK_DOWN) CardMove.SCROLL_DOWN else CardMove.SCROLL_UP
-    stops > 0 && action == Action.PICK_DOWN -> CardMove.WALK_DOWN
+    stops > 0 && action == Action.PICK_DOWN -> if (at < stops - 1) CardMove.WALK_DOWN else CardMove.LINE
     stops > 0 && action == Action.PICK_UP && at >= 0 -> CardMove.WALK_UP
     else -> if (action == Action.PICK_DOWN && more) CardMove.OPEN else CardMove.LINE
 }

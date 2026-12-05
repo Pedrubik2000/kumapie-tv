@@ -128,6 +128,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     fun say(text: String, tail: String? = null) { TvMining.note = text to tail }
     val segment = picker.selected
     val key = segment?.word ?: return say(tr("Pick a word first"))
+    if (alt != null && ctl.episode.srs) return say(tr("Only the line's word can be added here"))
     if (ctl.episode.srs) return mineOnPc(context, api as Api, ctl, picker, scope, key)
     val miner = TvMining.miner(context, settings)
     val japanese = TvMining.languages.of(ctl.lang) is Japanese
@@ -147,6 +148,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
         (context as? Activity)?.requestPermissions(arrayOf(anki.permission(pkg)), 1)
         return say(tr("Allow kumapie to use Anki, then hold ↑ again"))
     }
+    if (alt != null && !(japanese && pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG)) return say(tr("Only the line's word can be added here"))
     if (alt == null) TvMining.mined[key]?.let { note ->
         if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) return say(tr("Added to %s", ctl.lang.deck))
         val preview = android.content.Intent("com.ichi2.anki.kuma3.OPEN_SCREEN").setPackage(pkg)

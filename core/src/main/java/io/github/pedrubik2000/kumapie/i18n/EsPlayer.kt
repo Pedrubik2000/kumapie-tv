@@ -154,4 +154,5 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Not added · Retry" to "No se añadió · Reintentar",
     "Add anyway" to "Añadir igual",
     "Card removed" to "Tarjeta eliminada",
+    "Only the line's word can be added here" to "Aquí solo se puede añadir la palabra de la línea",
 )

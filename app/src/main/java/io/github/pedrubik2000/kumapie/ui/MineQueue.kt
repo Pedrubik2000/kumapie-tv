@@ -184,9 +184,10 @@ internal object MineQueue {
     private suspend fun mine(context: Context, settings: Settings, job: MineJob) {
         val languages = TvMining.languages(context, settings)
         val sense = SensePick.english(job.scene, job.line)
-        val w = (if (job.headword.isEmpty()) null else WordCard.japaneseAlternative(languages.japanese, job.headword, job.headwordReading,
-            job.surface.takeIf { job.headword !in job.scene.cues[job.line].text } ?: job.headword, job.key, sense))
-            ?: WordCard.japaneseWord(languages.japanese, job.scene.cues[job.line].text, job.offset, job.surface, job.key, job.lemma, job.reading, sense)
+        val w = if (job.headword.isNotEmpty()) WordCard.japaneseAlternative(languages.japanese, job.headword, job.headwordReading,
+            job.surface.takeIf { job.headword !in job.scene.cues[job.line].text } ?: job.headword, job.key, sense)
+            ?: error("${job.headword} not in the dictionaries")
+            else WordCard.japaneseWord(languages.japanese, job.scene.cues[job.line].text, job.offset, job.surface, job.key, job.lemma, job.reading, sense)
         val shot = shot(context, job.id)
         val picture = shot.takeIf { it.exists() }?.let { it.copyTo(File(context.cacheDir, "mining/job-shot.webp"), true) }
         val (said, note) = TvMining.miner(context, settings).mineCard(Miner.Request(job.episode, job.scene, job.line, w, picture, job.audio?.let(::File), strict = true)) {}

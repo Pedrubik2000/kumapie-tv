@@ -116,7 +116,8 @@ class PlayerKeysTest {
     @Test fun downWalksIntoTheRowsAndUpWalksBackOut() {
         fun move(action: Action, at: Int, stops: Int = 3, open: Boolean = false) = cardMove(action, shown = true, open = open, more = true, stops = stops, at = at)
         assertEquals(CardMove.WALK_DOWN, move(Action.PICK_DOWN, -1))
-        assertEquals(CardMove.WALK_DOWN, move(Action.PICK_DOWN, 2))
+        assertEquals(CardMove.WALK_DOWN, move(Action.PICK_DOWN, 1))
+        assertEquals(CardMove.LINE, move(Action.PICK_DOWN, 2))
         assertEquals(CardMove.WALK_UP, move(Action.PICK_UP, 0))
         assertEquals(CardMove.LINE, move(Action.PICK_UP, -1))
         assertEquals(CardMove.OPEN, move(Action.PICK_DOWN, -1, stops = 0))

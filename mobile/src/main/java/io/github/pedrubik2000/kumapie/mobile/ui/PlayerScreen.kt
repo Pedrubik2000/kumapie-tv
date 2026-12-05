@@ -248,7 +248,7 @@ internal fun ScenePlayer(
         io.github.pedrubik2000.kumapie.data.Playing.on = true
         WordMining.enter(episode.id)
         onDispose {
-            WordMining.leave()
+            WordMining.leave(episode.id)
             io.github.pedrubik2000.kumapie.data.Playing.on = false
             ctl.tick()
             ctl.report()

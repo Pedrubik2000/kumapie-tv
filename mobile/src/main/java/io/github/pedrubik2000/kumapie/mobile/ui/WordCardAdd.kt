@@ -59,10 +59,11 @@ internal fun shoot(library: Library, ctl: SceneController, language: Japanese, l
 }
 
 internal suspend fun defaultsFor(app: Context, library: Library, ctl: SceneController, view: PlayerView?, shot: Shot, segment: Segment,
-                                 key: String, hw: Headword?, lemma: String): Miner.Request {
+                                 key: String, head: suspend () -> Headword?, lemma: String): Miner.Request {
     val scene = shot.scene
     val cue = scene.cues[shot.line]
     val picture = shot.picture ?: runCatching { screenFrame(view, app.cacheDir, "card-${System.nanoTime()}.webp") }.getOrNull().also { shot.picture = it }
+    val hw = head()
     val audio = withContext(Dispatchers.IO) {
         val dir = File(app.cacheDir, "mining").apply { mkdirs() }
         shot.pcm.await()?.let { pcm -> File(dir, "line-${System.nanoTime()}.wav").also { PlayedAudio.wav(pcm, it) } }

@@ -91,7 +91,7 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
     val add = {
         val chosen = picked
         added = WordMining.add(app, library, ctl, key) {
-            defaultsFor(app, library, ctl, view(), shot, segment, key, chosen ?: withTimeoutOrNull(LOOKUP_WAIT_MS) { shot.look.await() }?.head, lemma)
+            defaultsFor(app, library, ctl, view(), shot, segment, key, { chosen ?: withTimeoutOrNull(LOOKUP_WAIT_MS) { shot.look.await() }?.head }, lemma)
         }
     }
     val answered = ratings[cardKey ?: key]

@@ -36,7 +36,7 @@ internal object WordMining {
 
     fun enter(episode: String) { here = episode }
 
-    fun leave() { here = null; chip = null; marks.clear() }
+    fun leave(episode: String) { if (here != episode) return; here = null; chip = null; marks.clear() }
 
     fun add(app: Context, library: Library, ctl: SceneController, key: String, build: suspend () -> Miner.Request): Job {
         val job = Job()

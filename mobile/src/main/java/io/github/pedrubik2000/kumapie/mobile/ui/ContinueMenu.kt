@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -79,7 +80,7 @@ private class Above(val a: Rect, val minX: Int) : PopupPositionProvider {
 
 /** Tablet: a small black menu right above the card, the rest dimmed, one accent line at its bottom edge. Phone: the same as a bottom sheet. */
 @Composable
-internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
+internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit, onPicture: () -> Unit = {}) {
     val sub = p.episode.number?.let { tr("Episode %d", it) } ?: p.episode.title
     if (!wide) return PhoneMoreSheet(listOf(Dest(Icons.Default.Info, tr("Open title page"), onOpen), Dest(Icons.Default.Delete, tr("Remove from Continue watching"), onRemove)),
         onClose, p.show.shown + " · " + sub)
@@ -98,6 +99,7 @@ internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, on
             }
             MenuRow(Icons.Default.Info, tr("Open title page"), onOpen)
             MenuRow(Icons.Default.Delete, tr("Remove from Continue watching"), onRemove)
+            MenuRow(Icons.Default.Edit, tr("Change picture"), onPicture)
             Box(Modifier.fillMaxWidth().height(2.dp).background(Colors.accent))
         }
     }

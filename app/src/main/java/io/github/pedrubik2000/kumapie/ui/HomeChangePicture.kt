@@ -14,13 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -39,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.data.Backdrops
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Show
@@ -47,71 +41,34 @@ import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-internal object PicturePreview {
-    var shown by mutableStateOf<Pair<String, String>?>(null)
-    var version by mutableIntStateOf(0)
-    fun of(id: String?): String? = shown?.takeIf { it.first == id }?.second
-}
-
 internal class PictureAsk(val show: Show, val episode: Episode, val index: Int)
-
-private const val AUTO = "auto"
-
-internal fun pictureLabel(c: Backdrops.Choice): String = when (c.kind) {
-    AUTO -> tr("Automatic")
-    "kitsu" -> tr("Kitsu cover")
-    "backdrop" -> tr("Backdrop")
-    "anilist" -> tr("AniList banner")
-    else -> tr("Episode %s", c.episode.toString())
-}
-
-internal fun withAutomatic(found: List<Backdrops.Choice>): List<Backdrops.Choice> =
-    listOf(Backdrops.Choice(AUTO, (found.firstOrNull { it.kind == "backdrop" } ?: found.firstOrNull { it.kind == "kitsu" })?.url.orEmpty())) + found
-
-internal fun inUse(all: List<Backdrops.Choice>, chosen: String?): Int =
-    chosen?.let { c -> all.indexOfFirst { it.kind != AUTO && it.url == c } }?.takeIf { it > 0 } ?: 0
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun ChangePictureBand(ask: PictureAsk, api: Discovery, onDone: () -> Unit) {
     val context = LocalContext.current
-    val show = ask.show
-    val chosen = remember(show.id) { Backdrops.chosen(context, show.id) }
-    var all by remember { mutableStateOf<List<Backdrops.Choice>?>(null) }
-    var at by remember { mutableIntStateOf(0) }
+    val pick = rememberPicturePick(ask.show, ask.episode, api)
     val me = remember { FocusRequester() }
-    LaunchedEffect(show.id) {
-        runCatching { me.requestFocus() }
-        val found = runCatching { Backdrops.choices(context, api, if (ask.episode.id == show.id) "movie" else "series", show.id) }.getOrDefault(emptyList())
-        withAutomatic(found).let { all = it; at = inUse(it, chosen) }
-    }
-    val list = all
-    val current = list?.getOrNull(at)
-    LaunchedEffect(current) { PicturePreview.shown = current?.url?.takeIf { it.isNotEmpty() }?.let { show.id to it } }
-    DisposableEffect(Unit) { onDispose { PicturePreview.shown = null } }
-    val save = {
-        if (current != null) {
-            Backdrops.choose(context, show.id, current.url.takeIf { current.kind != AUTO })
-            PicturePreview.version++
-        }
-        onDone()
-    }
+    LaunchedEffect(Unit) { runCatching { me.requestFocus() } }
     Box(Modifier.fillMaxSize().swallowHeldOk().onPreviewKeyEvent { e ->
         val code = e.nativeKeyEvent.keyCode
-        val n = list?.size ?: 0
+        val down = e.type == KeyEventType.KeyDown
         when {
-            code == KeyEvent.KEYCODE_BACK -> { if (e.type == KeyEventType.KeyUp) onDone(); true }
-            code == KeyEvent.KEYCODE_DPAD_LEFT -> { if (e.type == KeyEventType.KeyDown && n > 0) at = (at - 1 + n) % n; true }
-            code == KeyEvent.KEYCODE_DPAD_RIGHT -> { if (e.type == KeyEventType.KeyDown && n > 0) at = (at + 1) % n; true }
-            undoKey(e) -> { if (e.type == KeyEventType.KeyUp) save(); true }
+            code == KeyEvent.KEYCODE_BACK -> { if (!down) onDone(); true }
+            code == KeyEvent.KEYCODE_DPAD_LEFT -> { if (down) pick.step(-1); true }
+            code == KeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) pick.step(1); true }
+            undoKey(e) -> { if (!down) { pick.save(context); onDone() }; true }
             else -> true
         }
-    }.focusRequester(me).focusable()) { PictureBand(show, list, at, chosen) }
+    }.focusRequester(me).focusable()) { PictureBand(pick) }
 }
 
 @Composable
-private fun PictureBand(show: Show, list: List<Backdrops.Choice>?, at: Int, chosen: String?) {
-    val current = list?.getOrNull(at)
+private fun PictureBand(pick: PicturePick) {
+    val show = pick.show
+    val list = pick.all
+    val at = pick.at
+    val current = pick.current
     Row(Modifier.fillMaxWidth().background(Color.Black).drawBehind {
         drawLine(Arcade.accent, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
     }.padding(start = RAIL, end = 24.dp, top = 58.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -134,7 +91,7 @@ private fun PictureBand(show: Show, list: List<Backdrops.Choice>?, at: Int, chos
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     list?.indices?.forEach { i -> Box(Modifier.size(if (i == at) 16.dp else 7.dp, 3.dp).background(if (i == at) Arcade.accent else block(14))) }
                 }
-                if (list != null) Text(tr("In use: %s", pictureLabel(list[inUse(list, chosen)])), color = Colors.dim, fontSize = 11.sp, maxLines = 1)
+                pick.inUseLabel?.let { Text(tr("In use: %s", it), color = Colors.dim, fontSize = 11.sp, maxLines = 1) }
             }
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {

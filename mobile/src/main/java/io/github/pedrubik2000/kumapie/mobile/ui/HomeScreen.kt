@@ -158,7 +158,7 @@ fun HomeScreen(
     val states by library.downloads.states().collectAsState(initial = emptyMap())
     // Continue watching: the card long-pressed (its menu), the one just removed (snackbar with Undo), and what is hidden (shared with the TV).
     var menu by remember { mutableStateOf<ContinuePick?>(null) }
-    var removed by remember { mutableStateOf<ContinuePick?>(null) }
+    var removed by remember { mutableStateOf<ContinuePick?>(null) }; var picking by remember { mutableStateOf<ContinuePick?>(null) }
     var hidden by remember { mutableStateOf(ContinueHidden.read(library.settings.prefs, "")) }
     val mines by rememberLists(library.settings)
 
@@ -250,12 +250,10 @@ fun HomeScreen(
     ) { content(it) }
 
     menu?.let { m ->
-        ContinueMenu(m, wide, onOpen = { menu = null; onShow(m.show) }, onRemove = {
-            menu = null
-            removed = m
-            hidden = ContinueHidden.hide(library.settings.prefs, "", m.show, m.episode)
-        }, onClose = { menu = null })
+        ContinueMenu(m, wide, onOpen = { menu = null; onShow(m.show) }, onRemove = { menu = null; removed = m; hidden = ContinueHidden.hide(library.settings.prefs, "", m.show, m.episode) },
+            onClose = { menu = null }, onPicture = { menu = null; picking = m })
     }
+    picking?.let { PictureBand(it, library) { picking = null } }
     removed?.let { m ->
         Box(Modifier.fillMaxSize()) {
             RemovedBand(m, onUndo = { removed = null; hidden = ContinueHidden.unhide(library.settings.prefs, "", m.show.id) }, onExpire = { removed = null },
@@ -347,7 +345,7 @@ internal fun Section(title: String) =
     CapsLabel(title, Modifier.padding(start = GUTTER, end = 16.dp, top = 28.dp, bottom = 12.dp), Colors.text)
 
 /** An episode's picture, or the show's poster while that setting hides unwatched frames (spoilers). */
-private fun art(library: Library, s: Show, e: Episode): Any? =
+internal fun art(library: Library, s: Show, e: Episode): Any? =
     if (library.settings.blurUnwatched && !e.watched) library.poster(s.id, s.poster) else library.thumb(e.id, e.thumb)
 
 /**
@@ -363,7 +361,7 @@ private fun Hero(library: Library, s: Show, e: Episode, onShow: () -> Unit, onPl
         val haze = dev.chrisbanes.haze.rememberHazeState() // the picture the pills, chips and language pill blur
         Box(Modifier.matchParentSize().hazeSource(haze)) {
             NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)
-            AsyncImage(art(library, s, e), null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize())
+            AsyncImage(heroArt(library, s, e), null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Glass.page.copy(alpha = 0.85f), 0.6f to Color.Transparent)))
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Glass.page.copy(alpha = 0.5f), 0.2f to Color.Transparent, 0.6f to Color.Transparent, 1f to Glass.page)))
         }

@@ -116,9 +116,6 @@ internal val esPlayer: Map<String, String> = mapOf(
         "%1\$d líneas más con \"%2\$s\" (las más fáciles primero). Toca una para usarla, ▶ para verla.",
     "Watch the line" to "Ver la línea",
     "No kuma3 Anki on this device." to "No hay kuma3 Anki en este dispositivo.",
-    // Condensed audio
-    "Couldn't open the episode: %s" to "No se pudo abrir el episodio: %s",
-    "%s · condensed" to "%s · condensado",
     // No more scenes: the line is the unit
     "Primed Listening: wait before each line (read, then play)" to "Primed Listening: esperar antes de cada línea (lee y luego reproduce)",
     "Pause after each line" to "Pausa después de cada línea",

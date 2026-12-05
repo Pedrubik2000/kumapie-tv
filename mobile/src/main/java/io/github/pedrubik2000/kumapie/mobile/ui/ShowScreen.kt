@@ -36,7 +36,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
@@ -138,10 +137,6 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
                         .onSuccess { reload++ }
                         .onFailure { android.widget.Toast.makeText(context, it.message ?: it.toString(), android.widget.Toast.LENGTH_LONG).show() }
                 }
-            },
-            onListen = {
-                val art = library.thumb(ep.id, ep.thumb).let { if (it is java.io.File) android.net.Uri.fromFile(it).toString() else it.toString() }
-                io.github.pedrubik2000.kumapie.mobile.listen.CondensedService.play(context, ep.id, art)
             })
     }
     // Season chips when the show has more than one; starts on the season of the episode Play would open.
@@ -281,7 +276,7 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, state: DownloadState, playable: Boolean, copy: Boolean, offline: Boolean, wide: Boolean,
-                       onPlay: () -> Unit, onDownload: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit, onListen: () -> Unit,
+                       onPlay: () -> Unit, onDownload: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit,
                        seasonSize: Int, onMarkWatched: (watched: Boolean, wholeSeason: Boolean) -> Unit, fetched: Float? = null, onFetch: (() -> Unit)? = null) {
     val onDevice = io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id) // made here
     var menu by remember { mutableStateOf(false) }
@@ -315,8 +310,6 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, sta
             Text(if (onDevice) (if (copy) tr("%s · on this device", minutes(ep.duration)) else tr("%s · on the PC", minutes(ep.duration))) else tr("%1\$s · %2\$d of %3\$d lines easy", minutes(ep.duration), ep.easy, ep.scenes) +
                 if (ep.seen > 0) tr(" · %d seen", ep.seen) else "", fontSize = 11.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
         }
-        // Condensed: only the speech, in the background (screen off), like the PC's condensed audio.
-        IconButton(enabled = playable, onClick = onListen) { Icon(Icons.Default.Headphones, tr("Listen condensed")) }
         if (onDevice && fetched != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(progress = { fetched }, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
         } else if (onDevice && onFetch != null) IconButton(onClick = onFetch) { Icon(Icons.Default.Download, tr("Download")) }

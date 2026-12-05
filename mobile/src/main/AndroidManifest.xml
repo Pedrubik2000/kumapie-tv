@@ -49,16 +49,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Condensed listening: the episode's speech without the gaps, screen off. -->
-        <service
-            android:name=".listen.CondensedService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-            </intent-filter>
-        </service>
-
         <!-- Word colours for chimahon's manga OCR boxes. -->
         <provider
             android:name=".WordColours"

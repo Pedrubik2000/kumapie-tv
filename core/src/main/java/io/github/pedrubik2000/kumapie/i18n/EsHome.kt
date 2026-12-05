@@ -53,7 +53,6 @@ internal val esHome: Map<String, String> = mapOf(
     "%s · on this device" to "%s · en este dispositivo",
     "%1\$s · %2\$d of %3\$d lines easy" to "%1\$s · %2\$d de %3\$d líneas fáciles",
     " · %d seen" to " · %d vistas",
-    "Listen condensed" to "Escuchar condensado",
     "Remove the download?" to "¿Borrar la descarga?",
     "%s will need the PC again to play." to "%s necesitará la PC otra vez para reproducirse.",
     "Remove" to "Borrar",

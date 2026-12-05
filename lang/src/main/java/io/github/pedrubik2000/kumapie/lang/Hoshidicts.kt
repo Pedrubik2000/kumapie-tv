@@ -470,6 +470,16 @@ class YomitanDictionaries private constructor(private val context: Context) {
             romaji?.let { it to parts.firstOrNull()?.takeIf { p -> !p.has("data") }?.optJSONArray("content")?.optJSONObject(0)?.optString("content") }
         }.getOrNull()
 
+        /** A character entry's line under its face: the full name as written and its work ("高倉 健 · ダンダダン"); null for other entries. */
+        fun who(glossary: String): String? = runCatching {
+            if ("\"name-romaji\"" !in glossary) return null
+            val top = JSONArray(glossary).optJSONObject(0)?.optJSONArray("content") ?: return null
+            val name = (0 until top.length()).mapNotNull { top.optJSONObject(it) }
+                .firstOrNull { it.optJSONObject("data")?.optString("id") == "name" }?.optString("content").orEmpty()
+            val from = Regex("""From: ([^"\\]+)""").find(glossary)?.groupValues?.get(1)?.trim().orEmpty()
+            listOf(name, from).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
+        }.getOrNull()
+
         /**
          * A character entry is from [work]: its "From: <Japanese title>" and the work's title match once spaces,
          * punctuation and a volume number are gone ("くま クマ 熊 ベアー17" is くまクマ熊ベアー's). One holds the other,

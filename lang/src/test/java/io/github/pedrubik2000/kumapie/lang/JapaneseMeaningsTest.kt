@@ -66,6 +66,7 @@ class JapaneseMeaningsTest {
             assertEquals(listOf("Jinshi"), YomitanDictionaries.senses(entry).flatMap(JapaneseLookup::bilingualMeanings))
         assertEquals("Jinshi" to null, YomitanDictionaries.character(bee("壬氏", "Jinshi")))
         assertEquals("Jinshi" to "様", YomitanDictionaries.character(bee("壬氏", "Jinshi", "様")))
+        assertEquals("壬氏 · 薬屋のひとりごと", YomitanDictionaries.who(bee("壬氏", "Jinshi", "様")))
         // A name that is also a tag.
         assertEquals(listOf("Kana"), YomitanDictionaries.senses(bee("佳奈", "Kana")).flatMap(JapaneseLookup::bilingualMeanings))
         // Any other dictionary's entry.

@@ -90,7 +90,7 @@ internal class TvCardState {
 }
 
 internal class TvCardWord(val expression: String, val reading: String, val mark: Boolean, val state: Pair<String, Color>, val font: String, val sense: String = "", val pitch: Int? = null,
-    val frequencies: List<Pair<String, String>> = emptyList(), val frequencyStyle: String = "bar", val face: ImageBitmap? = null)
+    val frequencies: List<Pair<String, String>> = emptyList(), val frequencyStyle: String = "bar", val face: ImageBitmap? = null, val who: String = "")
 
 internal fun cardState(word: Word, form: String): Pair<String, Color> {
     val (label, color) = formStatus(word, form)
@@ -122,7 +122,10 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
         if (word.face == null) CardHead(word)
         else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Image(word.face, null, Modifier.size(FACE), contentScale = ContentScale.Crop)
-            Column(Modifier.weight(1f)) { CardHead(word) }
+            Column(Modifier.weight(1f)) {
+                CardHead(word)
+                if (word.who.isNotBlank()) Text(word.who, color = Colors.dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
         }
         if (!rating.open) FrequencyLine(word.frequencies, word.frequencyStyle, word.expression.any { it in '一'..'鿿' || it == '々' })
         if (word.sense.isNotBlank()) Text(tr("In this line: %s", word.sense), color = Colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))

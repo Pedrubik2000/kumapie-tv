@@ -80,7 +80,8 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
     CompactCard(anchor, ui, rating, TvCardWord(hw?.expression ?: word.lemma.ifBlank { segment.text }, hw?.reading?.takeIf { it.isNotBlank() } ?: word.reading,
         ui.alts?.let { it.readings.isNotEmpty() || it.words.isNotEmpty() } == true, cardState(word, segment.text), settings.japaneseFont,
         (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").trim(), hw?.pitches?.flatMap { it.second }?.firstOrNull(),
-        hw?.frequencies.orEmpty(), settings.frequencyStyle, ctl.episode.portraits[key]), message, sections.orEmpty())
+        hw?.frequencies.orEmpty(), settings.frequencyStyle, ctl.episode.portraits[key],
+        hw?.terms?.flatMap { it.glossaries }?.firstNotNullOfOrNull { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.who(it.raw) }.orEmpty()), message, sections.orEmpty())
     LaunchedEffect(picker.line, picker.seg) {
         ui.open = false
         ui.more = false

@@ -32,7 +32,7 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Subtitle timing" to "Sincronía de subtítulos",
     "Subtitle style" to "Estilo de subtítulos",
     "Song lyrics" to "Letras de canciones",
-    "Openings and endings show their lyrics when the subtitles have them" to "Las aperturas y los finales muestran su letra cuando los subtítulos la tienen",
+    "Openings and endings, from the subtitles" to "Aperturas y finales, de los subtítulos",
     "Song lyrics: openings and endings show their lyrics when the subtitles have them" to "Letras de canciones: las aperturas y los finales muestran su letra cuando los subtítulos la tienen",
     "Size, edge, place, English line." to "Tamaño, borde, lugar, línea en inglés.",
     "Reset subtitle style" to "Restablecer estilo de subtítulos",

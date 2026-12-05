@@ -44,7 +44,7 @@ internal fun SubtitlesGroup(settings: Settings, first: FocusRequester, style: Fo
         SetValue(settings.subtitleStyle.summary(JapaneseFonts.label(settings.japaneseFont)) + "  ›", it)
     }
     var songs by remember { mutableStateOf(settings.songLyrics) }
-    ToggleRow(tr("Song lyrics"), tr("Openings and endings show their lyrics when the subtitles have them"), songs) { songs = !songs; settings.songLyrics = songs }
+    ToggleRow(tr("Song lyrics"), tr("Openings and endings, from the subtitles"), songs) { songs = !songs; settings.songLyrics = songs }
     if (settings.server.isEmpty()) JimakuRows(settings)
 }
 

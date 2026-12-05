@@ -21,7 +21,8 @@ object EpisodeBuilder {
         val (kept, once) = unsplit(cues)
         val toks = kept.map { words.getOrElse(it) { emptyList() } }.iterator()
         val lines = ArrayList<MutableList<Cue>>()
-        for (c in once) if (lines.isNotEmpty() && kotlin.math.abs(c.start - lines.last()[0].start) < SAME) lines.last() += c else lines += mutableListOf(c)
+        for (c in once) if (lines.isNotEmpty() && kotlin.math.abs(c.start - lines.last()[0].start) < SAME &&
+            c.text.startsWith("♪") == lines.last()[0].text.startsWith("♪")) lines.last() += c else lines += mutableListOf(c)
         val spans = lines.map { it[0].start to it.last().end }
         val owner = english.map { e -> io.github.pedrubik2000.kumapie.data.Jimaku.owner(spans, e.start, e.end) }
         val all = JSONObject()

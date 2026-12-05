@@ -27,12 +27,14 @@ class AloneStream(
     private val t0 = android.os.SystemClock.elapsedRealtime()
     private val sync = io.github.pedrubik2000.kumapie.data.AniListSync(prefs)
 
+    private val songs = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true)
+
     val live = LiveLines(player, jimaku = {
-        runCatching { Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, duration = ::duration) }
+        runCatching { Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, duration = ::duration, songs = songs) }
             .onFailure { onError(it.message) }.getOrDefault(emptyList()).map { Triple(it.start, it.end, it.text) }
     }, others = { skip ->
-        Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, skip).map { Triple(it.start, it.end, it.text) }
-    }, switched = { l -> Jimaku.keep(show, null, episodeNumber(id), file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true) }).also {
+        Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, skip, songs = songs).map { Triple(it.start, it.end, it.text) }
+    }, switched = { l -> Jimaku.keep(show, null, episodeNumber(id), file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true, songs = songs) }).also {
         cleanOffsets(prefs)
         prefs.edit().putString(fileKey(id), file).apply()
         startNudge = nudge(prefs, id)
@@ -119,7 +121,7 @@ class AloneStream(
     suspend fun build(context: android.content.Context, languages: Languages, duration: Double, position: () -> Double, onWait: () -> Unit): EpisodeDetail {
         waitForFit()
         val tLines = android.os.SystemClock.elapsedRealtime()
-        val english = runCatching { englishFiles?.await()?.let { Addons.fitEnglish(it, live.lines.map { l -> l.first + live.offset }, duration) } }.getOrNull().orEmpty()
+        val english = runCatching { englishFiles?.await()?.let { Addons.fitEnglish(it, LiveLines.said(live.lines).map { it + live.offset }, duration) } }.getOrNull().orEmpty()
         addonPlaced = english.isNotEmpty()
         val tEnglish = android.os.SystemClock.elapsedRealtime()
         var ep: EpisodeDetail? = null
@@ -300,7 +302,7 @@ class AloneStream(
             if (key.isBlank() || !model.splitterReady) return
             for ((show, e) in going.take(max)) runCatching {
                 val t = android.os.SystemClock.elapsedRealtime()
-                val lines = kotlinx.coroutines.runBlocking { Jimaku.lines(key, show.title, null, episodeNumber(e.id), prefs.getString(fileKey(e.id), "").orEmpty()) }
+                val lines = kotlinx.coroutines.runBlocking { Jimaku.lines(key, show.title, null, episodeNumber(e.id), prefs.getString(fileKey(e.id), "").orEmpty(), songs = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true)) }
                 if (lines.isNotEmpty()) model.words(lines.map { it.text }, background = true)
                 android.util.Log.i("kumapie", "prefetched ${show.title} ${e.id}: ${lines.size} lines in ${android.os.SystemClock.elapsedRealtime() - t} ms")
             }

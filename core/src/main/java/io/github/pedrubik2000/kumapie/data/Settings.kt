@@ -134,6 +134,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("plain_words", false)
         set(value) = prefs.edit().putBoolean("plain_words", value).apply()
 
+    var songLyrics: Boolean
+        get() = prefs.getBoolean(SONG_LYRICS, true)
+        set(value) = prefs.edit().putBoolean(SONG_LYRICS, value).apply()
+
     /** Play at 0.75x. */
     var slow: Boolean
         get() = prefs.getBoolean("slow", false)
@@ -206,6 +210,7 @@ class Settings(context: Context) {
 
     companion object {
         const val TORRENTS = "torrents_on"
+        const val SONG_LYRICS = "song_lyrics"
         fun normalizeServer(value: String): String {
             val v = value.trim().trimEnd('/')
             return if (v.isEmpty() || v.startsWith("http://") || v.startsWith("https://")) v else "https://$v"

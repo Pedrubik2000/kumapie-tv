@@ -58,6 +58,7 @@ internal fun SubtitleStyleList(ctl: SceneController) {
 
 @Composable
 internal fun SubtitleStyleInline(settings: Settings) {
+    SwitchRow(tr("Song lyrics: openings and endings show their lyrics when the subtitles have them"), { settings.songLyrics }) { settings.songLyrics = it }
     CapsLabel(tr("Subtitle style"), Modifier, Colors.dim)
     io.github.pedrubik2000.kumapie.ui.SubtitleSample(settings, tv = false)
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { StyleRows(settings, true) }

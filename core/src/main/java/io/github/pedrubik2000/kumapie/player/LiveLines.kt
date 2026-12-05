@@ -158,7 +158,7 @@ class LiveLines(
         // Asked at once and handed on as soon as they come: the words need only them, not the file's tracks (waiting for
         // those first was ~1.4 s of a stream's words, tablet 2026-11-18).
         val got = japanese(runCatching { jimaku() }.getOrDefault(emptyList()))
-        if (got.isNotEmpty()) { starts = got.map { it.first }; lines = got }
+        if (got.isNotEmpty()) { starts = said(got); lines = got }
         while (source.isEmpty() && !needJimaku) delay(50)
         if (got.isEmpty()) { noLines = needJimaku; return@coroutineScope }
         if (needJimaku) source = "jimaku"
@@ -184,12 +184,12 @@ class LiveLines(
                     val other = japanese(runCatching { others(i) }.getOrDefault(emptyList())).takeIf { it.isNotEmpty() } ?: break
                     val all = refs.toList()
                     val whole = seeded
-                    val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { first(all, other.map { it.first }, whole).offset } ?: continue
+                    val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { first(all, said(other), whole).offset } ?: continue
                     pieced = 0
                     otherCut = false
                     pieces = emptyList()
                     android.util.Log.i("LiveLines", "file ${i + 1} fitted $f s from ${refs.size} lines (the first didn't)")
-                    starts = other.map { it.first }
+                    starts = said(other)
                     lines = other
                     if (replaceable(hand(), offset, guess)) offset = f
                     fitted = f
@@ -267,6 +267,8 @@ class LiveLines(
 
         fun addRef(refs: MutableList<Double>, heard: MutableSet<Long>, startMs: Long, at: Double): Boolean =
             heard.add(startMs).also { if (it) refs.add(refs.binarySearch(at).let { i -> if (i < 0) -i - 1 else i }, at) }
+
+        fun said(lines: List<Triple<Double, Double, String>>) = lines.filterNot { it.third.startsWith("♪") }.map { it.first }
 
         fun japanese(lines: List<Triple<Double, Double, String>>) =
             io.github.pedrubik2000.kumapie.data.Jimaku.japanese(lines.map { io.github.pedrubik2000.kumapie.data.Jimaku.Line(it.first, it.second, it.third) })

@@ -30,15 +30,15 @@ object Jimaku {
      * file that fits [videoName] best ([skip]: the next ones, best first; only the best is kept on the device, unless
      * [keep] says another). Empty when Jimaku has none.
      */
-    suspend fun lines(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", skip: Int = 0, duration: suspend () -> Double? = { null }): List<Line> {
+    suspend fun lines(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false): List<Line> {
         if (key.isBlank()) error("Jimaku needs your API key (free, jimaku.cc): add it in Settings")
-        if (skip > 0) return fetch(key, show, season, episode, videoName, skip)
+        if (skip > 0) return fetch(key, show, season, episode, videoName, skip, songs = songs)
         // An episode opened before: its lines from the device (four requests in a row took ~2 s of a stream's words, tablet 2026-11-18).
-        val saved = savedFile(show, season, episode, videoName)
+        val saved = savedFile(show, season, episode, videoName, songs)
         if (saved != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saved.takeIf { it.exists() }?.let { f ->
             runCatching { org.json.JSONArray(f.readText()).let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Line(l.getDouble(0), l.getDouble(1), l.getString(2)) } } } }
                 .getOrNull() } }?.takeIf { fitsLength(it, duration()) }?.let(::japanese)?.takeIf { it.isNotEmpty() }?.let { return it }
-        return fetch(key, show, season, episode, videoName, 0, duration).also { keep(show, season, episode, videoName, it) }
+        return fetch(key, show, season, episode, videoName, 0, duration, songs).also { keep(show, season, episode, videoName, it, songs = songs) }
     }
 
     /**
@@ -47,17 +47,17 @@ object Jimaku {
      * its next episodes rank that release's files first ([rank]'s `release`; Eden of the East: Coalgirls' files are
      * 80 s off this video, [gg]'s fit, 2026-11-19).
      */
-    fun keep(show: String, season: Int?, episode: Int?, videoName: String, lines: List<Line>, fitted: Boolean = false) {
+    fun keep(show: String, season: Int?, episode: Int?, videoName: String, lines: List<Line>, fitted: Boolean = false, songs: Boolean = false) {
         if (fitted && lastName.isNotEmpty()) releaseFile(show)?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(lastName) } }
-        val saved = savedFile(show, season, episode, videoName)
+        val saved = savedFile(show, season, episode, videoName, songs)
         if (saved != null && lines.isNotEmpty()) runCatching {
             saved.parentFile?.mkdirs()
             saved.writeText(org.json.JSONArray(lines.map { org.json.JSONArray().put(it.start).put(it.end).put(it.text) }).toString())
         }
     }
 
-    private fun savedFile(show: String, season: Int?, episode: Int?, videoName: String) =
-        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|3".hashCode().toUInt() + ".json") }
+    private fun savedFile(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean) =
+        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|3${if (songs) "s" else ""}".hashCode().toUInt() + ".json") }
 
     /** The show's release that fitted ([keep] `fitted`): a Jimaku file name. */
     private fun releaseFile(show: String) = cache?.let { java.io.File(it, "jimaku/release-" + show.hashCode().toUInt() + ".txt") }
@@ -69,7 +69,7 @@ object Jimaku {
     /** Where [lines] keeps each episode's lines (the app's cache folder; null: not kept). */
     @Volatile var cache: java.io.File? = null
 
-    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }): List<Line> {
+    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false): List<Line> {
         val media = runCatching { anilist(show, season) }.getOrNull()
         fun search(q: String) = "$API/entries/search?anime=true&$q"
         var entries = JSONArray(BodyText.text(get(search(media?.let { "anilist_id=${it.first}" } ?: "query=${enc(show)}"), key)))
@@ -77,11 +77,11 @@ object Jimaku {
         if (entries.length() == 0) return emptyList()
         val files = JSONArray(BodyText.text(get("$API/entries/${entries.getJSONObject(0).getInt("id")}/files", key)))
         val ranked = rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
-        if (skip > 0) return ranked.getOrNull(skip)?.let { f -> japanese(attempt(key, f, episode).orEmpty()).orEmpty().also { lastName = f.first } }.orEmpty()
+        if (skip > 0) return ranked.getOrNull(skip)?.let { f -> japanese(attempt(key, f, episode, songs).orEmpty()).orEmpty().also { lastName = f.first } }.orEmpty()
         var best: Triple<Int, String, List<Line>>? = null
         var failed = 0
         for (f in ranked.take(CUTS + 1)) {
-            val all = attempt(key, f, episode)
+            val all = attempt(key, f, episode, songs)
             if (all == null) { failed++; continue }
             val ja = japanese(all)?.takeIf { it.isNotEmpty() }
             if (ja == null) continue
@@ -104,10 +104,10 @@ object Jimaku {
         }
     }
 
-    private suspend fun attempt(key: String, best: Pair<String, String>, episode: Int?): List<Line>? =
-        try { read(key, best, episode) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+    private suspend fun attempt(key: String, best: Pair<String, String>, episode: Int?, songs: Boolean): List<Line>? =
+        try { read(key, best, episode, songs) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
 
-    private suspend fun read(key: String, best: Pair<String, String>, episode: Int?): List<Line> {
+    private suspend fun read(key: String, best: Pair<String, String>, episode: Int?, songs: Boolean): List<Line> {
         var name = best.first
         var data = get(best.second, key)
         if (name.lowercase().endsWith(".zip")) {
@@ -116,7 +116,7 @@ object Jimaku {
             name = inside.first
             data = inside.second
         }
-        return cues(name, data)
+        return cues(name, data, songs = songs)
     }
 
     private const val CUTS = 3
@@ -188,10 +188,10 @@ object Jimaku {
     /**
      * A subtitle file (.srt / .vtt / .ass / .ssa) -> the lines that are said, in time order: styling dropped, ASS signs,
      * songs and karaoke left out, a bilingual file's Chinese half too, readings and sounds in brackets dropped.
-     * ponytail: sung lines are left out (the phone keeps them as "♪ …" for Skip intro); add them when the TV builds episodes.
+     * Sung lines are left out; with [songs] they stay as "♪ " + text (jimaku.py's lyric()), kana lines only.
      * [said]: what of a line is kept ("" drops it); Japanese by default, [plain] for another language.
      */
-    fun cues(name: String, data: ByteArray, said: (String) -> String = ::spoken): List<Line> {
+    fun cues(name: String, data: ByteArray, said: (String) -> String = ::spoken, songs: Boolean = false): List<Line> {
         val text = decode(data).replace("\r", "")
         val out = ArrayList<Line>()
         if (name.lowercase().let { it.endsWith(".ass") || it.endsWith(".ssa") }) {
@@ -205,8 +205,9 @@ object Jimaku {
                     val row = f.zip(line.substring(9).split(",", limit = f.size)).toMap()
                     val style = row["style"].orEmpty()
                     val body = row["text"].orEmpty()
-                    if (CHINESE_STYLE.containsMatchIn(style) || !dialogue(style, body)) continue
-                    val said = body.replace(Regex("""\{[^}]*\}"""), "").replace(Regex("""\\[Nn]"""), "\n").replace("\\h", " ").trim()
+                    val sung = songs && lyric(style, body)
+                    if (CHINESE_STYLE.containsMatchIn(style) || !sung && !dialogue(style, body)) continue
+                    val said = (if (sung) "♪" else "") + body.replace(Regex("""\{[^}]*\}"""), "").replace(Regex("""\\[Nn]"""), "\n").replace("\\h", " ").trim()
                     val a = time(row["start"].orEmpty())
                     val b = time(row["end"].orEmpty())
                     if (said.isNotEmpty() && a != null && b != null) out += Line(a, b, said)
@@ -222,11 +223,19 @@ object Jimaku {
         }
         val seen = HashSet<Line>()
         return out.sortedBy { it.start }.mapNotNull { l ->
-            if ("♪" in l.text) return@mapNotNull null
-            val t = said(l.text)
+            val sung = "♪" in l.text
+            if (sung && !(songs && KANA.containsMatchIn(l.text))) return@mapNotNull null
+            val t = said(l.text).let { if (sung && it.isNotEmpty()) SONG + it else it }
             Line(Math.round(l.start * 1000) / 1000.0, Math.round(l.end * 1000) / 1000.0, t).takeIf { t.isNotEmpty() && seen.add(it) }
         }
     }
+
+    private const val SONG = "♪ "
+    private val SONG_STYLE by lazy { Regex("""\bop\d*\b|\bed\d*\b|opening|ending|song|karaoke|lyric|insert|\bin\b""", RegexOption.IGNORE_CASE) }
+    private val NOT_LYRICS by lazy { Regex("""sign|\brom|romaji|title|typeset|\bts\b|stars|eyecatch|logo|card|kfx|staff|credit""", RegexOption.IGNORE_CASE) }
+
+    private fun lyric(style: String, body: String): Boolean = style.replace(Regex("[-_]"), " ").let { SONG_STYLE.containsMatchIn(it) && !NOT_LYRICS.containsMatchIn(it) } &&
+        !Regex("""\\(k[fo]?\d|p[1-9]|pos|move)""").containsMatchIn(body)
 
     /** An ASS line that is said: not a sign / song / karaoke style, no karaoke timing, no drawing; a placed line only in a dialogue-looking style. */
     private fun dialogue(style: String, body: String): Boolean {

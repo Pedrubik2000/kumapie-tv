@@ -215,7 +215,7 @@ class SceneController(
         val from = scenes.lastOrNull { it.spoken && it.start <= pos }?.end ?: 0.0
         if (pos < from) return null // inside a scene
         val to = scenes.firstOrNull { it.spoken && it.start > pos }?.start ?: duration()
-        return to.takeIf { it - from >= SKIP_GAP && it - pos > 2 }
+        return to.takeIf { it - from >= SKIP_GAP && it - pos > 2 && songGap(scenes, from, to, pos) }
     }
 
     /** Skip: to the next scene with lines, played like a scene picked from the list (Primed Listening waits); the ending: to the end. */
@@ -377,6 +377,7 @@ class SceneController(
             // Scenes often overlap by ~0.2 s (their padding): move on only once this one has ended, unless its end
             // doesn't pause anyway; moving on early dropped every end pause (2026-10-15, 74 of 133 in an episode).
             if (i > index && (position >= scene.end || !pausesAtEnd(scene))) {
+                if (i > index + 1) android.util.Log.w("kumapie", "line jump: ${index + 1} -> ${i + 1} at %.2f s (line ended %.2f s, tick %d ms)".format(position, scene.end, dt))
                 index = i
                 if (pausesAtStart(scene) && playing) { // wait on the new scene's start to read it
                     player.pause()

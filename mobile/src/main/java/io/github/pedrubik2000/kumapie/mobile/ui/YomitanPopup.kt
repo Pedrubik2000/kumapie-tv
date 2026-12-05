@@ -142,8 +142,6 @@ internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit) {
         hw.terms.flatMap { it.ipa }.distinct().take(2).forEach { add(it) }
         val kana = hw.reading.ifBlank { hw.expression }
         downsteps.take(3).forEach { add("$kana [$it] ${pattern(morae(kana).size, it)}") }
-        if (hw.frequencies.isNotEmpty()) add(tr("Freq ") + hw.frequencies.take(3).joinToString(" · ") { Regex("""\d+""").find(it.second)?.value ?: it.second } +
-            if (hw.frequencies.size > 3) "  +${hw.frequencies.size - 3}" else "")
     }
     // No meaning summary here: the cards below have the meanings (user, 2026-10-13).
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -152,6 +150,7 @@ internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit) {
             val kana = hw.reading.ifBlank { hw.expression }
             if (kana != hw.expression || downsteps.isNotEmpty()) PitchReading(kana, downsteps.firstOrNull())
             Text(hw.expression, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Colors.text)
+            io.github.pedrubik2000.kumapie.ui.FrequencyLine(hw.frequencies, "bar", hw.expression.any { it in '一'..'鿿' || it == '々' }, 12.sp)
         }
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             badges.forEach { b ->

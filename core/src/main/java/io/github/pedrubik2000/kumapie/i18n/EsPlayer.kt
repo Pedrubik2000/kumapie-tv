@@ -96,7 +96,6 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Not in your %s dictionaries." to "No está en tus diccionarios de %s.",
     "All %d" to "Todos %d",
     "Say it" to "Pronunciar",
-    "Freq " to "Frec. ",
     // Cards that don't stick (ImproveScreen)
     "Reading Anki…" to "Leyendo Anki…",
     "No cards are struggling right now." to "Ahora no hay tarjetas que cuesten.",

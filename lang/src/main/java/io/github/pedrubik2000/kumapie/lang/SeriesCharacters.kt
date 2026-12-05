@@ -48,18 +48,20 @@ object SeriesCharacters {
         val id = work?.anilistId ?: runCatching { kotlinx.coroutines.runBlocking { io.github.pedrubik2000.kumapie.data.AniList.idOfKitsu(kitsu, s.prefs) } }.getOrNull() ?: return@Thread
         val dicts = YomitanDictionaries.get(context)
         val audio = context.getSystemService(android.media.AudioManager::class.java)
-        val quiet = { while (audio.isMusicActive) Thread.sleep(2000) }
+        var waited = 0L
+        val quiet = { while (audio.isMusicActive) { Thread.sleep(2000); waited += 2000 } }
         if (dicts.series.any { idOf(it.title) == id } || !building.add(id)) return@Thread
         try {
+            for (i in 0 until 30) if (audio.isMusicActive) break else Thread.sleep(2000)
             quiet()
             val t = System.currentTimeMillis()
-            val (bytes, r) = kumahub.chardict.CharacterDictionaryBuilder({ quiet(); AndroidImages.download(it) }, AndroidImages.resizer)
+            val (bytes, r) = kumahub.chardict.CharacterDictionaryBuilder({ quiet(); AndroidImages.download(it) }, kumahub.chardict.ImageResizer { quiet(); AndroidImages.resizer.resize(it) })
                 .buildForWork(id, "ANIME", title(id, work?.let { w -> w.native.ifEmpty { w.romaji } }.orEmpty()))
             if (r.characters == 0) { android.util.Log.w("kumapie", "series characters $id: none (${r.error ?: r.failed})"); return@Thread }
             val zip = java.io.File(context.cacheDir, "series-$id.zip").apply { writeBytes(bytes) }
             quiet()
             val said = kotlinx.coroutines.runBlocking { dicts.importSeries(zip) }
-            android.util.Log.i("kumapie", "series characters $id: ${r.characters} from ${r.media.size} media in ${System.currentTimeMillis() - t} ms: $said")
+            android.util.Log.i("kumapie", "series characters $id: ${r.characters} from ${r.media.size} media in ${System.currentTimeMillis() - t} ms (${waited / 1000} s of it waiting for quiet): $said")
         } catch (e: Exception) {
             android.util.Log.w("kumapie", "series characters $id: $e") // the next open tries again
         } finally {

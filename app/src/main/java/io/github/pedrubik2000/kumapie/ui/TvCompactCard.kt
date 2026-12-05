@@ -77,6 +77,8 @@ internal class TvCardState {
 
     fun focusedHead(): Headword? = stops.getOrNull(focus)?.hw
 
+    fun focusedName(): String? = stops.getOrNull(focus)?.let { s -> s.hw?.let { if (s.group == OTHER_READINGS) it.reading else it.expression } }
+
     fun activate() {
         val stop = stops.getOrNull(focus) ?: return
         when {
@@ -130,7 +132,7 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
             wide -> OpenBody(sections)
             else -> {
                 if (ui.alts?.shorter?.isNotEmpty() == true) Text(tr("not this word? shorter matches below ↓"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
-                if (ui.unfolded != null) Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty() + " · " + tr("%d dicts", sections.size), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,
+                if (ui.unfolded != null) Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty() + " · " + dictsLabel(sections.size), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                 else {
                     sections.firstOrNull()?.let { Tag(it.head) }
@@ -139,7 +141,7 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
                 AltRows(ui, JapaneseFonts.family(word.font))
             }
         }
-        if (message == null && !rating.open) AddLine(ui.focusedHead()?.expression ?: word.expression)
+        if (message == null && !rating.open) AddLine(ui.focusedName() ?: word.expression)
     }
 }
 

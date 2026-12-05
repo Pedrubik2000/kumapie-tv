@@ -146,6 +146,7 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Fold" to "Plegar",
     "Show all" to "Mostrar todo",
     "%d dicts" to "%d dicc.",
+    "1 dict" to "1 dicc.",
     "+ ADD · %s" to "+ AÑADIR · %s",
     "this line" to "esta línea",
     "not this word? shorter matches below ↓" to "¿no es esta palabra? más cortas abajo ↓",

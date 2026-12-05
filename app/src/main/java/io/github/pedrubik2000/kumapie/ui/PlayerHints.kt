@@ -46,7 +46,7 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
         shown && picked?.second in RATEABLE -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, ok ?: "Rate card", on = true),
             hint(pick, Action.PICK_HEAR, "Hear"), line(), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         shown -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, ok ?: "Hear"),
-            line(), hint(pick, Action.PICK_MINE, mine, extra = card.focusedHead()?.let { " · " + it.expression }.orEmpty()),
+            line(), hint(pick, Action.PICK_MINE, mine, extra = card.focusedName()?.let { " · $it" }.orEmpty()),
             hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         picker.isOpen -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, "Meaning"),
             line(), hint(pick, Action.PICK_MINE, mine),

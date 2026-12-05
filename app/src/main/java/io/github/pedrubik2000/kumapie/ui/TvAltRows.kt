@@ -39,7 +39,11 @@ internal fun altStops(alts: Alts?, expanded: Set<Int>, more: Boolean): List<AltS
 
 internal const val MEANINGS = -1
 
-private fun altTitle(group: Int) = when (group) { 0 -> tr("Shorter"); 1 -> tr("Other readings"); else -> tr("Other words") }
+internal const val OTHER_READINGS = 1
+
+internal fun dictsLabel(n: Int) = if (n == 1) tr("1 dict") else tr("%d dicts", n)
+
+private fun altTitle(group: Int) = when (group) { 0 -> tr("Shorter"); OTHER_READINGS -> tr("Other readings"); else -> tr("Other words") }
 
 @Composable
 internal fun AltRows(ui: TvCardState, font: FontFamily?) {
@@ -67,7 +71,7 @@ private fun AltRow(h: Headword, sections: List<DictSection>, font: FontFamily?, 
         Text(h.expression, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = font, maxLines = 1)
         if (h.reading != h.expression) PitchReading(h.reading, pitchOf(h), font, Modifier, 11.sp, dim)
         Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty(), color = ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(tr("%d dicts", sections.size) + " ▸", color = dim, fontFamily = LookFonts.mono, fontSize = 9.sp, maxLines = 1)
+        Text(dictsLabel(sections.size) + " ▸", color = dim, fontFamily = LookFonts.mono, fontSize = 9.sp, maxLines = 1)
     }
 }
 

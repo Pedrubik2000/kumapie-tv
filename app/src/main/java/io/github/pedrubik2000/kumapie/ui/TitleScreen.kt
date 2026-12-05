@@ -153,6 +153,7 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
     val focus = remember { TitleFocus() }
     val scope = rememberCoroutineScope()
     LaunchedEffect(page) { page.loadKept() }
+    LaunchedEffect(title.id) { io.github.pedrubik2000.kumapie.lang.SeriesCharacters.openedSoon(context.applicationContext, title.id, waitForPlay = false) }
     LaunchedEffect(page) { page.load(withContext(Dispatchers.IO) { SavedMeta.get(context, title.id) }) }
     LaunchedEffect(page.picking) { page.loadFiles() }
     val kitsu = AniListSync.titleOf(title.id)?.removePrefix("kitsu:")

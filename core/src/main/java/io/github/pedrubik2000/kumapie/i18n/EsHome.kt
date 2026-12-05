@@ -41,7 +41,7 @@ internal val esHome: Map<String, String> = mapOf(
     "Continue" to "Continuar",
     "%d min left" to "quedan %d min",
     "At %d min" to "Vas en el min %d",
-    "Next episode" to "Siguiente episodio",
+    "Up next" to "A continuación",
     "Episode %d" to "Episodio %d",
     "%d%% easy" to "%d%% fácil",
     "Hard cards" to "Difíciles",

@@ -105,7 +105,7 @@ val Show.shown: String get() = titleJa.ifEmpty { title }
 /** Home's resume card: "14 min left · 61% easy" (the episode's share of i+0 / i+1 scenes, when the PC counted it). */
 fun resumeLine(e: Episode): String {
     val left = when {
-        e.resume == null -> tr("Next episode")
+        e.resume == null -> tr("Up next")
         e.duration <= 0 -> tr("At %d min", (e.resume / 60).toInt().coerceAtLeast(1)) // length not known yet (no PC, copied from the PC)
         else -> tr("%d min left", ((e.duration - e.resume) / 60).toInt().coerceAtLeast(1))
     }

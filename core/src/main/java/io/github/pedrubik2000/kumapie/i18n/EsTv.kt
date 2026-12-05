@@ -22,6 +22,7 @@ internal val esTv: Map<String, String> = mapOf(
     "Try again" to "Reintentar",
     "%d episodes" to "%d episodios",
     "No words in this line" to "No hay palabras en esta línea",
+    "Back again to leave" to "Atrás otra vez para salir",
     "Line %1\$d / %2\$d" to "Línea %1\$d / %2\$d",
     "pauses after each line" to "pausa después de cada línea",
     "no pause after each line" to "sin pausa después de cada línea",

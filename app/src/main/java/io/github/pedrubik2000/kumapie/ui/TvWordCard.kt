@@ -115,7 +115,7 @@ private fun dictSections(found: Headword, dicts: List<io.github.pedrubik2000.kum
     return DictOrder.sorted(byDict.keys.toList(), dicts.map { it.folder }, { t -> dicts.firstOrNull { it.title == t }?.folder.orEmpty() }, { it }).map { d ->
         val blocks = byDict.getValue(d).flatMap { raw -> GlossaryNodes.build(raw, budget) }
         val tags = blocks.flatMap { b -> b.runs.filter { it.pill }.map { it.text.trim() } }.filter { it.isNotEmpty() }.distinct().take(MAX_TAGS).joinToString(", ")
-        val lines = GlossaryNodes.meaningLines(blocks)
+        val lines = GlossaryNodes.meaningLines(blocks).filter { it != found.expression }
         DictSection(dictLabel(d), tags, lines)
     }.filter { it.lines.isNotEmpty() }
 }

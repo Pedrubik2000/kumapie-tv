@@ -41,7 +41,7 @@ class SavedEpisodesTest {
         assertEquals(listOf("Episode 13"), streamsThatExist(going, emptyList(), savedEpisodeIds(app, going), emptyMap()).map { it.second.title }) // no meta, no count: kept
         cache(24)
         val shown = streamsThatExist(going, emptyList(), savedEpisodeIds(app, going), emptyMap())
-        assertEquals(listOf("Episode 13 · Next episode"), shown.map { (_, e) -> e.title + " · " + resumeLine(e) })
+        assertEquals(listOf("Episode 13 · Up next"), shown.map { (_, e) -> e.title + " · " + resumeLine(e) })
         assertEquals(setOf("kitsu:1:13"), savedEpisodeIds(app, going)["kitsu:1"]!!.filter { it.endsWith(":13") }.toSet())
     }
 

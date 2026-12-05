@@ -39,8 +39,9 @@ object SeriesCharacters {
      * list, or added by this open, Fruits Basket 2026-12-04).
      * It waits while any audio plays: its downloads, resizes and import stalled the player's thread on GC (0.6-1.2 s,
      * Chromecast 2026-12-04), so a new series' characters come at a pause or after the episode.
+     * From the title page ([waitForPlay] false) it starts at once, so the first episode can have faces (user, 2026-12-05).
      */
-    fun openedSoon(context: android.content.Context, streamId: String) = Thread {
+    fun openedSoon(context: android.content.Context, streamId: String, waitForPlay: Boolean = true) = Thread {
         val kitsu = io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(streamId)?.removePrefix("kitsu:") ?: return@Thread
         val s = Settings(context)
         if (!s.seriesCharacters) return@Thread
@@ -52,7 +53,7 @@ object SeriesCharacters {
         val quiet = { while (audio.isMusicActive) { Thread.sleep(2000); waited += 2000 } }
         if (dicts.series.any { idOf(it.title) == id } || !building.add(id)) return@Thread
         try {
-            for (i in 0 until 30) if (audio.isMusicActive) break else Thread.sleep(2000)
+            if (waitForPlay) for (i in 0 until 30) if (audio.isMusicActive) break else Thread.sleep(2000)
             quiet()
             val t = System.currentTimeMillis()
             val (bytes, r) = kumahub.chardict.CharacterDictionaryBuilder({ quiet(); AndroidImages.download(it) }, kumahub.chardict.ImageResizer { quiet(); AndroidImages.resizer.resize(it) })

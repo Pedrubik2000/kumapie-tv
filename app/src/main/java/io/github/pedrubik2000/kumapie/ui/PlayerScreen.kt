@@ -253,7 +253,12 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             !help && !begun -> { begun = true; ctl.begin() }
         }
     }
-    BackHandler(onBack = onClose)
+    var backAt by remember { mutableStateOf(0L) }
+    BackHandler {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - backAt < BACK_AGAIN_MS) onClose()
+        else { backAt = now; Toast.makeText(context, tr("Back again to leave"), Toast.LENGTH_SHORT).show() }
+    }
     val subtitleGap = rememberSubtitleGap(player)
 
     Box(
@@ -313,3 +318,5 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
 private fun torrentStall(): String? = io.github.pedrubik2000.kumapie.torrent.TorrentEngine.run {
     if (status.value?.phase == io.github.pedrubik2000.kumapie.torrent.TorrentPhase.FAILED) line.value else null
 }
+
+private const val BACK_AGAIN_MS = 3_000L

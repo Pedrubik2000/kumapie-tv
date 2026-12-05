@@ -29,7 +29,7 @@ class StreamsThatExistTest {
     @Test fun metaWithEpisode13KeepsTheCardAndDoesNotCountTwelve() {
         val meta = mapOf("kitsu:1" to ids(24))
         assertEquals(listOf("kitsu:1:13"), shown(13, 12, meta))
-        assertEquals("Next episode", resumeLine(card(13).second))
+        assertEquals("Up next", resumeLine(card(13).second))
         assertEquals("24 episodes · 2024", facts(12, meta))
     }
 

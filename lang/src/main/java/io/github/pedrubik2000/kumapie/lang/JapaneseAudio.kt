@@ -17,7 +17,7 @@ import java.net.URLEncoder
  */
 class JapaneseAudio(private val context: Context) {
     val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "models/ja-audio.sqlite")
-    private val cache = File(context.cacheDir, "ja-audio").apply { mkdirs() }
+    private val cache get() = File(context.cacheDir, "ja-audio").apply { mkdirs() } // Android may empty the cache any time (the Chromecast while a torrent fills it)
     private var db: SQLiteDatabase? = null
     private var player: MediaPlayer? = null
 

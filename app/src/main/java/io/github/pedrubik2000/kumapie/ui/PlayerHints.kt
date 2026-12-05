@@ -32,7 +32,7 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
     val bigger = when {
         !shown -> null
         card.open -> hint(pick, Action.PICK_UP, "Fewer meanings")
-        card.stops.isNotEmpty() -> hint(pick, Action.PICK_DOWN, "Walk the rows")
+        card.stops.isNotEmpty() -> hint(pick, Action.PICK_DOWN, "Walk the rows").takeIf { card.focus < card.stops.size - 1 }
         card.more -> hint(pick, Action.PICK_DOWN, "More meanings")
         else -> null
     }

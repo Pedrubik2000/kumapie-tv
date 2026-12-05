@@ -53,10 +53,6 @@ class Transfer(private val context: Context) {
             if (files.isNotEmpty()) out += Item(path, category, title, files, extra)
         }
         LocalEpisodes(context).entries().forEach { add("local/${it.id}", "episodes", "${it.show} · ${it.title}", LocalEpisodes.toJson(it)) }
-        File(base, "episodes").listFiles()?.filter { File(it, "done").exists() }?.forEach { dir ->
-            val e = runCatching { JSONObject(File(dir, "episode.json").readText()) }.getOrNull()
-            add("episodes/${dir.name}", "episodes", e?.let { "${it.optString("show")} · ${it.optString("title")}" } ?: dir.name)
-        }
         YomitanDictionaries.get(context).all.value.forEach { add("yomitan/${it.folder}", "dictionaries", it.title, YomitanDictionaries.toJson(it)) }
         File(base, "dictionary").listFiles()?.forEach { add("dictionary/${it.name}", "dictionaries", it.name) }
         File(base, "models").listFiles()?.filter { !it.name.endsWith(".part") }?.forEach {

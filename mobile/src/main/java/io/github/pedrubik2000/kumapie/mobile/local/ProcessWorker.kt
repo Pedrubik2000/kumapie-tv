@@ -83,7 +83,7 @@ var Settings.videoHeight: Int
  * transcribing: best) or "none" (no English line).
  */
 var Settings.englishSource: String
-    get() = prefs.getString("english_source", "device") ?: "device"
+    get() = (prefs.getString("english_source", "device") ?: "device").let { if (it == "gemma") "device" else it }
     set(value) = prefs.edit().putString("english_source", value).apply()
 
 /**

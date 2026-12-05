@@ -29,11 +29,10 @@ import java.io.IOException
 
 /**
  * Where the phone app gets everything: the PC when it answers, else what is saved on the device (the last
- * show list, downloaded episodes). Reports go through [Pending], so they reach the PC later when offline.
+ * show list). Reports go through [Pending], so they reach the PC later when offline.
  */
 class Library(context: Context, val settings: Settings) {
     private val appContext = context.applicationContext
-    val downloads = Downloads(context)
     /** Device-made shows' metadata (items 20-21). */
     val showMeta by lazy { io.github.pedrubik2000.kumapie.mobile.local.ShowMeta(appContext).also { m ->
         Thread { runCatching { m.fillYouTube() } }.start() // once per start: YouTube shows without their channel's picture
@@ -180,7 +179,7 @@ class Library(context: Context, val settings: Settings) {
     }
 
     private fun playableHere(shows: List<Show>) = if (settings.server.isNotEmpty()) shows else shows.map { s -> s.copy(episodes = s.episodes.filter { e ->
-        if (LocalEpisodes.isLocal(e.id)) local.video(e.id).exists() else downloads.isComplete(e.id) }) }.filter { it.episodes.isNotEmpty() }
+        LocalEpisodes.isLocal(e.id) && local.video(e.id).exists() }) }.filter { it.episodes.isNotEmpty() }
     /** The shows, and whether they came from the saved copy (offline); [saved]: the saved copy at once, without the PC. */
     suspend fun shows(saved: Boolean = false): Pair<List<Show>, Boolean> {
         showMeta // starts the YouTube pictures fill once
@@ -219,8 +218,7 @@ class Library(context: Context, val settings: Settings) {
     }
 
     /**
-     * An episode to play: its download at once (the PC's fresher copy is saved for the next time), else fresh from the
-     * PC. A downloaded video plays from the device.
+     * An episode to play: fresh from the PC.
      */
     suspend fun episode(id: String): EpisodeDetail {
         val api = api
@@ -237,23 +235,14 @@ class Library(context: Context, val settings: Settings) {
                 ?: settings.server.takeIf { it.isNotBlank() }?.let { "$it/api/sync/${settings.owner}/$id/video.mp4" }.orEmpty()
             return detail.copy(video = video, resume = progress.merged.pos[id])
         }
-        val downloaded = downloads.isComplete(id)
         // When the PC answers, send what waited, then fetch again so the episode has that progress in it.
         suspend fun fetch() = runCatching {
             val first = api.episodeJson(id)
             if (pending.count() > 0 && pending.flush(api, force = true)) api.episodeJson(id) else first
         }.getOrNull()
-        // A download doesn't wait for the PC (8 s when it can't be reached); the fresher colours come next time.
-        if (downloaded) background.launch {
-            fetch()?.let { json -> downloads.episodeJson(id).let { f -> File(f.path + ".new").apply { writeText(json) }.renameTo(f) } }
-        }
-        val json = (if (downloaded) withContext(Dispatchers.IO) { downloads.episodeJson(id).readText() } else fetch())
-            ?: throw IOException(tr("The PC doesn't answer and this episode isn't downloaded."))
+        val json = fetch() ?: throw IOException(tr("The PC doesn't answer."))
         val detail = parse(json)
-        return detail.copy(
-            video = if (downloaded) Uri.fromFile(downloads.video(id)).toString() else detail.video,
-            resume = progress.merged.pos[id] ?: pending.lastPosition(id) ?: detail.resume,
-        )
+        return detail.copy(resume = progress.merged.pos[id] ?: pending.lastPosition(id) ?: detail.resume)
     }
 
     /** Scenes watched to the end on any device. */
@@ -313,32 +302,17 @@ class Library(context: Context, val settings: Settings) {
 
     private val episodeCache = java.util.concurrent.ConcurrentHashMap<String, EpisodeDetail>()
 
-    /** Pictures of downloaded episodes and their shows, so lists offline have them too. */
-    fun thumb(id: String, url: String): Any = downloads.thumb(id).takeIf { it.exists() } ?: url
-    fun poster(showId: String, url: String): Any = downloads.poster(showId).takeIf { it.exists() } ?: url
-
     /** The player's backend; [lang] is the episode's language, so its marks go to that language's list. */
     fun backend(lang: String = "ja"): Backend {
-        val here = NoPcBackend(progress, lang, { languages.ofWord(it, lang) }, { surface, l -> wordAudio(surface, l) }, { languages.of(lang).voice.speak(it) }, ::syncLater)
-        return if (settings.server.isEmpty()) here else OfflineBackend(api, downloads, pending, here)
+        val here = NoPcBackend(progress, lang, { languages.ofWord(it, lang) }, { surface, _ -> "tts:$surface" }, { languages.of(lang).voice.speak(it) }, ::syncLater)
+        return if (settings.server.isEmpty()) here else OfflineBackend(api, pending, here)
     }
 
-    /**
-     * The word's audio: the PC's that a download brought, else the device's voice.
-     */
-    private fun wordAudio(surface: String, lang: String): String {
-        downloads.wordFile(surface).takeIf { it.exists() }?.let { return it.path }
-        return "tts:$surface"
-    }
 }
 
-/**
- * With a PC: [here] (the no-PC backend: Progress and the colour lists, at once) and, on top, downloaded audio and
- * reports queued while the PC can't be reached.
- */
+/** With a PC: [here] (the no-PC backend: Progress and the colour lists, at once) and, on top, reports queued while the PC can't be reached. */
 private class OfflineBackend(
     private val api: Api,
-    private val downloads: Downloads,
     private val pending: Pending,
     private val here: NoPcBackend,
 ) : Backend by here {
@@ -350,7 +324,5 @@ private class OfflineBackend(
         pending.flush(api)
     }
 
-    override fun definitionAudio(scene: String, line: Int, word: String): String =
-        downloads.definitionFile(scene, line, word).takeIf { it.exists() }?.path
-            ?: api.definitionAudio(scene, line, word)
+    override fun definitionAudio(scene: String, line: Int, word: String): String = api.definitionAudio(scene, line, word)
 }

@@ -84,7 +84,7 @@ internal val esOther: Map<String, String> = mapOf(
     // Offline episodes (offline/)
     "episode" to "episodio",
     "the PC stopped answering" to "la PC dejó de responder",
-    "The PC doesn't answer and this episode isn't downloaded." to "La PC no responde y este episodio no está descargado.",
+    "The PC doesn't answer." to "La PC no responde.",
     "Reading episodes %1\$d of %2\$d…" to "Leyendo episodios %1\$d de %2\$d…",
 
     // Found missing by WordCheckTest (2026-11-18): TV streams, Discover, onboarding, voices, sync, AI meaning.

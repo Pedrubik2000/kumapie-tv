@@ -30,7 +30,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Watching" to "Al ver",
     "You & this device" to "Tú y este dispositivo",
     "Storage & updates" to "Almacenamiento y actualizaciones",
-    "%.1f GB downloaded" to "%.1f GB descargados",
     "version %s" to "versión %s",
     "Soniox translation" to "traducción de Soniox",
     "Gemma translation" to "traducción de Gemma",
@@ -64,8 +63,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "No answer from %1\$s: %2\$s" to "Sin respuesta de %1\$s: %2\$s",
     "Save" to "Guardar",
     "On this device" to "En este dispositivo",
-    "Downloads: %.1f GB" to "Descargas: %.1f GB",
-    "Remove all downloads" to "Borrar todas las descargas",
     "Nothing waiting to be sent to the PC." to "Nada pendiente de enviar a la PC.",
     "%d reports waiting for the PC (sent when it answers)." to "%d informes esperando a la PC (se envían cuando responda).",
     "Send now" to "Enviar ahora",
@@ -74,11 +71,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Couldn't check: %s" to "No se pudo comprobar: %s",
     "Check for updates" to "Buscar actualizaciones",
     "Version %s" to "Versión %s",
-    "Remove all downloads?" to "¿Borrar todas las descargas?",
-    "This deletes %.1f GB of episodes saved on this device. You can download them again on Wi-Fi." to
-        "Esto borra %.1f GB de episodios guardados en este dispositivo. Puedes volver a descargarlos con Wi-Fi.",
-    "Remove downloads" to "Borrar descargas",
-    "Keep them" to "Conservarlas",
     "Check for a new kumapie version" to "Buscar una versión nueva de kumapie",
     "Check dictionaries for updates" to "Buscar actualizaciones de los diccionarios",
     "%d words known (as on Home: cards, words marked known and imported lists)." to

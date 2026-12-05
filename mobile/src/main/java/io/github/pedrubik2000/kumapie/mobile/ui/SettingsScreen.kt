@@ -32,7 +32,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -141,7 +140,7 @@ private fun rememberSummaries(library: Library): Map<String, String> {
             mapOf(
                 "words" to library.languages.all.filter { it.lang.code in learning && it.known.ready }
                     .joinToString(" · ") { "${tr(it.lang.name)} %,d".format(it.known.knownCount()) },
-                "storage" to tr("%.1f GB downloaded", library.downloads.bytesUsed() / 1e9) + " · " + tr("version %s", BuildConfig.VERSION_NAME),
+                "storage" to tr("version %s", BuildConfig.VERSION_NAME),
             )
         }
     }
@@ -245,28 +244,17 @@ private fun ServerSection(library: Library, onSaved: () -> Unit) {
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
 }
 
-/** Downloads on the device, reports waiting for the PC, the app's updates and version. */
+/** Reports waiting for the PC, the app's updates and version. */
 @Composable
 private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit) {
     val scope = rememberCoroutineScope()
-    var used by remember { mutableLongStateOf(0L) }
     var waiting by remember { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
     LaunchedEffect(refresh) {
-        used = withContext(Dispatchers.IO) { library.downloads.bytesUsed() }
         waiting = library.pending.count()
     }
     CapsLabel(tr("On this device"), Modifier, Colors.dim)
-    Text(tr("Downloads: %.1f GB", used / 1e9), fontSize = 15.sp)
-    var confirmRemove by remember { mutableStateOf(false) }
-    LookButton(enabled = used > 0, onClick = { confirmRemove = true }) { CapsText(tr("Remove all downloads")) }
-    if (confirmRemove) LookDialog(tr("Remove all downloads?"), { confirmRemove = false },
-        body = { Text(tr("This deletes %.1f GB of episodes saved on this device. You can download them again on Wi-Fi.", used / 1e9)) },
-        buttons = {
-            Pill(tr("Keep them"), { confirmRemove = false })
-            Pill(tr("Remove downloads"), { library.downloads.deleteAll(); refresh++; confirmRemove = false }, primary = true)
-        })
     // No PC: nothing is ever sent, so no line about it.
     if (library.settings.server.isNotEmpty()) Text(if (waiting == 0) tr("Nothing waiting to be sent to the PC.") else tr("%d reports waiting for the PC (sent when it answers).", waiting),
         fontSize = 15.sp, color = Colors.dim)

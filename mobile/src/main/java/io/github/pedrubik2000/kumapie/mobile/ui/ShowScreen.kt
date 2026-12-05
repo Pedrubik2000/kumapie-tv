@@ -33,9 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,7 +64,6 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Show
-import io.github.pedrubik2000.kumapie.mobile.offline.DownloadState
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.NeutralPoster
@@ -81,7 +78,6 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     var show by remember { mutableStateOf(initial) }
     var offline by remember { mutableStateOf(false) }
-    val states by library.downloads.states().collectAsState(initial = emptyMap())
     var deleting by remember { mutableStateOf<Episode?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var reload by remember { mutableStateOf(0) }
@@ -102,7 +98,7 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
     var fetching by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
     // A device episode whose copy was deleted here streams from the PC, so it needs the connection.
     fun hasCopy(ep: Episode) = library.local.video(ep.id).exists()
-    fun playable(ep: Episode) = !offline || states[ep.id] == DownloadState.Done ||
+    fun playable(ep: Episode) = !offline ||
         (io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id) && hasCopy(ep))
     // Play: the next one of those this device can play ([nextUp]: Home's Continue one first).
     val next = io.github.pedrubik2000.kumapie.data.nextUp(show.episodes.filter(::playable),
@@ -113,9 +109,8 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
     }
     val row = @Composable { ep: Episode ->
         EpisodeRow(library, ep, (io.github.pedrubik2000.kumapie.mobile.local.ShowMeta.episodeTitle(meta, ep.season, ep.number)
-            ?: ep.episodeTitle.ifBlank { null }).takeIf { ep.watched }, states[ep.id] ?: DownloadState.None, playable(ep), hasCopy(ep), offline, wide,
-            onPlay = { onPlay(ep) }, onDownload = { library.downloads.start(show, ep) },
-            onCancel = { library.downloads.cancel(ep.id) }, onDelete = { deleting = ep },
+            ?: ep.episodeTitle.ifBlank { null }).takeIf { ep.watched }, playable(ep), hasCopy(ep), offline, wide,
+            onPlay = { onPlay(ep) }, onDelete = { deleting = ep },
             fetched = fetching[ep.id],
             onFetch = fun() {
                 fetching = fetching + (ep.id to 0f)
@@ -197,40 +192,13 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
             })
         return
     }
-    deleting?.let { ep ->
-        LookDialog(tr("Remove the download?"), { deleting = null }, body = { Text(tr("%s will need the PC again to play.", ep.title)) },
-            buttons = {
-                Pill(tr("Keep"), { deleting = null })
-                Pill(tr("Remove"), { library.downloads.delete(ep.id); deleting = null }, primary = true)
-            })
-    }
-}
-
-@Composable
-private fun DownloadButton(state: DownloadState, enabled: Boolean, onStart: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit) {
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        when (state) {
-            DownloadState.None -> IconButton(onClick = onStart, enabled = enabled) { Icon(Icons.Default.Download, tr("Download")) }
-            DownloadState.Waiting -> IconButton(onClick = onCancel) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
-            is DownloadState.Running -> IconButton(onClick = onCancel) {
-                Box(contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(progress = { state.progress }, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
-                    Text("${(state.progress * 100).toInt()}", fontSize = 10.sp)
-                }
-            }
-            DownloadState.Done -> IconButton(onClick = onDelete) { Icon(Icons.Default.CheckCircle, tr("Downloaded"), tint = Colors.levelZero) }
-            is DownloadState.Failed -> IconButton(onClick = onStart, enabled = enabled) {
-                Icon(Icons.Default.ErrorOutline, tr("Failed: %s. Tap to try again", state.message), tint = Colors.unknown)
-            }
-        }
-    }
 }
 
 /** The show's poster (never an episode frame: no spoilers) fading into the page, title, info and Play. */
 @Composable
 private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?, next: Episode?, wide: Boolean, onBack: () -> Unit,
                        onPlay: (Episode) -> Unit, modifier: Modifier, onFix: (() -> Unit)?) {
-    val image: Any = library.poster(show.id, show.poster)
+    val image: Any = show.poster
     Box(modifier) {
         val art = if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 10f)
         NeutralPoster(show.title, art, showTitle = false) // the header writes the title itself
@@ -275,8 +243,8 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, state: DownloadState, playable: Boolean, copy: Boolean, offline: Boolean, wide: Boolean,
-                       onPlay: () -> Unit, onDownload: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit,
+private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, playable: Boolean, copy: Boolean, offline: Boolean, wide: Boolean,
+                       onPlay: () -> Unit, onDelete: () -> Unit,
                        seasonSize: Int, onMarkWatched: (watched: Boolean, wholeSeason: Boolean) -> Unit, fetched: Float? = null, onFetch: (() -> Unit)? = null) {
     val onDevice = io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id) // made here
     var menu by remember { mutableStateOf(false) }
@@ -288,7 +256,7 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, sta
     ) {
         Box(Modifier.width(if (wide) 160.dp else 120.dp)) {
             val hide = library.settings.blurUnwatched && !ep.watched
-            AsyncImage(library.thumb(ep.id, ep.thumb), null, contentScale = ContentScale.Crop,
+            AsyncImage(ep.thumb, null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                     .then(if (hide) Modifier.blur(16.dp) else Modifier))
             if (menu) AccentSheet({ menu = false }) {
@@ -314,7 +282,6 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, sta
             CircularProgressIndicator(progress = { fetched }, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
         } else if (onDevice && onFetch != null) IconButton(onClick = onFetch) { Icon(Icons.Default.Download, tr("Download")) }
         if (onDevice) IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, tr("Delete")) }
-        else DownloadButton(state, enabled = !offline || state == DownloadState.Done, onStart = onDownload, onCancel = onCancel, onDelete = onDelete)
     }
 }
 

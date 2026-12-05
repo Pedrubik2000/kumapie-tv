@@ -72,7 +72,6 @@ import coil3.compose.AsyncImage
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.i18n.tr
-import io.github.pedrubik2000.kumapie.mobile.offline.DownloadState
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.data.ContinueHidden
 import io.github.pedrubik2000.kumapie.data.Mine
@@ -155,7 +154,6 @@ fun HomeScreen(
     var shows by remember { mutableStateOf<List<Show>?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var more by remember { mutableStateOf(false) }
-    val states by library.downloads.states().collectAsState(initial = emptyMap())
     // Continue watching: the card long-pressed (its menu), the one just removed (snackbar with Undo), and what is hidden (shared with the TV).
     var menu by remember { mutableStateOf<ContinuePick?>(null) }
     var removed by remember { mutableStateOf<ContinuePick?>(null) }; var picking by remember { mutableStateOf<ContinuePick?>(null) }
@@ -227,7 +225,7 @@ fun HomeScreen(
                             PhoneAniListCard(onLogIn = { onSettings("anilist") }, onDiscover = onDiscover, modifier = Modifier.padding(bottom = 24.dp))
                         }
                     }
-                    else -> Rows(library, all.filter { it.lang == lang }, streams, states, wide, onShow, onPlay, hidden, { menu = it },
+                    else -> Rows(library, all.filter { it.lang == lang }, streams, wide, onShow, onPlay, hidden, { menu = it },
                         mines = mines.orEmpty(), onMine = onDiscovered, top = top,
                         phoneTop = { if (heroUp) PhoneHeader { attempt++ } }) { LangCard(library, lang, all, onStats) }
                 }
@@ -286,7 +284,7 @@ private fun LangCard(library: Library, lang: String, shows: List<Show>, onStats:
  * library beside the resume column (user, 2026-10-15: Home is for resuming fast).
  */
 @Composable
-private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, Episode>>, states: Map<String, DownloadState>, wide: Boolean,
+private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, Episode>>, wide: Boolean,
                  onShow: (Show) -> Unit, onPlay: (Show, Episode) -> Unit,
                  hidden: Map<String, Long>, onHold: (ContinuePick) -> Unit,
                  /** Your AniList lists (Watching, Planning) as poster rows after the episodes in progress; tap = the title page. */
@@ -297,7 +295,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
     val shelves = @Composable { inset: Dp, width: Dp -> AniListRows(mines, inset, width, onMine) }
     val resume = @Composable {
         val (s, e) = going[0]
-        ResumeCard(library.poster(s.id, s.poster), s, e, { onHold(ContinuePick(s, e)) }) { onPlay(s, e) }
+        ResumeCard(s.poster, s, e, { onHold(ContinuePick(s, e)) }) { onPlay(s, e) }
     }
 
     if (wide) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
@@ -323,7 +321,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.width(cardWidth)) { resume() }
-            going.drop(1).forEach { (s, e) -> Tile(library.poster(s.id, s.poster), s, e, Modifier.fillMaxWidth().padding(horizontal = 16.dp), { onHold(ContinuePick(s, e)) }) { onPlay(s, e) } }
+            going.drop(1).forEach { (s, e) -> Tile(s.poster, s, e, Modifier.fillMaxWidth().padding(horizontal = 16.dp), { onHold(ContinuePick(s, e)) }) { onPlay(s, e) } }
         }
         }
         Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState())) { shelves(16.dp, posterWidth(true)) }
@@ -331,7 +329,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
         if (going.isNotEmpty()) item(key = "resume") { going[0].let { (s, e) -> PhoneHero(art(library, s, e), s, e, { onShow(s) }, { onPlay(s, e) }, { onHold(ContinuePick(s, e)) }, phoneTop, header) } }
         else item(key = "card") { Box(Modifier.padding(start = 18.dp, top = 12.dp)) { header() } }
         if (going.size > 1) item(key = "going") {
-            PhoneGoing(going.drop(1).map { (s, e) -> Triple(library.poster(s.id, s.poster), s, e) }, going.size, onPlay) { s, e -> onHold(ContinuePick(s, e)) }
+            PhoneGoing(going.drop(1).map { (s, e) -> Triple(s.poster, s, e) }, going.size, onPlay) { s, e -> onHold(ContinuePick(s, e)) }
         }
         item(key = "shelves") { shelves(16.dp, posterWidth(false)) }
     }
@@ -346,7 +344,7 @@ internal fun Section(title: String) =
 
 /** An episode's picture, or the show's poster while that setting hides unwatched frames (spoilers). */
 internal fun art(library: Library, s: Show, e: Episode): Any? =
-    if (library.settings.blurUnwatched && !e.watched) library.poster(s.id, s.poster) else library.thumb(e.id, e.thumb)
+    if (library.settings.blurUnwatched && !e.watched) s.poster else e.thumb
 
 /**
  * Glass Home's top (tablet): the episode left last, full width, about half the screen: "CONTINUE WATCHING", the

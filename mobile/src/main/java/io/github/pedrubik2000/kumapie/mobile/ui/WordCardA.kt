@@ -49,12 +49,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-private class Look(val forms: List<JapaneseLookup.Form>, val head: Headword?)
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val ADDED_CLOSE_MS = 1_000L
 private const val RATED_CLOSE_MS = 700L
+private const val LOOKUP_WAIT_MS = 10_000L
 
 @Composable
 internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicker, anchor: Rect, view: () -> PlayerView?, ratings: Ratings,
@@ -68,12 +67,8 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
     val word = ctl.words[key]
     val offset = cue.segments.take(picker.seg).sumOf { it.text.length }
     val lemma = ctl.scene.def(line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() } ?: key
-    val look by produceState<Look?>(null, spot, ctl.scene) {
-        value = withContext(Dispatchers.Default) {
-            val forms = runCatching { language.forms(cue.text, offset) }.getOrDefault(emptyList())
-            Look(forms, WordCard.headword(forms, word?.reading.orEmpty(), segment.text, lemma) { language.yomitan.query(Lang.JAPANESE, it) })
-        }
-    }
+    val shot = remember(spot) { shoot(library, ctl, language, line, offset, segment, lemma) }
+    val look by produceState<Look?>(null, shot) { value = shot.look.await() }
     var picked by remember(spot) { mutableStateOf<Headword?>(null) }
     val hw = picked ?: look?.head
     val keys = if (picked != null) listOf(CardIndex.japaneseKey(hw!!.expression, hw.reading))
@@ -93,13 +88,20 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
     LaunchedEffect(rated) { if (rated != null) { delay(RATED_CLOSE_MS); onClose() } }
     val opened = remember(spot) { System.currentTimeMillis() }
     val scope = rememberCoroutineScope()
-    val add = { added = WordMining.add(app, library, ctl, key) { defaultsFor(app, library, ctl, view(), line, segment, key, hw, lemma) } }
+    val add = {
+        val chosen = picked
+        added = WordMining.add(app, library, ctl, key) {
+            defaultsFor(app, library, ctl, view(), shot, segment, key, chosen ?: withTimeoutOrNull(LOOKUP_WAIT_MS) { shot.look.await() }?.head, lemma)
+        }
+    }
+    val answered = ratings[cardKey ?: key]
+    val prefs = library.settings.prefs
+    val undoRate = { answered?.let { a -> queueScope.launch { undoOne(app, ctl, language, rateFlow, ratings, prefs, cardKey ?: key, a, queueBusy) } }; Unit }
     val rate = { ease: Int ->
         rated = ease
         val watch = kumahub.srs.Srs.Watch(ctl.episode.id, ctl.scene.ms, library.settings.subtitles.name.lowercase(), true, ctl.speed.toDouble())
         val at = io.github.pedrubik2000.kumapie.lang.Miner.Request(ctl.episode, ctl.scene, line, io.github.pedrubik2000.kumapie.lang.Miner.Word(segment.text, key, null, ""))
-        queueBusy.value = true
-        queueScope.launch { rateOne(app, ctl, language, rateFlow, ratings, cardKey ?: key, ease, System.currentTimeMillis() - opened, watch, at); queueBusy.value = false }
+        queueScope.launch { rateOne(app, ctl, language, rateFlow, ratings, prefs, cardKey ?: key, ease, System.currentTimeMillis() - opened, watch, at, queueBusy) }
         Unit
     }
     AboveAnchor(anchor) {
@@ -110,8 +112,8 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
                 CardContent(library, ctl, hw, line, more, { more = it })
                 if (!more) alts?.let { AltRows(language, it) { h -> picked = h } }
             }
-            CardBottom(kind, ctl, picker, added != null, rated, queueBusy.value, hw?.reading.orEmpty().takeIf { (alts?.readings?.size ?: 0) > 0 },
-                add, { added?.let { j -> WordMining.undo(app, library, ctl, j); added = null } }, rate)
+            CardBottom(kind, ctl, picker, added != null, rated, answered, queueBusy.value, hw?.reading.orEmpty().takeIf { (alts?.readings?.size ?: 0) > 0 },
+                add, { added?.let { j -> WordMining.undo(app, library, ctl, j); added = null } }, rate, undoRate)
             Column(Modifier.fillMaxWidth().height(2.dp).background(Colors.accent)) {}
         }
     }

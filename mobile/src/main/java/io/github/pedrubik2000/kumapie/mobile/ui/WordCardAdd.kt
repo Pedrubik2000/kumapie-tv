@@ -3,7 +3,10 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 import android.content.Context
 import androidx.media3.ui.PlayerView
 import io.github.pedrubik2000.kumapie.data.Lang
+import io.github.pedrubik2000.kumapie.data.EpisodeDetail
+import io.github.pedrubik2000.kumapie.data.Scene
 import io.github.pedrubik2000.kumapie.data.Segment
+import io.github.pedrubik2000.kumapie.lang.Japanese
 import io.github.pedrubik2000.kumapie.lang.Headword
 import io.github.pedrubik2000.kumapie.lang.JapaneseLookup
 import io.github.pedrubik2000.kumapie.lang.Miner
@@ -14,7 +17,9 @@ import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.player.PlayedAudio
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.screenFrame
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -35,17 +40,36 @@ internal suspend fun alternatives(library: Library, hw: Headword, surface: Strin
     Alts(readings, shorter, words)
 }
 
-internal suspend fun defaultsFor(app: Context, library: Library, ctl: SceneController, view: PlayerView?, line: Int, segment: Segment,
-                                 key: String, hw: Headword?, lemma: String): Miner.Request {
+internal class Look(val forms: List<JapaneseLookup.Form>, val head: Headword?)
+
+internal class Shot(val scene: Scene, val episode: EpisodeDetail, val line: Int, val look: Deferred<Look?>, val pcm: Deferred<PlayedAudio.Pcm?>) {
+    @Volatile var picture: File? = null
+}
+
+internal fun shoot(library: Library, ctl: SceneController, language: Japanese, line: Int, offset: Int, segment: Segment, lemma: String): Shot {
     val scene = ctl.scene
     val cue = scene.cues[line]
-    val dir = File(app.cacheDir, "mining").apply { mkdirs() }
-    val picture = runCatching { screenFrame(view, app.cacheDir, "card-${System.nanoTime()}.webp") }.getOrNull()
+    val reading = ctl.words[segment.word]?.reading.orEmpty()
     val (startMs, endMs) = Miner.lineMs(listOf(cue))
-    val audio = PlayedAudio.now.range(startMs, endMs)?.let { pcm -> File(dir, "line-${System.nanoTime()}.wav").also { PlayedAudio.wav(pcm, it) } }
+    val look = WordMining.scope.async(Dispatchers.Default) {
+        val forms = runCatching { language.forms(cue.text, offset) }.getOrDefault(emptyList())
+        Look(forms, WordCard.headword(forms, reading, segment.text, lemma) { language.yomitan.query(Lang.JAPANESE, it) })
+    }
+    return Shot(scene, ctl.episode, line, look, WordMining.scope.async(Dispatchers.IO) { PlayedAudio.now.range(startMs, endMs) })
+}
+
+internal suspend fun defaultsFor(app: Context, library: Library, ctl: SceneController, view: PlayerView?, shot: Shot, segment: Segment,
+                                 key: String, hw: Headword?, lemma: String): Miner.Request {
+    val scene = shot.scene
+    val cue = scene.cues[shot.line]
+    val picture = shot.picture ?: runCatching { screenFrame(view, app.cacheDir, "card-${System.nanoTime()}.webp") }.getOrNull().also { shot.picture = it }
+    val audio = withContext(Dispatchers.IO) {
+        val dir = File(app.cacheDir, "mining").apply { mkdirs() }
+        shot.pcm.await()?.let { pcm -> File(dir, "line-${System.nanoTime()}.wav").also { PlayedAudio.wav(pcm, it) } }
+    }
     val word = withContext(Dispatchers.Default) {
         if (hw == null) Miner.Word(segment.text, key, lemma, "", reading = ctl.words[key]?.reading?.takeIf { it.isNotBlank() })
-        else WordCard.japanese(library.languages.japanese.yomitan, hw, hw.expression.takeIf { it in cue.text } ?: segment.text, key, null, null, SensePick.english(scene, line))
+        else WordCard.japanese(library.languages.japanese.yomitan, hw, hw.expression.takeIf { it in cue.text } ?: segment.text, key, null, null, SensePick.english(scene, shot.line))
     }
-    return Miner.Request(ctl.episode, scene, line, word, picture, audio)
+    return Miner.Request(shot.episode, scene, shot.line, word, picture, audio)
 }

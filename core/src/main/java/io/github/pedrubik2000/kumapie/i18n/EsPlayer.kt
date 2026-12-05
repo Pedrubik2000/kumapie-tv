@@ -73,28 +73,10 @@ internal val esPlayer: Map<String, String> = mapOf(
         "⟲ ⟳ en el centro: atrás / adelante (los segundos se eligen aquí) · Saltar intro / final: aparece en una parte larga sin diálogo · " +
         "toca los subtítulos: reproducir / pausa (el modo se elige aquí; los borrosos se leen en pausa) · " +
         "toca una palabra: su significado, y luego toca también las palabras de la definición en alemán.",
-    // Add to Anki (MineSheet)
     "  · fits this line" to "  · encaja en esta línea",
-    "Add to Anki · %s" to "Añadir a Anki · %s",
-    "New card · %s" to "Tarjeta nueva · %s",
-    "Sentence card" to "Tarjeta de frase",
-    "Word card: %s" to "Tarjeta de palabra: %s",
-    "Looking up meanings…" to "Buscando significados…",
-    "The sentence, a video clip of the line and the %s." to
-        "La frase, un clip de video de la línea y el %s.",
-    "Added" to "Añadida",
     "Add" to "Añadir",
-    "Definition: the whole %s entry" to "Definición: la entrada completa de %s",
     "%d senses" to "%d acepciones",
-    "Not in your dictionaries: the card gets no meaning." to "No está en tus diccionarios: la tarjeta no lleva significado.",
-    "Monolingual definition" to "Definición monolingüe",
-    "None" to "Ninguna",
     "Word audio" to "Audio de la palabra",
-    "Looking for recordings…" to "Buscando grabaciones…",
-    "Hear it" to "Escucharlo",
-    " · dictionary form" to " · forma del diccionario",
-    " · this form" to " · esta forma",
-    "Mine" to "Minar",
     // Personal dictionary
     "Personal dictionary" to "Diccionario personal",
     "Word, as written" to "Palabra, como está escrita",
@@ -102,8 +84,6 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Not in your dictionaries." to "No está en tus diccionarios.",
     "Reading" to "Lectura",
     "Meaning" to "Significado",
-    "No recordings: the device voice says it." to "Sin grabaciones: la dice la voz del dispositivo.",
-    "The line, its audio, a screenshot and the %s." to "La línea, su audio, una captura y el %s.",
     // Dictionary panel, Yomitan popup
     "Looking it up…" to "Buscando…",
     "In this line: %s" to "En esta línea: %s",

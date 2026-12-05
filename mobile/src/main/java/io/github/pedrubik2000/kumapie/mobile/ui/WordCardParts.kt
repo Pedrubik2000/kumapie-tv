@@ -1,6 +1,8 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,12 +34,14 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.Headword
 import io.github.pedrubik2000.kumapie.lang.Japanese
 import io.github.pedrubik2000.kumapie.lang.Miner
+import io.github.pedrubik2000.kumapie.lang.Progress
 import io.github.pedrubik2000.kumapie.lang.RateFlow
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 private val Dark = Color(0xFF111111)
@@ -89,9 +94,13 @@ private fun AltGroup(language: Japanese, title: String, rows: List<Headword>, pi
 }
 
 @Composable
-internal fun CardBottom(kind: CardKind, ctl: SceneController, picker: WordPicker, added: Boolean, rated: Int?, busy: Boolean, reading: String?,
-                        add: () -> Unit, undo: () -> Unit, rate: (Int) -> Unit) {
+internal fun CardBottom(kind: CardKind, ctl: SceneController, picker: WordPicker, added: Boolean, rated: Int?, answered: Rating?, busy: Boolean, reading: String?,
+                        add: () -> Unit, undo: () -> Unit, rate: (Int) -> Unit, undoRate: () -> Unit) {
     val marked = (picker.selected?.word)?.let { ctl.words[it]?.marked } == true
+    if (kind == CardKind.RATE && answered != null) return Row(Modifier.fillMaxWidth().height(64.dp)) {
+        Cell(Modifier.weight(1f), Dark, answered.label, Colors.dim, false) {}
+        Cell(Modifier.weight(1f), Colors.accent, tr("Undo"), Color.Black, !busy, undoRate)
+    }
     if (kind == CardKind.RATE) return Row(Modifier.fillMaxWidth().height(64.dp)) {
         val tints = listOf(Colors.unknown, Colors.ratingHard, Colors.due, Colors.mined)
         listOf("Again", "Hard", "Good", "Easy").forEachIndexed { i, label ->
@@ -118,7 +127,7 @@ private fun Cell(modifier: Modifier, fill: Color, label: String, ink: Color, ena
 
 @Composable
 internal fun MiningChip(app: Context, library: io.github.pedrubik2000.kumapie.mobile.offline.Library, ctl: SceneController, modifier: Modifier) {
-    val chip = WordMining.chip ?: return
+    val chip = WordMining.chip?.takeIf { it.episode == ctl.episode.id } ?: return
     LaunchedEffect(chip) { if (chip.retry == null) { delay(CHIP_MS); if (WordMining.chip === chip) WordMining.dismiss() } }
     val failed = chip.retry != null
     Text((if (failed) tr("Not added · Retry") else tr("Added · Undo")).uppercase(), color = Color.Black, fontWeight = FontWeight.Bold,
@@ -127,10 +136,42 @@ internal fun MiningChip(app: Context, library: io.github.pedrubik2000.kumapie.mo
             .clickable { chip.retry?.invoke() ?: chip.job?.let { WordMining.undo(app, library, ctl, it) } }.padding(horizontal = 16.dp, vertical = 10.dp))
 }
 
-internal suspend fun rateOne(app: Context, ctl: SceneController, language: Japanese, flow: RateFlow, ratings: Ratings, key: String, ease: Int, ms: Long,
-                             watch: kumahub.srs.Srs.Watch, at: Miner.Request) {
-    val done = flow.rate(key, ease, ms, watch, at)
-    if (done != null) ratings[key] = Rating(done, tr("Answered: %s", tr(listOf("Again", "Hard", "Good", "Easy")[ease - 1])))
-    else Toast.makeText(app, tr("The rating didn't go in."), Toast.LENGTH_SHORT).show()
-    repaintWords(ctl, language.known)
+private fun countRated(prefs: SharedPreferences, n: Int) {
+    val day = "rated_" + Progress.studyDay()
+    prefs.edit().putInt(day, (prefs.getInt(day, 0) + n).coerceAtLeast(0)).apply()
+}
+
+internal suspend fun rateOne(app: Context, ctl: SceneController, language: Japanese, flow: RateFlow, ratings: Ratings, prefs: SharedPreferences, key: String,
+                             ease: Int, ms: Long, watch: kumahub.srs.Srs.Watch, at: Miner.Request, busy: MutableState<Boolean>) {
+    busy.value = true
+    try {
+        val done = flow.rate(key, ease, ms, watch, at)
+        if (done != null) { ratings[key] = Rating(done, tr("Answered: %s", tr(listOf("Again", "Hard", "Good", "Easy")[ease - 1]))); countRated(prefs, done.cards) }
+        else Toast.makeText(app, tr("The rating didn't go in."), Toast.LENGTH_SHORT).show()
+        repaintWords(ctl, language.known)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("kumapie", "rating failed: $e")
+        Toast.makeText(app, tr("The rating didn't go in."), Toast.LENGTH_SHORT).show()
+    } finally {
+        busy.value = false
+    }
+}
+
+internal suspend fun undoOne(app: Context, ctl: SceneController, language: Japanese, flow: RateFlow, ratings: Ratings, prefs: SharedPreferences, key: String,
+                             rating: Rating, busy: MutableState<Boolean>) {
+    busy.value = true
+    try {
+        if (flow.undo(rating.rated)) { ratings.remove(key); countRated(prefs, -rating.rated.cards) }
+        else Toast.makeText(app, tr("Couldn't undo it (something else was done since?)."), Toast.LENGTH_SHORT).show()
+        repaintWords(ctl, language.known)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("kumapie", "undo failed: $e")
+        Toast.makeText(app, tr("Couldn't undo it (something else was done since?)."), Toast.LENGTH_SHORT).show()
+    } finally {
+        busy.value = false
+    }
 }

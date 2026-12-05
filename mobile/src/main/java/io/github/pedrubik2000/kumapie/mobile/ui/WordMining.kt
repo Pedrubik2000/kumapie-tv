@@ -22,7 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal object WordMining {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val one = Mutex()
     val marks = mutableStateMapOf<String, Boolean>()
     var chip by mutableStateOf<Chip?>(null)
@@ -30,12 +30,18 @@ internal object WordMining {
 
     class Job { @Volatile var cancelled = false; @Volatile var note = 0L }
 
-    class Chip(val key: String, val job: Job?, val retry: (() -> Unit)?)
+    class Chip(val episode: String, val key: String, val job: Job?, val retry: (() -> Unit)?)
+
+    @Volatile private var here: String? = null
+
+    fun enter(episode: String) { here = episode }
+
+    fun leave() { here = null; chip = null; marks.clear() }
 
     fun add(app: Context, library: Library, ctl: SceneController, key: String, build: suspend () -> Miner.Request): Job {
         val job = Job()
         marks[key] = false
-        chip = Chip(key, job, null)
+        chip = Chip(ctl.episode.id, key, job, null)
         scope.launch { write(app, library, ctl, key, job, build) }
         return job
     }
@@ -44,23 +50,20 @@ internal object WordMining {
         val known = library.languages.of(ctl.lang).known
         val done = runCatching {
             val request = build()
-            one.withLock {
-                if (job.cancelled) 0L else { library.miner.mine(request) {}; library.miner.lastNote }
-            }
+            one.withLock { if (job.cancelled) 0L else library.miner.mineCard(request) {}.second }
         }
         val note = done.getOrDefault(0L)
         when {
             done.isFailure -> {
                 Log.w("kumapie", "word not added: ${done.exceptionOrNull()}")
-                marks[key] = true
-                chip = Chip(key, null) { add(app, library, ctl, key, build) }
+                if (here == ctl.episode.id) { marks[key] = true; chip = Chip(ctl.episode.id, key, null) { add(app, library, ctl, key, build) } }
             }
             note == 0L -> marks.remove(key)
+            job.cancelled -> { marks.remove(key); removeCard(app, library, ctl, note) }
             else -> {
                 job.note = note
                 runCatching { known.mined(note, ctl, pcColours = false) }.onFailure { Log.w("kumapie", "mined card not read: $it") }
                 marks.remove(key)
-                if (job.cancelled) removeCard(app, library, ctl, note)
             }
         }
     }

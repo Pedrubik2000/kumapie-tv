@@ -246,7 +246,9 @@ internal fun ScenePlayer(
 
     DisposableEffect(Unit) {
         io.github.pedrubik2000.kumapie.data.Playing.on = true
+        WordMining.enter(episode.id)
         onDispose {
+            WordMining.leave()
             io.github.pedrubik2000.kumapie.data.Playing.on = false
             ctl.tick()
             ctl.report()

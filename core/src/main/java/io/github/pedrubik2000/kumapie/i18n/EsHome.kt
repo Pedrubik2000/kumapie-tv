@@ -29,6 +29,7 @@ internal val esHome: Map<String, String> = mapOf(
     "%1\$s of %2\$s" to "%1\$s de %2\$s",
     "In use: %s" to "En uso: %s",
     "Use this" to "Usar esta",
+    "Not added: %s" to "No se añadió: %s",
     "Loading pictures…" to "Cargando imágenes…",
     "All" to "Todo",
     "Anime" to "Anime",

@@ -39,6 +39,7 @@ import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.lang.SensePick
 import io.github.pedrubik2000.kumapie.lang.WordCard
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
+import kotlinx.coroutines.sync.withLock
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import io.github.pedrubik2000.kumapie.ui.Colors
@@ -100,6 +101,7 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
     var busy by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     val known = library.languages.of(ctl.lang).known
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     LaunchedEffect(segment?.text, key) {
         if (segment == null || key == null) return@LaunchedEffect
@@ -151,19 +153,11 @@ fun MineSheet(library: Library, episode: EpisodeDetail, ctl: SceneController, pi
             val request = Miner.Request(episode, scene, line, if (wordCard && segment != null) {
                 Miner.Word(segment.text, key, lemma, pick?.gloss.orEmpty(), pick?.example, def, mono = monos.getOrNull(monoChosen)?.gloss)
             } else null)
-            mining.launch { // not the sheet's scope: going back to the video mid-mine must not cancel it or its repaint
-                runCatching { library.miner.mine(request) { status = it } }
-                    .onSuccess {
-                        status = it; done = true
-                        // The new card: its word gets its colour and the rating row now.
-                        known.mined(library.miner.lastNote, ctl, pcColours = false)
-                    }
-                    .onFailure { status = it.message ?: it.toString() }
-                busy = false
-            }
+            mineLater(app, library, request, known, ctl)
+            done = true
         }) { Text((if (done) tr("Added") else tr("Add")).uppercase(), letterSpacing = 1.sp) }
-        if (status.isNotEmpty()) Text(status, color = if (done) Colors.levelZero else Colors.dim, fontSize = 14.sp)
-        if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1200); onDone() }
+        if (status.isNotEmpty()) Text(status, color = Colors.dim, fontSize = 14.sp)
+        if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(ADDED_MS); onDone() }
     })
 }
 
@@ -198,6 +192,7 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
     var busy by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     val known = library.languages.of(ctl.lang).known
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     // The word card's headwords are the rating rows' (item 25): the word's own first (がんばります: 頑張る), then the
     // longer match's (気にしない: 気にする). Not the lookup's first headword, which can be a monolingual-only form.
@@ -287,15 +282,11 @@ private fun JapaneseMineSheet(library: Library, episode: EpisodeDetail, ctl: Sce
             else Miner.Word(hw.expression.takeIf { it in cue.text } ?: segment.text, segment.word, hw.expression,
                 pick?.gloss.orEmpty(), reading = hw.reading.takeIf { it.isNotBlank() }, pitch = hw.pitches.flatMap { it.second }.firstOrNull(), mono = monos.getOrNull(monoChosen)?.gloss,
                 audio = audios?.getOrNull(audioChosen)?.second)
-            mining.launch {
-                runCatching { library.miner.mine(Miner.Request(episode, scene, line, w)) { status = it } }
-                    .onSuccess { status = it; done = true; known.mined(library.miner.lastNote, ctl, pcColours = false) }
-                    .onFailure { status = it.message ?: it.toString() }
-                busy = false
-            }
+            mineLater(app, library, Miner.Request(episode, scene, line, w), known, ctl)
+            done = true
         }) { Text((if (done) tr("Added") else tr("Add")).uppercase(), letterSpacing = 1.sp) }
-        if (status.isNotEmpty()) Text(status, color = if (done) Colors.levelZero else Colors.dim, fontSize = 14.sp)
-        if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1200); onDone() }
+        if (status.isNotEmpty()) Text(status, color = Colors.dim, fontSize = 14.sp)
+        if (done) LaunchedEffect(Unit) { kotlinx.coroutines.delay(ADDED_MS); onDone() }
     })
 }
 
@@ -331,6 +322,15 @@ private fun translationName(): String = io.github.pedrubik2000.kumapie.data.Lang
 
 /** Mining outlives the sheet: closing it before "Added" still adds the card and colours the word. */
 private val mining = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+private val mineOne = kotlinx.coroutines.sync.Mutex()
+private const val ADDED_MS = 400L
+
+private fun mineLater(app: android.content.Context, library: Library, request: Miner.Request, known: io.github.pedrubik2000.kumapie.lang.KnownWords,
+                      ctl: io.github.pedrubik2000.kumapie.player.SceneController) = mining.launch {
+    mineOne.withLock { runCatching { library.miner.mine(request) {}; library.miner.lastNote } }
+        .onSuccess { known.mined(it, ctl, pcColours = false) }
+        .onFailure { android.widget.Toast.makeText(app, tr("Not added: %s", it.message ?: it.toString()), android.widget.Toast.LENGTH_LONG).show() }
+}
 
 /** The sheet's title: "Add to Anki" while kuma3 holds this language's cards, else kumapie's own store (no PC, or moved there). */
 @Composable

@@ -22,9 +22,9 @@ import io.github.pedrubik2000.kumapie.player.WordPicker
 @Composable
 internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRating, card: TvCardState, watch: Map<Binding, Action>,
                          pick: Map<Binding, Action>, modifier: Modifier) {
-    fun hint(keys: Map<Binding, Action>, action: Action, label: String, on: Boolean = false): Hint? =
-        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label), on) { KeyHint(b, Colors.text) } }
-    fun line() = hint(pick, Action.PICK_READING, if (TvReading.several(picker)) "Reading" else "Line") ?: hint(pick, Action.PICK_REPLAY_LINE, "Line")
+    fun hint(keys: Map<Binding, Action>, action: Action, label: String, on: Boolean = false, extra: String = ""): Hint? =
+        forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label) + extra, on) { KeyHint(b, Colors.text) } }
+    fun line() = hint(pick, Action.PICK_READING, "Line") ?: hint(pick, Action.PICK_REPLAY_LINE, "Line")
     val picked = pickedCard(ctl, picker)
     val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
     val shown = picker.isOpen && picker.cardOpen
@@ -32,17 +32,21 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
     val bigger = when {
         !shown -> null
         card.open -> hint(pick, Action.PICK_UP, "Fewer meanings")
+        card.stops.isNotEmpty() -> hint(pick, Action.PICK_DOWN, "Walk the rows")
         card.more -> hint(pick, Action.PICK_DOWN, "More meanings")
         else -> null
+    }
+    val ok = card.stops.getOrNull(card.focus)?.let { s ->
+        when { s.group == MEANINGS -> "More meanings"; s.hw == null -> "Show all"; card.unfolded == altKey(s.hw) -> "Fold"; else -> "Unfold" }
     }
     val hints: List<Hint?> = when {
         rating.open -> listOf(backHint("Cancel"))
         picker.isOpen && picker.inDef -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_DOWN, "Back to the line"),
             hint(pick, Action.PICK_AUDIO, "Hear"), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
-        shown && picked?.second in RATEABLE -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, "Rate card", on = true),
+        shown && picked?.second in RATEABLE -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, ok ?: "Rate card", on = true),
             hint(pick, Action.PICK_HEAR, "Hear"), line(), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
-        shown -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, "Hear"),
-            line(), hint(pick, Action.PICK_MINE, mine),
+        shown -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, ok ?: "Hear"),
+            line(), hint(pick, Action.PICK_MINE, mine, extra = card.focusedHead()?.let { " · " + it.expression }.orEmpty()),
             hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         picker.isOpen -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, "Meaning"),
             line(), hint(pick, Action.PICK_MINE, mine),

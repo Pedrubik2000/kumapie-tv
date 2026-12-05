@@ -32,7 +32,7 @@ enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH)
     PICK_AUDIO("Show the meaning; then a due word: rate it; another: hear it (twice: the definition)", KeyContext.PICKER),
     PICK_HEAR("Hear the word", KeyContext.PICKER),
     PICK_REPLAY_LINE("Replay the word's line", KeyContext.PICKER),
-    PICK_READING("Next reading (a word with one: replay the word's line)", KeyContext.PICKER),
+    PICK_READING("Replay the word's line", KeyContext.PICKER),
     PICK_MARK_KNOWN("Mark known / undo", KeyContext.PICKER),
     PICK_MINE("Add the word to Anki", KeyContext.PICKER),
     PICK_UNDO("Undo the last rating", KeyContext.PICKER),
@@ -46,13 +46,14 @@ enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH)
     }
 }
 
-enum class CardMove { LINE, OPEN, SCROLL_DOWN, SCROLL_UP }
+enum class CardMove { LINE, OPEN, SCROLL_DOWN, SCROLL_UP, WALK_DOWN, WALK_UP }
 
-fun cardMove(action: Action, shown: Boolean, open: Boolean, more: Boolean): CardMove = when {
+fun cardMove(action: Action, shown: Boolean, open: Boolean, more: Boolean, stops: Int = 0, at: Int = -1): CardMove = when {
     !shown -> CardMove.LINE
-    !open -> if (action == Action.PICK_DOWN && more) CardMove.OPEN else CardMove.LINE
-    action == Action.PICK_DOWN -> CardMove.SCROLL_DOWN
-    else -> CardMove.SCROLL_UP
+    open -> if (action == Action.PICK_DOWN) CardMove.SCROLL_DOWN else CardMove.SCROLL_UP
+    stops > 0 && action == Action.PICK_DOWN -> CardMove.WALK_DOWN
+    stops > 0 && action == Action.PICK_UP && at >= 0 -> CardMove.WALK_UP
+    else -> if (action == Action.PICK_DOWN && more) CardMove.OPEN else CardMove.LINE
 }
 
 fun ratingOf(action: Action): Int? = when (action) {

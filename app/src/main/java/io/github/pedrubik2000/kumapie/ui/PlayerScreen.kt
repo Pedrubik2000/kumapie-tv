@@ -176,14 +176,15 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
                 Action.PICK_UP -> card.press(action, picker.cardOpen && !picker.inDef && ctl.lang == Lang.JAPANESE, picker::up)
                 Action.PICK_DOWN -> card.press(action, picker.cardOpen && !picker.inDef && ctl.lang == Lang.JAPANESE, picker::down)
                 // A due word with its meaning shown: rate it (the pad hears with PICK_HEAR; any word once it is rated).
-                Action.PICK_AUDIO -> if (picker.cardOpen && !picker.inDef && pickedCard(ctl, picker)?.second in RATEABLE) rating.open = true
+                Action.PICK_AUDIO -> if (card.focus >= 0 && picker.cardOpen) card.activate()
+                    else if (picker.cardOpen && !picker.inDef && pickedCard(ctl, picker)?.second in RATEABLE) rating.open = true
                     else picker.hearAgain()
                 Action.PICK_HEAR -> picker.hearAgain()
-                Action.PICK_REPLAY_LINE, Action.PICK_READING -> if (action == Action.PICK_READING && TvReading.several(picker)) nextTvReading() else picker.replayLine()
+                Action.PICK_REPLAY_LINE, Action.PICK_READING -> picker.replayLine()
                 Action.PICK_MARK_KNOWN -> picker.toggleKnown()
                 // Right after a rating the "add to Anki" button undoes it, until the next word card.
                 Action.PICK_MINE -> if (rating.fresh) undoRating(context, api, settings, ctl, scope, rating)
-                    else mineWord(context, api, settings, ctl, picker, scope, playerView)
+                    else mineWord(context, api, settings, ctl, picker, scope, playerView, card.focusedHead())
                 Action.PICK_UNDO -> undoRating(context, api, settings, ctl, scope, rating)
                 Action.PICK_CLOSE -> picker.close()
             }

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +28,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.TextUnit
+import io.github.pedrubik2000.kumapie.lang.Alts
+import io.github.pedrubik2000.kumapie.lang.Headword
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
@@ -53,10 +60,35 @@ import kotlin.math.roundToInt
 internal class TvCardState {
     var open by mutableStateOf(false)
     var more by mutableStateOf(false)
+    var alts by mutableStateOf<Alts?>(null)
+    var info by mutableStateOf(emptyMap<String, List<DictSection>>())
+    var expanded by mutableStateOf(emptySet<Int>())
+    var focus by mutableIntStateOf(-1)
+    var unfolded by mutableStateOf<String?>(null)
+    val stops get() = altStops(alts, expanded, more)
+
+    fun reset() {
+        alts = null
+        info = emptyMap()
+        expanded = emptySet()
+        focus = -1
+        unfolded = null
+    }
+
+    fun focusedHead(): Headword? = stops.getOrNull(focus)?.hw
+
+    fun activate() {
+        val stop = stops.getOrNull(focus) ?: return
+        when {
+            stop.group == MEANINGS -> { open = true; focus = -1 }
+            stop.hw == null -> expanded += stop.group
+            else -> unfolded = altKey(stop.hw).takeIf { it != unfolded }
+        }
+    }
 }
 
-internal class TvCardWord(val expression: String, val reading: String, val readings: Int, val state: Pair<String, Color>, val font: String, val sense: String = "", val pitch: Int? = null,
-    val frequencies: List<Pair<String, String>> = emptyList(), val frequencyStyle: String = "bar")
+internal class TvCardWord(val expression: String, val reading: String, val mark: Boolean, val state: Pair<String, Color>, val font: String, val sense: String = "", val pitch: Int? = null,
+    val frequencies: List<Pair<String, String>> = emptyList(), val frequencyStyle: String = "bar", val face: ImageBitmap? = null)
 
 internal fun cardState(word: Word, form: String): Pair<String, Color> {
     val (label, color) = formStatus(word, form)
@@ -68,6 +100,7 @@ private const val OPEN_SHARE = 900f / 1920f
 private val EDGE = 48.dp
 private val TOP = 96.dp
 private val GAP = 8.dp
+private val FACE = 75.dp
 
 private fun Modifier.aboveWord(anchor: Rect, wide: Boolean) = layout { measurable, c ->
     val edge = EDGE.roundToPx()
@@ -84,7 +117,11 @@ private fun Modifier.bottomEdge(): Modifier = drawBehind { drawRect(Colors.accen
 internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: TvCardWord, message: String?, sections: List<DictSection>) {
     val wide = ui.open && !rating.open && message == null && sections.isNotEmpty()
     Column(Modifier.aboveWord(anchor, wide).background(Color.Black).bottomEdge().padding(start = 17.dp, end = 17.dp, top = 14.dp, bottom = 14.dp)) {
-        CardHead(word)
+        if (word.face == null) CardHead(word)
+        else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Image(word.face, null, Modifier.size(FACE), contentScale = ContentScale.Crop)
+            Column(Modifier.weight(1f)) { CardHead(word) }
+        }
         if (!rating.open) FrequencyLine(word.frequencies, word.frequencyStyle, word.expression.any { it in '一'..'鿿' || it == '々' })
         if (word.sense.isNotBlank()) Text(tr("In this line: %s", word.sense), color = Colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         when {
@@ -92,10 +129,17 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
             message != null -> Text(message, color = Colors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
             wide -> OpenBody(sections)
             else -> {
-                sections.firstOrNull()?.let { Tag(it.head) }
-                ClosedBody(sections)
+                if (ui.alts?.shorter?.isNotEmpty() == true) Text(tr("not this word? shorter matches below ↓"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
+                if (ui.unfolded != null) Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty() + " · " + tr("%d dicts", sections.size), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                else {
+                    sections.firstOrNull()?.let { Tag(it.head) }
+                    ClosedBody(sections, ui.stops.isNotEmpty(), ui.focus >= 0 && ui.stops.getOrNull(ui.focus)?.group == MEANINGS)
+                }
+                AltRows(ui, JapaneseFonts.family(word.font))
             }
         }
+        if (message == null && !rating.open) AddLine(ui.focusedHead()?.expression ?: word.expression)
     }
 }
 
@@ -108,7 +152,7 @@ private fun CardHead(word: TvCardWord) {
         if (word.reading.isNotBlank() && word.reading != word.expression) {
             PitchReading(word.reading, word.pitch, font, Modifier)
         }
-        if (word.readings > 1) Text(tr("· %d readings", word.readings), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp)
+        if (word.mark) Text(tr("this line"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 9.sp)
     }
     Text(word.state.first, color = word.state.second, fontFamily = LookFonts.mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
@@ -158,9 +202,9 @@ private fun Meaning(n: Int, text: String) =
     }
 
 @Composable
-private fun ClosedBody(sections: List<DictSection>) {
+private fun ClosedBody(sections: List<DictSection>, walks: Boolean, focused: Boolean) {
     sections.firstOrNull()?.lines?.take(CLOSED_LINES)?.forEachIndexed { i, line -> Meaning(i + 1, line) }
-    if (moreMeanings(sections) > 0) MoreLine(sections)
+    if (moreMeanings(sections) > 0) MoreLine(sections, walks, focused)
 }
 
 @Composable
@@ -203,23 +247,25 @@ internal fun RateRow() {
 }
 
 internal fun TvCardState.press(action: Action, shown: Boolean, line: () -> Unit) {
-    when (cardMove(action, shown, open, more)) {
+    when (cardMove(action, shown, open, more, stops.size, focus)) {
         CardMove.LINE -> line()
         CardMove.OPEN -> open = true
         CardMove.SCROLL_DOWN -> if (!scrollTvDictionaries(+1)) line()
         CardMove.SCROLL_UP -> if (!scrollTvDictionaries(-1)) open = false
+        CardMove.WALK_DOWN -> { focus = minOf(focus + 1, stops.size - 1); unfolded = null }
+        CardMove.WALK_UP -> { focus -= 1; unfolded = null }
     }
 }
 
 @Composable
-private fun PitchReading(kana: String, downstep: Int?, font: FontFamily?, modifier: Modifier) {
+internal fun PitchReading(kana: String, downstep: Int?, font: FontFamily?, modifier: Modifier, size: TextUnit = 16.sp, ink: Color = Colors.text) {
     Row(modifier) {
         JapaneseLookup.morae(kana).forEachIndexed { i, m ->
             val up = downstep != null && JapaneseLookup.high(i, downstep)
             val drop = downstep != null && downstep > 0 && i == downstep - 1
-            Text(m, color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = font, modifier = Modifier.drawBehind {
-                if (up) drawLine(Colors.text, Offset(0f, 0f), Offset(size.width, 0f), 3f)
-                if (drop) drawLine(Colors.text, Offset(size.width, 0f), Offset(size.width, size.height * 0.45f), 3f)
+            Text(m, color = ink, fontSize = size, fontWeight = FontWeight.Medium, fontFamily = font, modifier = Modifier.drawBehind {
+                if (up) drawLine(ink, Offset(0f, 0f), Offset(this.size.width, 0f), 3f)
+                if (drop) drawLine(ink, Offset(this.size.width, 0f), Offset(this.size.width, this.size.height * 0.45f), 3f)
             })
         }
     }

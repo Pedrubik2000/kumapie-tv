@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.ui.PlayerView
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.Alts
 import io.github.pedrubik2000.kumapie.lang.CardIndex
+import io.github.pedrubik2000.kumapie.lang.alternatives
 import io.github.pedrubik2000.kumapie.lang.GlossaryHtml
 import io.github.pedrubik2000.kumapie.lang.Headword
 import io.github.pedrubik2000.kumapie.lang.Japanese
@@ -76,7 +78,7 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
     val cardKey = keys.firstOrNull { language.known.cardIndex.rateable(it).let { s -> s != null && s != "u" } }
     val state = cardKey?.let { language.known.cardIndex.rateable(it) }
     val kind = cardKind(state, word?.marked == true)
-    val alts by produceState<Alts?>(null, hw) { value = hw?.let { alternatives(library, it, segment.text, lemma) } }
+    val alts by produceState<Alts?>(null, hw) { value = hw?.let { alternatives(library.languages.japanese, it, segment.text, lemma) } }
     val app = LocalContext.current.applicationContext
     var more by remember(spot) { mutableStateOf(false) }
     var added by remember(spot) { mutableStateOf<WordMining.Job?>(null) }

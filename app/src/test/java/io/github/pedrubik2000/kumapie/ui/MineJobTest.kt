@@ -35,6 +35,17 @@ class MineJobTest {
         assertEquals(Miner.lineMs(scene.cues), Miner.lineMs(back.scene.cues))
     }
 
+    @Test fun roundTripKeepsThePreferredHeadword() {
+        val job = MineJob("1734", episode, scene, 0, 3, "届か", "届く", "届く", "とどく", null, "書ける", "かける")
+        val back = MineJob.of(job.json())
+        assertEquals("書ける" to "かける", back.headword to back.headwordReading)
+    }
+
+    @Test fun anOldJobFileWithoutAHeadwordStillReads() {
+        val old = org.json.JSONObject(MineJob("1735", episode, scene, 0, 3, "届か", "届く", "届く", "とどく").json()).apply { remove("headword"); remove("headwordReading") }
+        assertEquals("" to "", MineJob.of(old.toString()).let { it.headword to it.headwordReading })
+    }
+
     @Test fun writeIsWholeOrNothing() {
         val dir = java.nio.file.Files.createTempDirectory("jobs").toFile()
         val f = java.io.File(dir, "9.json")

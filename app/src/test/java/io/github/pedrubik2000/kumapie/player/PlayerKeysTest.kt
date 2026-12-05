@@ -113,6 +113,24 @@ class PlayerKeysTest {
         assertEquals(CardMove.SCROLL_DOWN, short(Action.PICK_DOWN, shown = true, open = true))
     }
 
+    @Test fun downWalksIntoTheRowsAndUpWalksBackOut() {
+        fun move(action: Action, at: Int, stops: Int = 3, open: Boolean = false) = cardMove(action, shown = true, open = open, more = true, stops = stops, at = at)
+        assertEquals(CardMove.WALK_DOWN, move(Action.PICK_DOWN, -1))
+        assertEquals(CardMove.WALK_DOWN, move(Action.PICK_DOWN, 2))
+        assertEquals(CardMove.WALK_UP, move(Action.PICK_UP, 0))
+        assertEquals(CardMove.LINE, move(Action.PICK_UP, -1))
+        assertEquals(CardMove.OPEN, move(Action.PICK_DOWN, -1, stops = 0))
+        assertEquals(CardMove.SCROLL_DOWN, move(Action.PICK_DOWN, -1, open = true))
+        assertEquals(CardMove.SCROLL_UP, move(Action.PICK_UP, 1, open = true))
+    }
+
+    @Test fun leftAndRightNeverTouchTheRows() {
+        val pick = io.github.pedrubik2000.kumapie.player.defaultBindings(io.github.pedrubik2000.kumapie.player.KeyContext.PICKER)
+        assertEquals(CardMove.LINE, cardMove(Action.PICK_LEFT, true, false, true, 3, 1))
+        assertEquals(CardMove.LINE, cardMove(Action.PICK_RIGHT, true, false, true, 3, 1))
+        assertEquals(true, pick.values.containsAll(listOf(Action.PICK_LEFT, Action.PICK_RIGHT)))
+    }
+
     @Test fun downWithNoCardStillMovesToTheLaterLine() {
         val got = press(KeyEvent.KEYCODE_DPAD_DOWN, held = false).single()
         assertEquals(CardMove.LINE, short(got, shown = false, open = false))

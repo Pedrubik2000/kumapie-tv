@@ -10,6 +10,7 @@ import io.github.pedrubik2000.kumapie.data.Scene
 import io.github.pedrubik2000.kumapie.data.Segment
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.Headword
 import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.lang.SensePick
 import io.github.pedrubik2000.kumapie.lang.WordCard
@@ -42,9 +43,11 @@ internal data class MineJob(
     val lemma: String,
     val reading: String,
     val audio: String? = null,
+    val headword: String = "",
+    val headwordReading: String = "",
 ) {
     fun json(): String = JSONObject().put("id", id).put("line", line).put("offset", offset).put("surface", surface).put("key", key)
-        .put("lemma", lemma).put("reading", reading).put("audio", audio)
+        .put("lemma", lemma).put("reading", reading).put("audio", audio).put("headword", headword).put("headwordReading", headwordReading)
         .put("episode", JSONObject().put("id", episode.id).put("show", episode.show).put("title", episode.title)
             .put("lang", episode.lang).put("video", episode.video))
         .put("scene", JSONObject().put("id", scene.id).put("index", scene.index).put("start", scene.start).put("end", scene.end)
@@ -77,7 +80,7 @@ internal data class MineJob(
             val episode = EpisodeDetail(id = e.getString("id"), show = e.getString("show"), title = e.getString("title"), lang = e.getString("lang"),
                 duration = 0.0, video = e.getString("video"), resume = null, scenes = emptyList(), words = emptyMap())
             return MineJob(o.getString("id"), episode, scene, o.getInt("line"), o.getInt("offset"), o.getString("surface"), o.getString("key"),
-                o.getString("lemma"), o.getString("reading"), o.str("audio"))
+                o.getString("lemma"), o.getString("reading"), o.str("audio"), o.optString("headword"), o.optString("headwordReading"))
         }
     }
 }
@@ -104,7 +107,7 @@ internal object MineQueue {
         if (!tmp.renameTo(file)) error("can't write ${file.name}")
     }
 
-    fun press(context: Context, settings: Settings, ctl: SceneController, picker: WordPicker, view: PlayerView?, key: String, lemma: String?) {
+    fun press(context: Context, settings: Settings, ctl: SceneController, picker: WordPicker, view: PlayerView?, key: String, lemma: String?, alt: Headword? = null) {
         val segment = picker.selected ?: return
         val t0 = android.os.SystemClock.elapsedRealtime()
         val scene = ctl.scene
@@ -116,12 +119,14 @@ internal object MineQueue {
         val audio = PlayedAudio.now.range(startMs, endMs)?.let { pcm -> File(dir, "$id.wav").also { PlayedAudio.wav(pcm, it) } }
         if (audio == null) Log.i("kumapie", "mine: line $startMs-$endMs ms not in the played audio (${PlayedAudio.now.describe()})")
         val job = MineJob(id, ctl.episode, scene, line, cue.segments.take(picker.seg).sumOf { it.text.length }, segment.text, key,
-            lemma ?: key, ctl.words[key]?.reading.orEmpty(), audio?.path)
+            lemma ?: key, ctl.words[key]?.reading.orEmpty(), audio?.path, alt?.expression.orEmpty(), alt?.reading.orEmpty())
         shooting += id
         write(File(dir, "$id.json"), job.json())
         live[id] = Live(ctl, ctl.words[key]?.card)
-        TvMining.mined[key] = 0L
-        ctl.words[key]?.let { w -> ctl.words[key] = w.copy(card = "b") }
+        if (alt == null) {
+            TvMining.mined[key] = 0L
+            ctl.words[key]?.let { w -> ctl.words[key] = w.copy(card = "b") }
+        }
         TvMining.note = tr("Added to %s", ctl.lang.deck) to null
         Log.i("kumapie", "mine press: 'Added' after ${android.os.SystemClock.elapsedRealtime() - t0} ms, audio ${if (audio != null) "from played" else "to cut"}")
         val app = context.applicationContext
@@ -168,22 +173,26 @@ internal object MineQueue {
         withContext(Dispatchers.Main) {
             Log.w("kumapie", "mine job ${job.id} kept ($tries of $MAX_TRIES starts): $error")
             failed += file.name
-            TvMining.mined.remove(job.key)
-            ctls.forEach { c -> c.words[job.key]?.takeIf { it.card == "b" }?.let { w -> c.words[job.key] = w.copy(card = card) } }
+            if (job.headword.isEmpty()) {
+                TvMining.mined.remove(job.key)
+                ctls.forEach { c -> c.words[job.key]?.takeIf { it.card == "b" }?.let { w -> c.words[job.key] = w.copy(card = card) } }
+            }
             TvMining.note = "${job.surface}: ${error.message ?: error}" + (if (tries >= MAX_TRIES) " · " + tr("no card made") else "") to null
         }
     }
 
     private suspend fun mine(context: Context, settings: Settings, job: MineJob) {
         val languages = TvMining.languages(context, settings)
-        val w = WordCard.japaneseWord(languages.japanese, job.scene.cues[job.line].text, job.offset, job.surface, job.key, job.lemma, job.reading,
-            SensePick.english(job.scene, job.line))
+        val sense = SensePick.english(job.scene, job.line)
+        val w = (if (job.headword.isEmpty()) null else WordCard.japaneseAlternative(languages.japanese, job.headword, job.headwordReading,
+            job.surface.takeIf { job.headword !in job.scene.cues[job.line].text } ?: job.headword, job.key, sense))
+            ?: WordCard.japaneseWord(languages.japanese, job.scene.cues[job.line].text, job.offset, job.surface, job.key, job.lemma, job.reading, sense)
         val shot = shot(context, job.id)
         val picture = shot.takeIf { it.exists() }?.let { it.copyTo(File(context.cacheDir, "mining/job-shot.webp"), true) }
         val (said, note) = TvMining.miner(context, settings).mineCard(Miner.Request(job.episode, job.scene, job.line, w, picture, job.audio?.let(::File), strict = true)) {}
         listOfNotNull(shot.path, job.audio, File(dir(context), "${job.id}.json").path, File(dir(context), "${job.id}.json.tries").path).forEach { File(it).delete() }
         withContext(Dispatchers.Main) {
-            TvMining.mined[job.key] = note
+            if (job.headword.isEmpty()) TvMining.mined[job.key] = note
             if (said == tr("Already in your reviews")) TvMining.note = "${job.surface}: $said" to null
         }
         val known = languages.of(job.episode.lang).known

@@ -124,7 +124,7 @@ suspend fun startJapaneseDictionaries(context: Context, settings: Settings) = wi
     if (TvMining.yomitan.of(Lang.JAPANESE).isEmpty()) TvMining.fetchJapanese(context, settings)
 }
 
-fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, ctl: SceneController, picker: WordPicker, scope: CoroutineScope, view: PlayerView?) {
+fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, ctl: SceneController, picker: WordPicker, scope: CoroutineScope, view: PlayerView?, alt: io.github.pedrubik2000.kumapie.lang.Headword? = null) {
     fun say(text: String, tail: String? = null) { TvMining.note = text to tail }
     val segment = picker.selected
     val key = segment?.word ?: return say(tr("Pick a word first"))
@@ -147,7 +147,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
         (context as? Activity)?.requestPermissions(arrayOf(anki.permission(pkg)), 1)
         return say(tr("Allow kumapie to use Anki, then hold ↑ again"))
     }
-    TvMining.mined[key]?.let { note ->
+    if (alt == null) TvMining.mined[key]?.let { note ->
         if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) return say(tr("Added to %s", ctl.lang.deck))
         val preview = android.content.Intent("com.ichi2.anki.kuma3.OPEN_SCREEN").setPackage(pkg)
             .putExtra("screen", "preview").putExtra("note_id", note)
@@ -158,7 +158,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     val word = ctl.words[key]
     val def = scene.def(line, key)
     val lemma = def?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() }
-    if (japanese && pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) return MineQueue.press(context, settings, ctl, picker, view, key, lemma)
+    if (japanese && pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) return MineQueue.press(context, settings, ctl, picker, view, key, lemma, alt)
     say(if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) tr("Adding the card…") else tr("Adding to Anki…"))
     scope.launch {
         runCatching {

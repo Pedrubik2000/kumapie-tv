@@ -89,6 +89,11 @@ object WordCard {
         japaneseHeadwords(japanese, text, offset, surface, word, reading).firstOrNull()?.let { japanese(japanese.yomitan, it, surface, key, null, null, english) }
             ?: Miner.Word(surface, key, word, "")
 
+    fun japaneseAlternative(japanese: Japanese, expression: String, reading: String, surface: String, key: String, english: String?): Miner.Word? {
+        val terms = japanese.yomitan.query(Lang.JAPANESE, expression).filter { it.expression == expression && JapaneseLookup.hiragana(it.reading) == reading }
+        return terms.takeIf { it.isNotEmpty() }?.let { japanese(japanese.yomitan, Headword(expression, reading, it), surface, key, null, null, english) }
+    }
+
     suspend fun popup(language: Language, tap: Tap, inLine: Boolean, reading: String): List<Headword> =
         if (inLine && language is Japanese) japaneseHeadwords(language, tap.text, tap.offset, tap.word, tap.lemma ?: tap.key ?: tap.word, reading)
         else language.lookup(tap)

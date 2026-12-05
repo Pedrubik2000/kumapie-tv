@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.Headword
+import io.github.pedrubik2000.kumapie.lang.Alts
 import io.github.pedrubik2000.kumapie.lang.Japanese
+import io.github.pedrubik2000.kumapie.lang.folded
 import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.lang.Progress
 import io.github.pedrubik2000.kumapie.lang.RateFlow

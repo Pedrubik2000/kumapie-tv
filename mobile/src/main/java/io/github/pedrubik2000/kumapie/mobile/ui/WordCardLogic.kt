@@ -13,13 +13,6 @@ internal fun cardKind(state: String?, marked: Boolean) = when {
 
 internal fun opensCard(surface: String, lang: Lang) = Noise.opensCard(surface, lang)
 
-internal fun <T> folded(rows: List<T>, expanded: Boolean): Pair<List<T>, Int> =
-    if (expanded || rows.size < 4) rows to 0 else rows.take(2) to rows.size - 2
-
-internal fun shorterPieces(surface: String): List<String> = (surface.length - 1 downTo 1).map { surface.take(it) }
-
-internal fun matchMayBeWrong(headword: String, surface: String, lemma: String) = headword != surface && headword != lemma
-
 internal fun tapWord(ctl: io.github.pedrubik2000.kumapie.player.SceneController, picker: io.github.pedrubik2000.kumapie.player.WordPicker, line: Int, seg: Int): Boolean {
     val text = ctl.scene.cues.getOrNull(line)?.segments?.getOrNull(seg)?.text ?: return false
     if (!opensCard(text, ctl.lang) || (picker.isOpen && picker.line == line && picker.seg == seg)) return false

@@ -102,14 +102,14 @@ object MkvIndex {
 
     /**
      * The track whose line starts to fit to, the one [LiveLines.dialogue] makes the player read: the first subtitle
-     * track that isn't forced or signs/songs; a file's only subtitle track counts even when it says forced (HorribleSubs 2014: every
-     * track of Baby Steps does, and it is what ExoPlayer plays). Null when there is none, when it isn't text (the player would hear
-     * another track's lines than the index gave), or when the file has a Japanese track (its own lines are shown).
+     * track that isn't forced or signs/songs, a Japanese one first; a file's only subtitle track counts even when it says forced
+     * (HorribleSubs 2014: every track of Baby Steps does, and it is what ExoPlayer plays). Null when there is none, or when it isn't
+     * text (the player would hear another track's lines than the index gave).
      */
     fun dialogue(tracks: List<Track>): Track? {
         val subs = tracks.filter { it.type == SUBTITLES }
-        if (subs.any { it.language.startsWith("ja") || it.language == "jpn" }) return null
-        val one = subs.firstOrNull { !it.forced && !LiveLines.notDialogue(it.name) } ?: subs.singleOrNull()?.takeIf { tracks.all(Track::forced) && !LiveLines.notDialogue(it.name) }
+        val spoken = subs.filter { !it.forced && !LiveLines.notDialogue(it.name) }
+        val one = spoken.firstOrNull { it.language.startsWith("ja") || it.language == "jpn" } ?: spoken.firstOrNull() ?: subs.singleOrNull()?.takeIf { tracks.all(Track::forced) && !LiveLines.notDialogue(it.name) }
         return one?.takeIf { it.codec.startsWith("S_TEXT") }
     }
 

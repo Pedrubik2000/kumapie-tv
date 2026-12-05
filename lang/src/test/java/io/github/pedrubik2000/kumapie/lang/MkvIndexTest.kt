@@ -54,11 +54,12 @@ class MkvIndexTest {
         assertEquals(listOf(461L, 900L), MkvIndex.times(b.copyOfRange(at + 12, b.size), t.number, 100_000).take(2))
     }
 
-    @Test fun aJapaneseTrackOrNoSpokenTrackMeansNothingToFit() {
-        assertNull(MkvIndex.dialogue(MkvIndex.tracks(english + track(5, 17, "S_TEXT/UTF8", "", "ja"))))
+    @Test fun aJapaneseTrackIsTheOneToFitToAndNoSpokenTrackMeansNothing() {
+        assertEquals(5L, MkvIndex.dialogue(MkvIndex.tracks(english + track(5, 17, "S_TEXT/UTF8", "", "ja")))?.number)
+        assertNull(MkvIndex.dialogue(MkvIndex.tracks(track(4, 17, "S_TEXT/ASS", "Signs", "eng") + track(5, 17, "S_HDMV/PGS", "", "ja"))))
         assertNull(MkvIndex.dialogue(MkvIndex.tracks(track(3, 17, "S_TEXT/ASS", "Signs & Songs", "eng"))))
         assertNull(MkvIndex.dialogue(MkvIndex.tracks(track(3, 17, "S_HDMV/PGS", "English", "eng") + track(4, 17, "S_TEXT/ASS", "English", "eng"))))
-        assertNull(MkvIndex.dialogue(MkvIndex.tracks(english + track(5, 17, "S_TEXT/ASS", "Signs", "jpn"))))
+        assertEquals(4L, MkvIndex.dialogue(MkvIndex.tracks(english + track(5, 17, "S_TEXT/ASS", "Signs", "jpn")))?.number)
     }
 
     @Test fun theFrameRateIsTheVideoTracksAndOnlyASaneOne() {
@@ -77,7 +78,7 @@ class MkvIndexTest {
         assertEquals(15f, MkvIndex.standard(15f), 0.001f)
     }
 
-    @Test fun aFileWithoutLinesToFitStillSaysItsFrameRate() = serve(file(track(3, 17, "S_TEXT/ASS", "", "jpn")), ranges = true) { url, asked ->
+    @Test fun aFileWithoutLinesToFitStillSaysItsFrameRate() = serve(file(track(3, 17, "S_HDMV/PGS", "", "jpn")), ranges = true) { url, asked ->
         val index = MkvIndex.read(url)
         assertTrue(index.starts.isEmpty())
         assertEquals(23.976f, requireNotNull(index.frameRate), 0.001f)

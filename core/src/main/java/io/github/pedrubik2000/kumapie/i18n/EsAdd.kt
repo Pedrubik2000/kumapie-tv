@@ -22,8 +22,6 @@ internal val esAdd: Map<String, String> = mapOf(
     "%s subtitles" to "Subtítulos: %s",
     "For YouTube. Higher takes more space (roughly 5 / 8 / 15 / 30 MB a minute); YouTube has H.264 up to 1080p." to
         "Para YouTube. Más calidad ocupa más espacio (unos 5 / 8 / 15 / 30 MB por minuto); YouTube tiene H.264 hasta 1080p.",
-    "First: Settings > download the translation model (Gemma), or pick another %s source." to
-        "Primero: Ajustes > descarga el modelo de traducción (Gemma), o elige otra fuente para el %s.",
     "First: Settings > the Japanese words dictionary, and your Jimaku API key." to
         "Primero: Ajustes > el diccionario de palabras japonesas y tu clave de API de Jimaku.",
     "First: Settings > the %s model and the speech model (Parakeet)." to
@@ -56,7 +54,6 @@ internal val esAdd: Map<String, String> = mapOf(
     "Download the Japanese words dictionary in Settings first." to "Primero descarga el diccionario de palabras japonesas en Ajustes.",
     "Add your Soniox key in Settings first." to "Primero agrega tu clave de Soniox en Ajustes.",
     "Download the speech model (Parakeet) in Settings first." to "Primero descarga el modelo de voz (Parakeet) en Ajustes.",
-    "Download the translation model (Gemma) in Settings first." to "Primero descarga el modelo de traducción (Gemma) en Ajustes.",
     "Downloading…" to "Descargando…",
     "Putting the video together…" to "Armando el video…",
     "Reading the subtitles inside the video…" to "Leyendo los subtítulos dentro del video…",
@@ -78,7 +75,7 @@ internal val esAdd: Map<String, String> = mapOf(
     "Episode" to "Episodio",
     "Queued" to "En cola",
     "Done" to "Listo",
-    // Parakeet, Gemma, subtitle sync
+    // Parakeet, subtitle sync
     "Reading the audio…" to "Leyendo el audio…",
     "Transcribing on this device: %d%%" to "Transcribiendo en este dispositivo: %d%%",
     "File %1\$d of %2\$d" to "Archivo %1\$d de %2\$d",
@@ -87,12 +84,10 @@ internal val esAdd: Map<String, String> = mapOf(
     "Download the Japanese speech model (Parakeet) in Settings first." to "Primero descarga el modelo de voz japonés (Parakeet) en Ajustes.",
     "Download → the video's Japanese subtitles, else Parakeet ja on this device (free) → " to
         "Descarga → los subtítulos japoneses del video, si no Parakeet ja en este dispositivo (gratis) → ",
-    "the translation model (Gemma)" to "el modelo de traducción (Gemma)",
     " (to the video's English subtitles)" to " (con los subtítulos en inglés del video)",
     " (one offset: parts looked like songs)" to " (un solo desfase: algunas partes parecían canciones)",
     "%1\$d parts, mostly %2\$s" to "%1\$d partes, casi todo %2\$s",
     ", frame rate %s" to ", velocidad de fotogramas %s",
-    "Translating to %1\$s with Gemma: %2\$d%%" to "Traduciendo (%1\$s) con Gemma: %2\$d%%",
     "Translating to %s on the device…" to "Traduciendo (%s) en el dispositivo…",
     "Translating to %1\$s: %2\$d%%" to "Traduciendo (%1\$s): %2\$d%%",
     "Syncing with the PC…" to "Sincronizando con la PC…",

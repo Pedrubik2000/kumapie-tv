@@ -146,7 +146,7 @@ private fun rememberSummaries(library: Library): Map<String, String> {
     }
     val followed = remember { io.github.pedrubik2000.kumapie.mobile.local.Subscriptions(context).all().size }
     val english = when (settings.englishSource) {
-        "soniox" -> tr("Soniox translation"); "gemma" -> tr("Gemma translation"); "device" -> tr("Google translation"); else -> tr("no translation")
+        "soniox" -> tr("Soniox translation"); "device" -> tr("Google translation"); else -> tr("no translation")
     }
     val learning = remember { settings.learning() }
     return slow + mapOf("anilist" to aniListLogins.intValue.let { AniListAccount.summary(settings) },
@@ -403,10 +403,6 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     val parakeetJaState by remember { parakeetJa.state() }.collectAsState(initial = null)
     var parakeetJaReady by remember { mutableStateOf(parakeetJa.isReady) }
     LaunchedEffect(parakeetJaState) { parakeetJaReady = parakeetJa.isReady }
-    val gemma = remember { io.github.pedrubik2000.kumapie.mobile.local.Gemma(context) }
-    val gemmaState by remember { gemma.state() }.collectAsState(initial = null)
-    var gemmaReady by remember { mutableStateOf(gemma.isReady) }
-    LaunchedEffect(gemmaState) { gemmaReady = gemma.isReady }
     CapsLabel(tr("Transcription"), Modifier, Colors.dim)
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LookChip(selected = transcriber == "soniox", label = { Text(tr("Soniox (best, paid)")) },
@@ -437,8 +433,6 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LookChip(selected = english == "soniox", label = { Text(tr("Soniox (best, no extra cost)")) },
             onClick = { english = "soniox"; library.settings.englishSource = "soniox" })
-        LookChip(selected = english == "gemma", label = { Text(tr("Gemma on this device (free, offline, good)")) },
-            onClick = { english = "gemma"; library.settings.englishSource = "gemma" })
         LookChip(selected = english == "device", label = { Text(tr("Google's translator (instant, rough)")) },
             onClick = { english = "device"; library.settings.englishSource = "device" })
         LookChip(selected = english == "none", label = { Text(tr("None (no translation, fastest)")) },
@@ -447,12 +441,6 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     if (english == "soniox" && transcriber == "parakeet") {
         Text(tr("With Parakeet there is no Soniox: the %s then comes from Google's translator.",
             io.github.pedrubik2000.kumapie.data.Lang.JAPANESE.translationDisplayName), fontSize = 13.sp, color = Colors.dim)
-    }
-    if (english == "gemma") when {
-        gemmaReady -> Text(tr("Gemma: ready. It takes about 3 seconds a line (some 15 minutes for a 10-minute video) in the background."),
-            fontSize = 13.sp, color = Colors.dim)
-        gemmaState != null -> Text(tr("Gemma: %s", gemmaState), fontSize = 13.sp, color = Colors.dim)
-        else -> LookButton(onClick = { gemma.download() }) { CapsText(tr("Download Gemma (about 2.8 GB, once)")) }
     }
     Text(tr("Add episodes with + on the home screen (YouTube, magnets, Real-Debrid links, video files), or share a link to kumapie."), fontSize = 13.sp, color = Colors.dim)
     FollowedChannels(library)

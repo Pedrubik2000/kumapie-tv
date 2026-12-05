@@ -79,8 +79,8 @@ var Settings.videoHeight: Int
     set(value) = prefs.edit().putInt("video_height", value).apply()
 
 /**
- * "device" (Google's on-device translator: free, offline, instant, rough), "gemma" (Gemma on the device: free, offline,
- * about 3 s a line, good), "soniox" (Soniox translates while transcribing: best) or "none" (no English line).
+ * "device" (Google's on-device translator: free, offline, instant, rough), "soniox" (Soniox translates while
+ * transcribing: best) or "none" (no English line).
  */
 var Settings.englishSource: String
     get() = prefs.getString("english_source", "device") ?: "device"
@@ -100,7 +100,7 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     private val settings = Settings(context)
     private var height = 720
     private var lang = Lang.JAPANESE
-    /** This job's choices, picked in Add an episode ("soniox" / "parakeet"; "soniox" / "gemma" / "device" / "none"). */
+    /** This job's choices, picked in Add an episode ("soniox" / "parakeet"; "soniox" / "device" / "none"). */
     private var transcriber = "soniox"
     private var english = "device"
     /** The job's last line in the menu language ([SHOWN]); [STAGE] keeps the English one ("Done…", "Failed…"). */
@@ -182,9 +182,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val key by lazy { if (parakeetHere || japanese) "" else settings.sonioxKey.ifBlank { error(tr("Add your Soniox key in Settings first.")) } }
         fun needSpeechModel() { if (parakeetHere && !Parakeet(applicationContext).isReady) error(tr("Download the speech model (Parakeet) in Settings first.")) }
         if (!youtube) { key; needSpeechModel() }
-        val gemma = Gemma(applicationContext)
-        fun needGemma() { if (!gemma.isReady) error(tr("Download the translation model (Gemma) in Settings first.")) }
-        if (english == "gemma" && !youtube) needGemma()
         val dir = local.dir(id).apply { mkdirs() }
         val dl = File(dir, "download").apply { mkdirs() }
         val embedded = File(dir, "embedded").apply { mkdirs() }
@@ -253,7 +250,7 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val duration = durationOf(video)
 
         // 3. Japanese: Jimaku's subtitles fitted to the audio. Else Soniox, or Parakeet on the tablet (then the English
-        // comes from Gemma or the device's translator).
+        // comes from the device's translator).
         val soniox = english == "soniox" && !parakeetHere && !japanese
         var sonioxEnglish = JSONArray()
         var synced = ""
@@ -316,11 +313,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             englishFile != null -> py.getModule("jimaku").callAttr("cues", englishFile.path, lang.translation).toString()
             soniox && sonioxEnglish.length() > 0 -> sonioxEnglish.toString()
             english == "none" || lang.code == lang.translation -> "[]" // e.g. Pedro's English episodes (accent work)
-            english == "gemma" -> { needGemma(); withTranslator { translator ->
-                gemma.englishCues(JSONArray(cues), { report(tr("Translating to %1\$s with Gemma: %2\$d%%", lang.translationDisplayName, it), 0.75f + 0.15f * it / 100) }, lang.name, lang.translationName) {
-                    translator.translate(it).await() // a line Gemma skipped
-                }
-            } }
             else -> {
                 report(tr("Translating to %s on the device…", lang.translationDisplayName), 0.75f)
                 translate(JSONArray(cues))

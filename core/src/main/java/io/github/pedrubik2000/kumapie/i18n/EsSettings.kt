@@ -32,7 +32,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Storage & updates" to "Almacenamiento y actualizaciones",
     "version %s" to "versión %s",
     "Soniox translation" to "traducción de Soniox",
-    "Gemma translation" to "traducción de Gemma",
     "Google translation" to "traducción de Google",
     "no translation" to "sin traducción",
     "%d followed" to "%d seguidos",
@@ -176,15 +175,10 @@ internal val esSettings: Map<String, String> = mapOf(
     "Real-Debrid token (real-debrid.com/apitoken)" to "Token de Real-Debrid (real-debrid.com/apitoken)",
     "Jimaku API key (jimaku.cc > Account), Japanese subtitles" to "Clave API de Jimaku (jimaku.cc > Account), subtítulos en japonés",
     "Soniox (best, no extra cost)" to "Soniox (el mejor, sin costo extra)",
-    "Gemma on this device (free, offline, good)" to "Gemma en este dispositivo (gratis, sin conexión, buena)",
     "Google's translator (instant, rough)" to "Traductor de Google (al instante, aproximado)",
     "None (no translation, fastest)" to "Ninguno (sin traducción, lo más rápido)",
     "With Parakeet there is no Soniox: the %s then comes from Google's translator." to
         "Con Parakeet no hay Soniox: la traducción (%s) sale entonces del traductor de Google.",
-    "Gemma: ready. It takes about 3 seconds a line (some 15 minutes for a 10-minute video) in the background." to
-        "Gemma: lista. Tarda unos 3 segundos por línea (unos 15 minutos para un video de 10 minutos) en segundo plano.",
-    "Gemma: %s" to "Gemma: %s",
-    "Download Gemma (about 2.8 GB, once)" to "Descargar Gemma (unos 2.8 GB, una vez)",
     "Add episodes with + on the home screen (YouTube, magnets, Real-Debrid links, video files), or share a link to kumapie." to
         "Agrega episodios con + en la pantalla de inicio (YouTube, magnets, enlaces de Real-Debrid, archivos de video) o comparte un enlace con kumapie.",
 

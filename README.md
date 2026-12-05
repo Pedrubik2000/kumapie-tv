@@ -166,7 +166,7 @@ Debug builds install next to the release apps (`…kumapie.mobile.debug`, `…ku
 themselves. The `dev` build type is a quick test build that is signed with the release key and installs over the
 real app. On Windows, Gradle needs a short `TEMP` path.
 
-`tools/` holds the native parts and their build scripts: hoshidicts, alass, QuickJS, llama, audio and the
+`tools/` holds the native parts and their build scripts: hoshidicts, alass, QuickJS, audio and the
 dictionary data.
 
 ## Releases
@@ -185,7 +185,7 @@ Four modules. Paths are under `src/main/java/io/github/pedrubik2000/kumapie/`.
 |---|---|
 | `core` | shared by both apps: server API (`data/Api.kt`, `data/Backend.kt`), settings, scene controller and word picker, subtitles, meaning card, colours, Spanish strings (`i18n/`), self-update |
 | `lang` | the language layer: `Language.kt` (`Languages` registry; `Spaced` for German/English, `Japanese`), `KnownWords.kt`, `CardIndex.kt` and `AnkiCards.kt` (reading kuma3), `Miner.kt` and `WebmMuxer.kt` (mining), `Dictionary.kt` / `Hoshidicts.kt` (Yomitan), `JitenSplitter.kt` + `jiten/` (Japanese splitting) |
-| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, processing queue, sync with the PC, subtitle sync, Wi-Fi transfer, Parakeet), `offline/` (downloads, pending reports), `listen/` (condensed audio). Python (spaCy, metadata) runs through Chaquopy from `src/main/python` |
+| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, processing queue, sync with the PC, subtitle sync, Wi-Fi transfer, Parakeet, word voices), `offline/` (`Library`, pending reports). Python (spaCy, metadata) runs through Chaquopy from `src/main/python` |
 | `app` | the TV app: screens, player, button mapping, help, stats, profiles; `ui/Arcade.kt` = its look (slabs, hint bar, PS5 glyphs), `ui/TvMining.kt` = mining and ratings |
 
 Compose (Material 3 on mobile, Compose for TV), Media3 ExoPlayer, Coil, WorkManager. JSON is parsed with

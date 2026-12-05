@@ -36,6 +36,8 @@ object SeriesCharacters {
     /**
      * A stream of [streamId] ("kitsu:12345:21") opened: builds its series' dictionary in the background unless it has
      * one or the switch is off. Only series on the AniList list as last read (that list maps Kitsu to AniList).
+     * It waits while any audio plays: its downloads, resizes and import stalled the player's thread on GC (0.6-1.2 s,
+     * Chromecast 2026-12-04), so a new series' characters come at a pause or after the episode.
      */
     fun openedSoon(context: android.content.Context, streamId: String) = Thread {
         val kitsu = io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(streamId)?.removePrefix("kitsu:") ?: return@Thread
@@ -43,13 +45,17 @@ object SeriesCharacters {
         if (!s.seriesCharacters) return@Thread
         val work = io.github.pedrubik2000.kumapie.data.AniListLists.cached(s.prefs, s.anilist).firstOrNull { it.kitsuId == kitsu } ?: return@Thread
         val dicts = YomitanDictionaries.get(context)
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        val quiet = { while (audio.isMusicActive) Thread.sleep(2000) }
         if (dicts.series.any { idOf(it.title) == work.anilistId } || !building.add(work.anilistId)) return@Thread
         try {
+            quiet()
             val t = System.currentTimeMillis()
-            val (bytes, r) = kumahub.chardict.CharacterDictionaryBuilder(AndroidImages::download, AndroidImages.resizer)
+            val (bytes, r) = kumahub.chardict.CharacterDictionaryBuilder({ quiet(); AndroidImages.download(it) }, AndroidImages.resizer)
                 .buildForWork(work.anilistId, "ANIME", title(work.anilistId, work.native.ifEmpty { work.romaji }))
             if (r.characters == 0) { android.util.Log.w("kumapie", "series characters ${work.anilistId}: none (${r.error ?: r.failed})"); return@Thread }
             val zip = java.io.File(context.cacheDir, "series-${work.anilistId}.zip").apply { writeBytes(bytes) }
+            quiet()
             val said = kotlinx.coroutines.runBlocking { dicts.importSeries(zip) }
             android.util.Log.i("kumapie", "series characters ${work.anilistId}: ${r.characters} from ${r.media.size} media in ${System.currentTimeMillis() - t} ms: $said")
         } catch (e: Exception) {

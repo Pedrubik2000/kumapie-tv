@@ -2,14 +2,19 @@ package io.github.pedrubik2000.kumapie.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -69,5 +74,22 @@ internal fun RatedToast(rating: TvRating, pick: Map<Binding, Action>, modifier: 
         forInput(pick.filterValues { it == Action.PICK_MINE || it == Action.PICK_UNDO }.keys).firstOrNull()?.let { KeyHint(it) }
         Text(tr("Undo"), color = Colors.text, fontSize = 13.sp)
         if (rating.today > 0) Text(tr("Reviewed from episodes today: %d", rating.today), color = Colors.dim, fontSize = 13.sp)
+    }
+}
+
+@Composable
+internal fun BoxScope.SkipPill(ctl: SceneController) {
+    val target by remember(ctl) { derivedStateOf { ctl.skipTarget() } }
+    val ending by remember(ctl) { derivedStateOf { ctl.skipIsEnding() } }
+    val to = target ?: return
+    Column(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 64.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.background(Colors.accent).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("→", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.background(Color.Black.copy(alpha = 0.15f)).padding(horizontal = 5.dp))
+            Caps(if (ending) tr("Skip ending") else tr("Skip intro"), color = Color.Black, fontSize = 13.sp)
+        }
+        val left = (to - ctl.position).toInt().coerceAtLeast(0)
+        val time = "%d:%02d".format(left / 60, left % 60)
+        Text(if (ending) tr("ending song · %s left", time) else tr("opening song · %s left", time), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp)
     }
 }

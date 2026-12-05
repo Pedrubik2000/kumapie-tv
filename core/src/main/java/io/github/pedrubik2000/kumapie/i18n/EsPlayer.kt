@@ -27,6 +27,8 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Back / forward buttons" to "Botones atrás / adelante",
     "Skip intro" to "Saltar intro",
     "Skip ending" to "Saltar final",
+    "opening song · %s left" to "canción de inicio · quedan %s",
+    "ending song · %s left" to "canción final · quedan %s",
     "Subtitle timing" to "Sincronía de subtítulos",
     "Subtitle style" to "Estilo de subtítulos",
     "Size, edge, place, English line." to "Tamaño, borde, lugar, línea en inglés.",

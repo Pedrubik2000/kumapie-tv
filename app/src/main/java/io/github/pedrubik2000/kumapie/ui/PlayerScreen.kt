@@ -157,7 +157,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             }
             when (action) {
                 Action.PLAY_PAUSE -> ctl.togglePlay()
-                Action.NEXT_SCENE -> ctl.nextScene()
+                Action.NEXT_SCENE -> when { ctl.skipTarget() == null -> ctl.nextScene(); ctl.skipIsEnding() -> ctl.seekTo(Double.MAX_VALUE); else -> ctl.skip() }
                 Action.PREVIOUS_SCENE -> ctl.previousScene()
                 Action.REPLAY_LINE -> ctl.replayLine()
                 Action.REPLAY_SCENE -> ctl.replayScene()
@@ -302,6 +302,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
         if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.BottomCenter).padding(bottom = 50.dp))
         if ((settings.showHelp || rating.open) && !options && !help)
             PlayerHints(ctl, picker, rating, card, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart))
+        if (!picker.isOpen && !options && !help) SkipPill(ctl)
         if (help) HelpOverlay(settings, ctl.lang)
         MinedNote()
         if (!picker.isOpen && !options && !help) TopNote(playError?.let { torrentStall() ?: tr("This TV can't play this video (%s).", it) } ?: if (reconnecting) tr("Reconnecting…") else null, error = playError != null)

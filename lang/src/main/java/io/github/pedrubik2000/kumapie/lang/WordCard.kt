@@ -79,11 +79,15 @@ object WordCard {
      * the line has it, [word]: its dictionary form (the episode's lemma or key). [popup]: a tap's, these for a subtitle
      * word, what the dictionaries find for a word inside a definition (or German, English).
      */
-    suspend fun japaneseHeadwords(japanese: Japanese, text: String, offset: Int, written: String, word: String, reading: String): List<Headword> {
-        // A joined character name (丸尾栄一郎) is that character, not the splitter's 丸尾 (bedroom TV, 2026-12-05).
-        if (written.length > 1 && japanese.yomitan.isCharacter(Lang.JAPANESE, written)) {
-            val terms = japanese.yomitan.query(Lang.JAPANESE, written).filter { it.expression == written }
-            if (terms.isNotEmpty()) return listOf(Headword(written, terms.first().reading, terms))
+    suspend fun japaneseHeadwords(japanese: Japanese, text: String, offset: Int, written: String, word: String, reading: String, face: Boolean = false): List<Headword> {
+        // A character with a face in this episode (丸尾栄一郎, keyed 丸尾) is that character: its own entry, not only the
+        // splitter's 丸尾 from JMnedict, so the card has its "full name · work" line (bedroom TV, 2026-12-05).
+        val name = if (!face) null else listOf(written, word).filter { it == written || (written.length > it.length && written.startsWith(it)) }
+            .firstNotNullOfOrNull { w -> japanese.yomitan.characterTerms(Lang.JAPANESE, w).takeIf { it.isNotEmpty() }?.let { w to it } }
+        if (name != null) {
+            val (w, chars) = name
+            val terms = japanese.yomitan.query(Lang.JAPANESE, w).filter { it.expression == w } + chars
+            return listOf(Headword(w, terms.first().reading, terms))
         }
         val forms = if (japanese.model.isReady) runCatching { japanese.forms(text, offset) }.getOrDefault(emptyList()) else emptyList()
         val first = headword(forms, reading, written, word) { japanese.yomitan.query(Lang.JAPANESE, it) } ?: return emptyList()

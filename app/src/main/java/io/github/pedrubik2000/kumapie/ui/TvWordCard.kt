@@ -50,7 +50,7 @@ internal object TvLookAhead {
         val offset = cue.segments.take(seg).sumOf { it.text.length }
         spot = now
         return scope.async {
-            runCatching { io.github.pedrubik2000.kumapie.lang.WordCard.japaneseHeadwords(TvMining.languages.japanese, text, offset, segment.text, lemma ?: key, word?.reading.orEmpty()).firstOrNull() }
+            runCatching { io.github.pedrubik2000.kumapie.lang.WordCard.japaneseHeadwords(TvMining.languages.japanese, text, offset, segment.text, lemma ?: key, word?.reading.orEmpty(), key in ctl.episode.portraits).firstOrNull() }
                 .onFailure { android.util.Log.w("kumapie", "word lookup failed: $it") }.getOrNull()
         }.also { job = it }
     }

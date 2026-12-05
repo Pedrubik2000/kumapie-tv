@@ -277,6 +277,13 @@ class YomitanDictionaries private constructor(private val context: Context) {
      * title as the app has it, "くま クマ 熊 ベアー17") only that work's characters: the bear クマ in くまクマ熊ベアー
      * got another show's クマ (user, 2026-11-13). Without it, the first character with that name, whatever its show.
      */
+    /** The character dictionaries' entries for [word]; the main lookup may lack a series dictionary built after it opened. */
+    fun characterTerms(lang: Lang, word: String): List<Term> = synchronized(this) {
+        if (!isCharacter(lang, word)) return emptyList()
+        val h = handles["names:" + lang.code] ?: return emptyList()
+        parseTerms(JSONArray(Hoshidicts.nativeQuery(h, word)))
+    }
+
     fun characterPortrait(lang: Lang, word: String, work: String? = null): ByteArray? = synchronized(this) {
         if (!isCharacter(lang, word)) return null
         // From the character dictionaries alone: every dictionary's entry for the name took ~250 ms a name on the tablet.

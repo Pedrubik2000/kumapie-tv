@@ -102,7 +102,15 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
     val streams = loadStreams(api, lang, shows)
     val context = LocalContext.current
     val totals by produceState<LangTotal?>(null, lang) {
-        value = lang?.let { l -> runCatching { if (api is Api) api.stats().langs[l] else aloneTotal(context, settings, l, shows.orEmpty()) }.getOrNull() }
+        val l = lang ?: return@produceState
+        if (api is Api) { value = runCatching { api.stats().langs[l] }.getOrNull(); return@produceState }
+        // Counting known words reads every card (~4 s of CPU on the bedroom TV, 2026-12-06): the last count first,
+        // the fresh one once the start is over.
+        val saved = settings.prefs.getInt("home_known_$l", -1)
+        if (saved >= 0) { value = runCatching { aloneTotal(context, l, shows.orEmpty()) { saved } }.getOrNull(); kotlinx.coroutines.delay(KNOWN_LATER_MS) }
+        value = runCatching { aloneTotal(context, l, shows.orEmpty()) {
+            tvLanguages(context, settings).of(l).known.knownCount().also { settings.prefs.edit().putInt("home_known_$l", it).apply() }
+        } }.getOrNull() ?: value
     }
     var hidden by remember(settings, profile) { mutableStateOf(ContinueHidden.read(settings.prefs, profile)) }
     val data = rememberHomeData(settings, lists, shows, lang, streams, hidden)
@@ -221,9 +229,11 @@ internal fun Rail(items: List<RailItem>, focus: MutableMap<String, FocusRequeste
 
 internal val TAB = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
-private suspend fun aloneTotal(context: android.content.Context, settings: Settings, lang: String, shows: List<Show>) = withContext(Dispatchers.IO) {
+private const val KNOWN_LATER_MS = 10_000L
+
+private suspend fun aloneTotal(context: android.content.Context, lang: String, shows: List<Show>, known: () -> Int) = withContext(Dispatchers.IO) {
     val p = io.github.pedrubik2000.kumapie.lang.Progress
-    p.homeTotal(lang, p.of(context).merged, shows, tvLanguages(context, settings).of(lang).known.knownCount()).takeIf { it.total > 0 }
+    p.homeTotal(lang, p.of(context).merged, shows, known()).takeIf { it.total > 0 }
 }
 
 @Composable

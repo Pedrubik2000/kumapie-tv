@@ -41,7 +41,7 @@ sealed interface Screen {
     data object Buttons : Screen
     data object Stats : Screen
     data class Discover(val open: io.github.pedrubik2000.kumapie.data.Found? = null) : Screen
-    data class Review(val lang: String) : Screen
+    data class Review(val lang: String, val then: Pair<Show, Episode>? = null) : Screen
     data object Library : Screen
 }
 
@@ -90,11 +90,11 @@ class MainActivity : ComponentActivity() {
         fromAdb(intent, settings)
         io.github.pedrubik2000.kumapie.lang.DeviceSync.listen(applicationContext)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.schedule(applicationContext) }, 60000)
-        if (settings.server.isBlank()) window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm() }, 5000)
+        if (settings.server.isBlank()) window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm() }, 15000)
         io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(applicationContext)
         window.decorView.postDelayed({ Thread { io.github.pedrubik2000.kumapie.data.Playable.device }.start() }, 3000)
-        if (settings.server.isBlank()) window.decorView.postDelayed({ Thread { io.github.pedrubik2000.kumapie.lang.AloneStream.prefetch(applicationContext, settings.prefs,
-            io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs).goingNow()) }.apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start() }, 8000)
+        if (settings.server.isBlank()) window.decorView.postDelayed({ if (!io.github.pedrubik2000.kumapie.data.Playing.holds()) Thread { io.github.pedrubik2000.kumapie.lang.AloneStream.prefetch(applicationContext, settings.prefs,
+            io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs).goingNow()) }.apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start() }, 20000)
         io.github.pedrubik2000.kumapie.data.Jimaku.cache = cacheDir
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
         setContent { KumapieTheme { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides io.github.pedrubik2000.kumapie.ui.TvScroll) { App(settings) } } }
@@ -145,6 +145,7 @@ fun App(settings: Settings) {
     }
     BackHandler(enabled = stack.size > 1) { stack.pop() }
     val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(server, onboarded)
+    io.github.pedrubik2000.kumapie.ui.ExitOnSecondBack(enabled = stack.size == 1 && gate == Gate.APP)
 
     Box(Modifier.fillMaxSize().background(Colors.background)
         .onBackKey(enabled = stack.size > 1) { stack.pop() }) {
@@ -170,7 +171,8 @@ private fun AloneScreens(settings: Settings, stack: androidx.compose.runtime.sna
             onSaved = onSaved, onUpdate = onUpdate)
         Screen.Buttons -> ButtonsScreen(settings)
         Screen.Stats -> StatsScreen({ io.github.pedrubik2000.kumapie.lang.Progress.of(context).stats() }, onSettings = { stack.goTop(Screen.Settings) }, aloneApi, stack.railNav())
-        is Screen.Review -> (stack.last() as Screen.Review).lang.let { lang -> io.github.pedrubik2000.kumapie.ui.ReviewScreen(io.github.pedrubik2000.kumapie.lang.ownReview(context, lang), aloneApi, stack.railNav(lang), lang, server = false) }
+        is Screen.Review -> (stack.last() as Screen.Review).let { r -> io.github.pedrubik2000.kumapie.ui.ReviewScreen(io.github.pedrubik2000.kumapie.lang.ownReview(context, r.lang, reviewedOnly = r.then != null), aloneApi, stack.railNav(r.lang), r.lang, server = false,
+            then = r.then?.let { (s, e) -> io.github.pedrubik2000.kumapie.ui.ReviewThen(e.number) { stack.pop(); playOrOpen(context, settings.prefs, e) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } } }) }
         is Screen.Discover -> {
             val addons = aloneApi
             io.github.pedrubik2000.kumapie.ui.DiscoverScreen(addons, settings, (stack.last() as Screen.Discover).open, onHome = { while (stack.size > 1) stack.removeAt(stack.lastIndex) },
@@ -181,9 +183,9 @@ private fun AloneScreens(settings: Settings, stack: androidx.compose.runtime.sna
             onSettings = { stack.goTop(Screen.Settings) }, onOpen = { stack.add(Screen.Discover(it)) }, onStats = { stack.goTop(Screen.Stats) })
         else -> HomeScreen(aloneApi, settings, "",
             onShow = { s -> stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, s.episodes.first()))) },
-            onPlay = { s, e -> stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) },
+            onPlay = { s, e -> playOrOpen(context, settings.prefs, e) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } },
             onSettings = { stack.goTop(Screen.Settings) }, onStats = { stack.goTop(Screen.Stats) }, onReview = { stack.goTop(Screen.Review(it)) },
-            onDiscover = { stack.goTop(Screen.Discover()) }, onDiscovered = { stack.add(Screen.Discover(it)) }, onLibrary = { stack.goTop(Screen.Library) }, memory = homeMemory)
+            onDiscover = { stack.goTop(Screen.Discover()) }, onDiscovered = { stack.add(Screen.Discover(it)) }, onLibrary = { stack.goTop(Screen.Library) }, memory = homeMemory, reviewFirst = { s, e -> stack.goTop(Screen.Review("ja", s to e)) })
     } }
     if (stack.last().let { it == Screen.Home || it is Screen.Discover }) io.github.pedrubik2000.kumapie.ui.RdMissingLine(settings) { stack.add(Screen.Settings) }
 }

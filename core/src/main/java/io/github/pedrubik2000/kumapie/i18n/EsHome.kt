@@ -166,4 +166,13 @@ internal val esHome: Map<String, String> = mapOf(
     "Tap the one you'd rather watch. The winner goes on to the next round." to "Toca la que prefieras ver. La ganadora pasa a la siguiente ronda.",
     "Couldn't load your Planning list" to "No se pudo cargar tu lista Planeado",
     "Tap a title to put it back in your picks." to "Toca un título para devolverlo a tus opciones.",
+    "Back again to exit" to "Atrás otra vez para salir de la app",
+    "Review %1\$d, then play" to "Repasar %1\$d y luego ver",
+    "Play now" to "Ver ya",
+    "1 card due" to "1 tarjeta pendiente",
+    "%1\$d cards due" to "%1\$d tarjetas pendientes",
+    "~%1\$d min first" to "~%1\$d min antes",
+    "Episode %1\$d starts in %2\$d" to "El episodio %1\$d empieza en %2\$d",
+    "Starts in %1\$d" to "Empieza en %1\$d",
+    "Back to Home" to "Volver al inicio",
 )

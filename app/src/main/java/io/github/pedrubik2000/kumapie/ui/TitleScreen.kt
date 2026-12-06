@@ -170,7 +170,11 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
     var added by remember(title.id) { mutableStateOf(false) }
     val canAdd = kitsu != null && page.meta != null && ani.phase == AniPhase.READY && ani.data?.status == null && !added
     var touched by remember { mutableStateOf(false) }
-    LaunchedEffect(page.meta != null, side) { if (!side) focus.main.focusSoon() }
+    var toEpisodes by remember(title.id) { mutableStateOf(TitleEntry.take()) }
+    LaunchedEffect(page.meta != null, side) {
+        if (side) return@LaunchedEffect
+        if (toEpisodes && page.meta != null) { toEpisodes = false; focus.episodes.focusOr(focus.main) } else focus.main.focusSoon()
+    }
     LaunchedEffect(side, ani.phase) {
         if (!side && !touched && ani.phase == AniPhase.READY && finished && ani.data?.status != null && edits.scoreOn && ani.data.score <= 0.0) focus.score.focusSoon()
     }

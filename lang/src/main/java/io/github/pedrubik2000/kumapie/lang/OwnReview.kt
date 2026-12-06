@@ -13,13 +13,13 @@ class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsC
  * new ones (oldest mined first); FSRS on the device. TV and phone. Only cards with the line's audio and picture on this
  * device ([CardMedia]; Pedro, 2026-11-19): a card mined or moved here has them, the PC's copies are text.
  */
-fun ownReview(context: android.content.Context, lang: String): ReviewSource {
+fun ownReview(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): ReviewSource {
     val srs by lazy { Cards.get(context).srs.store(Lang.of(lang)) }
     return ReviewSource(
         due = {
             withContext(Dispatchers.IO) {
                 val now = System.currentTimeMillis()
-                srs?.cards().orEmpty().filter { (it.due ?: 0L) <= now }
+                srs?.cards().orEmpty().filter { (it.due ?: 0L) <= now && (!reviewedOnly || it.due != null) }
                     .sortedWith(compareBy({ it.due == null }, { it.due ?: it.created }))
                     .mapNotNull { c ->
                         val (audio, image) = media(context, c.fields) ?: return@mapNotNull null
@@ -47,9 +47,9 @@ private fun media(context: android.content.Context, fields: String): Pair<String
  * every card's text with regexes: seconds of CPU on the Chromecast, still running when the title page and the stream
  * list opened (their frames took 96-163 ms each, 2026-11-19).
  */
-suspend fun ownDueCount(context: android.content.Context, lang: String): Int = withContext(Dispatchers.IO) {
+suspend fun ownDueCount(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): Int = withContext(Dispatchers.IO) {
     val now = System.currentTimeMillis()
-    Cards.get(context).srs.store(Lang.of(lang))?.dueCount(now, withMedia = true) ?: 0 // the shared store: a new SrsCards opened (and leaked) a connection per call
+    Cards.get(context).srs.store(Lang.of(lang))?.dueCount(now, withMedia = true, reviewedOnly = reviewedOnly) ?: 0 // the shared store: a new SrsCards opened (and leaked) a connection per call
 }
 
 /** Anki's furigana: " 支配[しはい]" (the space starts the word). */

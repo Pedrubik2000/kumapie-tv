@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 class AloneStream(
     private val prefs: SharedPreferences, private val addons: Addons?, private val player: ExoPlayer,
     val id: String, val type: String, val show: String, val title: String, val video: String, private val file: String,
+    val keepsPlace: Boolean = true,
     onError: (String?) -> Unit,
 ) {
     private var startNudge = 0.0
@@ -22,6 +23,9 @@ class AloneStream(
     private var borrowed = false
 
     @Volatile private var closed = false
+    private val fileRemembered = java.util.concurrent.atomic.AtomicBoolean()
+
+    fun firstFile() = !fileRemembered.getAndSet(true)
     @Volatile private var seeded = false
     private val indexDone = kotlinx.coroutines.CompletableDeferred<kotlinx.coroutines.Job?>()
     private val t0 = android.os.SystemClock.elapsedRealtime()
@@ -36,7 +40,7 @@ class AloneStream(
         Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, skip, songs = songs).map { Triple(it.start, it.end, it.text) }
     }, switched = { l -> Jimaku.keep(show, null, episodeNumber(id), file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true, songs = songs) }).also {
         cleanOffsets(prefs)
-        prefs.edit().putString(fileKey(id), file).apply()
+        if (keepsPlace) prefs.edit().putString(fileKey(id), file).apply()
         startNudge = nudge(prefs, id)
         lent = ownOffset(prefs.all, id, file) == null
         val start = startOffset(prefs.all, id, file)
@@ -194,7 +198,7 @@ class AloneStream(
     }
 
     fun savePlace(positionMs: Long, durationMs: Long) {
-        if (!worthSaving(positionMs, durationMs)) return
+        if (!keepsPlace || !worthSaving(positionMs, durationMs)) return
         lastMs = positionMs
         lastDurationMs = durationMs
         sync.watchingAt(id, type, positionMs, durationMs)
@@ -210,7 +214,7 @@ class AloneStream(
 
     fun leave() {
         savePlace(player.currentPosition, player.duration)
-        addons?.left(id, type, lastMs, lastDurationMs)
+        if (keepsPlace) addons?.left(id, type, lastMs, lastDurationMs)
         if (built == null) saveOffset()
     }
 

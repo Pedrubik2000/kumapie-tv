@@ -65,20 +65,27 @@ internal fun StatsScreen(load: suspend () -> Stats, onSettings: () -> Unit, api:
         when {
             error != null -> ErrorBox(error!!, onRetry = { attempt++ }, onSettings = onSettings)
             stats == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(tr("Loading…"), color = Colors.dim) }
-            else -> StatsContent(stats!!, first)
+            else -> StatsScroll { StatsContent(stats!!, first) }
         }
     }
 }
 
 @Composable
-private fun StatsContent(s: Stats, first: FocusRequester) {
+internal fun StatsContent(s: Stats, first: FocusRequester) {
     val today = io.github.pedrubik2000.kumapie.lang.Progress.today() // the study day, as the server counts it
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var visits by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { visits++ }
+    val mine by androidx.compose.runtime.produceState(emptyList<io.github.pedrubik2000.kumapie.lang.LoggedWord>(), visits) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.pedrubik2000.kumapie.lang.WordLog.of(context).words() }
+    }
     Column(Modifier.fillMaxSize()) {
     Row(Modifier.padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Tile(tr("Today"), hoursMinutes(s.today), Modifier.focusRequester(first))
                     Tile(tr("Last 7 days"), hoursMinutes(s.week))
                     Tile(tr("Total"), if (s.total < 36000) hoursMinutes(s.total) else "${"%.1f".format(s.total / 3600)} h")
                     Tile(tr("Streak"), if (s.streak == 1) tr("1 day") else tr("%d days", s.streak))
+                    Tile(tr("My words"), "${mine.size}")
     }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     ReportsScroll(false, list.canScrollForward)
@@ -98,46 +105,8 @@ private fun StatsContent(s: Stats, first: FocusRequester) {
                 Bars(s.days, today, Modifier.padding(top = 10.dp))
             }
         }
-        item {
-            Section(scroll = false) {
-                SectionCaps(tr("Lines and words"))
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Tile(tr("Lines heard"), tr("%1\$d of %2\$d", s.scenesSeen, s.scenesTotal))
-                    Tile(tr("Words looked up"), "${s.wordsLookedUp} (${s.lookups}×)")
-                    Tile(tr("Marked known"), "${s.markedKnown}")
-                }
-                if (s.shows.isNotEmpty()) {
-                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        s.shows.forEach { sh ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(sh.title, color = Colors.text, fontSize = 16.sp, fontFamily = lookFace(sh.title), modifier = Modifier.width(360.dp))
-                                ProgressBar(if (sh.scenes > 0) sh.seen.toFloat() / sh.scenes else 0f, Modifier.width(300.dp))
-                                Text("  " + tr("%1\$d / %2\$d lines", sh.seen, sh.scenes), color = Colors.dim, fontSize = 14.sp, fontFamily = LookFonts.mono)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (s.topLookups.isNotEmpty()) {
-            item {
-                Section {
-                    SectionCaps(tr("Looked up most"))
-                    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        s.topLookups.forEach { t ->
-                            Row {
-                                Text("${t.times}×", color = Colors.dim, fontSize = 16.sp, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
-                                // The word, then its meaning: the meaning alone ("Este, esta.") hid which word it was.
-                                Text(t.word, color = Colors.text, fontSize = 16.sp, fontFamily = lookFace(t.word), modifier = Modifier.width(200.dp), maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                if (t.meaning.isNotBlank()) Text(t.meaning, color = Colors.dim, fontSize = 16.sp, fontFamily = lookFace(t.meaning), maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        item { MyWordsSection(mine) { replayLine(context, it) } }
+        linesAndWords(s)
     }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -159,7 +128,7 @@ private fun Tile(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SectionCaps(text: String) = Caps(text, color = Colors.dim, fontSize = 20.sp, mono = true)
+internal fun SectionCaps(text: String) = Caps(text, color = Colors.dim, fontSize = 20.sp, mono = true)
 
 /** 53 weeks × 7 days, Monday on top, today in the last column. */
 @Composable
@@ -225,3 +194,46 @@ private fun Bars(days: Map<String, Double>, today: LocalDate, modifier: Modifier
 internal fun hoursMinutes(seconds: Double): String = io.github.pedrubik2000.kumapie.data.hoursMinutes(seconds) // shared with the phone
 
 private fun menuLocale(): Locale = io.github.pedrubik2000.kumapie.i18n.Tr.locale
+
+private fun androidx.compose.foundation.lazy.LazyListScope.linesAndWords(s: Stats) {
+        item {
+            Section(scroll = false) {
+                SectionCaps(tr("Lines and words"))
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Tile(tr("Lines heard"), tr("%1\$d of %2\$d", s.scenesSeen, s.scenesTotal))
+                    Tile(tr("Words looked up"), "${s.wordsLookedUp} (${s.lookups}×)")
+                    Tile(tr("Marked known"), "${s.markedKnown}")
+                }
+                if (s.shows.isNotEmpty()) {
+                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        s.shows.forEach { sh ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(sh.title, color = Colors.text, fontSize = 16.sp, fontFamily = lookFace(sh.title), modifier = Modifier.width(360.dp))
+                                ProgressBar(if (sh.scenes > 0) sh.seen.toFloat() / sh.scenes else 0f, Modifier.width(300.dp))
+                                Text("  " + tr("%1\$d / %2\$d lines", sh.seen, sh.scenes), color = Colors.dim, fontSize = 14.sp, fontFamily = LookFonts.mono)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (s.topLookups.isNotEmpty()) {
+            item {
+                Section {
+                    SectionCaps(tr("Looked up most"))
+                    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        s.topLookups.forEach { t ->
+                            Row {
+                                Text("${t.times}×", color = Colors.dim, fontSize = 16.sp, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
+                                // The word, then its meaning: the meaning alone ("Este, esta.") hid which word it was.
+                                Text(t.word, color = Colors.text, fontSize = 16.sp, fontFamily = lookFace(t.word), modifier = Modifier.width(200.dp), maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                if (t.meaning.isNotBlank()) Text(t.meaning, color = Colors.dim, fontSize = 16.sp, fontFamily = lookFace(t.meaning), maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+}

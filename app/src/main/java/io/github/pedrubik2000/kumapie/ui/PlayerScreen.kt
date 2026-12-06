@@ -58,6 +58,7 @@ import io.github.pedrubik2000.kumapie.player.ratingOf
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Loads the episode's scenes, then plays it scene by scene. */
 @Composable
@@ -122,7 +123,10 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     // (ERROR_CODE_PARSING_CONTAINER_MALFORMED two seconds after the sixth cut, 2026-11-19).
     // The saved colours at once; then kuma3 syncs (it is never opened on the TV) and its cards are read again.
     LaunchedEffect(ctl.plainWords) { openCards(context, settings, ctl) }
-    val picker = remember { WordPicker(ctl, api, scope).apply { stops = { io.github.pedrubik2000.kumapie.lang.Noise.opensCard(it, ctl.lang) } } }
+    val picker = remember { WordPicker(ctl, api, scope).apply {
+        stops = { io.github.pedrubik2000.kumapie.lang.Noise.opensCard(it, ctl.lang) }
+        looked = { w -> loggedWord(ctl, this, w).let { e -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { io.github.pedrubik2000.kumapie.lang.WordLog.of(context).look(e, playableQuery(context, e.episode)) } } }
+    } }
     var options by remember { mutableStateOf(false) }
     var anchor by remember { mutableStateOf<Rect?>(null) } // the selected word, in screen coordinates
     var playerView by remember { mutableStateOf<PlayerView?>(null) } // its frame is a mined Japanese card's picture

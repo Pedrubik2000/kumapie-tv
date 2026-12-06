@@ -61,6 +61,7 @@ object DeviceSync {
     private const val BACKSTOP_S = 15L
     private const val WORK = "device-sync"
     internal const val STALE_MS = 20_000L
+    internal const val QUIET_MS = 20_000L
     private const val TWO = "Two devices asked with the same name: pair again."
 
     class Peer(val name: String, val address: String, val secret: String)
@@ -174,6 +175,8 @@ object DeviceSync {
         val settings = Settings(context)
         if (settings.server.isEmpty() && with(settings) != null) requested(context)
     }
+
+    internal fun quietLeft(uptimeMs: Long): Long = (QUIET_MS - uptimeMs).coerceAtLeast(0)
 
     internal fun due(lastOk: Long, now: Long): Boolean = now - lastOk > EVERY_MS / 15
 
@@ -368,6 +371,7 @@ object DeviceSync {
 
 class DeviceSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        delay(DeviceSync.quietLeft(android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()))
         val line = if (Playing.holds()) "" else DeviceSync.syncNow(applicationContext)
         if (line.isNotEmpty()) Log.i("kumapie", "device sync: $line")
         return Result.success()

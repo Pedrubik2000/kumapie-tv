@@ -90,12 +90,15 @@ suspend fun liveLists(settings: Settings): List<Mine>? =
 fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Show) -> Unit,
                onPlay: (Show, Episode) -> Unit, onSettings: () -> Unit, onStats: () -> Unit,
                onReview: (String) -> Unit = {}, onDiscover: () -> Unit = {}, onDiscovered: (Found) -> Unit = {}, onLibrary: () -> Unit = {},
-               jiten: JitenQueue? = null, lists: suspend (Settings) -> List<Mine>? = ::liveLists, memory: HomeMemory = remember { HomeMemory() }) {
+               jiten: JitenQueue? = null, lists: suspend (Settings) -> List<Mine>? = ::liveLists, memory: HomeMemory = remember { HomeMemory() },
+               reviewFirst: ((Show, Episode) -> Unit)? = null) {
     var attempt by remember { mutableIntStateOf(0) }
     val (shows, error) = loadShows(api, attempt)
     val langs = Lang.SHOWN.map { it.code }
     var picked by remember(profile) { mutableStateOf(settings.prefs.getString("home_lang_$profile", null)) }
     val lang = picked?.takeIf { it in langs } ?: langs.firstOrNull()
+    val due = if (reviewFirst != null) rememberReviewDue(api, lang) else null
+    val rf = remember(due, reviewFirst) { if (reviewFirst != null && due != null && due > 0) ReviewFirst(due, reviewFirst) else null }
     val streams = loadStreams(api, lang, shows)
     val context = LocalContext.current
     val totals by produceState<LangTotal?>(null, lang) {
@@ -124,8 +127,8 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
                 error != null -> Box(Modifier.padding(start = RAIL, end = 32.dp)) { ErrorBox(error, onRetry = { attempt++ }, onSettings = onSettings) }
                 shows == null || streams == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = RAIL, top = 100.dp))
                 empty -> EmptyState(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("No shows on the server yet."), modifier = Modifier.padding(start = RAIL, top = 100.dp))
-                data != null -> HomeBody(data, focus, api, rememberLevels(rememberQueue(jiten)), first, railFocus, onShow, onPlay, onDiscovered, onSettings, onDiscover,
-                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, profile, s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, profile, it.id) }) { contentFocused || railFocused }
+                data != null -> androidx.compose.runtime.CompositionLocalProvider(LocalReviewFirst provides rf) { HomeBody(data, focus, api, rememberLevels(rememberQueue(jiten)), first, railFocus, onShow, onPlay, onDiscovered, onSettings, onDiscover,
+                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, profile, s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, profile, it.id) }) { contentFocused || railFocused } }
             }
         }
         RailBackdrop()

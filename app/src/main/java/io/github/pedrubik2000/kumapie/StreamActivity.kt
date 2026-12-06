@@ -34,6 +34,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.StreamStart
 import io.github.pedrubik2000.kumapie.data.next
+import io.github.pedrubik2000.kumapie.data.forgetFile
+import io.github.pedrubik2000.kumapie.data.rememberFile
 import io.github.pedrubik2000.kumapie.data.nextQuery
 import io.github.pedrubik2000.kumapie.ui.TopNote
 import io.github.pedrubik2000.kumapie.data.notAnEpisode
@@ -80,7 +82,7 @@ class StreamActivity : ComponentActivity() {
         if (Restart.owed && intent.getBooleanExtra(Restart.INSIDE, false) && Restart.wanted(settings)) { leaving = true; return Restart.pay(this, settings) }
         val video = intent.data?.toString()
         if (savedInstanceState == null) video?.let { Uri.parse(it).getQueryParameter("id") }?.let { io.github.pedrubik2000.kumapie.lang.SeriesCharacters.openedSoon(applicationContext, it) }
-        val start = video?.let(Uri::parse)?.takeIf { it.scheme == "kumapie" && it.host in setOf("play", "watch") }?.let { StreamStart.of(query(it), settings.prefs) }
+        val start = video?.let(Uri::parse)?.takeIf { it.scheme == "kumapie" && it.host in setOf("play", "watch") }?.let { streamStart(query(it), settings.prefs, if (intent.hasExtra(AT)) intent.getDoubleExtra(AT, 0.0) else null) }
         if (start is StreamStart.Alone) {
             Tr.use(if (settings.server.isEmpty()) settings.menuLanguage else settings.speaks)
             return setContent { KumapieTheme { Alone(settings, Uri.parse(video), start) } }
@@ -226,7 +228,7 @@ class StreamActivity : ComponentActivity() {
         val s = remember(p) {
             io.github.pedrubik2000.kumapie.lang.AloneStream(settings.prefs, io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs), p, id,
                 link.getQueryParameter("type") ?: "series", show, link.getQueryParameter("title") ?: show,
-                start.url, link.getQueryParameter("file").orEmpty()) { note = it }
+                start.url, link.getQueryParameter("file").orEmpty(), keepsPlace = !intent.hasExtra(AT)) { note = it }
         }
         val live = s.live
         val started = io.github.pedrubik2000.kumapie.ui.rememberReady(p, torrent, shown != null || live.noLines, note != null, switch.hz != null)
@@ -238,13 +240,15 @@ class StreamActivity : ComponentActivity() {
                     reconnecting = false
                     if (!io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(p, e)) {
                         note = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
+                        if (!startedNow && s.keepsPlace) settings.prefs.forgetFile(id)
                         if (torrent && !startedNow) io.github.pedrubik2000.kumapie.torrent.TorrentEngine.playerFailed(note.orEmpty())
                     } else reconnecting = io.github.pedrubik2000.kumapie.player.DecodeRetry.reopening(e)
                 }
 
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY || state == Player.STATE_ENDED) reconnecting = false
-                    if (state == Player.STATE_ENDED) scope.launch { playNext(settings, query(link), p.duration) { note = it } }
+                    if (state == Player.STATE_READY && s.keepsPlace && !notAnEpisode(p.duration) && s.firstFile()) settings.prefs.rememberFile(query(link))
+                    if (state == Player.STATE_ENDED && s.keepsPlace) scope.launch { playNext(settings, query(link), p.duration) { note = it } }
                 }
             }
             p.addListener(listener)
@@ -317,6 +321,7 @@ class StreamActivity : ComponentActivity() {
 
     private suspend fun playNext(settings: Settings, query: Map<String, String>, durationMs: Long, say: (String) -> Unit) {
         val addons = io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs)
+        if (notAnEpisode(durationMs)) settings.prefs.forgetFile(query["id"].orEmpty())
         val next = runCatching { addons.next(query, durationMs) { say(tr("Next: episode %1\$d…", it)) } }.getOrElse { return say(it.message ?: it.toString()) } ?: return
         chained = true
         startActivity(intent(this, next))
@@ -369,7 +374,10 @@ class StreamActivity : ComponentActivity() {
     }
 
     companion object {
-        fun intent(context: android.content.Context, query: Map<String, String>): Intent = Intent(context, StreamActivity::class.java)
+        private const val AT = "at"
+
+        fun intent(context: android.content.Context, query: Map<String, String>, at: Double? = null): Intent = Intent(context, StreamActivity::class.java)
+            .apply { if (at != null) putExtra(AT, at) }
             .setData(query.entries.fold(Uri.parse("kumapie://watch").buildUpon()) { b, (k, v) -> b.appendQueryParameter(k, v) }.build()).putExtra(Restart.INSIDE, true)
 
         private const val RESTART = "restart"

@@ -57,7 +57,7 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
             line(), hint(pick, Action.PICK_MINE, mine),
             hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         ctl.atSceneEnd -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.REPLAY_LINE, "Line"),
-            hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, "Previous"))
+            hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, "Previous"), hint(watch, Action.OPTIONS, "Options"))
         !ctl.playing -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.WORD_PICKER, "Pick a word"),
             hint(watch, Action.REPLAY_LINE, "Line"), hint(watch, Action.OPTIONS, "Options"))
         else -> emptyList()

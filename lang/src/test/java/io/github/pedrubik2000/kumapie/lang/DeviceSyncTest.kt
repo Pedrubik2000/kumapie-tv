@@ -93,4 +93,10 @@ class DeviceSyncTest {
         assertEquals(a.code, DeviceSync.shown(secret, "pubkey", JSONObject().put("setup", true)))
         assertNotEquals(DeviceSync.code(secret), a.code)
     }
+
+    @Test fun aBackgroundSyncWaitsOutTheFirstSecondsOfTheProcess() {
+        assertEquals(DeviceSync.QUIET_MS, DeviceSync.quietLeft(0))
+        assertEquals(15_000L, DeviceSync.quietLeft(5_000))
+        assertEquals(0L, DeviceSync.quietLeft(DeviceSync.QUIET_MS + 1))
+    }
 }

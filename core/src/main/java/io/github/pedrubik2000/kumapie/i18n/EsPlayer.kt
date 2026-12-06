@@ -31,6 +31,7 @@ internal val esPlayer: Map<String, String> = mapOf(
     "ending song · %s left" to "canción final · quedan %s",
     "Subtitle timing" to "Sincronía de subtítulos",
     "Subtitle style" to "Estilo de subtítulos",
+    "Subtitle size" to "Tamaño de subtítulos",
     "Song lyrics" to "Letras de canciones",
     "Openings and endings, from the subtitles" to "Aperturas y finales, de los subtítulos",
     "Song lyrics: openings and endings show their lyrics when the subtitles have them" to "Letras de canciones: las aperturas y los finales muestran su letra cuando los subtítulos la tienen",

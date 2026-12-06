@@ -62,7 +62,7 @@ fun pcReview(api: Api, lang: String) = ReviewSource({ api.srsDue(lang).cards }, 
  * (learning steps come back in minutes).
  */
 @Composable
-internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, lang: String, server: Boolean = true) {
+internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, lang: String, server: Boolean = true, then: ReviewThen? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cards by remember { mutableStateOf<List<SrsCard>?>(null) }
@@ -98,12 +98,13 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
     }
 
     TvPage(api, RailAt.REVIEW, nav, null, cards?.let { tr("%1\$d left · %2\$d done", it.size - i, done) }, lang) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val home = { takeRailLast(); nav.onHome() }
+        Box(Modifier.fillMaxSize().onBackKey(cards != null && card == null && error == null) { home() }, contentAlignment = Alignment.Center) {
             when {
                 error != null -> ErrorBox(error!!, onRetry = { error = null; load() }, onSettings = null, server = server)
                 cards == null -> Text(tr("Loading…"), color = Colors.dim)
-                card == null -> { val ok = remember { FocusRequester() }
-                    LookEmpty(androidx.compose.material.icons.Icons.Default.Style, tr("All done for now"), tr("Hold ↑ on a word while watching to add it here."), tr("Open Continue watching"), nav.onHome, Modifier.focusRequester(ok))
+                card == null -> if (then != null) StartsIn(then, home) else { val ok = remember { FocusRequester() }
+                    LookEmpty(androidx.compose.material.icons.Icons.Default.Style, tr("All done for now"), tr("Hold ↑ on a word while watching to add it here."), tr("Open Continue watching"), home, Modifier.focusRequester(ok))
                     LaunchedEffect(Unit) { ok.focusSoon() } }
                 else -> Front(card, shown, onShow = { shown = true }, onListen = ::play, onRate = ::rate)
             }

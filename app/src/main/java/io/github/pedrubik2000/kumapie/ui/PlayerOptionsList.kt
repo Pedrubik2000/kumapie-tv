@@ -73,6 +73,11 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
                 OptionRow(settingLabel("Speed: %s"), if (ctl.slow) "0.75x" else tr("normal"), ctl::toggleSlow, { ctl.toggleSlow() })
                 OptionRow(settingLabel("Subtitles: %s"), ctl.subtitles.label(ctl.lang), { ctl.changeSubtitles(ctl.subtitles.next()) },
                     { ctl.changeSubtitles(ctl.subtitles.next()) })
+                OptionRow(tr("Subtitle size"), "${ctl.settings.subtitleStyle.size}%", {}, { step ->
+                    val st = ctl.settings.subtitleStyle
+                    val sizes = io.github.pedrubik2000.kumapie.data.SubtitleStyle.SIZES
+                    ctl.settings.subtitleStyle = st.copy(size = sizes[(sizes.indexOf(st.size).coerceAtLeast(0) + step).coerceIn(sizes.indices)])
+                })
                 OptionRow(tr("Subtitle style"), ctl.settings.subtitleStyle.summary(JapaneseFonts.label(ctl.settings.japaneseFont)), { fromStyle = true; page = true }, null,
                     Modifier.focusRequester(styleRow), pushes = true)
                 if (ctl.episode.id.startsWith("alone:")) SyncNudge(ctl, tail) else {

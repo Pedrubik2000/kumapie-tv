@@ -164,6 +164,7 @@ class WordPicker(
         ctl.scene.cues[spot.line].segments[spot.seg].let { s -> s.word?.let { ctl.words[it]?.shownFor(s.text) ?: "u" } }
 
     var stops: (String) -> Boolean = { true }
+    var looked: (String) -> Unit = {}
 
     private fun spots(): List<Spot> = wordStops(ctl.scene.cues, Spot(line, seg).takeIf { isOpen }, ::status, stops)
 
@@ -207,6 +208,7 @@ class WordPicker(
         lastOk = 0L
         audio.play(api.wordAudio(segment.text, ctl.lang.code), segment.text)
         val word = segment.word ?: return
+        looked(word)
         val scene = ctl.scene.source
         scope.launch {
             runCatching { api.lookup(word, scene) }.onSuccess { n ->

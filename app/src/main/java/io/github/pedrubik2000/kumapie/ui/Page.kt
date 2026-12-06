@@ -95,7 +95,7 @@ private val SIDE = 24.dp
 private val CLEAR = 72.dp
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private class PageScroll(val margin: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+internal class PageScroll(val margin: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
     override val scrollAnimationSpec = TvScroll.scrollAnimationSpec
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val top = margin

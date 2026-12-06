@@ -160,6 +160,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     val word = ctl.words[key]
     val def = scene.def(line, key)
     val lemma = def?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() }
+    loggedWord(ctl, picker, key).let { e -> scope.launch(Dispatchers.IO) { io.github.pedrubik2000.kumapie.lang.WordLog.of(context).add(e, playableQuery(context, e.episode)) } }
     if (japanese && pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) return MineQueue.press(context, settings, ctl, picker, view, key, lemma, alt)
     say(if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) tr("Adding the card…") else tr("Adding to Anki…"))
     scope.launch {

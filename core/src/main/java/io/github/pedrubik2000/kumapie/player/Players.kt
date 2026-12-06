@@ -51,6 +51,7 @@ fun videoPlayer(context: Context, lang: String?): ExoPlayer {
 ).build().apply {
         io.github.pedrubik2000.kumapie.torrent.TorrentEngine.tie(this, owner)
         PlayedAudio.now.clear()
+        addAnalyticsListener(AudioJump(::seekTo))
         addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = PlayedAudio.now.clear()
         })

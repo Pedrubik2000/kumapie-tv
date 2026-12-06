@@ -199,8 +199,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     /** This language's word cards by form and kuma3's queue today: [EpisodeDetail] words' [io.github.pedrubik2000.kumapie.data.Word.card]. */
     val cardIndex = CardIndex(language.lang.code)
-    @Volatile var dueAt = 0L
-        private set
+    @Volatile var dueAt = 0L; private set
 
     /** The word cards again without parsing (a card was just mined here); kuma3's queue as it was (a new card isn't due). */
     suspend fun reloadCards() = withContext(Dispatchers.IO) {
@@ -248,8 +247,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
      */
     suspend fun readCards(): Boolean = startRead().await()
 
-    @Volatile var cardsRead = false
-        private set
+    @Volatile var cardsRead = false; private set
     @Volatile private var inFlight: kotlinx.coroutines.Deferred<Boolean>? = null
     private val readScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
@@ -259,17 +257,19 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     suspend fun readCardsOnce(): Boolean = if (inFlight?.isActive != true && cardsRead) true else readCards()
 
     private suspend fun readNow(): Boolean = withContext(Dispatchers.IO) {
-        srs.sync(lang) // kumapie's own cards: the other devices' ratings (false, and kuma3 below, for the parents)
+        val laps = Laps()
+        laps("sync") { srs.sync(lang) } // kumapie's own cards: the other devices' ratings (false, and kuma3 below, for the parents)
         if (settings.plainWords) return@withContext false
         srs.background.launch { ankiKnown.read() }
         val pkg = ankiApp()?.takeIf { hasPermission(it) } ?: return@withContext false
-        val notes = whileAnkiStarts { anki.notes(pkg, search) }
-        val cards = anki.cards(pkg, search)
+        val notes = laps("notes") { whileAnkiStarts { anki.notes(pkg, search) } }
+        val cards = laps("cards") { anki.cards(pkg, search) }
         lastReading = Reading(pkg, notes, cards, emptyMap()) // [rate] and [undo] need its kuma3
-        val keys = cardKeys(notes)
-        cardIndex.build(notes, cards, anki.due(pkg), keys).also { dueAt = System.currentTimeMillis() }
-        runCatching { saveCards(pkg, notes.associate { it.id to keys(it) }.filterValues { it.isNotEmpty() }, cards) }
-            .onFailure { Log.w("kumapie", "cards not saved: $it") }
+        val keys = laps("keys") { cardKeys(notes) }
+        val due = laps("due") { anki.due(pkg) }
+        laps("index") { cardIndex.build(notes, cards, due, keys) }.also { dueAt = System.currentTimeMillis() }
+        laps("save") { runCatching { saveCards(pkg, notes.associate { it.id to keys(it) }.filterValues { it.isNotEmpty() }, cards) }.onFailure { Log.w("kumapie", "cards not saved: $it") } }
+        Log.i("kumapie", "card read: ${notes.size} notes, ${cards.size} cards: $laps")
         true
     }
 

@@ -113,7 +113,7 @@ class AloneStream(
         if (saved != null) return
         val known = languages.of(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).known
         val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
-        saved = io.async { known.loadCards().also { reading = known.startRead() } }
+        saved = io.async { Laps().let { l -> l("load") { known.loadCards() }.also { android.util.Log.i("kumapie", "cards file: $l"); reading = known.startRead() } } }
         font = io.async { runCatching { loadFont() }; Unit }
     }
 
@@ -136,21 +136,22 @@ class AloneStream(
         val built0 = ep
         val tBuilt = android.os.SystemClock.elapsedRealtime()
         val known = languages.of(built0.lang).known
-        wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved)
+        val laps = Laps()
+        laps("saved wait") { wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved) }
         // This open's read already done: the second pass below would colour the same (~1 s, tablet 2026-12-03).
         val readBefore = reading?.isCompleted == true
-        ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } }
+        ep = laps("due+paint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } } }
         built = live.offset - startNudge
         saveOffset()
         live.stopUnlessFitting()
-        val warm = LookupWarm.run(languages, ep)
-        wait(tr("Loading the subtitle font…"), CAP_FONT_MS, font)
-        if (!readBefore && wait(tr("Reading all your cards…"), CAP_READ_MS, known.startRead())) {
-            ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.apply(built0) }
+        val warm = laps("lookup warm") { LookupWarm.run(languages, ep) }
+        laps("font wait") { wait(tr("Loading the subtitle font…"), CAP_FONT_MS, font) }
+        if (!readBefore && laps("read wait") { wait(tr("Reading all your cards…"), CAP_READ_MS, known.startRead()) }) {
+            ep = laps("repaint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.apply(built0) } }
         }
         step.value = null
         android.util.Log.i("kumapie", "words ready: lookup warm $warm ms, lines ${tLines - t0} ms after open, english ${tEnglish - tLines}, " +
-            "build ${android.os.SystemClock.elapsedRealtime() - tEnglish} (builder ${tBuilt - tEnglish}, colours ${android.os.SystemClock.elapsedRealtime() - tBuilt}; ${live.source}, ${live.lines.size} lines, ${if (live.canFit) "fit later" else "no track to fit"}; cards read ${known.cardsRead})")
+            "build ${android.os.SystemClock.elapsedRealtime() - tEnglish} (builder ${tBuilt - tEnglish}, colours ${android.os.SystemClock.elapsedRealtime() - tBuilt}: $laps; ${live.source}, ${live.lines.size} lines, ${if (live.canFit) "fit later" else "no track to fit"}; cards read ${known.cardsRead}, readBefore $readBefore)")
         return ep.copy(video = video, resume = position())
     }
 

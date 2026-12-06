@@ -65,7 +65,7 @@ internal fun BoxScope.MainRail(api: Discovery, lang: String?, at: RailAt?, nav: 
         item(Icons.Default.Home, tr("Home"), RailAt.HOME, nav.onHome),
         item(Icons.Default.VideoLibrary, tr("Library"), RailAt.LIBRARY, nav.onLibrary),
         item(Icons.Default.Explore, tr("Discover"), RailAt.DISCOVER, nav.onDiscover).takeIf { lang == "ja" },
-        due?.let { item(Icons.Default.Style, tr("Review"), RailAt.REVIEW, nav.onReview, badge = it) },
+        item(Icons.Default.Style, tr("Review"), RailAt.REVIEW, nav.onReview, badge = due ?: 0).takeIf { lang != null },
         item(Icons.Default.BarChart, tr("Stats"), RailAt.STATS, nav.onStats),
         item(Icons.Default.Settings, tr("Settings"), RailAt.SETTINGS, nav.onSettings),
     ), focus, toRows, Modifier.align(Alignment.TopStart).padding(top = 100.dp), onFocused, onHasFocus)

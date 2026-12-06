@@ -11,10 +11,8 @@ fun lastPlayedIds(prefs: Map<String, *>): Map<String, String> = prefs.mapNotNull
     else runCatching { k.removePrefix("alone_last_") to JSONObject(v).getString("id") }.getOrNull()
 }.toMap()
 
-fun savedEpisodeIds(context: Context, streams: List<Pair<Show, Episode>>): Map<String, Set<String>> = streams.mapNotNull { (s, _) ->
-    SavedMeta.get(context, s.id)?.optJSONArray("episodes")
-        ?.let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("id") }.toSet() }?.takeIf { it.isNotEmpty() }?.let { s.id to it }
-}.toMap()
+fun savedEpisodeIds(context: Context, streams: List<Pair<Show, Episode>>): Map<String, Set<String>> =
+    streams.map { it.first.id }.distinct().mapNotNull { id -> SavedMeta.episodeIds(context, id).takeIf { it.isNotEmpty() }?.let { id to it } }.toMap()
 
 private val CLOSED_RANGE = Regex("""(\d{4})\s*[-–—]\s*(\d{4})""")
 

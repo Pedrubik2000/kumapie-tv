@@ -81,28 +81,17 @@ object KumapieHub {
 
     fun dismiss(device: String) { current?.dismiss(device) }
 
-    /** One `/sync`: [DeviceFile.plan]'s counts (the 8 kinds, shown here and sent back as `moved`), the request merged by the store and applied here, then our own state into the store. */
     fun merge(context: Context, store: HubStore, req: JSONObject): JSONObject = runBlocking {
-        DeviceSync.lock.withLock {
-            if (req.optString("app") != SyncProtocol.KUMAPIE) req.remove("cards") // card backup is between kumapie devices only
-            val t = LongArray(6).also { it[0] = System.nanoTime() }
-            val files = DeviceSync.files(context)
-            val plan = files.plan(req)
-            t[1] = System.nanoTime()
-            store.merge(req) // validates first: nothing here has changed yet if it throws
-            t[2] = System.nanoTime()
-            files.apply(plan, req, files.isNew(plan.from))
-            t[3] = System.nanoTime()
-            DeviceSync.say(Settings(context), tr("%1\$s %2\$s synced · took: %3\$s", DeviceSync.now(), plan.from, DeviceSync.moved(plan.counts)))
-            val own = files.payload()
-            t[4] = System.nanoTime()
-            // the hub's label at the top, where kumapie clients read it (DeviceFiles.apply); HubStore keeps it only under devices
-            store.merge(own, since = req.optJSONObject("since")).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label")).also {
-                t[5] = System.nanoTime()
-                fun ms(i: Int) = (t[i] - t[i - 1]) / 1_000_000
-                Log.i("kumapie", "hub timing: plan ${ms(1)}, store ${ms(2)}, apply ${ms(3)}, payload ${ms(4)}, store again ${ms(5)} ms")
-                Log.i("kumapie", "hub timing detail: ${files.steps.take()} ms")
-            }
-        }
+        DeviceSync.lock.withLock { merge(FilesSide(context), store, req) { DeviceSync.say(Settings(context), it) } }
+    }
+
+    internal fun merge(side: Exchange.Side, store: HubStore, req: JSONObject, say: (String) -> Unit): JSONObject {
+        if (req.optString("app") != SyncProtocol.KUMAPIE) req.remove("cards")
+        val plan = side.plan(req)
+        store.merge(req)
+        side.apply(plan, req)
+        say(tr("%1\$s %2\$s synced · took: %3\$s", DeviceSync.now(), plan.from, DeviceSync.moved(plan.counts)))
+        val own = side.payload()
+        return store.merge(own, since = req.optJSONObject("since")).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label"))
     }
 }

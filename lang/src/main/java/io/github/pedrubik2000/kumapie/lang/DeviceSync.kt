@@ -112,6 +112,10 @@ object DeviceSync {
 
     fun forget(settings: Settings) = settings.prefs.edit().remove(WITH).apply()
 
+    fun remembered(settings: Settings): String? = settings.prefs.getString(WITH, null)
+
+    fun restore(context: Context, remembered: String) { Settings(context).prefs.edit().putString(WITH, remembered).apply(); start(context) }
+
     fun unpair(context: Context) {
         forget(Settings(context))
         WorkManager.getInstance(context).run { cancelUniqueWork(WORK); cancelUniqueWork("$WORK-now") }
@@ -300,43 +304,14 @@ object DeviceSync {
     }
 
     private fun exchange(context: Context, peer: Peer): String {
-        val files = files(context)
-        val sinceFile = java.io.File(context.filesDir, SINCE)
-        val saved = runCatching { JSONObject(sinceFile.readText()) }.getOrNull()
-        val events = runCatching { DeviceCache.text(java.io.File(context.filesDir, "devices/events.json"))?.array != null }.getOrDefault(false)
-        val parts = Progress.of(context).parts()
-        val carded = runCatching { files.carded() }.getOrNull()
-        val since = DeviceSince.sinceFor(saved, peer.name, events) { k ->
-            k.substringAfter(':').let { d -> when { k.startsWith("p:") -> parts.has(d); k.startsWith("c:") -> carded?.has(d) == true; else -> true } }
-        }
-        val t0 = System.currentTimeMillis()
-        val built = DeviceSince.idAt(t0 - DeviceSince.UPLOAD_MARGIN_MS)
-        val pay = files.payload()
-        val all = pay.getJSONArray("events")
-        val sent = DeviceSince.eventsToSend(all, saved, since)
-        Log.i("kumapie", "device sync upload: ${sent.length()} of ${all.length()} events, payload ${System.currentTimeMillis() - t0} ms, " +
-            "since ${since != null} parts ${since?.has("parts")}, upto ${saved?.optLong("upto")} older saved ${saved?.optString("older")} now ${saved?.optLong("upto")?.takeIf { it > 0 }?.let { DeviceSince.older(all, it) }}")
-        // parts the hub lists (it has them, a missing one is "unchanged" there) are left out, except our own
-        since?.optJSONObject("parts")?.let { have -> pay.put("progress", DeviceSince.onlyNew(pay.optJSONObject("progress"), "p", have, Progress.of(context).device))
-            .put("carded", DeviceSince.onlyNew(pay.optJSONObject("carded"), "c", have, Progress.of(context).device)) }
-        val me = Progress.of(context).device
-        val digests = DeviceSince.digests(pay, me)
-        val dropped = since != null && DeviceSince.dropSame(pay, me, digests, saved?.optJSONObject("sent"))
-        val body = pay.put("events", sent).apply { since?.let { put("since", it) } }.toString().toByteArray()
-        val a = post("http://${peer.address}/sync", body, mapOf("X-Device" to Progress.of(context).device, "X-Sig" to sign(peer.secret, body)))
-        if (a.status != 200) error(BodyText.text(a.body))
-        check(verify(peer.secret, a.body, a.sig)) { tr("Wrong signature: pair the devices again.") }
-        val o = JSONObject(BodyText.text(a.body))
-        val plan = files.plan(o)
-        files.apply(plan, o, files.isNew(plan.from))
-        files.takeFsrs(o.optJSONObject("fsrs")); files.share()
-        // only now: an answer that failed above must come again whole next time
-        // the hub holds every event older than built: all were sent, or it kept the older ones (same epoch as the since we sent)
-        val whole = (sent === all && !dropped) || o.optJSONObject("seq")?.optString("epoch") == since?.optString("epoch")
-        // counted on what the hub surely holds (what we had at the start + its answer): an event that came in meanwhile makes the next count differ
-        val upto = if (whole) built to DeviceSince.older(DeviceFile.union(all, o.optJSONArray("events").objects()), built) else null
-        DeviceSince.sinceSaved(o, peer.name, upto)?.apply { if (whole) put("sent", digests) }?.let { sinceFile.replaceText(it.toString()) } ?: sinceFile.delete()
-        return tr("%1\$s with %2\$s · took: %3\$s · gave: %4\$s", now(), peer.name, moved(plan.counts), gave(o))
+        val r = Exchange(FilesSide(context), java.io.File(context.filesDir, SINCE)) { body ->
+            val a = post("http://${peer.address}/sync", body, mapOf("X-Device" to Progress.of(context).device, "X-Sig" to sign(peer.secret, body)))
+            if (a.status != 200) error(BodyText.text(a.body))
+            check(verify(peer.secret, a.body, a.sig)) { tr("Wrong signature: pair the devices again.") }
+            JSONObject(BodyText.text(a.body))
+        }.run(peer.name)
+        Log.i("kumapie", "device sync upload: ${r.sent} of ${r.all} events")
+        return tr("%1\$s with %2\$s · took: %3\$s · gave: %4\$s", now(), peer.name, moved(r.plan.counts), gave(r.answer))
     }
 
     fun dismissConflict(name: String) {
@@ -365,8 +340,8 @@ object DeviceSync {
             .also { Log.i("kumapie", "device sync post: ${body.size} B out, ${it.body.size} B in") }
     }
 
-    suspend fun discover(context: Context, ms: Long): List<Pair<String, String>> =
-        NsdScan.scan(context, ms, SERVICE, Progress.of(context).device) { l -> found.value = l.map { it.name to it.address } }.map { it.name to it.address }
+    suspend fun discover(context: Context, ms: Long, onFound: (List<Pair<String, String>>) -> Unit = {}): List<Pair<String, String>> =
+        NsdScan.scan(context, ms, SERVICE, Progress.of(context).device) { l -> found.value = l.map { it.name to it.address }.also(onFound) }.map { it.name to it.address }
 }
 
 class DeviceSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

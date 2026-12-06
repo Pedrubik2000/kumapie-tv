@@ -47,8 +47,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val SYNC_WITH = "sync_with"
-
 internal enum class SyncState { SERVER, HUB, DEVICE, NONE }
 
 internal fun syncState(settings: Settings): SyncState = when {
@@ -151,11 +149,11 @@ internal fun SyncSetup(settings: Settings, first: FocusRequester, serverStatus: 
     fun stop() { job?.cancel(); waiting = null }
     fun keep(before: String?) {
         pairing.forget()
-        if (before != null) { settings.prefs.edit().putString(SYNC_WITH, before).apply(); DeviceSync.start(context) }
+        if (before != null) DeviceSync.restore(context, before)
         rev++
     }
     suspend fun pairWith(name: String, address: String) {
-        val before = settings.prefs.getString(SYNC_WITH, null)
+        val before = DeviceSync.remembered(settings)
         waiting = name to address
         code = ""
         note = ""
@@ -231,11 +229,8 @@ private fun SetupTail(settings: Settings, alone: Boolean, peer: DeviceSync.Peer?
 }
 
 private suspend fun scanAll(context: Context, onHubs: (List<Pair<String, String>>) -> Unit, onPcs: (List<Found>) -> Unit) = coroutineScope {
-    DeviceSync.found.value = emptyList()
-    val feed = launch { DeviceSync.found.collect { onHubs(it) } }
     launch { NsdScan.scan(context, MainDeviceFlow.DISCOVER_MS, DeviceSync.PC_SERVICE) { onPcs(it) } }
-    onHubs(DeviceSync.discover(context, MainDeviceFlow.DISCOVER_MS))
-    feed.cancel()
+    onHubs(DeviceSync.discover(context, MainDeviceFlow.DISCOVER_MS, onHubs))
 }
 
 @Composable

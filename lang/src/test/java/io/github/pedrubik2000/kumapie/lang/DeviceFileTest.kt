@@ -31,7 +31,11 @@ class DeviceFileTest {
 
         fun mine(from: String) = DeviceFile.Mine(name, parts, known, personal, streams, events, backups[from], carded)
 
-        fun import(file: JSONObject): DeviceFile.Plan = DeviceFile.plan(mine(file.getString("device")), file).also { p ->
+        fun import(file: JSONObject): DeviceFile.Plan = plan(file).also { take(it, file) }
+
+        fun plan(file: JSONObject): DeviceFile.Plan = DeviceFile.plan(mine(file.getString("device")), file)
+
+        fun take(p: DeviceFile.Plan, file: JSONObject) {
             parts = JSONObject(p.others.toString()).put(name, parts.getJSONObject(name))
             known = known + p.known
             personal = p.personal

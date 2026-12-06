@@ -107,7 +107,7 @@ fun rememberPlayer(video: String, resume: Double?, lang: String? = null): ExoPla
 @Composable
 fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, episode: EpisodeDetail, onClose: () -> Unit, onPlayer: (ExoPlayer) -> Unit = {},
                 player: ExoPlayer = rememberPlayer(episode.video, episode.resume, episode.lang),
-                onController: (SceneController) -> Unit = {}, video: PlayerView? = null) {
+                onController: (SceneController) -> Unit = {}, video: PlayerView? = null, jump: EpisodeJump? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     remember { onPlayer(player) }
@@ -128,6 +128,10 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
         looked = { w -> loggedWord(ctl, this, w).let { e -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { io.github.pedrubik2000.kumapie.lang.WordLog.of(context).look(e, playableQuery(context, e.episode)) } } }
     } }
     var options by remember { mutableStateOf(false) }
+    var edge by remember { mutableStateOf<Int?>(null) }
+    var going by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<Int?>(null) }
+    fun openCard(step: Int) { ctl.pause(); going = false; failed = null; edge = step }
     var anchor by remember { mutableStateOf<Rect?>(null) } // the selected word, in screen coordinates
     var playerView by remember { mutableStateOf<PlayerView?>(null) } // its frame is a mined Japanese card's picture
     val focus = remember { FocusRequester() }
@@ -140,6 +144,14 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     var help by remember { mutableStateOf(settings.showHelp && !settings.prefs.getBoolean(seenKey, false)) }
     LaunchedEffect(help) { if (help) settings.prefs.edit().putBoolean(seenKey, true).apply() }
     var helpKey by remember { mutableStateOf<Int?>(null) } // the button that closed it: its release is ours too
+    var said by remember { mutableStateOf<String?>(null) }
+    fun canGo(step: Int, j: EpisodeJump) = (if (step > 0) j.canNext else j.canPrev) && failed != step
+    fun cardPress(code: Int, repeat: Int, step: Int, j: EpisodeJump) = when (cardKey(code, repeat, step, canGo(step, j))) {
+        CardKey.GO -> if (going) Unit else { going = true; said = null; j.go(step, { said = it }) { going = false; failed = step } }
+        CardKey.BACK_TO_LINE -> { edge = null; ctl.replayLine() }
+        CardKey.CLOSE -> { edge = null; helpKey = code }
+        null -> Unit
+    }
     val watchBindings = remember { settings.keys(KeyContext.WATCH) }
     val pickerBindings = remember { settings.keys(KeyContext.PICKER) }
     val watchKeys = remember { keyMapOf(KeyContext.WATCH, watchBindings) }
@@ -161,8 +173,8 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             }
             when (action) {
                 Action.PLAY_PAUSE -> ctl.togglePlay()
-                Action.NEXT_SCENE -> when { ctl.skipTarget() == null -> ctl.nextScene(); ctl.skipIsEnding() -> ctl.seekTo(Double.MAX_VALUE); else -> ctl.skip() }
-                Action.PREVIOUS_SCENE -> ctl.previousScene()
+                Action.NEXT_SCENE -> when { opensCard(action, ctl.index, ctl.scenes.lastIndex, ctl.skipTarget() != null, jump) != null -> openCard(1); ctl.skipTarget() == null -> ctl.nextScene(); ctl.skipIsEnding() -> ctl.seekTo(Double.MAX_VALUE); else -> ctl.skip() }
+                Action.PREVIOUS_SCENE -> if (opensCard(action, ctl.index, ctl.scenes.lastIndex, false, jump) != null) openCard(-1) else ctl.previousScene()
                 Action.REPLAY_LINE -> ctl.replayLine()
                 Action.REPLAY_SCENE -> ctl.replayScene()
                 Action.CYCLE_SUBTITLES -> ctl.cycleSubtitles()
@@ -276,6 +288,10 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
                         true
                     }
                     helpKey == k.keyCode && k.action == android.view.KeyEvent.ACTION_UP -> { helpKey = null; true }
+                    edge != null && k.keyCode !in VOLUME_KEYS -> {
+                        if (k.action == android.view.KeyEvent.ACTION_DOWN) edge?.let { step -> jump?.let { cardPress(k.keyCode, k.repeatCount, step, it) } }
+                        true
+                    }
                     options -> false
                     else -> keys.handle(k)
                 }
@@ -309,11 +325,16 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
         if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
             onHelp = { options = false; help = true; focus.requestFocus() })
         if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.TopCenter).padding(top = 80.dp))
-        if ((settings.showHelp || rating.open) && !options && !help)
-            PlayerHints(ctl, picker, rating, card, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart))
-        if (!picker.isOpen && !options && !help) SkipPill(ctl)
+        val skipping = ctl.skipTarget() != null
+        if ((settings.showHelp || rating.open) && !options && !help && edge == null)
+            PlayerHints(ctl, picker, rating, card, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart),
+                nextEnds = opensCard(Action.NEXT_SCENE, ctl.index, ctl.scenes.lastIndex, skipping, jump) != null,
+                previousEnds = opensCard(Action.PREVIOUS_SCENE, ctl.index, ctl.scenes.lastIndex, false, jump) != null)
+        if (!picker.isOpen && !options && !help && edge == null) SkipPill(ctl)
         if (help) HelpOverlay(settings, ctl.lang)
         MinedNote()
+        val step = edge
+        if (step != null && jump != null) EndCard(step, jump, canGo(step, jump), ctl.index + 1, said ?: tr("%1\$d lines · %2\$d min", ctl.scenes.size, ((ctl.scenes.lastOrNull()?.end ?: 0.0) / 60).toInt()))
         if (!picker.isOpen && !options && !help) TopNote(playError?.let { torrentStall() ?: tr("This TV can't play this video (%s).", it) } ?: if (reconnecting) tr("Reconnecting…") else null, error = playError != null)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -324,3 +345,4 @@ private fun torrentStall(): String? = io.github.pedrubik2000.kumapie.torrent.Tor
 }
 
 private const val BACK_AGAIN_MS = 3_000L
+private val VOLUME_KEYS = setOf(android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_MUTE)

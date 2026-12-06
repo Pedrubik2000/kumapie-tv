@@ -26,10 +26,11 @@ import io.github.pedrubik2000.kumapie.player.WordPicker
 
 @Composable
 internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRating, card: TvCardState, watch: Map<Binding, Action>,
-                         pick: Map<Binding, Action>, modifier: Modifier) {
+                         pick: Map<Binding, Action>, modifier: Modifier, nextEnds: Boolean = false, previousEnds: Boolean = false) {
     fun hint(keys: Map<Binding, Action>, action: Action, label: String, on: Boolean = false, extra: String = ""): Hint? =
         forInput(keys.filterValues { it == action }.keys).firstOrNull()?.let { b -> Hint(tr(label) + extra, on, hold = b.long) { KeyHint(b, Colors.text, holdWord = false) } }
     fun line() = hint(pick, Action.PICK_READING, "Line") ?: hint(pick, Action.PICK_REPLAY_LINE, "Line")
+    val ends = if (nextEnds) hint(watch, Action.NEXT_SCENE, "End of episode", on = true) else null
     val picked = pickedCard(ctl, picker)
     val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
     val shown = picker.isOpen && picker.cardOpen
@@ -57,9 +58,10 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
             line(), hint(pick, Action.PICK_MINE, mine),
             hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         ctl.atSceneEnd -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.REPLAY_LINE, "Line"),
-            hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, "Previous"), hint(watch, Action.OPTIONS, "Options"))
+            hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, if (previousEnds) "Previous episode" else "Previous"),
+            ends, hint(watch, Action.OPTIONS, "Options"))
         !ctl.playing -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.WORD_PICKER, "Pick a word"),
-            hint(watch, Action.REPLAY_LINE, "Line"), hint(watch, Action.OPTIONS, "Options"))
+            hint(watch, Action.REPLAY_LINE, "Line"), ends, hint(watch, Action.OPTIONS, "Options"))
         else -> emptyList()
     }
     hints.filterNotNull().takeIf { it.isNotEmpty() }?.let { BareHints(it, modifier) }

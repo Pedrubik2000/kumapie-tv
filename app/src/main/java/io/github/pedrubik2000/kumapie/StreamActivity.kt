@@ -282,7 +282,7 @@ class StreamActivity : ComponentActivity() {
             if (ready != null && view != null) {
                 remember(ready) { alone = null; note = null }
                 val backend = remember { io.github.pedrubik2000.kumapie.ui.TvMining.backend(context, settings, ready.lang) }
-                androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view) }
+                androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view, jump = io.github.pedrubik2000.kumapie.ui.episodeJump(id, link.getQueryParameter("type") ?: "series") { step, say, failed -> scope.launch { playNext(settings, query(link), p.duration, step, false, failed, say) } }.takeIf { s.keepsPlace }) }
                 TopNote(note?.takeIf { it == notReady() })
             } else io.github.pedrubik2000.kumapie.ui.AlonePlain(live.line, if (reconnecting) tr("Reconnecting…") else note ?: label, buffering, io.github.pedrubik2000.kumapie.ui.rememberSubtitleGap(p), settings.japaneseFont)
             io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live, switch.hz, s.step.value) { buffering = it }
@@ -319,10 +319,13 @@ class StreamActivity : ComponentActivity() {
     }
 
 
-    private suspend fun playNext(settings: Settings, query: Map<String, String>, durationMs: Long, say: (String) -> Unit) {
+    @Volatile private var nexting = false
+    private suspend fun playNext(settings: Settings, query: Map<String, String>, durationMs: Long, delta: Int = 1, ended: Boolean = true, failed: () -> Unit = {}, say: (String) -> Unit) {
+        if (nexting) return else nexting = true
         val addons = io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs)
         if (notAnEpisode(durationMs)) settings.prefs.forgetFile(query["id"].orEmpty())
-        val next = runCatching { addons.next(query, durationMs) { say(tr("Next: episode %1\$d…", it)) } }.getOrElse { return say(it.message ?: it.toString()) } ?: return
+        val next = runCatching { addons.next(query, durationMs, delta, ended) { say(if (delta > 0) tr("Next: episode %1\$d…", it) else tr("Previous: episode %1\$d…", it)) } }
+            .getOrElse { nexting = false; failed(); return say(it.message ?: it.toString()) } ?: run { nexting = false; failed(); return }
         chained = true
         startActivity(intent(this, next))
         finish()

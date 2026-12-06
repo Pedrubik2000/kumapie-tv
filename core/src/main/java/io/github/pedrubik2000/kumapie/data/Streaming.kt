@@ -69,16 +69,16 @@ fun notAnEpisode(durationMs: Long) = durationMs in 1 until EPISODE_MIN_MS
 
 fun notReady() = tr("This file isn't ready on your debrid service yet: pick another file, or try again in a few minutes.")
 
-suspend fun Addons.next(query: Map<String, String>, durationMs: Long, looking: (Int) -> Unit = {}): Map<String, String>? {
+suspend fun Addons.next(query: Map<String, String>, durationMs: Long, delta: Int = 1, ended: Boolean = true, looking: (Int) -> Unit = {}): Map<String, String>? {
     if (notAnEpisode(durationMs)) error(notReady())
     val type = query["type"] ?: "series"
     val id = query["id"].orEmpty()
-    done(id, type)
-    val next = Addons.nextId(type, id) ?: return null
+    if (delta > 0 && ended) done(id, type)
+    val next = Addons.nextId(type, id, delta) ?: return null
     val n = next.substringAfterLast(':').toInt()
     looking(n)
     val files = discoverStreams(type, next).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
-    return nextQuery(query, files) ?: error(tr("No files found for episode %1\$d", n))
+    return (nextQuery(query, files, delta = delta) ?: error(tr("No files found for episode %1\$d", n))).also { if (delta > 0 && !ended) done(id, type) }
 }
 
 fun nextQuery(query: Map<String, String>, next: String): Map<String, String>? {
@@ -88,8 +88,8 @@ fun nextQuery(query: Map<String, String>, next: String): Map<String, String>? {
         "title" to "$show ${next.substringAfterLast(':')}")
 }
 
-fun nextQuery(query: Map<String, String>, files: List<JSONObject>, has: Set<String> = Playable.device, narrow: Boolean = Playable.narrow): Map<String, String>? {
-    val next = Addons.nextId(query["type"] ?: "series", query["id"].orEmpty()) ?: return null
+fun nextQuery(query: Map<String, String>, files: List<JSONObject>, has: Set<String> = Playable.device, narrow: Boolean = Playable.narrow, delta: Int = 1): Map<String, String>? {
+    val next = Addons.nextId(query["type"] ?: "series", query["id"].orEmpty(), delta) ?: return null
     val plays = files.filter { Playable.missing(it.optString("label") + " " + it.optString("about") + " " + it.optString("file"), has).isEmpty() }
     val group = Regex("""^\[[^\]]+\]""").find(query["file"].orEmpty())?.value
     fun weight(f: JSONObject) = Playable.weight(f.optString("label") + " " + f.optString("about") + " " + f.optString("file"), narrow)
@@ -98,3 +98,5 @@ fun nextQuery(query: Map<String, String>, files: List<JSONObject>, has: Set<Stri
     val f = light.firstOrNull { group != null && it.optString("file").startsWith(group, ignoreCase = true) && weight(it) <= chosen } ?: light.firstOrNull() ?: files.firstOrNull() ?: return null
     return nextQuery(query, next)?.plus(listOf("url" to f.optString("url"), "file" to f.optString("file")))
 }
+
+fun hasEpisode(type: String, id: String, delta: Int) = Addons.nextId(type, id, delta) != null

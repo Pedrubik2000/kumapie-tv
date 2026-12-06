@@ -284,10 +284,10 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
             else runCatching { k.removePrefix("alone_last_") to JSONObject(v).getLong("at") }.getOrNull()
         }.toMap()
 
-        fun nextId(type: String, id: String): String? {
+        fun nextId(type: String, id: String, delta: Int = 1): String? {
             if (type == "movie" || id.count { it == ':' } < 2) return null
-            val n = id.substringAfterLast(':').toIntOrNull() ?: return null
-            return id.substringBeforeLast(':') + ":" + (n + 1)
+            val n = id.substringAfterLast(':').toIntOrNull()?.plus(delta)?.takeIf { it >= 1 } ?: return null
+            return id.substringBeforeLast(':') + ":" + n
         }
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")

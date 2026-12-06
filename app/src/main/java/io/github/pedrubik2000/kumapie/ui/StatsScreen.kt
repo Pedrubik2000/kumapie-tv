@@ -200,7 +200,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.linesAndWords(s: Stat
             Section(scroll = false) {
                 SectionCaps(tr("Lines and words"))
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Tile(tr("Lines heard"), tr("%1\$d of %2\$d", s.scenesSeen, s.scenesTotal))
+                    if (s.scenesTotal > 0) Tile(tr("Lines heard"), tr("%1\$d of %2\$d", s.scenesSeen, s.scenesTotal))
                     Tile(tr("Words looked up"), "${s.wordsLookedUp} (${s.lookups}×)")
                     Tile(tr("Marked known"), "${s.markedKnown}")
                 }

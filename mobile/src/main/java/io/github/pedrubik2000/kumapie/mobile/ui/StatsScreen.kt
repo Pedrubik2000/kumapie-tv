@@ -119,7 +119,7 @@ private fun StatsContent(s: Stats) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Heading(tr("Lines and words"), Modifier.padding(bottom = 5.dp))
-                StatRow(tr("Lines heard"), "${s.scenesSeen} / ${s.scenesTotal}")
+                if (s.scenesTotal > 0) StatRow(tr("Lines heard"), "${s.scenesSeen} / ${s.scenesTotal}")
                 StatRow(tr("Words looked up"), "${s.wordsLookedUp} (${s.lookups}×)")
                 StatRow(tr("Marked known"), "${s.markedKnown}")
             }

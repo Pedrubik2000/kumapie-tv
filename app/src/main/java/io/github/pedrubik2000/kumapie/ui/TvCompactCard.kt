@@ -90,7 +90,8 @@ internal class TvCardState {
 }
 
 internal class TvCardWord(val expression: String, val reading: String, val mark: Boolean, val state: Pair<String, Color>, val font: String, val sense: String = "", val pitch: Int? = null,
-    val frequencies: List<Pair<String, String>> = emptyList(), val frequencyStyle: String = "bar", val face: ImageBitmap? = null, val who: String = "")
+    val frequencies: List<Pair<String, String>> = emptyList(), val frequencyStyle: String = "bar", val face: ImageBitmap? = null, val who: String = "",
+    val carded: Boolean = false)
 
 internal fun cardState(word: Word, form: String): Pair<String, Color> {
     val (label, color) = formStatus(word, form)
@@ -145,7 +146,8 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rows).fadeBottom(24.dp, rows)) { AltRows(ui, JapaneseFonts.family(word.font)) }
             }
         }
-        if (message == null && !rating.open) AddLine(ui.focusedName() ?: word.expression)
+        val other = ui.focusedName()
+        if (message == null && !rating.open && (other != null || !word.carded)) AddLine(other ?: word.expression)
     }
 }
 

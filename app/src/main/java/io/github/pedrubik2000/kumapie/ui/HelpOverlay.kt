@@ -46,7 +46,7 @@ fun HelpOverlay(settings: Settings, lang: Lang) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f))) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black)) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Arcade.accent))
-            Column(Modifier.padding(horizontal = 40.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(start = 40.dp, end = 40.dp, top = 14.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Buttons"), color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     KeyContext.entries.forEach { context ->
@@ -66,7 +66,7 @@ fun HelpOverlay(settings: Settings, lang: Lang) {
 
 @Composable
 private fun HelpRow(item: HelpItem) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(end = 12.dp).widthIn(min = 158.dp)) { if (item.keys.isNotEmpty()) KeyHints(item.keys) else KeyCap(tr("Back")) }
         Text(item.text, fontSize = 13.sp, lineHeight = 17.sp, color = Colors.text, fontFamily = LookFonts.ui, modifier = Modifier.weight(1f))
     }

@@ -44,6 +44,11 @@ class JapaneseMeaningsTest {
         assertEquals(listOf("Nieto de Amaterasu"), JapaneseLookup.bilingualMeanings("◉ Nieto de Amaterasu"))
     }
 
+    @Test fun jitendexNoteIsNotAMeaning() {
+        assertEquals(listOf("being the runner-up; finishing second"),
+            JapaneseLookup.bilingualMeanings("noun; suru; sports; being the runner-up; finishing second; Note; occ. written as 準Ｖ"))
+    }
+
     @Test fun jitendexSenseMeaningOnly() {
         assertEquals(listOf("to eat"), JapaneseLookup.bilingualMeanings("1-dan transitive; to eat; もっと果物を食べるべきです。; You should eat more fruit."))
         assertEquals(listOf("perfect game"), JapaneseLookup.bilingualMeanings("noun abbr. baseball; perfect game; See also パーフェクトゲーム; perfect game"))

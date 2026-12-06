@@ -172,12 +172,15 @@ class JapaneseLookup(private val model: JapaneseModel, private val dicts: Yomita
             // a Japanese example ends a sense, the piece after it is its translation; no "See also", no tag-only piece.
             val senses = mutableListOf(mutableListOf<String>())
             var translation = false
+            var note = false // Jitendex's "Note; occ. written as 準Ｖ": the label and the note after it
             var seenEnglish = false // Japanese before any English is the headword ("ゆ きり"), not an example
             val pieces = m.split(';', '；').map(::englishPart).filter { it.isNotEmpty() }
             for (p in pieces) {
                 val english = p.any { it in 'a'..'z' || it in 'A'..'Z' }
                 if (english) seenEnglish = true
                 when {
+                    note -> note = false
+                    p == "Note" -> note = true
                     !english -> { if (senses.last().isNotEmpty()) senses += mutableListOf<String>(); translation = seenEnglish }
                     translation -> translation = false
                     // A tag is a piece among others: alone it is the meaning (a character called Kana).

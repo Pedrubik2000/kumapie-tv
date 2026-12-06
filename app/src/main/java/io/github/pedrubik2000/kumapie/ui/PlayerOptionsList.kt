@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -47,6 +48,7 @@ private fun settingLabel(english: String) = tr(english, "").trim().trimEnd(':').
 internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: () -> Unit) {
     val first = remember { FocusRequester() }
     val styleRow = remember { FocusRequester() }
+    val last = remember { FocusRequester() }
     var page by remember { mutableStateOf(false) }
     var fromStyle by remember { mutableStateOf(false) }
     BackHandler(enabled = !page, onBack = onClose)
@@ -58,7 +60,7 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
     }
     val tail: @Composable () -> Unit = {
         OptionRow(tr("Help: the buttons"), null, onHelp)
-        OptionRow(tr("Close"), null, onClose)
+        OptionRow(tr("Close"), null, onClose, modifier = Modifier.focusRequester(last).focusProperties { down = first })
     }
     Box(Modifier.fillMaxSize().onBackKey(onBack = onClose)) {
         Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(PANEL_SHARE).background(Color.Black)) {
@@ -66,7 +68,7 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
             Column(Modifier.weight(1f).padding(horizontal = 12.dp).verticalScroll(rememberScrollState())) {
                 Caps(tr("Options"), color = Colors.dim, fontSize = 11.sp, mono = true, modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 8.dp))
                 OptionRow(settingLabel("After each line: %s"), if (ctl.pauseAtSceneEnd) tr("pause") else tr("play on"), ctl::togglePauseAtSceneEnd,
-                    { ctl.togglePauseAtSceneEnd() }, Modifier.focusRequester(first))
+                    { ctl.togglePauseAtSceneEnd() }, Modifier.focusRequester(first).focusProperties { up = last })
                 OptionRow(settingLabel("i+0 lines (no new or due word): %s").replace("I+0", "i+0"),
                     if (ctl.playThroughKnown) tr("play through") else tr("pause"), ctl::togglePlayThroughKnown, { ctl.togglePlayThroughKnown() })
                 OptionRow(settingLabel("Word colours: %s"), if (ctl.plainWords) tr("off (lookup only)") else tr("on"), ctl::togglePlainWords, { ctl.togglePlainWords() })

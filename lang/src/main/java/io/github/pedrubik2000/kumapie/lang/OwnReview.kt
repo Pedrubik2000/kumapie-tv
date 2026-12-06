@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.lang
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.SrsCard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
 /** Where a Review screen's cards come from and where its ratings go: the PC (TV `pcReview`) or the device's own store ([ownReview]). */
@@ -47,10 +48,17 @@ private fun media(context: android.content.Context, fields: String): Pair<String
  * every card's text with regexes: seconds of CPU on the Chromecast, still running when the title page and the stream
  * list opened (their frames took 96-163 ms each, 2026-11-19).
  */
-suspend fun ownDueCount(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): Int = withContext(Dispatchers.IO) {
-    val now = System.currentTimeMillis()
-    Cards.get(context).srs.store(Lang.of(lang))?.dueCount(now, withMedia = true, reviewedOnly = reviewedOnly) ?: 0 // the shared store: a new SrsCards opened (and leaked) a connection per call
+suspend fun ownDueCount(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): Int {
+    val srs = Cards.get(context).srs // the shared store: a new SrsCards opened (and leaked) a connection per call
+    // One query for both counts, shared by callers asking at the same time (TV Home's rail and hero at start); a
+    // finished one is never reused, so a count after a rating is fresh.
+    val counts = dueInFlight.compute(lang) { _, old ->
+        old?.takeIf { it.isActive } ?: srs.background.async { srs.store(Lang.of(lang))?.dueCounts(System.currentTimeMillis(), withMedia = true) ?: kumahub.srs.DueCounts(0, 0) }
+    }!!.await()
+    return if (reviewedOnly) counts.reviewed else counts.all
 }
+
+private val dueInFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<kumahub.srs.DueCounts>>()
 
 /** Anki's furigana: " 支配[しはい]" (the space starts the word). */
 private val FURIGANA = Regex(""" ?(\S+?)\[([^\]]*)\]""")

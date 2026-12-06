@@ -30,6 +30,12 @@ class NavigationTest {
         assertEquals(listOf<Screen>(Screen.Home), stack)
     }
 
+    @Test fun backPressesFasterThanAFrameStopAtHome() {
+        val stack = mutableListOf(Screen.Home, Screen.Library)
+        repeat(3) { stack.pop() }
+        assertEquals(listOf<Screen>(Screen.Home), stack)
+    }
+
     @Test fun aLongBounceNeverLeavesMoreThanHomeAndOneTopLevelScreenAndWhatWasOpenedFromIt() {
         val stack = mutableListOf<Screen>(Screen.Home)
         repeat(20) { i ->

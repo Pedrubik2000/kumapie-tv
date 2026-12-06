@@ -3,6 +3,10 @@ package io.github.pedrubik2000.kumapie
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 
+internal fun MutableList<Screen>.pop() {
+    if (size > 1) removeAt(lastIndex)
+}
+
 internal fun MutableList<Screen>.goTop(next: Screen) {
     while (size > 1) removeAt(lastIndex)
     add(next)

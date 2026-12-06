@@ -143,11 +143,11 @@ fun App(settings: Settings) {
     LaunchedEffect(Unit) {
         update = io.github.pedrubik2000.kumapie.data.Startup.update(BuildConfig.DEBUG)
     }
-    BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
+    BackHandler(enabled = stack.size > 1) { stack.pop() }
     val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(server, onboarded)
 
     Box(Modifier.fillMaxSize().background(Colors.background)
-        .onBackKey(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }) {
+        .onBackKey(enabled = stack.size > 1) { stack.pop() }) {
         when {
             gate == Gate.ONBOARDING -> io.github.pedrubik2000.kumapie.ui.TvOnboarding(settings, onDone = { server = settings.server; onboarded = true })
             server.isEmpty() -> AloneScreens(settings, stack, onSaved = { server = settings.server }, onUpdate = { update = it })
@@ -221,7 +221,7 @@ private fun PcScreens(settings: Settings, server: String, stack: androidx.compos
         Screen.Stats -> StatsScreen({ api.stats() }, onSettings = { stack.goTop(Screen.Settings) }, api, stack.railNav())
         is Screen.ShowEpisodes -> ShowScreen(api, settings, screen.show, onEpisode = { s, e -> if (Restart.owed) context.startActivity(StreamActivity.restartIntent(context)) else stack.add(Screen.Player(s, e)) })
         is Screen.Player -> PlayerScreen(api, settings, screen.show, screen.episode,
-            onClose = { stack.removeAt(stack.lastIndex); if (Restart.wanted(settings)) context.startActivity(StreamActivity.restartIntent(context)) })
+            onClose = { stack.pop(); if (Restart.wanted(settings)) context.startActivity(StreamActivity.restartIntent(context)) })
         Screen.Buttons -> ButtonsScreen(settings)
         Screen.Settings -> SettingsScreen(settings, api, stack.railNav(), onButtons = { stack.add(Screen.Buttons) },
             onSaved = onSaved, onUpdate = onUpdate)

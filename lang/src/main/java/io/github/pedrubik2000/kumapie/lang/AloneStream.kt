@@ -146,7 +146,7 @@ class AloneStream(
         live.stopUnlessFitting()
         val warm = laps("lookup warm") { LookupWarm.run(languages, ep) }
         laps("font wait") { wait(tr("Loading the subtitle font…"), CAP_FONT_MS, font) }
-        if (!readBefore && laps("read wait") { wait(tr("Reading all your cards…"), CAP_READ_MS, known.startRead()) }) {
+        if (!readBefore && laps("read wait") { wait(tr("Reading all your cards…"), CAP_READ_MS, reading ?: known.startRead()) }) {
             ep = laps("repaint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.apply(built0) } }
         }
         step.value = null

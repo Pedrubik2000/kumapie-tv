@@ -68,7 +68,7 @@ fun openSrs(context: Context, person: String): Srs {
 /** Old words of this device's cards renamed once ([CardIndex.MOVED]), through [Srs.updateCard] (newest edit wins on sync). */
 fun Srs.moveWords() {
     for (from in CardIndex.MOVED.keys)
-        db.query("SELECT id, word, sentence, meaning, fields, tags FROM cards WHERE word LIKE ?", arrayOf("$from%")) { c ->
+        db.query("SELECT id, word, sentence, meaning, fields, tags FROM cards WHERE word >= ? AND word < ?", arrayOf(from, "$from￿")) { c -> // a range uses cards_word, LIKE read every card at each open
             listOf<Any>(c.long(0), c.string(1), c.string(2), c.string(3), c.string(4), c.string(5))
         }.forEach { r -> CardIndex.moved(r[1] as String)?.let { updateCard(r[0] as Long, it, r[2] as String, r[3] as String, r[4] as String, r[5] as String) } }
 }

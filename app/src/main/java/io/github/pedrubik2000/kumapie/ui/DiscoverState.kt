@@ -68,6 +68,12 @@ internal class BrowseState(initial: BrowseFilters, private val settings: Setting
     var last: PickerKind? = null
     val links = PickerLinks(FocusRequester(), FocusRequester()) { k -> picker = k; last = k }
     var hasNext = false
+    var toResults by mutableStateOf(false)
+    var fieldFocus by mutableStateOf(false)
+    var speakFocus by mutableStateOf(false)
+    val onSearch get() = fieldFocus || speakFocus
+    val field = FocusRequester()
+    val settled get() = loaded && !firstPending
     var page by mutableIntStateOf(1)
         private set
     private var moreBusy = false

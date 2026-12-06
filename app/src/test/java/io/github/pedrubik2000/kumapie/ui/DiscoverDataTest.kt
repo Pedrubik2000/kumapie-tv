@@ -145,11 +145,12 @@ class BrowseViewTest {
         assertEquals(1, v.unrated)
     }
 
-    @Test fun theQueryCarriesOnlyWhatIsSetAndSearchMatchComesFirstWhenSearching() {
+    @Test fun theQueryCarriesOnlyWhatIsSetAndTheChosenSortStaysEvenWhenSearching() {
         val q = BrowseFilters(query = " psycho ", sort = BrowseSort.SCORE, genres = ChipPicks(setOf("Mystery"), setOf("Ecchi")), tags = ChipPicks(exclude = setOf("Gore")),
             format = FormatBand.OVA_ONA, airing = AiringBand.FINISHED, mine = BrowseMine.NOT_ON).toQuery(emptyList())
         assertEquals("psycho", q.search)
-        assertEquals(listOf("SEARCH_MATCH", "SCORE_DESC"), q.sort)
+        assertEquals(listOf("SCORE_DESC"), q.sort)
+        assertEquals(listOf("POPULARITY_DESC"), BrowseFilters(query = "frieren").toQuery(emptyList()).sort)
         assertEquals(setOf("Mystery"), q.genreIn)
         assertEquals(setOf("Ecchi"), q.genreNot)
         assertEquals(setOf("Gore"), q.tagNot)
@@ -157,6 +158,13 @@ class BrowseViewTest {
         assertEquals("FINISHED", q.status)
         assertEquals(false, q.onList)
         assertEquals(listOf("POPULARITY_DESC"), BrowseFilters().toQuery(emptyList()).sort)
+    }
+
+    @Test fun typedTextBecomesTheTrimmedQueryAndSameTextChangesNothing() {
+        val f = BrowseFilters(query = "frie")
+        assertEquals(f, f.typed(" frie "))
+        assertEquals("frieren", f.typed("frieren ").query)
+        assertEquals("", f.typed("  ").query)
     }
 
     @Test fun episodeAndYearBandsBecomeExclusiveBounds() {

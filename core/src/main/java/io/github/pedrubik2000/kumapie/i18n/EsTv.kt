@@ -352,7 +352,7 @@ internal val esTv: Map<String, String> = mapOf(
     "Couldn't load more: %s" to "No se pudo cargar más: %s",
     "Your Planning list is empty" to "Tu lista de Planeados está vacía",
     "AniList login expired: log in again in Settings" to "La sesión de AniList caducó: vuelve a entrar en Ajustes",
-    "Search all anime" to "Buscar en todo el anime",
+    "Search all anime" to "Buscar en todo el anime", "Speak" to "Hablar", "Type again" to "Escribir otra vez", "Leave search" to "Salir de la búsqueda",
     "Most popular" to "Más populares",
     "Trending" to "En tendencia",
     "Newest" to "Más nuevos",

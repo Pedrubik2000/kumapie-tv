@@ -530,7 +530,7 @@ class TvDiscoverFocusTest {
         openBrowse()
         search("zeta")
         rule.waitUntil(5_000) { fetched.any { it.first.search == "zeta" } }
-        assertEquals(listOf("SEARCH_MATCH", "POPULARITY_DESC"), fetched.last { it.first.search == "zeta" }.first.sort)
+        assertEquals(listOf("POPULARITY_DESC"), fetched.last { it.first.search == "zeta" }.first.sort)
         press(Key.Back.keyCode)
         rule.waitUntil(5_000) { fetched.last().first.search.isEmpty() && fetched.size >= 3 }
         assertEquals(0, home)

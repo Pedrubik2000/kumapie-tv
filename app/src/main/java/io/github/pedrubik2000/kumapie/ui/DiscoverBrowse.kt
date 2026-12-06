@@ -56,6 +56,15 @@ internal fun BrowseContent(env: DiscoverEnv, state: BrowseState, live: Live) {
         val at = items.indexOfFirst { it.anilistId == focus.id }
         if (state.loaded && ((items.size < MORE_AHEAD && (items.isNotEmpty() || state.page < EMPTY_PAGES_CAP)) || at >= items.size - MORE_AHEAD)) state.requestMore()
     }
+    DisposableEffect(Unit) { onDispose { state.toResults = false } }
+    LaunchedEffect(state.toResults, state.onSearch, display, items) {
+        if (!state.toResults) return@LaunchedEffect
+        if (!state.onSearch) state.toResults = false
+        else if (state.settled && display?.filters == state.filters) {
+            if (items.isNotEmpty()) runCatching { nav.grid.requestFocus() }
+            state.toResults = false
+        }
+    }
     BrowseAsks(env.levels, state.items, filters.limit > 0, grid, items)
     Box(Modifier.fillMaxSize()) {
         BrowseHero(env, filters, items, focus)
@@ -87,9 +96,10 @@ private fun BrowseBody(env: DiscoverEnv, state: BrowseState, display: BrowseShow
     }
     if (items.isNotEmpty() && error == null) CoverGrid(items, { it.anilistId }, grid,
         Modifier.focusRequester(nav.grid).onBackKey { backFromGrid(state, env.entry) }.onFocusChanged { inGrid(it.hasFocus) }.focusRestorer(nav.enter),
-        focus, env.entry, nav, { MissingKeyLine.up(nav.grid) }, (if (state.moreError != null || state.waiting) ({ MoreFooter(state.moreError, state.waitS, { state.retryMore(); runCatching { nav.grid.requestFocus() } }, retry) }) else null),
+        focus, env.entry, nav, { if (state.filters.query.isNotEmpty()) state.field else MissingKeyLine.up(nav.grid) }, (if (state.moreError != null || state.waiting) ({ MoreFooter(state.moreError, state.waitS, { state.retryMore(); runCatching { nav.grid.requestFocus() } }, retry) }) else null),
         if (state.moreError != null && !state.waiting) retry else FocusRequester.Cancel) { m, card ->
-        Poster(m.cover, m.shown(), m.year.takeIf { it > 0 }?.toString().orEmpty(), null, card, level = env.levels?.of(m.kitsuId), width = 83.dp, dim = dim, titleLines = 2) {
+        Poster(m.cover, m.shown(), m.year.takeIf { it > 0 }?.toString().orEmpty(), null, card, level = env.levels?.of(m.kitsuId), width = 83.dp, dim = dim, titleLines = 2,
+            hint = if (state.filters.query.isNotEmpty()) HintKind.SEARCH else HintKind.COVER) {
             env.open(m.found(), m.anilistId)
         }
     }

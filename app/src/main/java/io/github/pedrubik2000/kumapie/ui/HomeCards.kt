@@ -92,12 +92,12 @@ internal fun Shelf(title: String, inset: Dp = 16.dp, state: LazyListState = reme
 
 @Composable
 internal fun Poster(image: String, title: String, line: String, progress: Float?, modifier: Modifier, level: TitleDifficulty? = null, width: Dp = 110.dp,
-                    dim: RowDim? = null, titleLines: Int = 1, onClick: () -> Unit) {
+                    dim: RowDim? = null, titleLines: Int = 1, hint: HintKind = HintKind.COVER, onClick: () -> Unit) {
     val lift = dim?.let { remember(it) { FocusLift(it, 1.06f, POSTER_ORIGIN) } }
     lift?.let { l -> DisposableEffect(l) { onDispose { l.release() } } }
     Column(Modifier.width(width).then(lift?.lift() ?: Modifier)) {
         Card(scale = noGrow(), onClick = onClick, shape = arcadeCardShape(PosterSlab), border = if (lift == null) arcadeCardBorder(PosterSlab) else CardDefaults.border(),
-            colors = arcadeCardColors(), modifier = modifier.hint(HintKind.COVER).then(lift?.track() ?: Modifier).fillMaxWidth().aspectRatio(2f / 3f)) {
+            colors = arcadeCardColors(), modifier = modifier.hint(hint).then(lift?.track() ?: Modifier).fillMaxWidth().aspectRatio(2f / 3f)) {
             Box(Modifier.fillMaxSize()) {
                 Cover(image, title.replace('.', ' ').replace('_', ' '), Modifier.fillMaxSize(), fontSize = 13.sp, description = title)
                 level?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }

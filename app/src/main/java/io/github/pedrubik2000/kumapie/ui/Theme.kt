@@ -94,7 +94,7 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
 private fun imeVisible() = WindowInsets.isImeVisible
 
 @Composable
-fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "", autoEdit: Boolean = false) {
+fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "", autoEdit: Boolean = false, onClose: () -> Unit = {}) {
     var focused by remember { mutableStateOf(false) }
     // Read-only until OK: a TV opens its keyboard on any focused editable field, so scrolling Settings past the
     // server field popped the keyboard up and took the D-pad.
@@ -104,7 +104,7 @@ fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Un
     val focusManager = LocalFocusManager.current
     val imeOpen = imeVisible()
     var imeWasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(imeOpen) { if (imeOpen) imeWasOpen = true else if (imeWasOpen) { imeWasOpen = false; editing = false } }
+    LaunchedEffect(imeOpen) { if (imeOpen) imeWasOpen = true else if (imeWasOpen) { imeWasOpen = false; editing = false; onClose() } }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,

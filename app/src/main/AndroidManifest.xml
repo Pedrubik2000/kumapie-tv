@@ -13,6 +13,8 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
+    <queries><intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent></queries>
+
     <!-- enableOnBackInvokedCallback false: Android 16 with a new targetSdk sends Back past the views' key handlers
          (the player's picker, onBackKey), so one Back closed the player instead of the word card. -->
     <application

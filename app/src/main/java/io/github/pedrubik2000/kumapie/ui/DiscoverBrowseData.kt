@@ -43,6 +43,8 @@ internal data class BrowseFilters(
     val needsPlanning: Boolean get() = mine == BrowseMine.PLANNING
 }
 
+internal fun BrowseFilters.typed(text: String): BrowseFilters = text.trim().let { if (it == query) this else copy(query = it) }
+
 internal fun kitsuOf(f: Found): String? = f.id.takeIf { it.startsWith("kitsu:") }?.removePrefix("kitsu:")?.takeIf { it.isNotEmpty() }
 
 internal fun BrowseFilters.toQuery(planning: List<Int>): AniListBrowse.Query {
@@ -50,7 +52,7 @@ internal fun BrowseFilters.toQuery(planning: List<Int>): AniListBrowse.Query {
     val from = year.range.first.takeIf { year != YearBand.ANY && it > 1 }?.let { (it - 1) * 10_000 + 1231 }
     val to = year.range.last.takeIf { year != YearBand.ANY && it < 9999 }?.let { (it + 1) * 10_000 }
     return AniListBrowse.Query(
-        search = search, sort = (if (search.isEmpty()) emptyList() else listOf("SEARCH_MATCH")) + sort.anilist,
+        search = search, sort = listOf(sort.anilist),
         genreIn = genres.include, genreNot = genres.exclude, tagIn = tags.include, tagNot = tags.exclude, formats = format.formats, status = airing.status,
         episodesGreater = episodes.range.first.takeIf { episodes != EpisodeBand.ANY && it > 1 }?.minus(1)
             ?: 0.takeIf { episodes == EpisodeBand.ONE },

@@ -81,6 +81,19 @@ class SrsCards(private val context: Context) : Cards {
     /** This run's ratings, newest last: (language, card). */
     private val rated = ArrayList<Pair<String, Long>>()
     @Volatile private var synced = 0L
+    private val last = HashMap<Srs, Pair<Pair<List<Triple<Long, Long, Long?>>, Int>, List<Srs.Card>>>()
+
+    /**
+     * Every live card, read again only when a card's id, modified or due changed ([Srs.stamps], 3 number columns) or a
+     * review came in (a synced older rating can change stability with the same due): an episode start asked for all cards
+     * 4 times (notes, cards, due, then due again), 1-5 s each on the Chromecast (2026-12-06).
+     */
+    private fun all(s: Srs): List<Srs.Card> {
+        val now = s.stamps() to s.revlogIds().size
+        synchronized(last) { last[s]?.takeIf { it.first == now }?.let { return it.second } }
+        return s.cards().also { synchronized(last) { last[s] = now to it } }
+    }
+
     /**
      * Whose cards: without a PC always the device's one person ([LOCAL]), even when a profile or owner is left from
      * when it had one (a TV switched to no PC reviewed Pedro's real cards, 2026-11-17); else the phone's owner, else the
@@ -145,13 +158,13 @@ class SrsCards(private val context: Context) : Cards {
         val deck = Regex("deck:([^\"]+)").find(search)?.groupValues?.get(1)
         val nids = Regex("nid:([0-9,]+)").find(search)?.groupValues?.get(1)?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet()
         return stores().filter { (l, _) -> deck == null || l.deck == deck }.flatMap { (_, s) ->
-            if (deck == null && nids == null) emptyList() else s.cards(nids).map { s to it }
+            if (deck == null && nids == null) emptyList() else (if (nids == null) all(s) else s.cards(nids)).map { s to it }
         }
     }
 
     override fun due(pkg: String): Map<Long, String> = HashMap<Long, String>().apply {
         val now = System.currentTimeMillis()
-        for ((_, s) in stores()) for (c in s.cards()) when (Srs.state(c.due, now)) { "d" -> put(c.id, "review"); "b" -> put(c.id, "new") }
+        for ((_, s) in stores()) for (c in all(s)) when (Srs.state(c.due, now)) { "d" -> put(c.id, "review"); "b" -> put(c.id, "new") }
     }
 
     override fun answer(pkg: String, noteId: Long, ord: Int, ease: Int, ms: Long, watch: Srs.Watch?) {

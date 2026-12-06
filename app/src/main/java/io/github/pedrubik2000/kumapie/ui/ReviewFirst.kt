@@ -51,7 +51,7 @@ internal fun startIfResumed(lifecycle: Lifecycle, start: () -> Unit) { if (lifec
 internal fun rememberReviewDue(api: Discovery, lang: String?): Int? {
     val context = LocalContext.current
     val due by produceState<Int?>(null, api, lang, DueTick.n) { value = lang?.let { runCatching {
-        if (api is Api) api.srsDue(it).due else io.github.pedrubik2000.kumapie.lang.ownDueCount(context, it, reviewedOnly = true) }.getOrNull() } ?: value ?: 0 }
+        if (api is Api) api.srsDue(it).due else io.github.pedrubik2000.kumapie.lang.ownDueCount(context, it, reviewedOnly = true) }.getOrNull() } ?: value ?: 0; startMark("due $value") }
     return due
 }
 

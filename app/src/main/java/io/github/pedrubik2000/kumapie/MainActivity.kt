@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import io.github.pedrubik2000.kumapie.ui.StatsScreen
 import io.github.pedrubik2000.kumapie.ui.UpdateDialog
 import io.github.pedrubik2000.kumapie.ui.onBackKey
 import io.github.pedrubik2000.kumapie.update.Updater
+import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Home : Screen
@@ -75,6 +77,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         io.github.pedrubik2000.kumapie.torrent.TorrentEngine.sweep(this)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val fonts = androidx.compose.ui.text.font.createFontFamilyResolver(applicationContext)
+            with(io.github.pedrubik2000.kumapie.ui.LookFonts) { listOf(jpBig, ui, mono).forEach { runCatching { fonts.preload(it) } } }
+        }
         if (android.os.Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { it.remove() }
         io.github.pedrubik2000.kumapie.data.Backdrops.lastHero(this)?.let { image ->
             val m = resources.displayMetrics

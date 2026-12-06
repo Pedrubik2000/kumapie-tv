@@ -135,7 +135,7 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
                 error != null -> Box(Modifier.padding(start = RAIL, end = 32.dp)) { ErrorBox(error, onRetry = { attempt++ }, onSettings = onSettings) }
                 shows == null || streams == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = RAIL, top = 100.dp))
                 empty -> EmptyState(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("No shows on the server yet."), modifier = Modifier.padding(start = RAIL, top = 100.dp))
-                data != null && (reviewFirst == null || due != null) -> androidx.compose.runtime.CompositionLocalProvider(LocalReviewFirst provides rf) { HomeBody(data, focus, api, rememberLevels(rememberQueue(jiten)), first, railFocus, onShow, onPlay, onDiscovered, onSettings, onDiscover,
+                data != null && (reviewFirst == null || due != null) -> androidx.compose.runtime.CompositionLocalProvider(LocalReviewFirst provides rf) { LaunchedEffect(Unit) { startMark("home body") }; HomeBody(data, focus, api, rememberLevels(rememberQueue(jiten)), first, railFocus, onShow, onPlay, onDiscovered, onSettings, onDiscover,
                     onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, profile, s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, profile, it.id) }) { contentFocused || railFocused } }
             }
         }
@@ -231,6 +231,9 @@ internal val TAB = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
 private const val KNOWN_LATER_MS = 10_000L
 
+internal fun startMark(what: String) =
+    android.util.Log.i("kstart", "$what +${android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()} ms")
+
 private suspend fun aloneTotal(context: android.content.Context, lang: String, shows: List<Show>, known: () -> Int) = withContext(Dispatchers.IO) {
     val p = io.github.pedrubik2000.kumapie.lang.Progress
     p.homeTotal(lang, p.of(context).merged, shows, known()).takeIf { it.total > 0 }
@@ -272,14 +275,19 @@ private fun rememberHomeData(settings: Settings, lists: suspend (Settings) -> Li
     val all by produceState<List<Mine>?>(if (noLists) emptyList() else null, user, loggedIn) {
         if (noLists) { value = emptyList(); return@produceState }
         value = withContext(Dispatchers.IO) { AniListLists.cached(settings.prefs, user) }
+        startMark("anilist cached ${value?.size}")
         runCatching { lists(settings) }.getOrNull()?.let { value = it }
     }
     val context = LocalContext.current
     val facts by produceState(streams?.takeIf { it.isEmpty() }?.let { StreamFacts(it, emptyMap(), emptyMap()) }, streams) {
         val shown = streams ?: return@produceState
         value = withContext(Dispatchers.IO) {
-            StreamFacts(shown, savedEpisodeIds(context, shown), lastPlayedIds(settings.prefs.all))
+            val t = android.os.SystemClock.uptimeMillis()
+            val ids = savedEpisodeIds(context, shown)
+            startMark("savedEpisodeIds ${shown.size} streams ${android.os.SystemClock.uptimeMillis() - t} ms")
+            StreamFacts(shown, ids, lastPlayedIds(settings.prefs.all))
         }
+        startMark("facts")
     }
     val everyone = all
     val known = facts?.takeIf { it.of === streams } ?: facts

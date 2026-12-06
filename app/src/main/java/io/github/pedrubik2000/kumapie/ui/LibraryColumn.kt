@@ -48,20 +48,27 @@ internal fun picksLabel(p: ChipPicks): String = if (!p.any) tr("Any") else listO
 
 @Composable
 internal fun LibraryColumn(all: List<Mine>, list: LibraryList, filters: LibraryFilters, entry: FocusRequester, toGrid: FocusRequester?,
-                           toRail: () -> FocusRequester, onList: (LibraryList) -> Unit, onFilters: (LibraryFilters) -> Unit, picker: PickerLinks, modifier: Modifier) {
+                           toRail: () -> FocusRequester, onList: (LibraryList) -> Unit, onFilters: (LibraryFilters) -> Unit, picker: PickerLinks, modifier: Modifier,
+                           onLogin: (() -> Unit)? = null) {
     val counts = remember(all) { LibraryList.entries.associateWith { it.of(all).size } }
     val sides = Modifier.fillMaxWidth().focusProperties { toGrid?.let { right = it }; left = toRail() }
     var text by remember { mutableStateOf(filters.query) }
     Column(modifier.width(PANEL_WIDTH).onBackKey { runCatching { toRail().requestFocus() } }.sideColumn().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TvTextField(text, { text = it }, onDone = { onFilters(filters.copy(query = text.trim())) },
             sides.onFocusChanged { if (!it.isFocused && text.trim() != filters.query) onFilters(filters.copy(query = text.trim())) }, placeholder = tr("Search my %d titles", all.size))
-        LibraryList.entries.forEach { l ->
+        if (onLogin != null) Section(tr("In kumapie"))
+        (if (onLogin == null) LibraryList.entries else LOCAL_LISTS).forEach { l ->
             ListRow(l.label(), counts.getValue(l), l == list, { onList(l) }, sides.then(if (l == list) Modifier.focusRequester(entry) else Modifier), toGrid != null)
         }
         Section(tr("Filters").uppercase())
         FilterRow(tr("Sort"), filters.sort.label(), sides, { by -> onFilters(filters.copy(sort = filters.sort.step(by))) })
         FilterRow(tr("Difficulty"), limitLabel(filters.limit), sides,
             { by -> onFilters(filters.copy(limit = (filters.limit + by).coerceIn(0, LIMIT_MAX))) })
+        if (onLogin != null) {
+            Section("AniList")
+            ListRow(tr("Log in for your AniList lists"), null, false, onLogin, sides, false)
+            return@Column
+        }
         FilterRow(tr("Genres"), picksLabel(filters.genres), sides.then(Modifier.focusRequester(picker.genres)), {}, onOpen = { picker.open(PickerKind.GENRES) })
         FilterRow(tr("Tags"), picksLabel(filters.tags), sides.then(Modifier.focusRequester(picker.tags)), {}, onOpen = { picker.open(PickerKind.TAGS) })
         FilterRow(tr("Format"), filters.format.label(), sides, { by -> onFilters(filters.copy(format = filters.format.step(by))) })

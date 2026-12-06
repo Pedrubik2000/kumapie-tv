@@ -57,13 +57,14 @@ class TvLibraryFocusTest {
     private var refresh: ((List<Mine>) -> Unit)? = null
     private var reads = 0
     private var autoFresh = false
+    private var savedHere = emptyList<Found>()
 
     private fun discovery() = object : Discovery {
         override suspend fun board() = emptyList<Pair<String, List<Found>>>()
         override suspend fun discover(q: String) = emptyList<Found>()
         override suspend fun discoverMeta(type: String, id: String) = JSONObject()
         override suspend fun discoverStreams(type: String, id: String) = JSONArray()
-        override suspend fun saved() = emptyList<Found>()
+        override suspend fun saved() = savedHere
         override suspend fun save(title: Found, on: Boolean) = emptyList<Found>()
         override suspend fun seen(id: String, on: Boolean) = Unit
     }
@@ -348,7 +349,16 @@ class TvLibraryFocusTest {
     @Test fun loggedOutShowsTheLoginLineWithFocusOnLogIn() {
         open()
         waitFocus { it == "Log in" }
-        assertTrue(hasText("Log in with AniList to see your lists here"))
+        assertTrue(hasText("Nothing played yet"))
+    }
+
+    @Test fun loggedOutShowsWhatWasPlayedInKumapieWithTheAniListRowLast() {
+        savedHere = listOf(Found("kitsu:7", "series", "Frieren", "/c/7.jpg", "2023", nameJa = "葬送のフリーレン"))
+        open()
+        rule.waitUntil(5_000) { hasText("Log in for your AniList lists") }
+        assertTrue(hasText("IN KUMAPIE"))
+        assertTrue(hasCard("葬送のフリーレン"))
+        assertTrue(!hasText("Genres"))
     }
 
     @Test fun downAndUpFromTheLoginButtonKeepTheFocusOutOfTheRail() {

@@ -44,38 +44,39 @@ fun LibraryScreen(api: Discovery, settings: Settings, onHome: () -> Unit, onDisc
     val entry = remember { FocusRequester() }
     val loggedIn = settings.anilistToken.isNotEmpty()
     val back = remember { LibraryMemory.takeOpened(settings.anilist) }
-    val all by rememberLists(settings, read, back != null)
+    val all by if (loggedIn) rememberLists(settings, read, back != null) else rememberLocal(api)
     val live = remember { Live() }
     Box(live.track(Modifier.fillMaxSize())) {
         val lists = all
+        val empty = !loggedIn && lists?.isEmpty() == true
         when {
-            !loggedIn -> LoggedOut(onSettings, entry)
+            empty -> LoggedOut(onSettings, entry)
             lists == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = CONTENT_START, top = 100.dp))
-            else -> LibraryBody(lists, settings, entry, rail, api, jiten, live, back, onOpen)
+            else -> LibraryBody(lists, settings, entry, rail, api, jiten, live, back, onOpen, onSettings.takeIf { !loggedIn })
         }
-        if (!loggedIn || lists == null) LookCaption(tr("Library"), Modifier.padding(start = RAIL))
-        DiscoverRail(api, RailNav(onHome, {}, onDiscover, onReview, onStats, onSettings), RailAt.LIBRARY, focus = rail, toRows = entry.takeIf { !loggedIn || all != null })
+        if (empty || lists == null) LookCaption(tr("Library"), Modifier.padding(start = RAIL))
+        DiscoverRail(api, RailNav(onHome, {}, onDiscover, onReview, onStats, onSettings), RailAt.LIBRARY, focus = rail, toRows = entry.takeIf { all != null })
         HintBar()
     }
 }
 
 @Composable
 private fun LoggedOut(onLogin: () -> Unit, entry: FocusRequester) {
-    LookEmpty(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("Library"), tr("Log in with AniList to see your lists here"), button = tr("Log in"), onButton = onLogin,
+    LookEmpty(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("Nothing played yet"), tr("Shows you start in kumapie land here."), button = tr("Log in"), onButton = onLogin,
         buttonModifier = Modifier.focusRequester(entry), modifier = Modifier.padding(start = CONTENT_START, top = PAGE_BODY))
     LaunchedEffect(Unit) { entry.focusSoon() }
 }
 
 private fun openingList(all: List<Mine>): LibraryList? =
-    if (all.isEmpty()) null else LibraryList.WATCHING.takeIf { it.of(all).isNotEmpty() } ?: LibraryList.PLANNING
+    if (all.isEmpty()) null else LibraryList.entries.firstOrNull { it.of(all).isNotEmpty() } ?: LibraryList.PLANNING
 
 @Composable
 private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequester, rail: Map<String, FocusRequester>,
-                        api: Discovery, jiten: JitenQueue?, live: Live, restore: Int?, onOpen: (Found) -> Unit) {
-    var list by remember { mutableStateOf(LibraryMemory.list ?: openingList(all)) }
+                        api: Discovery, jiten: JitenQueue?, live: Live, restore: Int?, onOpen: (Found) -> Unit, onLogin: (() -> Unit)?) {
+    var list by remember { mutableStateOf(LibraryMemory.list?.takeIf { onLogin == null || it in LOCAL_LISTS } ?: openingList(all)) }
     LaunchedEffect(all.isNotEmpty()) { if (list == null) list = openingList(all) }
     val current = list ?: LibraryList.WATCHING
-    var filters by remember { mutableStateOf(LibraryMemory.filters ?: settings.library) }
+    var filters by remember { mutableStateOf((LibraryMemory.filters ?: settings.library).let { if (onLogin != null) localFilters(it) else it }) }
     val levels = rememberLevels(rememberQueue(jiten))
     val built = rememberBuilt(all, current, filters, levels)
     var inGrid by remember { mutableStateOf(false) }
@@ -92,7 +93,7 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
     LaunchedEffect(display?.list, display?.filters) { if (display != null) { if (seen) grid.scrollToItem(0) else seen = true } }
     KeepFocus(display, restore, { d, id -> d.view.items.indexOfFirst { it.anilistId == id } }, grid, focus, nav, entry, live)
     Asks(levels, all, current, filters.needsLevels, grid, items)
-    val apply: (LibraryFilters) -> Unit = { f -> filters = f; settings.library = f; LibraryMemory.filters = f }
+    val apply: (LibraryFilters) -> Unit = { f -> filters = f; if (onLogin == null) { settings.library = f; LibraryMemory.filters = f } }
     Box(Modifier.fillMaxSize()) {
         LibraryHero(items, focus, api, levels)
         val open = picker
@@ -101,7 +102,7 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
             LibraryPicker(open, { picker = it; last = it }, librarySource(current, current.of(all), filters, apply), line, items.size.toString()) { picker = null }
         } else {
             LibraryColumn(all, current, filters, entry, nav.grid.takeIf { items.isNotEmpty() }, { rail[tr("Library")] ?: FocusRequester.Default },
-                { l -> if (list != null || l != LibraryList.WATCHING) { list = l; LibraryMemory.list = l } }, apply, links, Modifier.padding(start = RAIL, top = PAGE_BODY, bottom = 16.dp))
+                { l -> if (list != null || l != LibraryList.WATCHING) { list = l; LibraryMemory.list = l } }, apply, links, Modifier.padding(start = RAIL, top = PAGE_BODY, bottom = 16.dp), onLogin)
             LibraryGrid(display, items, grid, focus, nav, entry, levels, settings, current, { inGrid = it }, onOpen)
             LookCaption(tr("Library"), Modifier.padding(start = RAIL), line?.toString())
         }

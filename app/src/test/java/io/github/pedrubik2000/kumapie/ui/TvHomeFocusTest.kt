@@ -547,7 +547,7 @@ class TvHomeFocusTest {
         rule.onNodeWithContentDescription("Library").requestFocus()
         press(OK)
         rule.waitUntil(5_000) { screen == "library" }
-        rule.onNodeWithText("Log in with AniList to see your lists here").assertExists()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Nothing played yet").fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(5_000) { focused() == "Log in" }
     }
 

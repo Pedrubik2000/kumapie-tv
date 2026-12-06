@@ -24,6 +24,7 @@ class AnkiKnown(dir: File, private val settings: Settings, private val language:
 
     private val file = File(dir, "anki-known.txt")
     private val keysFile = File(dir, "anki-cardkeys.json")
+    private val whatFile = File(dir, "anki-known.from")
     private val mutex = Mutex()
 
     @Volatile var words: Set<String> = runCatching { file.readLines().filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
@@ -38,7 +39,7 @@ class AnkiKnown(dir: File, private val settings: Settings, private val language:
         val same = new == words
         words = new
         _state.value = Read(shown(new))
-        if (same) return
+        if (same) { file.setLastModified(System.currentTimeMillis()); stamp = file.lastModified(); return }
         val saved = runCatching {
             if (new.isEmpty()) {
                 file.delete() || !file.exists()
@@ -74,14 +75,22 @@ class AnkiKnown(dir: File, private val settings: Settings, private val language:
             return false
         }
         if (!force && settings.plainWords) return false
+        val search = AnkiSource.reviewedSearch(settings.ankiDecks(language.lang))
+        val what = listOf(pkg, search, settings.ankiWordField(language.lang), settings.ankiReadingField(language.lang)).joinToString("\n")
+        // The whole Anki collection on every episode start: most of the start's CPU on the bedroom TV (2026-12-06); once a
+        // day, unless the source, decks or fields changed since.
+        if (!force && words.isNotEmpty() && System.currentTimeMillis() - file.lastModified() < READ_EVERY_MS &&
+            runCatching { whatFile.readText() }.getOrNull() == what) return true
+        val t0 = System.currentTimeMillis()
         return try {
             if (!anki.hasPermission(pkg)) error(tr("Reading Anki is off: allow it to use this source."))
-            val search = AnkiSource.reviewedSearch(settings.ankiDecks(language.lang))
             val notes = whileAnkiStarts { anki.notes(pkg, search) }
                 .map { remap(it, settings.ankiWordField(language.lang), settings.ankiReadingField(language.lang)) }
             val keys = cachedCardKeys(language, keysFile, notes)
             if (chosen() != pkg) return false
             replace(notes.flatMap(keys).toSet())
+            runCatching { whatFile.writeText(what) }
+            Log.i("kumapie", "anki source read: ${notes.size} notes, ${words.size} words in ${System.currentTimeMillis() - t0} ms")
             true
         } catch (e: CancellationException) {
             throw e
@@ -93,6 +102,8 @@ class AnkiKnown(dir: File, private val settings: Settings, private val language:
     }
 
     companion object {
+        const val READ_EVERY_MS = 24 * 60 * 60_000L
+
         fun remap(note: AnkiCards.Note, wordField: String, readingField: String): AnkiCards.Note {
             if (wordField == "Word" && readingField == "Reading") return note
             val mapped = listOfNotNull(note.fields[wordField]?.let { "Word" to it }, note.fields[readingField]?.let { "Reading" to it })

@@ -210,7 +210,7 @@ class AloneStream(
     }
 
     companion object {
-        const val PLACE_EVERY = 5_000L
+        const val PLACE_EVERY = 30_000L
 
         const val CAP_SAVED_MS = 5_000L
 

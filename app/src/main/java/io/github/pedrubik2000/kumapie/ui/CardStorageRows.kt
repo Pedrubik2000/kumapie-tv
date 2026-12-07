@@ -13,6 +13,7 @@ import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.CardStorage
+import io.github.pedrubik2000.kumapie.lang.cardCount
 import io.github.pedrubik2000.kumapie.lang.line
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,16 +39,16 @@ internal fun CardStorageRows(settings: Settings) {
         busy = true
         status = tr("Syncing first…")
         scope.launch {
-            status = CardStorage.remove(context, known, onlyKnown).fold({ tr("Removed %d cards.", it) }, { tr("Not removed: %s", it.message) })
+            status = CardStorage.remove(context, known, onlyKnown).fold({ tr("Removed: %s.", cardCount(it)) }, { tr("Not removed: %s", it.message) })
             busy = false
             tick++
         }
     }
     SetHeading(tr("Storage"))
     SetStatus(s.line())
-    ActionRow(tr("Remove known cards"), tr("%d cards marked Known. Reviews and word colours stay.", s.known),
+    ActionRow(tr("Remove known cards"), tr("%s marked Known. Reviews and colours stay.", cardCount(s.known)),
         if (armed == true) tr("Yes, remove %d", s.known) else tr("Remove")) { press(true) }
-    ActionRow(tr("Remove all cards"), tr("%d cards. Reviews and word colours stay.", s.cards),
+    ActionRow(tr("Remove all cards"), tr("%s. Reviews and colours stay.", cardCount(s.cards)),
         if (armed == false) tr("Yes, remove %d", s.cards) else tr("Remove")) { press(false) }
     if (status.isNotEmpty()) SetStatus(status)
 }

@@ -86,6 +86,8 @@ object CardStorage {
             .firstOrNull()?.let(s::card)
 }
 
-fun CardStorage.Sizes.line(): String = io.github.pedrubik2000.kumapie.i18n.tr("%1\$d cards · pictures and audio %2\$s · unused %3\$s (deleted daily)", cards, mb(mediaBytes), mb(unusedBytes))
+fun CardStorage.Sizes.line(): String = io.github.pedrubik2000.kumapie.i18n.tr("%1\$s · media %2\$s · unused %3\$s", cardCount(cards), mb(mediaBytes), mb(unusedBytes))
+
+fun cardCount(n: Int): String = if (n == 1) io.github.pedrubik2000.kumapie.i18n.tr("1 card") else io.github.pedrubik2000.kumapie.i18n.tr("%d cards", n)
 
 private fun mb(bytes: Long) = "%.1f MB".format(java.util.Locale.ROOT, bytes / 1_048_576.0)

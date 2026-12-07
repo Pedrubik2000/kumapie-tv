@@ -31,6 +31,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     private val keysCache = File(dir, "cardkeys.json")
     private val cardsFile = File(dir, "cards.json")
     private val markedFile = File(dir, "marked.txt")
+    val cardIndex = CardIndex(language.lang.code, File(dir, "removed.txt"))
     private val importedSources = ImportedSources(dir, File(dir, "imported.txt"))
     private val lists = ImportedLists(importedSources, object : ImportedLists.Stamps {
         override fun get(key: String, default: Long) = settings.prefs.getLong(key, default)
@@ -153,7 +154,6 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         return cardIndex.known(snapshot?.words?.keys.orEmpty() + imported + ankiKnown.words, marked, { it in imported }, ::status)
     }
 
-    val cardIndex = CardIndex(language.lang.code, File(dir, "removed.txt"))
     @Volatile var dueAt = 0L; private set
 
     suspend fun reloadCards() = withContext(Dispatchers.IO) {

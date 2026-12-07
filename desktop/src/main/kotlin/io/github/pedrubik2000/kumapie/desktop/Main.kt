@@ -73,13 +73,12 @@ import kotlinx.coroutines.withContext
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
-/** The PC's server (dojo-feed); KUMAPIE_SERVER overrides it. */
 val SERVER: String = System.getenv("KUMAPIE_SERVER")?.trimEnd('/') ?: "http://127.0.0.1:8769"
 val LANGS = mapOf("de" to "Deutsch", "en" to "English", "ja" to "日本語")
 
 fun main() {
-    Arcade.apply() // the TV's colours, before anything draws
-    Thread { runCatching { Vlc.factory } }.start() // libVLC takes seconds to start the first time: not on the first episode's click
+    Arcade.apply()
+    Thread { runCatching { Vlc.factory } }.start()
     application { KumapieWindow() }
 }
 
@@ -88,9 +87,8 @@ private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow() {
     val state = rememberWindowState(width = 1500.dp, height = 950.dp)
     var full by remember { mutableStateOf(false) }
     Window(onCloseRequest = ::exitApplication, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
-        // The player's keys first; then F11 toggles fullscreen and Esc leaves it.
         keys?.invoke(e) == true || e.type == KeyEventType.KeyDown && when {
-            e.key == Key.F11 -> { toggleFullscreen(); true } // not F: it would fire while typing in the mine form
+            e.key == Key.F11 -> { toggleFullscreen(); true }
             e.key == Key.Escape && full -> { toggleFullscreen(); true }
             else -> false
         }
@@ -100,17 +98,12 @@ private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow() {
     }
 }
 
-/**
- * Fullscreen as a borderless window exactly over the monitor (the taskbar hides only for an exact fit). Not Compose's
- * WindowPlacement.Fullscreen: that one is Windows' exclusive fullscreen, where Direct3D drew only 33-47 times a second
- * (video dropped to 13-19 of 24 fps), OpenGL tore, AMD's overlay popped up, and F11 didn't leave it.
- */
 private var restore: Triple<Int, com.sun.jna.platform.win32.WinDef.RECT, Boolean>? = null
 private fun borderless(window: java.awt.Frame, on: Boolean) {
     val u = com.sun.jna.platform.win32.User32.INSTANCE
     val hwnd = com.sun.jna.platform.win32.WinDef.HWND(com.sun.jna.Native.getWindowPointer(window))
     val chrome = com.sun.jna.platform.win32.WinUser.WS_CAPTION or com.sun.jna.platform.win32.WinUser.WS_THICKFRAME
-    val flags = 0x0020 or 0x0004 or 0x0200 // SWP_FRAMECHANGED, SWP_NOZORDER, SWP_NOOWNERZORDER
+    val flags = 0x0020 or 0x0004 or 0x0200
     if (on) {
         val maximized = window.extendedState and java.awt.Frame.MAXIMIZED_BOTH != 0
         if (maximized) window.extendedState = java.awt.Frame.NORMAL
@@ -130,10 +123,8 @@ private fun borderless(window: java.awt.Frame, on: Boolean) {
     }
 }
 
-/** Fullscreen on / off (F11, the player's ⛶ button); set by the window. */
 var toggleFullscreen: () -> Unit = {}
 
-/** The open player's keys (the window hands every key to it first); null elsewhere. */
 var keys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
 
 private sealed interface Screen {
@@ -146,7 +137,6 @@ private sealed interface Screen {
 fun App() {
     val settings = remember { Settings(android.content.Context()) }
     val bridge = remember { Bridge(SERVER) }
-    // The person: Pedro.
     val person = "pedro"
     var shows by remember { mutableStateOf<List<Show>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -155,14 +145,13 @@ fun App() {
     var lang by remember { mutableStateOf(settings.prefs.getString("desktop_lang", "de") ?: "de") }
     val scope = rememberCoroutineScope()
     val api = person?.let { remember(it) { Api(SERVER, it) } }
-    // Fresh positions and levels on every screen but the player; kuma3 asked again too (the pill).
     LaunchedEffect(api, screen) {
         if (api == null || screen is Screen.Playing) return@LaunchedEffect
         runCatching { api.shows() }
             .onSuccess { shows = it; error = null }.onFailure { error = "Can't reach $SERVER: ${it.message}" }
         ankiUp = bridge.up()
     }
-    LaunchedEffect(Unit) { if (bridge.up()) runCatching { bridge.sync() } } // the phone's latest reviews first
+    LaunchedEffect(Unit) { if (bridge.up()) runCatching { bridge.sync() } }
 
     Box(Modifier.fillMaxSize().background(Colors.background)) {
         val list = shows
@@ -176,12 +165,11 @@ fun App() {
                 Screen.Home -> Home(api, list, lang, ankiUp, onLang = { l -> lang = l; settings.prefs.edit().putString("desktop_lang", l).apply() }) { sh, ep ->
                     screen = if (ep == null) Screen.ShowPage(sh) else Screen.Playing(sh, ep)
                 }
-                // The show as the list has it now (fresh progress after the player).
                 is Screen.ShowPage -> ShowPage(list.firstOrNull { it.id == s.show.id } ?: s.show, onBack = { screen = Screen.Home }) { screen = Screen.Playing(s.show, it) }
                 is Screen.Playing -> PlayerScreen(api, bridge, settings, s.show, s.episode,
                     onNext = { next -> screen = Screen.Playing(s.show, next) },
                     onClose = {
-                        scope.launch { if (bridge.up()) runCatching { bridge.sync() } } // after a sitting: kuma3 -> AnkiWeb -> the phone
+                        scope.launch { if (bridge.up()) runCatching { bridge.sync() } }
                         screen = Screen.ShowPage(s.show)
                     })
             }
@@ -193,13 +181,8 @@ fun App() {
 fun Chip(label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) =
     ArcadeButton(label, selected = on, enabled = enabled, fontSize = 13.sp, onClick = onClick)
 
-/** Home's rows, in the TV's order. */
 private val KINDS = listOf("anime" to "Anime", "shows" to "Shows", "movies" to "Movies", "youtube" to "YouTube")
 
-/**
- * The TV's Home: KUMAPIE, the language slabs, kuma3's state; the language's hours and words; "Continue watching" (the
- * last episode big, the others small), then a row of posters per media type, easiest first, finished last.
- */
 @Composable
 private fun Home(api: Api, shows: List<Show>, pref: String, ankiUp: Boolean, onLang: (String) -> Unit, open: (Show, Episode?) -> Unit) {
     val langs = shows.map { it.lang }.distinct()
@@ -246,7 +229,6 @@ private fun Home(api: Api, shows: List<Show>, pref: String, ankiUp: Boolean, onL
     }
 }
 
-/** Hours in this language (TV + phones) and words known, as on the TV. */
 @Composable
 private fun LangCard(api: Api, lang: String) {
     val t by produceState<LangTotal?>(null, lang) { value = runCatching { api.stats().langs[lang] }.getOrNull() }
@@ -278,7 +260,6 @@ private fun Poster(s: Show, onClick: () -> Unit) {
     }
 }
 
-/** An episode left partway: the show's poster cropped wide, then where it was left and how easy it is. */
 @Composable
 private fun ResumeCard(s: Show, e: Episode, width: Dp, onClick: () -> Unit) {
     Column(Modifier.width(width)) {
@@ -293,7 +274,6 @@ private fun ResumeCard(s: Show, e: Episode, width: Dp, onClick: () -> Unit) {
     }
 }
 
-/** The TV's show page: the poster, title and description on the left, the episodes as slanted rows. */
 @Composable
 private fun ShowPage(sh: Show, onBack: () -> Unit, play: (Episode) -> Unit) {
     val episodes = sh.episodes.filter { it.scenes > 0 }
@@ -314,7 +294,6 @@ private fun ShowPage(sh: Show, onBack: () -> Unit, play: (Episode) -> Unit) {
             itemsIndexed(episodes, key = { _, e -> e.id }) { _, ep -> EpisodeRow(ep) { play(ep) } }
         }
     }
-    // Esc goes back, as the remote's Back does.
     DisposableEffect(Unit) {
         keys = { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { onBack(); true } else false }
         onDispose { keys = null }
@@ -325,10 +304,8 @@ private fun ShowPage(sh: Show, onBack: () -> Unit, play: (Episode) -> Unit) {
 private fun EpisodeRow(ep: Episode, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().arcadeClickable(EpisodeSlab, onClick).background(Arcade.slab).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        // No spoilers: an episode's picture stays blurred until it is watched (as on the TV).
         UrlImage(ep.thumb, Modifier.width(200.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).then(if (!ep.watched) Modifier.blur(16.dp) else Modifier)) {}
         Column(Modifier.padding(start = 20.dp).weight(1f)) {
-            // The episode's own title only once watched (titles can spoil).
             Text(if (ep.watched && ep.episodeTitle.isNotBlank()) "${ep.title} · ${ep.episodeTitle}" else ep.title, fontSize = 20.sp, color = Colors.text, style = Arcade.label)
             val min = (ep.duration / 60).toInt().coerceAtLeast(1)
             Text((if (ep.easy > 0) "$min min · ${ep.scenes} lines · ${ep.easy} easy today" else "$min min · ${ep.scenes} lines") +
@@ -341,12 +318,10 @@ private fun EpisodeRow(ep: Episode, onClick: () -> Unit) {
 
 private val images = ConcurrentHashMap<String, ImageBitmap>()
 
-/** A server image (poster, thumb), fetched once per run; [fallback] while loading or when there is none. */
 @Composable
 fun UrlImage(path: String, modifier: Modifier, alignment: Alignment = Alignment.Center, fallback: @Composable () -> Unit) {
-    // Keyed by the path, starting empty: a card reused for another episode (a tab switch) must not keep the old picture.
     val bitmap by produceState(images[path], path) {
-        value = images[path] // null while a new one loads: the fallback, not the last episode's picture
+        value = images[path]
         if (value == null) value = withContext(Dispatchers.IO) {
             runCatching {
                 val bytes = URI(if (path.startsWith("http")) path else SERVER + path).toURL().readBytes()

@@ -3,16 +3,6 @@ package io.github.pedrubik2000.kumapie.lang
 import android.util.Log
 import java.io.InputStream
 
-/**
- * The dialogue track's line starts of a Matroska video whose Cues don't index it (HorribleSubs 2014 files: Cues for the
- * video only, [MkvIndex.read] gives nothing), read from the blocks themselves: ONE more HTTP Range connection from the
- * first Cluster, forward, the dialogue track's block times kept and every other payload read and thrown away. The
- * fit needs 12-20 lines, which are in the first two or three minutes of the file; this gets them in seconds while
- * the waiting screen is up, instead of hearing them across the opening song (Pedro, 2026-12-01).
- * Times are whole milliseconds cut as [MkvIndex.times] cuts them, so a line ExoPlayer hands over later is the same ref.
- * A Cluster or BlockGroup is entered whatever its size says (so an unknown-size Cluster needs no end), so the walk is flat.
- * Lacing is not unpacked: a laced block counts as one line. Never throws.
- */
 object MkvAhead {
     class Result(val starts: Int, val lastMs: Long, val bytes: Long, val why: String)
 
@@ -100,10 +90,6 @@ object MkvAhead {
         }
     }
 
-    /**
-     * Reads [s], which starts at a Cluster, until [stop] says so, [maxMs] of video, [maxBytes] or [maxWallMs] have passed, or it ends.
-     * [emit] gets the new line starts (ms, dialogue only, the typesetting runs left out as [MkvIndex.spoken] does) in batches, one per Cluster.
-     */
     fun scan(s: InputStream, track: Long, scale: Long, emit: (List<Long>) -> Unit, stop: () -> Boolean = { false }, maxMs: Long = MAX_MS,
              maxBytes: Long = MAX_BYTES, maxWallMs: Long = MAX_WALL_MS, clock: () -> Long = System::currentTimeMillis): Result {
         val r = Reader(s)
@@ -159,7 +145,6 @@ object MkvAhead {
         }
     }
 
-    /** [url] from [ahead]: the [scan], then the log line. Blocking: call off the main thread. */
     fun run(url: String, ahead: MkvIndex.Ahead, emit: (List<Long>) -> Unit, stop: () -> Boolean) {
         val t0 = System.currentTimeMillis()
         val res = runCatching {

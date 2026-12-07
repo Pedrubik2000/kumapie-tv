@@ -70,7 +70,6 @@ internal fun BoxScope.DialogBand(top: Boolean = false, content: @Composable Colu
     }
 }
 
-/** "Version X is out": Update downloads it and hands it to Android's installer; Later closes. */
 @Composable
 fun UpdateDialog(release: Updater.Release, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -79,13 +78,11 @@ fun UpdateDialog(release: Updater.Release, onClose: () -> Unit) {
     var message by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
 
-    fun update() { scope.launch { // shared with the phone (Updater.update)
+    fun update() { scope.launch {
         Updater.update(context, release, tr("Allow kumapie to install apps on the page that opened, then press Update again."),
             { progress = it }, { message = it }) }
     }
 
-    // Its own window: drawn over Home in the same one, Home took the focus when its titles came in later and the remote
-    // moved behind the dialog (Chromecast, 2026-11-18).
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).onBackKey(onBack = onClose)) {
         DialogBand {

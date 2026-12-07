@@ -44,18 +44,12 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
 
-/*
- * The look's controls for the settings screens (DESIGN.md: square, light blocks, accent fill for the primary and the
- * selected, caps buttons). They have their own names: nothing here replaces a Material control by shadowing it.
- */
 
-/** A button's label in caps (Compose has no text-transform). */
 @Composable
 internal fun CapsText(text: String) = Text(text.uppercase(), maxLines = 2, overflow = TextOverflow.Ellipsis)
 
 private val ButtonText = TextStyle(fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = 0.08.em)
 
-/** A caps button: 14 % block, or accent fill with black text when [primary]. Disabled: 5 % block, muted text, still a (disabled) button. */
 @Composable
 internal fun LookButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, content: @Composable RowScope.() -> Unit) {
     val ink = if (!enabled) Colors.dim else if (primary) Color.Black else Colors.text
@@ -67,10 +61,9 @@ internal fun LookButton(onClick: () -> Unit, modifier: Modifier = Modifier, enab
     }
 }
 
-/** A chip: 10 % block, accent fill with black text when selected. One of a group, so a radio button for a screen reader. */
 @Composable
 internal fun LookChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-             /** Role.Checkbox for chips where several can be on at once. */ role: Role = Role.RadioButton) {
+              role: Role = Role.RadioButton) {
     CompositionLocalProvider(LocalContentColor provides if (selected) Color.Black else Colors.text,
         LocalTextStyle provides TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium)) {
         Box(modifier.minimumInteractiveComponentSize().padding(bottom = 3.dp)) {
@@ -80,7 +73,6 @@ internal fun LookChip(selected: Boolean, onClick: () -> Unit, label: @Composable
     }
 }
 
-/** Square box: 16 % empty, light with a black check when ticked. */
 @Composable
 internal fun LookCheck(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val base = if (onCheckedChange == null) modifier else modifier.toggleable(checked, enabled, Role.Checkbox, onValueChange = onCheckedChange)
@@ -89,14 +81,9 @@ internal fun LookCheck(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, 
     }
 }
 
-/** A gap between blocks of settings: nothing is drawn (no dividers in this look). */
 @Composable
 internal fun LookGap(modifier: Modifier = Modifier) = Spacer(modifier)
 
-/**
- * A field as a block (8 %, 14 % focused), accent caret; an error shows as a red line under it and a red-tinted block (Colors.unknown).
- * Its [label] is a caps label above it (DESIGN.md), never inside; [placeholder] is the dim example in the empty field.
- */
 @Composable
 internal fun LookTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                            textStyle: TextStyle = LocalTextStyle.current, label: String? = null, placeholder: String? = null,

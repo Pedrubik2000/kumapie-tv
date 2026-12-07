@@ -20,13 +20,9 @@ import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.launch
 
-/**
- * Word colours from the device's own Anki: permission to read AnkiDroid (a card reviewed once makes a word known)
- * (shared by every language), then each language this device learns ([LanguageWordsSection]).
- */
 @Composable
 internal fun KnownWordsSection(library: Library, learning: Set<String>) {
-    val known = library.languages.japanese.known // the permission is the same for every language
+    val known = library.languages.japanese.known
     val app = remember { known.ankiApp() }
     var allowed by remember { mutableStateOf(app != null && known.hasPermission(app)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -47,10 +43,6 @@ internal fun KnownWordsSection(library: Library, learning: Set<String>) {
     library.languages.all.filter { it.lang.code in learning }.forEach { LanguageWordsSection(it, allowed, app) }
 }
 
-/**
- * One language's words from Anki: its parser (spaCy, the same as morphs on the PC; Sudachi for Japanese; downloaded
- * once) and reading its cards again (also done when the app starts).
- */
 @Composable
 private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.Language, allowed: Boolean, app: String?) {
     val known = language.known
@@ -63,7 +55,6 @@ private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.L
     var busy by remember { mutableStateOf(false) }
 
     CapsLabel(tr("${language.lang.name} words"), Modifier.padding(top = 8.dp), Colors.dim)
-    // The total Home shows first; the card count under it says where part of it comes from.
     val total = remember(status) { known.knownCount() }
     if (known.ready) Text(tr("%d words known (as on Home: cards, words marked known and imported lists).", total), fontSize = 15.sp)
     Text(tr("From your cards: %s", status), fontSize = 14.sp, color = Colors.dim)
@@ -71,7 +62,6 @@ private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.L
         state != null -> Text("${tr(model.label)}: $state", fontSize = 14.sp, color = Colors.dim)
         ready -> {
             Text(tr("%1\$s: ready (%2\$s).", tr(model.label), model.name), fontSize = 14.sp, color = Colors.dim)
-            // Jiten's word splitter (item 26b): two more files, from the PC or the public release.
             if (model is io.github.pedrubik2000.kumapie.lang.JapaneseModel && !model.splitterReady)
                 LookButton(onClick = { model.download() }) {
                     val noPc = io.github.pedrubik2000.kumapie.data.Settings(androidx.compose.ui.platform.LocalContext.current).server.isEmpty()

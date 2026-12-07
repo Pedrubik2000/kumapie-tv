@@ -18,14 +18,12 @@ import coil3.compose.AsyncImage
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.ui.Colors
 
-/** A backdrop fading into the page at the bottom. */
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.Backdrop(image: String) {
     AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().background(Colors.surface))
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.25f to Color.Transparent, 1f to Colors.background)))
 }
 
-/** The title's logo (fanart.tv), else its name. */
 @Composable
 internal fun TitleLogo(f: Found) {
     if (f.logo.isNotEmpty()) AsyncImage(f.logo, f.name, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,

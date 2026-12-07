@@ -5,11 +5,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * [BestForYou] is Next Volume's "Best for you" (tools/mangapick/index.html `build()`), ported. The resource is
- * Pedrubik's public AniList lists (anime + manga, 2026-11-22, only the fields the score reads); the expected ids are
- * what the page's own code gives for that file, anime + Planning (C:\dojo\work\kumapie\bestforyou_ref.js).
- */
 class BestForYouTest {
     private val saved = JSONObject(javaClass.classLoader!!.getResource("anilist_pedrubik.json")!!.readText())
 

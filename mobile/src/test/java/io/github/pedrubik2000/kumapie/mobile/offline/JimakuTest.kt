@@ -5,7 +5,6 @@ import io.github.pedrubik2000.kumapie.data.Jimaku
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The Kotlin Jimaku client against the cases of the phone's `jimaku.py` self-check, and an addon's address as pasted. */
 class JimakuTest {
     private val files = listOf(
         "[Erai-raws] Sousou no Frieren - 07 [1080p][Multiple Subtitle].ja.ass",
@@ -17,8 +16,6 @@ class JimakuTest {
     @Test fun theEpisodesOwnFileOfTheSameReleaseFirst() = assertEquals(listOf(files[1].first, files[0].first, "Frieren BD 1-28.zip"),
         Jimaku.rank(files, 7, "Sousou.no.Frieren.S01E07.1080p.NF.WEB-DL.mkv").map { it.first })
 
-    // Eden of the East (2026-11-19): Coalgirls' files ranked first by name but are 80 s off the [bonkai77] video; [gg]'s
-    // fitted ep 1, so ep 2 takes [gg]'s first.
     @Test fun aReleaseThatFittedBeforeComesFirst() = assertEquals(listOf("[gg]_Higashi_no_Eden_-_02_[5A2E6B7C].ass", "[Coalgirls]_Eden_of_the_East_02_(1920x1080_Blu-Ray_FLAC)_[2C4E5B11].ass"),
         Jimaku.rank(listOf("[Coalgirls]_Eden_of_the_East_02_(1920x1080_Blu-Ray_FLAC)_[2C4E5B11].ass", "[gg]_Higashi_no_Eden_-_02_[5A2E6B7C].ass").map { it to "" },
             2, "[bonkai77] Eden of the East - 02 [1080p] [DUAL-AUDIO] [x265] [HEVC].mkv", "[gg]_Higashi_no_Eden_-_01_[1F3D9A20].ass").map { it.first })
@@ -43,7 +40,6 @@ class JimakuTest {
         assertEquals(listOf(Jimaku.Line(1.0, 2.5, "後藤さん"), Jimaku.Line(63.25, 64.0, "はい そうです")), Jimaku.cues("x.srt", srt.toByteArray()))
     }
 
-    /** A stream's own Netflix Japanese track (Dan Da Dan 01 [Erai-raws] NF, bedroom TV 2026-11-17): what LiveLines shows. */
     @Test fun netflixCaptionsKeepOnlyWhatIsSaid() = assertEquals(listOf("", "ちょっ てめっ", "絶滅したわ そんな男", "ああ ヤダヤダ", ""),
         listOf("（男子生徒の話し声）", "（彼氏）ちょっ てめっ", "（ミーコ･ムーコ）絶滅したわ そんな男", "（モモ）ああ ヤダヤダ", "♪～").map(Jimaku::spoken))
 

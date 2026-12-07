@@ -15,18 +15,11 @@ import org.json.JSONObject
 import java.io.File
 import java.net.InetAddress
 
-/**
- * kumapie as a sync hub on KumaHub's [HubServer] + [HubStore] (the HTTP, pairing, conflicts, secrets and the shared merge are the library's).
- * What stays kumapie's: this device's own state (progress, marks, known words, events, FSRS, streams) lives where [DeviceFiles] keeps it;
- * every `/sync` merges the request into the store, applies it to that state ([DeviceFile.plan] counts what moved: the 8 kinds), then
- * puts the device's own payload into the store, whose answer carries the lot. `/setup`, the 409s and the card rules are the hooks below.
- */
 object KumapieHub {
     @Volatile var current: HubServer? = null
     private var store: HubStore? = null
     private var stored: File? = null
 
-    /** The one store of this install (`files/hub/store.json`); the peers kumapie already knew (prefs `sync_peers`) are carried over at once. */
     @Synchronized fun store(context: Context): HubStore {
         val file = File(context.filesDir, "hub/store.json")
         store?.takeIf { stored == file }?.let { return it }
@@ -34,7 +27,6 @@ object KumapieHub {
             .also { migrate(Settings(context).prefs.getString(DeviceSync.PEERS, null), it); store = it; stored = file }
     }
 
-    /** The one-time (and then idempotent) move of kumapie's own `device -> secret` map into the store: a peer the store already has is not touched. */
     fun migrate(peers: String?, into: HubStore): Int {
         val all = runCatching { JSONObject(peers.orEmpty().ifEmpty { "{}" }) }.getOrDefault(JSONObject())
         return all.keys().asSequence().filter { into.secretOf(it) == null && all.optString(it).isNotEmpty() }.onEach { into.addPeer(it, all.getString(it)) }.count()
@@ -50,13 +42,11 @@ object KumapieHub {
         return s
     }
 
-    /** The prompts' lists (`DeviceSync.asking` / `conflicts`) follow the server. */
     fun mirror(s: HubServer) {
         DeviceSync.asking.value = s.asked().map { DeviceSync.Asking(it.device, it.secret, it.pub).also { a -> a.seen = it.seen } }
         DeviceSync.conflicts.value = s.conflicted()
     }
 
-    /** Refusals before anything else: an emulator never device-syncs, a PC-synced device is not a hub, a video is playing. */
     fun gate(context: Context, path: String): HubServer.Reply? = when {
         DeviceSync.EMULATOR -> HubServer.Reply(409, "emulator: device sync off".toByteArray())
         Settings(context).server.isNotEmpty() -> HubServer.Reply(409, tr("This device syncs with its PC.").toByteArray())
@@ -64,7 +54,6 @@ object KumapieHub {
         else -> null
     }
 
-    /** `/setup` with whichever of the device's secrets signed it (a re-paired device may still use the old one); a good answer confirms that secret. */
     fun setup(context: Context, store: HubStore, device: String?, secrets: List<String>, sig: String?, body: ByteArray): HubServer.Reply {
         val settings = Settings(context)
         val secret = secrets.firstOrNull { DeviceSync.verify(it, SetupBundle.signed(body), sig) } ?: secrets.firstOrNull()
@@ -73,7 +62,6 @@ object KumapieHub {
         return HubServer.Reply(a.status, a.body, a.sig)
     }
 
-    /** The user allowed [a]: its secret is the store's (and kept in the prefs map too, for an older build), its prompt goes. */
     fun allowed(context: Context, a: DeviceSync.Asking) {
         store(context).addPeer(a.device, a.secret)
         current?.deny(a.device)

@@ -38,7 +38,6 @@ object WaitPick {
 
     private class Seen(val text: String, val offset: Int, val length: Int, val first: Int, var count: Int)
 
-    /** A word that is a character's name (known, or katakana the dictionaries don't have): left out of the words list. */
     fun named(japanese: Language, yomitan: YomitanDictionaries): (String) -> Boolean =
         { w -> japanese.autoKnown(w) || (katakanaOnly(w) && runCatching { yomitan.query(Lang.JAPANESE, w).isEmpty() }.getOrDefault(false)) }
 

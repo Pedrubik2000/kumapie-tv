@@ -121,7 +121,6 @@ internal fun DuelUpright(game: Knockout, a: Mine, b: Mine, waiting: List<Mine>, 
     }
 }
 
-/** A small row: poster, name, year · episodes, difficulty % ([onClick] null = not tappable). */
 @Composable
 private fun MineRow(n: Mine, l: TitleDifficulty?, onClick: (() -> Unit)?) =
     Row(Modifier.padding(top = 6.dp).fillMaxWidth().background(block(6)).let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(5.dp),

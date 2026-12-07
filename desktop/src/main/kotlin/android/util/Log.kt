@@ -1,6 +1,5 @@
 package android.util
 
-/** Desktop stand-in for Android's log (the shared :core code logs with it): to stdout. */
 object Log {
     fun i(tag: String, msg: String): Int { println("$tag: $msg"); return 0 }
     fun d(tag: String, msg: String): Int = i(tag, msg)

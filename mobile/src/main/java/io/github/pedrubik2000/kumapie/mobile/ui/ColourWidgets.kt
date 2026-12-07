@@ -48,7 +48,6 @@ internal fun ColourCaption(text: String, modifier: Modifier = Modifier) =
 internal fun ColourCheck(checked: Boolean, description: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
     LookCheck(checked, onChange, Modifier.semantics { contentDescription = description }, enabled)
 
-/** Radio block: 6 % block, the chosen one carries an accent bar on its left edge and a light dot. */
 @Composable
 internal fun ColourRadioCard(selected: Boolean, title: String, subtitle: String, onSelect: () -> Unit) =
     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).background(io.github.pedrubik2000.kumapie.ui.block(6)).selectable(selected, role = Role.RadioButton, onClick = onSelect).sizeIn(minHeight = 56.dp),

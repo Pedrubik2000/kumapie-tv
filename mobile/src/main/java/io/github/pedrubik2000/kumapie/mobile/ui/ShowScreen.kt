@@ -69,10 +69,6 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.NeutralPoster
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-/**
- * A show: a picture header (title, info, Play / Continue) and its episodes with progress, easy scenes and a download
- * button each. Phone: the header above the list; tablet: the header on the left, the episodes on the right.
- */
 @Composable
 fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBack: () -> Unit) {
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
@@ -85,7 +81,7 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
     var fixing by remember { mutableStateOf(false) }
     val meta = remember(show.id, reload) { library.showMeta.of(show.id) }
 
-    LaunchedEffect(reload) { // fresh progress after watching
+    LaunchedEffect(reload) {
         runCatching { library.shows() }.onSuccess { (shows, off) ->
             offline = off
             shows.firstOrNull { it.id == initial.id }?.let { show = it }
@@ -93,19 +89,15 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
     }
 
     val sync = remember { io.github.pedrubik2000.kumapie.mobile.local.Sync(context) }
-    // A device episode streaming from the PC: its "Download" (episode id -> how far, 0..1).
-    // ponytail: tied to this screen (leaving it stops the download; the .part resumes next tap); a worker if that bites.
     var fetching by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
-    // A device episode whose copy was deleted here streams from the PC, so it needs the connection.
     fun hasCopy(ep: Episode) = library.local.video(ep.id).exists()
     fun playable(ep: Episode) = !offline ||
         (io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id) && hasCopy(ep))
-    // Play: the next one of those this device can play ([nextUp]: Home's Continue one first).
     val next = io.github.pedrubik2000.kumapie.data.nextUp(show.episodes.filter(::playable),
         io.github.pedrubik2000.kumapie.data.continueRow(listOf(show)).firstOrNull()?.second?.id)
     val header = @Composable { modifier: Modifier ->
         ShowHeader(library, show, meta, next, wide, onBack, onPlay, modifier,
-            onFix = { fixing = true }.takeIf { !offline }) // device shows: kept here; PC shows: on the PC
+            onFix = { fixing = true }.takeIf { !offline })
     }
     val row = @Composable { ep: Episode ->
         EpisodeRow(library, ep, (io.github.pedrubik2000.kumapie.mobile.local.ShowMeta.episodeTitle(meta, ep.season, ep.number)
@@ -134,7 +126,6 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
                 }
             })
     }
-    // Season chips when the show has more than one; starts on the season of the episode Play would open.
     val seasons = show.episodes.mapNotNull { it.season }.distinct().sorted()
     var season by remember(show.id) { mutableStateOf(next?.season ?: seasons.firstOrNull()) }
     val episodes = if (seasons.size > 1) show.episodes.filter { it.season == season } else show.episodes
@@ -163,17 +154,17 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 if (show.id.startsWith("local-show-")) library.showMeta.apply(show.id, kind, c.getString("source"), c.getString("id"),
                     listOf(io.github.pedrubik2000.kumapie.data.Lang.speaker, show.lang, "en"))
-                else library.api.setMeta(show.id, kind, c.getString("source"), c.getString("id")) // a PC show
+                else library.api.setMeta(show.id, kind, c.getString("source"), c.getString("id"))
             }
         },
         onDismiss = { fixing = false; reload++ })
 
     deleting?.takeIf { io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(it.id) }?.let { ep ->
-        val copy = hasCopy(ep) && sync.onPc(ep.id) // else "Delete here" would remove the episode itself
+        val copy = hasCopy(ep) && sync.onPc(ep.id)
         fun gone() {
             show = show.copy(episodes = show.episodes.filter { it.id != ep.id })
             deleting = null
-            if (show.episodes.isEmpty()) onBack() // nothing left to show
+            if (show.episodes.isEmpty()) onBack()
         }
         LookDialog(ep.title, { deleting = null },
             body = { Text((if (copy) tr("Delete here: only this device's copy goes; the episode stays and plays from the PC.") + "\n\n" else "") +
@@ -194,20 +185,17 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
     }
 }
 
-/** The show's poster (never an episode frame: no spoilers) fading into the page, title, info and Play. */
 @Composable
 private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?, next: Episode?, wide: Boolean, onBack: () -> Unit,
                        onPlay: (Episode) -> Unit, modifier: Modifier, onFix: (() -> Unit)?) {
     val image: Any = show.poster
     Box(modifier) {
         val art = if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 10f)
-        NeutralPoster(show.title, art, showTitle = false) // the header writes the title itself
+        NeutralPoster(show.title, art, showTitle = false)
         AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = art)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            // Dark enough under the title and info: on a white poster (Nicos Weg) they were unreadable.
             0f to Color.Transparent, 0.3f to Colors.background.copy(alpha = 0.55f), 0.6f to Colors.background.copy(alpha = 0.9f), 1f to Colors.background)))
         SquareBack(onBack, Modifier.statusBarsPadding().padding(8.dp))
-        // Top padding: a long title must not run under the back button.
         Column(Modifier.align(Alignment.BottomStart).let { if (wide) it.navigationBarsPadding() else it }.statusBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,16 +225,12 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
     }
 }
 
-/**
- * Long press: "Mark as watched" (seen elsewhere: the feed may use its scenes, its picture is no longer blurred) and
- * "Mark as not watched" (back to unseen, from the beginning), for the episode or its whole season ([seasonSize]).
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, playable: Boolean, copy: Boolean, offline: Boolean, wide: Boolean,
                        onPlay: () -> Unit, onDelete: () -> Unit,
                        seasonSize: Int, onMarkWatched: (watched: Boolean, wholeSeason: Boolean) -> Unit, fetched: Float? = null, onFetch: (() -> Unit)? = null) {
-    val onDevice = io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id) // made here
+    val onDevice = io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id)
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 5.dp).glass()
@@ -285,10 +269,6 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, pla
     }
 }
 
-/**
- * A show's type and a title search over AniList / TVmaze / Wikidata (python/meta.py): "Fix match" on a show (item 21)
- * and the Add sheet (item 20). [onPick] gets the type and the candidate; the dialog closes when it returns. Needs internet.
- */
 @Composable
 internal fun MatchDialog(meta: io.github.pedrubik2000.kumapie.mobile.local.ShowMeta, startKind: String, startQuery: String, title: String,
                          onPick: suspend (String, org.json.JSONObject) -> Unit, onDismiss: () -> Unit) {

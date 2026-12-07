@@ -118,7 +118,6 @@ internal fun DiscoverFrame(mode: DiscoverMode, onMode: (DiscoverMode) -> Unit, o
 
 private class Planning(val list: List<Mine>?, val failed: Boolean = false)
 
-/** What one Discover visit keeps while a played title covers it: the open title, the pick and its duel, the scroll. */
 class DiscoverKeep(settings: Settings, start: Found?) {
     val open = mutableStateOf(start)
     val pick = PickState(PickStore(settings.prefs)).also { it.ready = true }
@@ -214,17 +213,12 @@ internal fun DifficultyBadge(level: TitleDifficulty?, modifier: Modifier = Modif
 internal fun pickFacts(m: Mine): String =
     factLine(m.year.takeIf { it > 0 }?.toString(), m.episodes?.let { tr("%d ep", it) }, m.average.takeIf { it > 0 }?.let { tr("AniList %d", it) })
 
-/** Japanese lines wrap between phrases, never inside a word. */
 internal val JA_PHRASES = androidx.compose.ui.text.TextStyle(localeList = androidx.compose.ui.text.intl.LocaleList("ja"),
     lineBreak = androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,
         androidx.compose.ui.text.style.LineBreak.Strictness.Strict, androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase))
 
 internal fun jaFace(text: String) = if (text.any { it.code >= 0x3000 }) LookFonts.jpBig else LookFonts.ui
 
-/**
- * A Japanese name wrapping between phrases ([JA_PHRASES]); a katakana word with no break point inside it (プリンセスハート)
- * that would still be cut mid-word shrinks the font 10 % a step, down to 70 %, until it fits (his pick, 2026-12-03).
- */
 @Composable
 internal fun JaName(text: String, style: androidx.compose.ui.text.TextStyle, maxLines: Int, modifier: Modifier = Modifier) {
     var scale by remember(text) { mutableStateOf(1f) }

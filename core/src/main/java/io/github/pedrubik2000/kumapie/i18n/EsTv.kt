@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.i18n
 
-/** The TV app (Giovanna's and Jackson's profiles show it in Spanish). */
 internal val esTv: Map<String, String> = mapOf(
     "Open Continue watching" to "Abrir Seguir viendo",
     "paused · not Japanese" to "en pausa · no es japonés",
@@ -32,7 +31,6 @@ internal val esTv: Map<String, String> = mapOf(
         "OK: escuchar (dos veces: la definición)   ↑ a la definición   ←→ otras palabras   mantener OK: repetir   mantener ↓: conocida   mantener ↑: a Anki",
     "←→ words of the definition   ↓ back to the line   OK: hear the word (twice: definition)   hold ↓: known   Back: close" to
         "←→ palabras de la definición   ↓ volver a la línea   OK: escuchar la palabra (dos veces: la definición)   mantener ↓: conocida   Atrás: cerrar",
-    // the list of buttons (help) and Settings > Change buttons
     "Buttons" to "Botones",
     "While watching" to "Mientras ves",
     "In the word picker" to "Al elegir una palabra",
@@ -62,7 +60,6 @@ internal val esTv: Map<String, String> = mapOf(
     "Downloading the Japanese dictionaries…" to "Descargando los diccionarios de japonés…",
     "Words: downloading the Japanese dictionary (once)…" to "Palabras: descargando el diccionario de japonés (una vez)…",
     "Delete it from this device?" to "¿Borrarlo de este dispositivo?",
-    // Onboarding without a PC
     "Set up kumapie" to "Configurar kumapie",
     "Step %1\$d of %2\$d" to "Paso %1\$d de %2\$d",
     "Languages" to "Idiomas",
@@ -167,7 +164,6 @@ internal val esTv: Map<String, String> = mapOf(
     "Holding… let go to save it as a long press" to "Manteniendo… suelta para guardarlo como pulsación larga",
     "Press a button (hold it for a long press)" to "Pulsa un botón (mantenlo para una pulsación larga)",
     "Back: cancel" to "Atrás: cancelar",
-    // TV Settings
     "Connecting…" to "Conectando…",
     "Connected: %d episodes" to "Conectado: %d episodios",
     "Can't reach %1\$s (%2\$s)" to "No se puede conectar con %1\$s (%2\$s)",
@@ -221,7 +217,6 @@ internal val esTv: Map<String, String> = mapOf(
     "Looked up most" to "Las más buscadas",
     "You have %s." to "Tienes la %s.",
     "Update" to "Actualizar",
-    // the hint bar and ratings in the word picker
     "hold" to "mantener",
     "Word" to "Palabra",
     "Hear" to "Escuchar",
@@ -247,7 +242,6 @@ internal val esTv: Map<String, String> = mapOf(
     "Nothing to undo" to "Nada que deshacer",
     "Undone: %s is due again" to "Deshecho: %s toca otra vez",
     "Downloading…" to "Descargando…",
-    // Cards on the PC (Review screen, hold ↑ with no kuma3)
     "Review" to "Repasar",
     "%1\$d left · %2\$d done" to "quedan %1\$d · %2\$d hechas",
     "All done for now" to "Todo repasado por ahora",
@@ -268,7 +262,6 @@ internal val esTv: Map<String, String> = mapOf(
     "The PC took too long to answer." to "La PC tardó demasiado en responder.",
     "The PC didn't answer." to "La PC no respondió.",
     "This TV can't play this video (%s)." to "Esta tele no puede reproducir este video (%s).",
-    // Without a PC server
     "Set up from your phone (QR code)" to "Configurar desde tu celular (código QR)",
     "Hide the QR code" to "Ocultar el código QR",
     "kumapie plays what your own Stremio addons give it. Add one in Settings, or the address of a kumapie server on a PC." to
@@ -301,7 +294,6 @@ internal val esTv: Map<String, String> = mapOf(
     "Asking Torrentio…" to "Preguntando a Torrentio…",
     "Episode %1\$d" to "Episodio %1\$d",
     "No files found for this" to "No hay archivos para esto",
-    // Addons (data/Discovery.kt) errors
     "Add a Stremio addon in Settings first" to "Primero agrega un addon de Stremio en Ajustes",
     "None of your addons has a catalog: add one that lists titles (Cinemeta, Kitsu…)" to
         "Ninguno de tus addons tiene catálogo: agrega uno que liste títulos (Cinemeta, Kitsu…)",

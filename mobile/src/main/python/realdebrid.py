@@ -1,6 +1,3 @@
-"""Real-Debrid on the device (called from local/ProcessWorker.kt), after the PC's pipeline/rd.py: a magnet or a hoster /
-Real-Debrid link -> its episode files, numbered from their names; then each file downloaded (resumable). The token
-(real-debrid.com/apitoken) is typed into kumapie's Settings."""
 import json
 import os
 import re
@@ -36,7 +33,6 @@ def _call(token, method, path, data=None):
 
 
 def numbers(name: str):
-    """(season, episode) from a file name like rd.py: S01E05, E05, " - 05", a lone 05; None where not found."""
     stem = os.path.splitext(os.path.basename(name))[0]
     m = re.search(r"[Ss](\d{1,2})[ ._-]?[Ee](\d{1,3})", stem)
     if m:
@@ -51,16 +47,14 @@ def numbers(name: str):
 
 
 def show_name(name: str) -> str:
-    """A show's name guessed from a file or torrent name: up to its season/episode, year, quality or language tag."""
     stem = os.path.splitext(os.path.basename(name))[0]
-    stem = re.sub(r"^\[[^\]]*\]\s*", "", stem)  # [Group] Show - 01
+    stem = re.sub(r"^\[[^\]]*\]\s*", "", stem)
     head = re.split(r"[ ._\-\[(]+(?:S\d{1,2}(?:E\d{1,3})?|E\d{1,3}|Staffel|Season|Folge|\d{3,4}p|German|GER|DL|WEB|BluRay|(?:19|20)\d\d)\b"
                     r"| - \d", stem, maxsplit=1, flags=re.I)[0]
     return re.sub(r"[._]+", " ", head).strip(" -") or stem
 
 
 def describe(name: str, single: bool = False) -> str:
-    """JSON {"show", "title", "season", "number"} for a video file's name (one file alone: no lone-number guess)."""
     season, number = numbers(name)
     if single and not re.search(r"[Ss]\d{1,2}[ ._-]?[Ee]\d|[Ff]olge|[Ee][Pp]?[ ._-]?\d| - \d", name):
         number = None
@@ -70,11 +64,9 @@ def describe(name: str, single: bool = False) -> str:
 
 
 def episodes(token: str, source: str, log) -> str:
-    """The video files of [source] as JSON [{"name", "single", "link"}]: for a magnet, once Real-Debrid
-    has it (waiting while it downloads); a hoster or Real-Debrid link is one file."""
     if not source.startswith("magnet:"):
         name = urllib.parse.unquote(source.rstrip("/").rsplit("/", 1)[-1])
-        if ".download.real-debrid.com/" not in source:  # only those carry the file name
+        if ".download.real-debrid.com/" not in source:
             name = _call(token, "POST", "/unrestrict/link", {"link": source})["filename"]
         return json.dumps([{"name": name, "single": True, "link": source}], ensure_ascii=False)
 
@@ -97,7 +89,6 @@ def episodes(token: str, source: str, log) -> str:
             log.log(status)
             last = status
         time.sleep(10)
-    # One link per selected file, in file-id order.
     selected = sorted((f for f in info["files"] if f["selected"]), key=lambda f: f["id"])
     link_of = {f["id"]: link for f, link in zip(selected, info["links"])}
     out = []
@@ -108,7 +99,6 @@ def episodes(token: str, source: str, log) -> str:
 
 
 def download(token: str, link: str, folder: str, log) -> str:
-    """A hoster / Real-Debrid link -> its file in [folder] (resumes a .part left by an earlier try); answers the path."""
     if ".download.real-debrid.com/" in link:
         url, name = link, urllib.parse.unquote(link.rsplit("/", 1)[-1])
     else:
@@ -134,14 +124,13 @@ def download(token: str, link: str, folder: str, log) -> str:
                 if pct != shown:
                     shown = pct
                     log.log(f"Downloading {name}: {pct}% of {total / 1e9:.1f} GB")
-    # A dropped connection can end the read early without an error: keep the .part (the next try resumes it).
     if total and done < total:
         raise ConnectionError(f"download cut off at {done} of {total} bytes")
     os.rename(part, dest)
     return dest
 
 
-if __name__ == "__main__":  # python realdebrid.py: the name rules
+if __name__ == "__main__":
     assert numbers("Show.S02E05.German.DL.1080p.mkv") == (2, 5)
     assert numbers("[Group] Frieren - 07 [1080p].mkv") == (None, 7)
     assert numbers("Dark Staffel 1 Folge 3.mp4") == (1, 3)

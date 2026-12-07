@@ -3,7 +3,6 @@ package io.github.pedrubik2000.kumapie.lang
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Time per language: its own, plus a share (by episodes watched; scenes seen until 2026-11-17) of the time kept before languages were. */
 class LangWatchTest {
     private fun view(watch: Map<String, Double>, langWatch: Map<String, Map<String, Double>>) =
         Progress.View(emptyMap(), watch, emptyMap(), emptySet(), emptyMap(), langWatch = langWatch)

@@ -3,15 +3,6 @@ package io.github.pedrubik2000.kumapie.lang
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 
-/**
- * Opus packets into an Ogg Opus stream (RFC 7845 over RFC 3533): an OpusHead page, an OpusTags page, then the audio,
- * granule positions in 48 kHz samples (a packet's from its TOC byte, RFC 6716 3.1). Android's own Ogg writer (MediaMuxer)
- * aborted the app (core plan 11c). [finish] with the clip's length trims the last packet's padding; no packet = an error.
- * [opusHead]: a fresh OpusHead from the encoder's csd-0, its pre-skip or, when that says 0 (Android's encoder), csd-1's
- * delay in ns.
- * ponytail: one logical stream, mono/stereo only (mapping family 0), no cap on a page's duration (255 segments, about
- * 5 s of a 16 kbps clip); a seek table or surround needs pages flushed by time and a channel mapping table.
- */
 class OggOpusWriter(private val out: OutputStream, head: ByteArray, private val serial: Int = 0x6B756D61) {
     private val preSkip = (head[10].toInt() and 0xFF) or ((head[11].toInt() and 0xFF) shl 8)
     private val lacing = ArrayList<Int>()

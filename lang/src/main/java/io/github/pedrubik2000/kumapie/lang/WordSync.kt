@@ -81,7 +81,6 @@ object WordSync {
     private var dueRows: Map<String, List<Pair<Long, Int>>> = emptyMap()
     private val dues = HashMap<String, Pair<Fsrs6, Long?>>()
 
-    /** Each card's due time (ms) from [events]' reviews: kept while that card's reviews and the FSRS parameters stay the same (a content hash of every event spots a change). */
     @Synchronized internal fun dues(events: JSONArray): (String, Fsrs6) -> Long? {
         val all = events.objects()
         val hash = all.fold(all.size.toLong()) { h, e -> (h * 1_000_003L) xor (e.getLong("id") * 31 + e.getLong("time") * 17 + e.getInt("ease") * 7 + e.getString("key").hashCode()) }

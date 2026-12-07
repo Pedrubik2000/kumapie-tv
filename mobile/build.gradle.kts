@@ -5,8 +5,6 @@ plugins {
     id("com.chaquo.python")
 }
 
-// The phone/tablet app. Same version scheme and release key as the TV app (see app/build.gradle.kts);
-// its own app id, so both can be installed on one device.
 val appVersion = (findProperty("versionName") as String?) ?: "0.0.0"
 val appVersionCode = appVersion.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
     .let { (it.getOrElse(0) { 0 } * 10000 + it.getOrElse(1) { 0 } * 100 + it.getOrElse(2) { 0 }).coerceAtLeast(1) }
@@ -23,9 +21,8 @@ android {
         versionCode = appVersionCode
         versionName = appVersion
         buildConfigField("String", "UPDATE_REPO", "\"Pedrubik2000/kumapie-tv\"")
-        // Python is built for 64-bit ARM only: every phone and tablet it runs on.
         ndk { abiFilters += "arm64-v8a" }
-        manifestPlaceholders["prepareScheme"] = "kumapie" // kumapie://prepare links (the kumapie Stremio add-on)
+        manifestPlaceholders["prepareScheme"] = "kumapie"
     }
 
     val keystore = System.getenv("KUMAPIE_KEYSTORE")
@@ -50,11 +47,8 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            manifestPlaceholders["prepareScheme"] = "kumapie-debug" // a second kumapie:// handler would bring up a chooser
+            manifestPlaceholders["prepareScheme"] = "kumapie-debug"
         }
-        // Quick test builds: the release app id and key, so they install over the real app and keep its data, but
-        // without R8 and the release lint (~80 s -> seconds). Never published: releases and their last check use
-        // `release`, since some bugs only show after shrinking.
         create("dev") {
             initWith(getByName("release"))
             isMinifyEnabled = false
@@ -73,8 +67,6 @@ android {
         buildConfig = true
     }
 
-    // libqjs.so (QuickJS, tools/quickjs/build.sh) is a program, run from the native library folder: it must be
-    // unpacked there at install.
     packaging { jniLibs { useLegacyPackaging = true; pickFirsts += "lib/**/libc++_shared.so" } }
 
     dependenciesInfo {
@@ -83,8 +75,6 @@ android {
     }
 }
 
-// Python inside the app (src/main/python): episode building, Soniox, yt-dlp, Real-Debrid, metadata (Chaquopy 3.10).
-// The build needs a Python 3.10 too: `chaquopy.buildPython=<path>` in local.properties, else `python3.10` on the PATH (CI).
 val localBuildPython: String? = rootProject.file("local.properties").takeIf { it.exists() }
     ?.readLines()?.firstOrNull { it.startsWith("chaquopy.buildPython=") }?.substringAfter("=")?.trim()
 chaquopy {
@@ -92,15 +82,13 @@ chaquopy {
         version = "3.10"
         localBuildPython?.let { buildPython(it) }
         pip {
-            install("requests") // spaCy used to pull it in
-            install("yt-dlp") // YouTube downloads (python/youtube.py), with QuickJS (jniLibs) for the JS challenges
+            install("requests")
+            install("yt-dlp")
             install("yt-dlp-ejs")
         }
     }
 }
 
-// sherpa-onnx (on-device speech recognition: Parakeet, local/Parakeet.kt) is published as an AAR on its GitHub
-// releases, not on Maven: fetched once into build/ (48 MB, kept out of the repo).
 val sherpaVersion = "1.13.8"
 val sherpaAar = layout.buildDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar").get().asFile
 if (!sherpaAar.exists()) {
@@ -109,9 +97,6 @@ if (!sherpaAar.exists()) {
     sherpaAar.writeBytes(url.readBytes())
 }
 
-// VOICEVOX core (ずんだもん's word audio, local/NeuralVoices.kt; Pedro agreed to VOICEVOX's terms 2026-10-24): its
-// Android AAR from the release's java_packages.zip, and VOICEVOX's ONNX Runtime build (the voice models need it), fetched
-// once into build/. The voice model and Open JTalk's dictionary are downloaded on the device.
 val vvVersion = "0.17.1"
 val vvOrtVersion = "1.23.2"
 val vvAar = layout.buildDirectory.file("libs/voicevoxcore-android-$vvVersion.aar").get().asFile
@@ -132,16 +117,16 @@ android.sourceSets.getByName("main").jniLibs.srcDir(vvOrt)
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.18.1") // AllowPromptTest
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation(files(vvAar))
-    implementation("com.google.code.gson:gson:2.10.1") // VOICEVOX's Java API needs these three (its .module file)
+    implementation("com.google.code.gson:gson:2.10.1")
     implementation("jakarta.annotation:jakarta.annotation-api:2.1.1")
     implementation("jakarta.validation:jakarta.validation-api:3.0.2")
     implementation(project(":core"))
-    implementation(project(":lang")) // the language layer (Languages)
+    implementation(project(":lang"))
     implementation(files(sherpaAar))
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
@@ -151,14 +136,13 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
-    implementation("androidx.media3:media3-session:1.11.1") // condensed listening in the background (listen/Condensed.kt)
-    implementation("androidx.media3:media3-transformer:1.11.1") // audio cut for new episodes (local/ProcessWorker.kt)
-    implementation("com.google.mlkit:translate:17.0.3") // German -> English on the device (local/ProcessWorker.kt)
+    implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-transformer:1.11.1")
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("androidx.work:work-runtime-ktx:2.11.0")
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
-    implementation("dev.chrisbanes.haze:haze-blur:2.1.0") // Glass: frosted blur behind glass surfaces (user 2026-11-17)
+    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
 }
 
-// The release lint check (lintVital, ~22 s) is for what gets published; dev builds skip it.
 tasks.configureEach { if (name.startsWith("lintVital") && name.endsWith("Dev")) enabled = false }

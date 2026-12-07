@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** [nextQuery]: at a no-PC episode's end, the next one's file (same release first, else the best that plays here); with a PC, its next id. */
 class NextQueryTest {
     private val here = setOf("avc")
     private val ended = mapOf("lang" to "ja", "type" to "series", "id" to "kitsu:46474:3", "show" to "Sousou no Frieren",

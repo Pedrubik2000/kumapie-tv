@@ -3,17 +3,10 @@ package io.github.pedrubik2000.kumapie.lang
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Yomitan glossaries as HTML, the way Yomitan builds them, so each dictionary's own styles.css applies: structured
- * content elements become their tag with class `gloss-sc-<tag>` and `data-sc-<key>` attributes, `style` objects
- * become inline CSS, images point to `kumapie-media://<dictionary>/<path>` (served from the dictionary by the
- * popup's WebView). Each dictionary's CSS is scoped to its own block with CSS nesting.
- */
 object GlossaryHtml {
     private val tags = setOf("br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "span", "div",
         "ol", "ul", "li", "details", "summary", "a", "img")
 
-    /** One dictionary's glossary items (the raw JSON array) as a list; [card]: for an Anki card ([CardDefinition]). */
     fun glossary(raw: String, dict: String, card: Boolean = false): String = runCatching {
         val a = JSONArray(raw)
         val items = (0 until a.length()).map { i ->
@@ -26,7 +19,6 @@ object GlossaryHtml {
     }.getOrDefault(esc(raw))
 
     private fun item(node: Any?, dict: String, sb: StringBuilder, card: Boolean) {
-        // A form-of item: [dictionary form, [inflection rules]].
         if (node is JSONArray && node.length() == 2 && node.opt(0) is String && node.opt(1) is JSONArray) {
             val rules = node.getJSONArray(1)
             sb.append(esc((0 until rules.length()).joinToString(", ") { rules.optString(it) })).append(" of ")
@@ -55,7 +47,7 @@ object GlossaryHtml {
         val tag = node.optString("tag")
         if (tag == "img") return image(node, dict, sb, card)
         if (tag !in tags) return content(node.opt("content"), dict, sb, card)
-        val out = if (tag == "a") "span" else tag // links would leave the popup
+        val out = if (tag == "a") "span" else tag
         sb.append('<').append(out).append(" class=\"gloss-sc-").append(tag).append('"')
         node.optJSONObject("data")?.let { d -> d.keys().forEach { k -> sb.append(" data-sc-").append(attr(k)).append("=\"").append(attr(d.optString(k))).append('"') } }
         node.optJSONObject("style")?.let { st -> sb.append(" style=\"").append(attr(css(st))).append('"') }
@@ -73,8 +65,6 @@ object GlossaryHtml {
     }
 
     private fun image(node: JSONObject, dict: String, sb: StringBuilder, card: Boolean) {
-        // ponytail: a card has no dictionary to serve images from: Daijirin's 漢/呉 marks and Sankoku's ［慣用句］ logos
-        // become their title, untitled ones (Sankoku's pitch graphs, pictures) are left out. Copy them to Anki if missed.
         if (card) { node.optString("title").takeIf { it.isNotBlank() }?.let { sb.append("<span class=\"gloss-image-title\">").append(esc(it)).append("</span>") }; return }
         val path = node.optString("path").takeIf { it.isNotBlank() } ?: return
         sb.append("<img class=\"gloss-image\" src=\"kumapie-media://media/").append(attr(android.net.Uri.encode(dict))).append('/')
@@ -91,19 +81,13 @@ object GlossaryHtml {
         sb.append('>')
     }
 
-    /** {"fontSize": "0.8em", "marginLeft": 1} -> "font-size:0.8em;margin-left:1em" (a number is em, as in Yomitan). */
     private fun css(st: JSONObject): String = st.keys().asSequence().joinToString(";") { k ->
         k.replace(Regex("[A-Z]")) { "-" + it.value.lowercase() } + ":" + st.opt(k).let { if (it is Number) "${it}em" else it.toString() }
     }
 
-    /**
-     * The first picture in a picture dictionary's entries ([html] from [glossary]), as its src: the popup shows it full
-     * width over the cards (user, 2026-11-13). Not a letter drawn as an image (EPWING gaiji: sized in em).
-     */
     fun firstPicture(html: String): String? = Regex("""<img class="gloss-image" src="([^"]+)"[^>]*>""").findAll(html)
         .firstOrNull { "em;" !in it.value }?.groupValues?.get(1)
 
-    /** The group of dictionaries of pictures (kumapie-server's shrink_dict.py names its zips "[Pictures] ..."). */
     const val PICTURES = "Pictures"
 
     fun esc(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

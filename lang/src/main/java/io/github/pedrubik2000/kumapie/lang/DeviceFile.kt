@@ -157,13 +157,6 @@ object DeviceFile {
         return out
     }
 
-    /**
-     * "Not watched" travels too: [SEEN] alone only ever grows (a union), so an episode un-marked on one device came
-     * back from the next one (Pedro's Frieren 26 and 28, marked by a test on the emulator, 2026-11-28). Each mark made
-     * by hand and each finished episode is kept with its time ([io.github.pedrubik2000.kumapie.data.SeenMarks]); the newer one of the two
-     * devices wins and is applied to the merged set. A device with an older kumapie keeps sending the episode: the
-     * mark removes it again here each time.
-     */
     private fun unmark(mine: Map<String, Any?>, theirs: JSONObject, out: MutableMap<String, Any>) {
         val marks = io.github.pedrubik2000.kumapie.data.SeenMarks
         val had = marks.read(mine[MARKS] as? String)
@@ -186,7 +179,7 @@ object DeviceFile {
         each("ranges") { (it as JSONArray).optLong(0) }
         each("done") { (it as Number).toLong() }
         each("unwatched") { (it as Number).toLong() }
-        each("read") { (it as JSONObject).optLong("at") } // a reading-only change from kumahon makes the part newer too (stamps in ms)
+        each("read") { (it as JSONObject).optLong("at") }
         each("books") { (it as JSONObject).optLong("at") }
         val watch = p.optJSONObject("watch")?.let { o -> o.keys().asSequence().sumOf { o.optDouble(it, 0.0) } } ?: 0.0
         return t to watch
@@ -238,7 +231,6 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
 
     private fun dumps(): JSONObject = JSONObject().apply { snaps().forEach { (l, s) -> put(l.code, s.dump) } }
     private fun dbOf(l: Lang) = File(context.filesDir, "srs/${srs.person()}/${l.code}.db")
-    /** Each store's dump, events and card keys: rebuilt only when its db files changed ([DeviceCache]). */
     private fun snaps(): List<Pair<Lang, DeviceCache.Snap>> = Lang.ALL.mapNotNull { l ->
         dbOf(l).takeIf { it.exists() }?.let { db ->
             DeviceCache.snap(db) { srs.store(l)?.let { s -> s.dump().let { d -> DeviceCache.Snap(d, DeviceFile.events(l.code, d),
@@ -322,7 +314,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
                 if (all.optString(plan.from) != l) File(labelsFile.path + ".part").apply { writeText(all.put(plan.from, l).toString()) }.renameTo(labelsFile)
             }
         }
-        t.time("apply.share") { share(later = true) } // the words seen elsewhere after the reply: ~1 s off every /sync
+        t.time("apply.share") { share(later = true) }
         return copy
     }
 
@@ -362,7 +354,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
                 val same = DeviceCache.current(dbOf(l), snap); s.take(it); took = true; if (same) DeviceCache.carry(dbOf(l), snap) { s.dump() } }
         }
         if (took) cardsChanged()
-        if (!later) steps.time("share.elsewhere") { elsewhere() } // later: once the stores settled, so its rebuild of them is cached
+        if (!later) steps.time("share.elsewhere") { elsewhere() }
         else if (elsewhereDue.compareAndSet(false, true)) srs.background.launch { kotlinx.coroutines.delay(DeviceCache.RACY + 100); DeviceSync.lock.withLock { elsewhereDue.set(false); elsewhere() } }
     }
     private fun reloader(known: KnownWords, scope: kotlinx.coroutines.CoroutineScope): SyncDebounce = synchronized(reloads) {
@@ -392,7 +384,6 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
 
     companion object {
         const val BACKUPS = 5
-        /** Each device's display name ("Galaxy Tab S7+"), from the "label" of its last sync: device -> label. */
         const val LABELS = "devices/labels.json"
         private val reloads = java.util.WeakHashMap<KnownWords, SyncDebounce>()
         private val elsewhereDue = java.util.concurrent.atomic.AtomicBoolean()

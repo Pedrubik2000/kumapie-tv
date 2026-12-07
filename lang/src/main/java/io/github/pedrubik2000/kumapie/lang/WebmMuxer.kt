@@ -17,11 +17,6 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 
-/**
- * Lets Media3 Transformer write WebM (VP9/VP8 + Opus/Vorbis) through Android's MediaMuxer: the card template shows a
- * clip as video only when it is a .webm (like the PC's clips, VP9 480p + Opus); Transformer itself writes only MP4.
- * Mined audio (Ogg Opus) goes through [OggMuxer] instead.
- */
 @OptIn(UnstableApi::class)
 class WebmMuxer private constructor(path: String) : Muxer {
     private val muxer = MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM)

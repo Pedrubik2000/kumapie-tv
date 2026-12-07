@@ -15,7 +15,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A long Japanese title once wrapped to two lines and pushed the hero's last line onto the row heading below (Chromecast, 2026-11-24). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
 class HeroOverlapTest {

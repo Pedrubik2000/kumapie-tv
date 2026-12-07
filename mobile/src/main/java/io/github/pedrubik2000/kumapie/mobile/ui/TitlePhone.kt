@@ -71,7 +71,6 @@ internal fun BlockField(value: String, onChange: (String) -> Unit, label: String
                 focusedTextColor = Colors.text, unfocusedTextColor = Colors.text, focusedPlaceholderColor = Colors.dim, unfocusedPlaceholderColor = Colors.dim))
     }
 
-/** kumahon's / hoshi's newest reading place, read-only (KumaHub step 3): [io.github.pedrubik2000.kumapie.lang.Progress.readPlaceFor]. */
 @Composable
 internal fun rememberReadPlace(key: Any, titles: List<String>, prefs: android.content.SharedPreferences, manga: Long? = null, anime: suspend () -> Int? = { null }): String? {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -82,7 +81,6 @@ internal fun rememberReadPlace(key: Any, titles: List<String>, prefs: android.co
     return line
 }
 
-/** Discover's title page: the same line for a streamed title (kitsu id -> AniList anime -> its manga). */
 @Composable
 internal fun FoundPlace(library: io.github.pedrubik2000.kumapie.mobile.offline.Library, f: io.github.pedrubik2000.kumapie.data.Found) {
     val prefs = library.settings.prefs

@@ -33,29 +33,22 @@ import java.nio.ByteBuffer
 import javax.swing.SwingUtilities
 import org.jetbrains.skia.Rect as SkRect
 
-/** libVLC, found in KUMAPIE_VLC (a VLC 3 folder, e.g. the portable zip; at build time it goes into the app) or where VLC is installed. */
 object Vlc {
     private val folder = (System.getenv("KUMAPIE_VLC") ?: System.getProperty("kumapie.vlc"))?.takeIf { it.isNotBlank() }
 
     val factory: MediaPlayerFactory by lazy {
-        folder?.let { System.setProperty("jna.library.path", it) } // VLCJ's discovery looks there first
+        folder?.let { System.setProperty("jna.library.path", it) }
         val found = NativeDiscovery().discover()
         check(found) { "libVLC not found: install VLC 3 or set KUMAPIE_VLC to its folder" }
         MediaPlayerFactory("--no-video-title-show", "--quiet")
     }
 }
 
-/**
- * The episode's video for :core's SceneController. libVLC decodes into a buffer and each frame becomes a Skia image that
- * [VideoFrame] draws, so Compose can put the subtitles and the word card over the picture, as the tablet does (a Swing
- * video panel always paints over Compose). libVLC reports its time in ~250 ms steps; SceneController runs on from the clock.
- */
 class VlcPlayer : Player {
     private val mp = Vlc.factory.mediaPlayers().newEmbeddedMediaPlayer()
-    /** The newest frame (set on the UI thread); null until the first one. [VideoFrame] reads it on every screen refresh. */
     var frame: Image? = null
         private set
-    private val old = ArrayDeque<Image>() // frames drawn lately, closed a few frames later (the renderer may still hold one)
+    private val old = ArrayDeque<Image>()
     private var info: ImageInfo? = null
     private var bytes = ByteArray(0)
     private var rowBytes = 0
@@ -66,17 +59,14 @@ class VlcPlayer : Player {
     init {
         mp.videoSurface().set(Vlc.factory.videoSurfaces().newVideoSurface(object : BufferFormatCallback {
             override fun getBufferFormat(sourceWidth: Int, sourceHeight: Int): BufferFormat {
-                // At most 1920 wide: a 4K source would copy 33 MB a frame for no visible gain on this screen.
                 val scale = minOf(1f, 1920f / sourceWidth)
                 val w = (sourceWidth * scale).toInt() and 1.inv()
                 val h = (sourceHeight * scale).toInt() and 1.inv()
                 rowBytes = w * 4
                 bytes = ByteArray(rowBytes * h)
-                // VLC hands over the stored size (1080p H.264: 1920x1088 or 1090, padding rows at the bottom): the image
-                // keeps only the track's visible rows, or the picture is drawn too narrow with a strip under it.
                 val visible = mp.media().info().videoTracks().firstOrNull()?.height()?.takeIf { it in 1..sourceHeight }
                 val shown = visible?.let { (it * scale).toInt().coerceAtMost(h) } ?: h
-                info = ImageInfo(w, shown, ColorType.BGRA_8888, ColorAlphaType.OPAQUE) // VLC's RV32 is B, G, R, X
+                info = ImageInfo(w, shown, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
                 return RV32BufferFormat(w, h)
             }
             override fun newFormatSize(bufferWidth: Int, bufferHeight: Int, displayWidth: Int, displayHeight: Int) {}
@@ -87,7 +77,7 @@ class VlcPlayer : Player {
             override fun display(mediaPlayer: MediaPlayer, nativeBuffers: Array<out ByteBuffer>, bufferFormat: BufferFormat, displayWidth: Int, displayHeight: Int) {
                 val inf = info ?: return
                 nativeBuffers[0].duplicate().apply { rewind() }.get(bytes, 0, minOf(bytes.size, nativeBuffers[0].capacity()))
-                val image = Image.makeRaster(inf, bytes, rowBytes) // copies: the buffer is reused for the next frame
+                val image = Image.makeRaster(inf, bytes, rowBytes)
                 SwingUtilities.invokeLater {
                     frame?.let { old.addLast(it) }
                     frame = image
@@ -108,7 +98,6 @@ class VlcPlayer : Player {
     override val playbackParameters get() = PlaybackParameters(speed)
     val seekable: Boolean get() = mp.status().isSeekable
 
-    /** Opens [url] paused: VLC can seek only once the media has started, so it starts and pauses at once. */
     fun open(url: String) { mp.media().startPaused(url) }
 
     override fun seekTo(positionMs: Long) { mp.controls().setTime(positionMs) }
@@ -119,18 +108,16 @@ class VlcPlayer : Player {
     fun release() {
         mp.controls().stop()
         mp.release()
-        SwingUtilities.invokeLater { old.forEach { it.close() }; old.clear() } // the last frame is left to the GC
+        SwingUtilities.invokeLater { old.forEach { it.close() }; old.clear() }
     }
 }
 
-/** The video, fitted and centred, letterboxed in black. */
 @Composable
 fun VideoFrame(player: VlcPlayer, modifier: Modifier) {
-    // Redrawn on every screen refresh with the newest frame (a frame is a plain field, not Compose state: no recomposition).
     var vsync by remember { mutableLongStateOf(0L) }
     LaunchedEffect(player) { while (true) withFrameNanos { vsync = it } }
     Canvas(modifier.background(Color.Black)) {
-        vsync // read: a new screen frame redraws
+        vsync
         val img = player.frame ?: return@Canvas
         val scale = minOf(size.width / img.width, size.height / img.height)
         val w = img.width * scale

@@ -7,14 +7,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 
-/**
- * kuma3 desktop through the PC server's /api/anki (AnkiConnect behind it): kuma3's word states, rating, undo, mining,
- * sync; and /api/tv/lookup, which answers every dictionary sense for the word card.
- */
 class Bridge(private val base: String) {
     class Closed : IOException("kuma3 is closed")
 
-    /** A word's card state by form ("d" due, "k" studied, "b" mined) and its note, for one language. */
     data class Cards(val forms: Map<String, String>, val notes: Map<String, Long>)
     data class Mined(val note: Long, val deck: String)
 
@@ -26,7 +21,6 @@ class Bridge(private val base: String) {
         Cards(f.keySet().associateWith { f.getString(it) }, n.keySet().associateWith { n.getLong(it) })
     }
 
-    /** Answers the word's due cards (else its first); how many it answered. */
     suspend fun rate(lang: String, word: String, ease: Int): Int =
         JSONObject(post("/api/anki/rate", JSONObject().put("lang", lang).put("word", word).put("ease", ease))).getInt("answered")
 
@@ -35,13 +29,11 @@ class Bridge(private val base: String) {
     suspend fun browse(note: Long) { post("/api/anki/browse", JSONObject().put("note", note)) }
     suspend fun delete(note: Long) { post("/api/anki/delete", JSONObject().put("note", note)) }
 
-    /** A card from [line] of [scene] (a word card when [word] is set); the server cuts the clip. */
     suspend fun mine(episode: String, scene: String, line: Int, word: String?, surface: String?, gloss: String, english: String): Mined =
         JSONObject(post("/api/anki/mine", JSONObject().put("episode", episode).put("scene", scene).put("line", line)
             .put("word", word ?: JSONObject.NULL).put("surface", surface ?: JSONObject.NULL).put("gloss", gloss).put("english", english)))
             .let { Mined(it.getLong("note"), it.getString("deck")) }
 
-    /** Counts a lookup; answers how many times the word was looked up and every sense of it (the PC's dictionaries). */
     suspend fun lookup(word: String, scene: String): Pair<Int, List<String>> =
         JSONObject(post("/api/tv/lookup", JSONObject().put("word", word).put("scene", scene))).let { j ->
             j.getInt("n") to (j.optJSONArray("senses")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList())
@@ -53,7 +45,7 @@ class Bridge(private val base: String) {
     private suspend fun call(path: String, body: String?): String = withContext(Dispatchers.IO) {
         val conn = URI(base + path).toURL().openConnection() as HttpURLConnection
         conn.connectTimeout = 5_000
-        conn.readTimeout = 300_000 // mining cuts a clip; a sync can take a while
+        conn.readTimeout = 300_000
         try {
             if (body != null) {
                 conn.requestMethod = "POST"

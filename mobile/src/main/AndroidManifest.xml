@@ -2,15 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Downloads run as a foreground job with a progress notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Android 17: the Wi-Fi transfer between devices (Settings) is local-network traffic. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <!-- Other apps (chimahon) may read word colours (WordColours). -->
     <permission
         android:name="${applicationId}.permission.READ_WORDS"
         android:protectionLevel="normal" />
@@ -24,7 +21,6 @@
         android:theme="@style/Theme.Kumapie"
         android:usesCleartextTraffic="true">
 
-        <!-- Lists turn with the device; the player asks for landscape itself. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
@@ -34,7 +30,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The kumapie add-on's streams in Stremio: kumapie://prepare?... (the PC makes the episode first). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -49,14 +44,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Word colours for chimahon's manga OCR boxes. -->
         <provider
             android:name=".WordColours"
             android:authorities="${applicationId}.words"
             android:exported="true"
             android:readPermission="${applicationId}.permission.READ_WORDS" />
 
-        <!-- WorkManager's foreground service, declared with its type for Android 14+. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

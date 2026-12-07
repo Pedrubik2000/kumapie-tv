@@ -71,11 +71,6 @@ private fun lookTypography() = androidx.tv.material3.Typography().run {
         labelLarge.l(), labelMedium.l(), labelSmall.l())
 }
 
-/**
- * Back (remote Back, gamepad B) for this part of the screen. Compose on TV first uses Back to move focus out of
- * the focused group, so a BackHandler only hears the second press; catching the key as it bubbles up from the
- * focused item avoids that. The innermost enabled one wins (a dialog before the screen under it).
- */
 fun Modifier.onBackKey(enabled: Boolean = true, onBack: () -> Unit): Modifier = onKeyEvent {
     if (!enabled || it.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_BACK) return@onKeyEvent false
     if (it.type == KeyEventType.KeyUp) onBack()
@@ -96,8 +91,6 @@ private fun imeVisible() = WindowInsets.isImeVisible
 @Composable
 fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "", autoEdit: Boolean = false, onClose: () -> Unit = {}) {
     var focused by remember { mutableStateOf(false) }
-    // Read-only until OK: a TV opens its keyboard on any focused editable field, so scrolling Settings past the
-    // server field popped the keyboard up and took the D-pad.
     var editing by remember { mutableStateOf(false) }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(focused) { if (autoEdit && focused) { editing = true; keyboard?.show() } }
@@ -116,7 +109,6 @@ fun TvTextField(value: String, onValueChange: (String) -> Unit, onDone: () -> Un
         keyboardActions = KeyboardActions(onDone = { editing = false; onDone() }, onGo = { editing = false; onDone() }),
         modifier = modifier
             .onFocusChanged { focused = it.isFocused; if (!it.isFocused) editing = false }
-            // A one-line field has no use for up/down: let the D-pad leave it (it would trap focus otherwise).
             .onPreviewKeyEvent {
                 if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (it.nativeKeyEvent.keyCode) {

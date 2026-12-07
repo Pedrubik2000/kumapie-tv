@@ -4,22 +4,11 @@ import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.player.SceneController
 
-/**
- * What goes on a word card, one implementation for the phone's mine sheet and rating rows and the TV's hold ↑
- * (kumapie_plan.md "still in both apps" 4a). The meaning is the one that fits the line (a card explains only the
- * meaning its sentence uses: Pedro, 2026-10-01), else the PC's meaning for the line, else the first.
- */
 object WordCard {
-    /** One meaning to choose for a word card ([label] as listed, [gloss] as it goes on the card). */
     data class Choice(val label: String, val gloss: String, val example: Pair<String, String>?)
 
-    /** A word card's meanings, the one picked at first, monolingual definitions, and whether a meaning fit the line. */
     class Choices(val choices: List<Choice>, val chosen: Int, val monos: List<Choice>, val fits: Boolean = false)
 
-    /**
-     * A dictionary's short name in a list: its first word ("Jitendex", "JMdict"), else the title cut; plus " ES"/" EN"
-     * when the title names its language ("sankoku8-… es-jp", "JMdict (Spanish)"), so two editions don't look the same.
-     */
     fun shortDictName(dict: String): String {
         val word = Regex("^[A-Za-z]+").find(dict)?.value ?: return dict.take(24)
         val name = if (word.any { it.isUpperCase() }) word else word.replaceFirstChar { it.uppercase() }
@@ -28,10 +17,6 @@ object WordCard {
         return if (lang != null) "$name $lang" else name
     }
 
-    /**
-     * German / English: the PC's meaning for the line (listed first, as "kumapie: …") and every dictionary sense, the
-     * one that fits the line's English picked; monolingual dictionaries (wty-de-de, wty-en-en) give the definitions.
-     */
     suspend fun choices(language: Language, yomitan: YomitanDictionaries, ctl: SceneController, line: Int, surface: String, key: String): Choices {
         val scene = ctl.scene
         val word = ctl.words[key]
@@ -48,7 +33,7 @@ object WordCard {
             .distinctBy { it.gloss }.take(8)
         val fits = SensePick.best(entries, SensePick.english(scene, line))
         var fitting = -1
-        val seen = HashMap<String, Int>() // the same entry can come twice (by surface and by lemma): one row per meaning
+        val seen = HashMap<String, Int>()
         entries.forEachIndexed { i, e ->
             e.senses.forEachIndexed { j, s ->
                 seen[e.pos + "\u0000" + s.gloss]?.let { if (fits == i to j) fitting = it; return@forEachIndexed }
@@ -61,27 +46,17 @@ object WordCard {
         return Choices(list, pick(fitting), monos, fitting >= 0)
     }
 
-    /** The first pick: the sense that fits the line (Pedro, 2026-11-19: before the PC's meaning), else the first. */
     fun pick(fitting: Int): Int = if (fitting >= 0) fitting else 0
 
-    /** A German / English word card as [choices] picks it at first: meaning, its example, the first monolingual definition. */
     suspend fun auto(language: Language, yomitan: YomitanDictionaries, ctl: SceneController, line: Int, surface: String, key: String): Miner.Word {
         val c = choices(language, yomitan, ctl, line, surface, key)
-        val pick = c.choices.getOrNull(c.chosen) // none: the card is made without a meaning
+        val pick = c.choices.getOrNull(c.chosen)
         val def = ctl.scene.def(line, key)
         val lemma = def?.lemma?.takeIf { it.isNotBlank() } ?: ctl.words[key]?.lemma?.takeIf { it.isNotBlank() }
         return Miner.Word(surface, key, lemma, pick?.gloss.orEmpty(), pick?.example, def, mono = c.monos.firstOrNull()?.gloss)
     }
 
-    /**
-     * A subtitle word's headwords, [headword] first, then the other rows' (気にしない: 気にする): the TV's word card, the phone's
-     * popup and mine sheet show these, so they agree with the ratings and the card (core plan 5e). [written]: the word as
-     * the line has it, [word]: its dictionary form (the episode's lemma or key). [popup]: a tap's, these for a subtitle
-     * word, what the dictionaries find for a word inside a definition (or German, English).
-     */
     suspend fun japaneseHeadwords(japanese: Japanese, text: String, offset: Int, written: String, word: String, reading: String, face: Boolean = false): List<Headword> {
-        // A character with a face in this episode (丸尾栄一郎, keyed 丸尾) is that character: its own entry, not only the
-        // splitter's 丸尾 from JMnedict, so the card has its "full name · work" line (bedroom TV, 2026-12-05).
         val name = if (!face) null else listOf(written, word).filter { it == written || (written.length > it.length && written.startsWith(it)) }
             .firstNotNullOfOrNull { w -> japanese.yomitan.characterTerms(Lang.JAPANESE, w).takeIf { it.isNotEmpty() }?.let { w to it } }
         if (name != null) {
@@ -107,13 +82,6 @@ object WordCard {
         if (inLine && language is Japanese) japaneseHeadwords(language, tap.text, tap.offset, tap.word, tap.lemma ?: tap.key ?: tap.word, reading)
         else language.lookup(tap)
 
-    /**
-     * The headword a Japanese word card is made for, the TV's and the phone's (core plan step 5): the first rating row's
-     * ([forms]: your own word, a name, the dictionary form covering the whole word, お料理 as 料理), else [written] the
-     * dictionaries have with its お/ご or honorific or without them (ごひいきさん: 贔屓, [JapaneseLookup.whole]), else [word]
-     * as the dictionaries have it ([query]; read [reading] first, else a common entry ⭐: もらえるでしょ is 貰える). Never a
-     * shorter piece (ドラート is not ドラー, item 26; ごひいきさん not ご): then no headword, a card without a meaning.
-     */
     fun headword(forms: List<JapaneseLookup.Form>, reading: String, written: String, word: String, query: (String) -> List<YomitanDictionaries.Term>): Headword? {
         forms.firstNotNullOfOrNull { it.head }?.let { return it }
         val terms = JapaneseLookup.whole(written, word, query) ?: if (JapaneseLookup.piece(word, written)) emptyList() else query(word)
@@ -122,11 +90,6 @@ object WordCard {
         return Headword(first.expression, JapaneseLookup.hiragana(first.reading), terms.filter { it.expression == first.expression && it.reading == first.reading })
     }
 
-    /**
-     * A Japanese headword's meanings: from the bilingual dictionaries (else every one but monolingual and forms ones),
-     * the personal dictionary's as written; the one that fits [english] (the line's English) chosen and marked; and
-     * monolingual definitions, one per dictionary, encyclopedias (Pixiv, Wikipedia…) last so a 国語 dictionary leads.
-     */
     fun japaneseChoices(yomitan: YomitanDictionaries, hw: Headword?, english: String?): Choices {
         val ja = Lang.JAPANESE
         val glossaries = hw?.terms?.flatMap { it.glossaries }.orEmpty()
@@ -138,8 +101,7 @@ object WordCard {
         }
         fun choice(g: YomitanDictionaries.Glossary, m: String) = Choice("${shortDictName(g.dict)}: $m", m, null)
         var choices = meaningDicts.flatMap { g ->
-            // 12: a Jitendex entry is one meaning per sense, and the one that fits can be far down (取る "to gather").
-            (if (g.dict == PersonalDictionary.TITLE) g.senses // as you wrote it, in any language
+            (if (g.dict == PersonalDictionary.TITLE) g.senses
             else g.senses.flatMap { JapaneseLookup.bilingualMeanings(it) }).distinct().take(12).map { choice(g, it) }
         }.distinctBy { it.gloss }.take(40)
         var chosen = 0
@@ -156,11 +118,6 @@ object WordCard {
         return Choices(choices, chosen, monos, fits)
     }
 
-    /**
-     * A Japanese word card for [hw]: written as [written] (null: the headword itself), with [reading]; the meaning that
-     * fits [english] (null: the first), the first monolingual definition; pitch only for the headword itself, and
-     * "form of 気にする" for a conjugated form. No meaning (and no "form of") when the dictionaries have none.
-     */
     fun japanese(yomitan: YomitanDictionaries, hw: Headword?, surface: String, key: String?, written: String?, reading: String?,
                  english: String?): Miner.Word {
         val c = japaneseChoices(yomitan, hw, english)

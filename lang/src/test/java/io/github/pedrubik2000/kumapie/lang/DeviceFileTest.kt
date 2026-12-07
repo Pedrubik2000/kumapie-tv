@@ -11,11 +11,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Core plan 16a: one device's export file merged into another (two stores, both directions, twice, skew, deletes). */
 class DeviceFileTest {
     private val day = Srs.DAY
 
-    /** One device's stores, as DeviceFiles reads and writes them. */
     internal class Dev(
         val name: String, var parts: JSONObject, var known: Map<String, Pair<Long, Set<String>>>,
         var personal: List<PersonalDictionary.Entry>, val streams: MutableMap<String, Any?>, var events: JSONArray,
@@ -73,13 +71,13 @@ class DeviceFileTest {
         val p = tab.import(cc.export())
         val counts = p.counts.associateBy { it.what }
         assertEquals(DeviceFile.Count("Review events", 2, 0, 1), counts["Review events"])
-        assertEquals(DeviceFile.Count("Known words", 1, 0, 1), counts["Known words"])  // Chromecast's list is newer: 鳥 added
-        assertEquals(DeviceFile.Count("Marks", 1, 0, 0), counts["Marks"])              // 猫 marked known later on the Chromecast
-        assertEquals(DeviceFile.Count("Places", 2, 0, 1), counts["Places"])            // ep1 + Frieren's stream; ep2 kept
+        assertEquals(DeviceFile.Count("Known words", 1, 0, 1), counts["Known words"])
+        assertEquals(DeviceFile.Count("Marks", 1, 0, 0), counts["Marks"])
+        assertEquals(DeviceFile.Count("Places", 2, 0, 1), counts["Places"])
         assertEquals(DeviceFile.Count("Cards backed up", 1, 0, 0), counts["Cards backed up"])
         assertEquals(1, counts["Personal dictionary"]?.add)
         assertEquals(1, counts["Kept titles"]?.add)
-        assertEquals(4800.0, tab.view().watch["2026-11-20"]!!, 0.0) // per-day time per device, summed
+        assertEquals(4800.0, tab.view().watch["2026-11-20"]!!, 0.0)
 
         assertFalse("importing the same file again changes nothing", tab.import(cc.export()).changes)
 
@@ -96,20 +94,19 @@ class DeviceFileTest {
 
     @Test fun aSkewedClockLosesNoTimeAndAnOlderCopyOfAPartNeverWins() {
         val tab = tablet()
-        tab.parts.put("SM-T970-bbb", part(1200.0, mapOf("ep1" to (900.0 to 9_999_999L)))) // the tablet's clock far ahead
+        tab.parts.put("SM-T970-bbb", part(1200.0, mapOf("ep1" to (900.0 to 9_999_999L))))
         val cc = chromecast()
         tab.import(cc.export())
         assertEquals(4800.0, tab.view().watch["2026-11-20"]!!, 0.0)
-        assertEquals(900.0, tab.view().pos["ep1"]!!, 0.0) // a place: newest wins, as with the PC
+        assertEquals(900.0, tab.view().pos["ep1"]!!, 0.0)
 
         val stale = chromecast().apply { parts = JSONObject().put("Chromecast-aaa", part(100.0)) }
         val relay = Dev("Phone-ccc", JSONObject().put("Phone-ccc", part(0.0)).put("Chromecast-aaa", stale.parts.getJSONObject("Chromecast-aaa")),
             emptyMap(), emptyList(), mutableMapOf(), JSONArray())
         tab.import(relay.export())
-        assertEquals(4800.0, tab.view().watch["2026-11-20"]!!, 0.0) // the relayed older Chromecast part didn't replace the newer one
+        assertEquals(4800.0, tab.view().watch["2026-11-20"]!!, 0.0)
     }
 
-    /** Tablet holds part "K" (watch [mine]); a relay brings another copy of "K" (watch [theirs]). Whose watch survives. */
     private fun survivor(mine: JSONObject, theirs: JSONObject): Double {
         val tab = tablet().apply { parts.put("K", mine) }
         val relay = Dev("Phone-ccc", JSONObject().put("Phone-ccc", part(0.0)).put("K", theirs), emptyMap(), emptyList(), mutableMapOf(), JSONArray())
@@ -119,20 +116,20 @@ class DeviceFileTest {
     private fun withRead(watch: Double, at: Long, map: String = "read") = part(watch).put(map, JSONObject().put("al:1", JSONObject().put("at", at)))
 
     @Test fun oldPartsWithoutReadOrBooksOrderAsBefore() {
-        assertEquals(2.0, survivor(part(1.0, mapOf("e" to (1.0 to 100L))), part(2.0, mapOf("e" to (1.0 to 200L)))), 0.0) // newer stamp wins
-        assertEquals(1.0, survivor(part(1.0, mapOf("e" to (1.0 to 200L))), part(2.0, mapOf("e" to (1.0 to 100L)))), 0.0) // older copy never wins
-        assertEquals(2.0, survivor(part(1.0, mapOf("e" to (1.0 to 100L))), part(2.0, mapOf("e" to (1.0 to 100L)))), 0.0) // tie: more watch time
+        assertEquals(2.0, survivor(part(1.0, mapOf("e" to (1.0 to 100L))), part(2.0, mapOf("e" to (1.0 to 200L)))), 0.0)
+        assertEquals(1.0, survivor(part(1.0, mapOf("e" to (1.0 to 200L))), part(2.0, mapOf("e" to (1.0 to 100L)))), 0.0)
+        assertEquals(2.0, survivor(part(1.0, mapOf("e" to (1.0 to 100L))), part(2.0, mapOf("e" to (1.0 to 100L)))), 0.0)
     }
 
     @Test fun aReadingOnlyChangeInMsWinsOverAnOlderSecondsStamp() {
-        val older = part(1.0, mapOf("e" to (1.0 to 1_700_000_100L))) // seconds
-        assertEquals(2.0, survivor(older, withRead(2.0, 1_700_000_200_000L)), 0.0) // kumahon read place, 100 s later, in ms
+        val older = part(1.0, mapOf("e" to (1.0 to 1_700_000_100L)))
+        assertEquals(2.0, survivor(older, withRead(2.0, 1_700_000_200_000L)), 0.0)
         assertEquals(2.0, survivor(older, withRead(2.0, 1_700_000_200_000L, "books")), 0.0)
     }
 
     @Test fun secondsAndMsCompareRight() {
         val seconds = part(1.0, mapOf("e" to (1.0 to 1_700_000_100L)))
-        assertEquals(1.0, survivor(seconds, withRead(2.0, 1_700_000_050_000L)), 0.0) // 50 s earlier in ms: must NOT win by its bigger number
+        assertEquals(1.0, survivor(seconds, withRead(2.0, 1_700_000_050_000L)), 0.0)
         assertEquals(2.0, survivor(withRead(1.0, 1_700_000_050_000L), part(2.0, mapOf("e" to (1.0 to 1_700_000_100L)))), 0.0)
     }
 
@@ -148,7 +145,7 @@ class DeviceFileTest {
         assertEquals(1, p.counts.single { it.what == "Marks" }.change)
         assertFalse("猫" in tab.view().marked)
 
-        cc.personal = listOf(PersonalDictionary.Entry("ja", "フリーレン", meaning = "old", time = 15)) // older than the delete
+        cc.personal = listOf(PersonalDictionary.Entry("ja", "フリーレン", meaning = "old", time = 15))
         tab.import(cc.export())
         assertTrue(tab.personal.single().deleted)
     }
@@ -206,7 +203,7 @@ class DeviceFileTest {
         val de = DeviceFile.events("de", dump)
         val a = DeviceFile.events("ja", dump)
         assertEquals(a.map { it.toString() }, DeviceFile.events("ja", dump).map { it.toString() })
-        assertEquals(listOf(2_000L, 5_000L, 7_000L, (2 * day + 9) * 1000), a.map { it.getLong("id") }) // card 99 has no card: dropped
+        assertEquals(listOf(2_000L, 5_000L, 7_000L, (2 * day + 9) * 1000), a.map { it.getLong("id") })
         assertEquals("ja|上手\tじょうず", a[0].getString("key"))
         assertEquals("de|verstehe", de.single { it.getLong("id") == 5_000L }.getString("key"))
 

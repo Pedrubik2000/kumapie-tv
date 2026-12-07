@@ -68,44 +68,26 @@ import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** The Soniox key and where the English comes from, kept in the app's private settings (never in the repo). */
 var Settings.sonioxKey: String
     get() = prefs.getString("soniox_key", "") ?: ""
     set(value) = prefs.edit().putString("soniox_key", value.trim()).apply()
 
-/** The highest video quality for new episodes (360 / 480 / 720 / 1080, H.264), remembered. */
 var Settings.videoHeight: Int
     get() = prefs.getInt("video_height", 720)
     set(value) = prefs.edit().putInt("video_height", value).apply()
 
-/**
- * "device" (Google's on-device translator: free, offline, instant, rough), "soniox" (Soniox translates while
- * transcribing: best) or "none" (no English line).
- */
 var Settings.englishSource: String
     get() = (prefs.getString("english_source", "device") ?: "device").let { if (it == "gemma") "device" else it }
     set(value) = prefs.edit().putString("english_source", value).apply()
 
-/**
- * Makes a kumapie episode on the device, like the PC's pipeline, from a YouTube link (yt-dlp + QuickJS, MediaMuxer),
- * a Real-Debrid magnet / link (python/realdebrid.py: a season becomes one job per episode) or a video file on the
- * device (content://) → one MP4 with the German audio (Transformer) → Soniox (German, and English if chosen) → German cues → English (device translator, unless
- * Soniox gave it) → scenes and words (spaCy) → `local/<id>/episode.json`. A foreground job with a notification; all jobs
- * run one after another in one queue (one transcription at a time). A failure is not retried, so Soniox is never paid
- * twice for one link, and doesn't stop the jobs queued after it. Only a lost connection is retried (up to 10 times over hours, the
- * queue waits): a dozing tablet once failed 9 Lucky Star episodes in a row that way. A failed job can be queued again.
- */
 class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val local = LocalEpisodes(context)
     private val settings = Settings(context)
     private var height = 720
     private var lang = Lang.JAPANESE
-    /** This job's choices, picked in Add an episode ("soniox" / "parakeet"; "soniox" / "device" / "none"). */
     private var transcriber = "soniox"
     private var english = "device"
-    /** The job's last line in the menu language ([SHOWN]); [STAGE] keeps the English one ("Done…", "Failed…"). */
     private var shown: String? = null
-    /** The Add sheet's choices (item 20): Home category ("anime", "shows", "movies") and the match "source:id". */
     private var type: String? = null
     private var match: String? = null
 
@@ -125,9 +107,7 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             Result.success(workDataOf(STAGE to withContext(Dispatchers.IO) { process(id, url, show) }, SHOWN to shown))
         } catch (e: Throwable) {
             Log.w("kumapie", "process $url: $e")
-            if (offline(e) && runAttemptCount < 10) return Result.retry() // backoff 30 s doubling: waits out hours asleep
-            // Succeeds anyway, so the episodes queued after this one still run; keeps its input for "Try again" under
-            // AGAIN.: a job's output is merged into the next one's input, so its own keys would overwrite that job's link.
+            if (offline(e) && runAttemptCount < 10) return Result.retry()
             val why = e.message?.lineSequence()?.lastOrNull { it.isNotBlank() } ?: e.toString()
             val again = inputData.keyValueMap.filterKeys { !it.startsWith(AGAIN) }.mapKeys { AGAIN + it.key }
             Result.success(Data.Builder().putAll(again).putString(STAGE, "Failed: $why").putString(SHOWN, tr("Failed: %s", why)).build())
@@ -136,7 +116,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     private suspend fun process(id: String, url: String, showName: String?): String {
         if (inputData.getBoolean(PC, false)) return toPc(url, showName)
-        // A YouTube channel or playlist: one job per video in it, queued after this one.
         val listKind = inputData.getString(KIND)
         if (listKind != null && !inputData.getBoolean(PART, false)) {
             report(tr("Asking YouTube…"), 0.02f)
@@ -156,29 +135,24 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val logger = Logger()
         val rd = py.getModule("realdebrid")
 
-        // A magnet or link not yet split: one job per video file in it, queued after this one.
         if (!youtube && !file && !inputData.getBoolean(PART, false)) {
             report(tr("Asking Real-Debrid…"), 0.02f)
             val files = JSONArray(ticking(0.02f) { rd.callAttr("episodes", rdToken, url, logger).toString() })
             for (i in 0 until files.length()) {
                 val f = files.getJSONObject(i)
                 val about = JSONObject(rd.callAttr("describe", f.getString("name"), f.getBoolean("single")).toString())
-                // Japanese: blank stays blank, so the episode takes its AniList name.
                 enqueue(applicationContext, f.getString("link"), showName ?: about.getString("show").takeIf { lang != Lang.JAPANESE }, height, lang, transcriber, english, part = true, type = type, match = match,
                     label = f.getString("name"))
             }
             return "Real-Debrid: ${files.length()} episode(s) queued".also { shown = tr("Real-Debrid: %d episode(s) queued", files.length()) }
         }
 
-        // Japanese: subtitles from Jimaku instead of a transcription (kumapie_languages_plan.md, step 4); YouTube: its own
-        // Japanese subtitles, else Parakeet ja on the device.
         val japanese = lang == Lang.JAPANESE
         val jimakuKey = if (japanese && !youtube) settings.jimakuKey.ifBlank { error(tr("Add your Jimaku API key in Settings first.")) } else ""
         val parakeetJa = Parakeet(applicationContext, japanese = true)
         if (japanese && youtube && !parakeetJa.isReady) error(tr("Download the Japanese speech model (Parakeet) in Settings first."))
         if (japanese && !JapaneseModel(applicationContext).isReady) error(tr("Download the Japanese words dictionary in Settings first."))
         val parakeetHere = !japanese && transcriber == "parakeet"
-        // Checked only when a transcription is needed (a video with its own subtitles needs none).
         val key by lazy { if (parakeetHere || japanese) "" else settings.sonioxKey.ifBlank { error(tr("Add your Soniox key in Settings first.")) } }
         fun needSpeechModel() { if (parakeetHere && !Parakeet(applicationContext).isReady) error(tr("Download the speech model (Parakeet) in Settings first.")) }
         if (!youtube) { key; needSpeechModel() }
@@ -187,7 +161,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val embedded = File(dir, "embedded").apply { mkdirs() }
         fun inside(code: String) = embedded.listFiles()?.firstOrNull { it.name.startsWith("embedded.$code.") }
 
-        // 1. Download, and 2. one MP4 for the player (the episode's language) + the audio for Soniox / Parakeet / the sync.
         val video = local.video(id)
         val audio = File(dir, "audio.m4a")
         val title: String
@@ -199,8 +172,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (youtube) {
             report(tr("Downloading…"), 0.02f)
             val qjs = File(applicationContext.applicationInfo.nativeLibraryDir, "libqjs.so").path
-            // The video's own subtitles (made by people) in its language and the translation's: used instead of a
-            // transcription / translation, like the subtitles inside an MKV.
             val got = JSONObject(ticking(0.02f) { py.getModule("youtube").callAttr("download", url, dl.path, qjs, logger, height,
                 listOf(lang.code, lang.translation).distinct().joinToString(",")).toString() })
             got.optJSONObject("subs")?.let { subs ->
@@ -218,8 +189,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 extractAudio(video, audio)
             }
         } else {
-            // A retry after a later step failed: the thumbnail is written only once the video is whole, so the download
-            // and the conversion are skipped (the file's name is kept in source.txt).
             val kept = File(dir, "source.txt")
             val converted = local.thumb(id).exists() && kept.exists()
             val source = if (file) Uri.parse(url) else if (converted) null else {
@@ -234,7 +203,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             show = showName ?: about.getString("show")
             season = about.optInt("season").takeIf { !about.isNull("season") }
             number = about.optInt("number").takeIf { !about.isNull("number") }
-            // Subtitles inside an MKV are made for this very video (no sync): read them before it is converted.
             val mkv = source?.takeIf { it.scheme == "file" }?.path?.takeIf { it.endsWith(".mkv", ignoreCase = true) }
             if (mkv != null && embedded.list().isNullOrEmpty()) {
                 report(tr("Reading the subtitles inside the video…"), 0.3f)
@@ -249,8 +217,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         thumbnail(video, local.thumb(id))
         val duration = durationOf(video)
 
-        // 3. Japanese: Jimaku's subtitles fitted to the audio. Else Soniox, or Parakeet on the tablet (then the English
-        // comes from the device's translator).
         val soniox = english == "soniox" && !parakeetHere && !japanese
         var sonioxEnglish = JSONArray()
         var synced = ""
@@ -261,7 +227,7 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             synced = tr("inside the video")
             py.getModule("jimaku").callAttr("cues", inside("ja")!!.path, "ja").toString()
         } else if (japanese && youtube) {
-            val kept = File(dir, "cues.json") // a retry after a later step failed: no second transcription
+            val kept = File(dir, "cues.json")
             if (!kept.exists()) kept.writeText(parakeetJa.cuesJa(audio) { report(it, 0.55f) })
             kept.readText()
         } else if (japanese) {
@@ -276,50 +242,45 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             val raw = File(jm.callAttr("download", jimakuKey, pick.getString("url"), pick.getString("name"), number, dl.path).toString())
             report(tr("Fitting the subtitles to the audio…"), 0.55f)
             val fitted = File(dir, "subtitles." + raw.extension.lowercase())
-            // The video's own English subtitles (timed to it) are the best reference; else the speech in the audio.
             val reference = inside("en")?.let { JSONArray(py.getModule("jimaku").callAttr("cues", it.path, "en").toString()) }
             val sub = SubSync(applicationContext)
             synced = sub.sync(audio, raw, fitted, reference)
             val fittedCues = jm.callAttr("cues", fitted.path).toString()
-            // alass gives no score: is the result right? (item 30) A shift found = what the player's Subtitle timing should move.
             val check = JSONArray(fittedCues).let { c -> SyncCheck.check((0 until c.length()).map { c.getJSONArray(it) }.filter { !it.getString(2).startsWith("♪") }.map { it.getDouble(0) to it.getDouble(1) }, sub.reference, sub.speech) }
             synced += when {
                 check.ok -> tr(" · in sync")
                 kotlin.math.abs(check.shift) > SyncCheck.LIMIT -> tr(" · check the timing: try %s in the player's Subtitle timing", "%+.1f s".format(java.util.Locale.ROOT, check.shift))
                 else -> tr(" · check the timing at %s", SyncCheck.parts(check.off))
             }
-            File(dir, "subtitles.txt").writeText("${pick.getString("name")}\nsynced: $synced\n" + // for a manual fix later
+            File(dir, "subtitles.txt").writeText("${pick.getString("name")}\nsynced: $synced\n" +
                 "check (${if (sub.speech) "speech" else "English"}): whole ${"%+.1f".format(java.util.Locale.ROOT, check.shift)} s\n${check.details}")
             File(dir, "sync-reference.tsv").writeText(sub.reference.joinToString("") { "${it.first}\t${it.second}\n" })
             fittedCues
         } else {
             val kept = File(dir, "transcript.json")
             if (!kept.exists()) { key; needSpeechModel() }
-            val transcript = if (kept.exists()) kept.readText() else if (parakeetHere) { // a retry: never pay Soniox twice
+            val transcript = if (kept.exists()) kept.readText() else if (parakeetHere) {
                 Parakeet(applicationContext).transcribe(audio) { report(it, 0.55f) }
             } else {
                 report(tr("Transcribing with Soniox…"), 0.45f)
                 py.getModule("newepisode").callAttr("transcribe", audio.path, key, lang.code, if (soniox && lang.code != lang.translation) lang.translation else "", logger).toString()
             }
-            kept.writeText(transcript) // Soniox's answer, kept (redoing it would cost again)
+            kept.writeText(transcript)
             sonioxEnglish = JSONObject(transcript).getJSONArray("english")
             py.getModule("newepisode").callAttr("cues", transcript).toString()
         }
 
-        // 4. The translation line, in the language the person speaks (English, Spanish for the parents): the video's own
-        // subtitles in it first, else Soniox's, else a translation; none when the episode is already in that language.
         val englishFile = inside(lang.translation)?.takeIf { lang.code != lang.translation }
         val englishCues = when {
             englishFile != null -> py.getModule("jimaku").callAttr("cues", englishFile.path, lang.translation).toString()
             soniox && sonioxEnglish.length() > 0 -> sonioxEnglish.toString()
-            english == "none" || lang.code == lang.translation -> "[]" // e.g. Pedro's English episodes (accent work)
+            english == "none" || lang.code == lang.translation -> "[]"
             else -> {
                 report(tr("Translating to %s on the device…", lang.translationDisplayName), 0.75f)
                 translate(JSONArray(cues))
             }
         }
 
-        // 5. Scenes and words (Japanese words from Jiten's splitter or Sudachi here, German ones from spaCy in Python).
         report(tr("Finding the words…"), 0.9f)
         val jaModel = JapaneseModel(applicationContext)
         val jiten = japanese && jaModel.splitterReady
@@ -331,15 +292,12 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
         val episode = py.getModule("newepisode").callAttr("build", id, show, title, duration,
             video.path, cues, englishCues, lang.code, parsed).toString()
-            // Split by Jiten already: the re-split after the splitter's download (JapaneseModelWorker) leaves it alone.
             .let { if (jiten) JSONObject(it).put("splitter", JitenSplitter.ID).toString() else it }
         local.json(id).writeText(episode)
-        audio.delete() // kept until here, so a retry after a failure needs no new download or conversion
+        audio.delete()
         dl.deleteRecursively()
         val kind = type?.takeIf { !viaYtDlp(url) } ?: LocalEpisodes.category(url, lang.code, number)
         local.add(LocalEpisodes.Entry(id, show, title, duration, url, season, number, lang = lang.code, kind = kind))
-        // The show's metadata, once per show: the Add sheet's pick, else the AniList entry Jimaku found (item 20).
-        // YouTube: the channel's picture and name, found from this video.
         (match ?: anilistId?.let { "anilist:$it" } ?: "youtube:$url".takeIf { isYouTube(url) })
             ?.takeIf { local.meta(local.showId(show)) == null }?.let { m ->
             runCatching {
@@ -352,15 +310,10 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         shown = tr("Done: %s", title) + (if (synced.isNotEmpty()) tr(" (subtitles %s)", synced) else "") +
             (if (englishFile != null) tr(" (English from the video)") else "")
         report(shown!!, 1f)
-        SyncWorker.now(applicationContext) // to the PC (and the owner's other devices) on Wi-Fi
+        SyncWorker.now(applicationContext)
         return done
     }
 
-    /**
-     * "Make it on: the PC" (kumapie-server services\feed\jobs.py): a link goes to the PC's job queue as it is (with this
-     * device's Real-Debrid token and Jimaku key, which it needs), a video file is sent first (resumable). The episode
-     * comes back with the PC's shows. The PC transcribes with Parakeet (free); the line under it only from subtitles.
-     */
     private suspend fun toPc(url: String, showName: String?): String {
         val api = io.github.pedrubik2000.kumapie.data.Api(settings.server, settings.owner)
         if (settings.server.isBlank() || settings.owner.isBlank()) error(tr("Making it on the PC needs Settings > server and whose device it is."))
@@ -385,32 +338,22 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         report(tr("Sending to the PC…"), 1f)
         api.makeOnPc(lang.code, job)
         Subscriptions(applicationContext).markSent(idFor(url))
-        // The language it goes in as (the link is the row's title): a Japanese channel sent as German went unseen.
         shown = tr("Sent to the PC as %s", tr(lang.name))
         return "Sent to the PC: $what"
     }
 
-    /** A Python call that blocks for long (download, Real-Debrid), its last progress line shown every second. */
     private suspend fun <T> ticking(progress: Float, block: () -> T): T = coroutineScope {
         val ticker = launch { while (true) { delay(1000); if (lastLine.isNotEmpty()) report(lastLine, progress) } }
         try { block() } finally { ticker.cancel(); lastLine = "" }
     }
 
-    /** A picked file's name ("Dark S01E03.mkv"). */
     private fun displayName(uri: Uri): String = applicationContext.contentResolver
         .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         } ?: uri.lastPathSegment ?: "video"
 
-    /**
-     * Any video the device can read (MKV, MP4…) → an MP4 with its German audio track (the first one if none is tagged
-     * German), the video copied as it is and the audio as AAC (re-encoded only when it isn't AAC already).
-     */
     @OptIn(UnstableApi::class)
     private suspend fun remux(source: Uri, out: File) = withContext(Dispatchers.Main) {
-        // A BluRay remux (~40 Mbps, 7 GB an episode) is re-encoded to HEVC at 5 Mbps, same size (~0.9 GB an episode; a
-        // different codec, so Transformer can't just copy it);
-        // web releases (a few Mbps) are copied as they are. ponytail: 15 Mbps cut-off, size by file length / duration.
         val heavy = withContext(Dispatchers.IO) { bitsPerSecond(source) > 15_000_000 }
         if (heavy) report(tr("Converting the video (%s audio, re-encoding a large video)…", lang.displayName), 0.35f)
         suspendCancellableCoroutine { cont ->
@@ -442,7 +385,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
     }
 
-    /** The file's average bit rate (size / duration); 0 when unknown. */
     private fun bitsPerSecond(source: Uri): Long = runCatching {
         val bytes = applicationContext.contentResolver.openFileDescriptor(source, "r")?.use { it.statSize } ?: return 0
         val ms = MediaMetadataRetriever().use { r ->
@@ -452,7 +394,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (ms <= 0) 0 else bytes * 8 * 1000 / ms
     }.getOrDefault(0)
 
-    /** German cues → English cues with the same times, by Google's on-device translator (model ~30 MB, once). */
     private suspend fun translate(cues: JSONArray): String = withTranslator { translator ->
         val out = JSONArray()
         for (i in 0 until cues.length()) {
@@ -463,7 +404,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         out.toString()
     }
 
-    /** Google's on-device German → English translator (model ~30 MB, downloaded once), closed afterwards. */
     private suspend fun <T> withTranslator(use: suspend (com.google.mlkit.nl.translate.Translator) -> T): T {
         val translator = Translation.getClient(TranslatorOptions.Builder()
             .setSourceLanguage(TranslateLanguage.fromLanguageTag(lang.code)!!).setTargetLanguage(TranslateLanguage.fromLanguageTag(lang.translation)!!).build())
@@ -475,7 +415,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
     }
 
-    /** H.264 video + AAC audio files → one MP4, without re-encoding. */
     private fun mux(videoPath: String, audioPath: String, out: File) {
         val muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val sources = listOf(videoPath, audioPath).map { path ->
@@ -505,7 +444,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         muxer.release()
     }
 
-    /** The audio track of an MP4 → .m4a for Soniox (copied, not re-encoded). */
     private fun extractAudio(video: File, out: File) {
         val ex = MediaExtractor().apply { setDataSource(video.path) }
         val track = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
@@ -536,7 +474,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         MediaMetadataRetriever().use { r -> r.setDataSource(video.path); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toDouble() / 1000 }
     }.getOrDefault(0.0)
 
-    /** Python's progress lines (download %, Soniox stages) → the notification. */
     inner class Logger {
         fun log(line: String) {
             Log.i("kumapie", "process: $line")
@@ -571,28 +508,21 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     companion object {
         const val URL = "url"
-        /** A failed job's input, kept in its output for "Try again" ([again]). */
         private const val AGAIN = "again."
         const val SHOW = "show"
         const val HEIGHT = "height"
-        /** The episode's language code (Lang): "de" (default) or "ja". */
         const val LANG = "lang"
         const val TRANSCRIBER = "transcriber"
-        /** A YouTube list instead of one video: "shorts" / "videos" (of the channel) or "playlist"; [COUNT] newest. */
         const val KIND = "kind"
         const val TYPE = "type"
         const val MATCH = "match"
         const val COUNT = "count"
         const val ENGLISH = "english"
-        /** A file of a magnet / link already split into episodes. */
         const val PART = "part"
-        /** Made on the PC: the job only sends the link or the file there ([toPc]). */
         const val PC = "pc"
         const val STAGE = "stage"
-        /** A finished job's line in the menu language (STAGE stays English: Home looks for "Done"). */
         const val SHOWN = "shown"
         const val PROGRESS = "progress"
-        /** What the Downloads page calls the job: the file's name, else the link. */
         const val LABEL = "label"
         const val ERROR = "error"
         private const val CHANNEL = "downloads"
@@ -601,10 +531,8 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
         fun isYouTube(url: String) = Regex("""^https?://([\w-]+\.)?(youtube\.com|youtu\.be)/""").containsMatchIn(url)
         fun isTikTok(url: String) = Regex("""^https?://([\w-]+\.)?tiktok\.com/""").containsMatchIn(url)
-        /** Downloaded by yt-dlp (python/youtube.py), not Real-Debrid: YouTube, and single TikTok videos (reels). */
         fun viaYtDlp(url: String) = isYouTube(url) || isTikTok(url)
 
-        /** One id per video: a YouTube or TikTok link counts by its video id, so links shared with tracking (`?si=`) don't repeat it. */
         fun idFor(url: String): String {
             val video = Regex("""(?:youtu\.be/|[?&]v=|/shorts/|/live/|/embed/)([\w-]{11})""").find(url)?.groupValues?.get(1)?.let { "youtube:$it" }
                 ?: Regex("""tiktok\.com/.*?/video/(\d+)""").find(url)?.groupValues?.get(1)?.let { "tiktok:$it" }
@@ -612,7 +540,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 .joinToString("") { "%02x".format(it) }.take(12)
         }
 
-        /** Queues [url] (YouTube / magnet / Real-Debrid link / content:// file) after the jobs already waiting. */
         fun start(context: Context, url: String, show: String?, height: Int, lang: Lang, transcriber: String, english: String,
                   kind: String? = null, count: Int = 10, type: String? = null, match: String? = null, pc: Boolean = false) =
             enqueue(context, url.trim(), show, height, lang, transcriber, english, part = false, kind = kind, count = count,
@@ -621,7 +548,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         private fun enqueue(context: Context, url: String, show: String?, height: Int, lang: Lang, transcriber: String,
                             english: String, part: Boolean, kind: String? = null, count: Int = 10, label: String? = null,
                             type: String? = null, match: String? = null, pc: Boolean = false) {
-            // A file on the device with Parakeet needs no connection.
             val offline = !pc && url.startsWith("content:") && transcriber == "parakeet" && lang != Lang.JAPANESE && english != "soniox"
             val req = OneTimeWorkRequestBuilder<ProcessWorker>()
                 .setInputData(workDataOf(URL to url, SHOW to show, HEIGHT to height, LANG to lang.code, TRANSCRIBER to transcriber,
@@ -632,7 +558,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             WorkManager.getInstance(context).enqueueUniqueWork(QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
         }
 
-        /** The connection was gone (no DNS, no route): worth waiting for, unlike a real failure. */
         private fun offline(e: Throwable) = generateSequence(e) { it.cause }.any {
             it is java.net.UnknownHostException || it is java.net.ConnectException ||
                 listOf("No address associated with hostname", "Network is unreachable", "download cut off").any { m -> it.message?.contains(m) == true }
@@ -653,7 +578,6 @@ class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
-/** A Play-services Task as a suspending call. */
 internal suspend fun <T> com.google.android.gms.tasks.Task<T>.await(): T = suspendCancellableCoroutine { cont ->
     addOnSuccessListener { cont.resume(it) }
     addOnFailureListener { cont.resumeWithException(it) }

@@ -22,16 +22,12 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.launch
 
-/**
- * A key or token: saved as typed (spaces and line breaks from a paste trimmed), hidden unless shown, and checked
- * against its service when the field is left, so a wrong key shows up here and not as a failed episode later.
- */
 @Composable
 internal fun KeyField(value: String, onChange: (String) -> Unit, label: String, service: KeyService) {
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) } // null: not checked; "checking"; checkKey's answers
-    var checked by remember { mutableStateOf<String?>(null) } // the key the result is for
+    var result by remember { mutableStateOf<String?>(null) }
+    var checked by remember { mutableStateOf<String?>(null) }
     fun check() {
         if (value.isBlank() || value == checked) return
         checked = value; result = "checking"

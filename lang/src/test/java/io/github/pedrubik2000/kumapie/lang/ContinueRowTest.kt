@@ -6,7 +6,6 @@ import io.github.pedrubik2000.kumapie.data.continueRow
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** [continueRow]: one card per show, the latest episode left partway; under 2 minutes left counts as watched. */
 class ContinueRowTest {
     private fun ep(id: String, resume: Double?, at: Long) = Episode(id, id, 1, null, 1380.0, "", 100, 0, 0, resume, resumedAt = at)
     private fun show(id: String, vararg eps: Episode) = Show(id, id, "anime", "", eps.toList())
@@ -18,12 +17,10 @@ class ContinueRowTest {
     }
 
     @Test fun nearlyDoneIsLeftOut() {
-        // 1 minute left: credits, not a card.
         assertEquals(emptyList<String>(), continueRow(listOf(show("s", ep("x", 1320.0, 5)))).map { it.second.id })
     }
 
     @Test fun finishedSuggestsTheNext() {
-        // e2 finished last (credits left), e1 partway earlier: e3, from the start, at e2's time.
         val s = show("s", ep("e1", 600.0, 10), ep("e2", 1370.0, 50), ep("e3", null, 0))
         val (_, e) = continueRow(listOf(s)).single()
         assertEquals("e3" to null, e.id to e.resume)

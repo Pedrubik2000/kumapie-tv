@@ -3,10 +3,6 @@ package io.github.pedrubik2000.kumapie.lang
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * The TV word card numbers each line as a meaning (Pedro, 2026-12-01): がら空き's first meaning was a lone "•",
- * Sankoku's first was the headword, JMdict ES read "1 1. conjunto". Real entries from his TV's dictionaries.
- */
 class GlossaryMeaningLinesTest {
     private fun lines(name: String) = GlossaryNodes.meaningLines(GlossaryNodes.build(javaClass.classLoader!!.getResource("gloss/$name.json")!!.readText()))
 
@@ -35,7 +31,6 @@ class GlossaryMeaningLinesTest {
             GlossaryNodes.meaningLines(GlossaryNodes.build("なりふりかまわず【なりふり構わず・形振り構わず】〔adv・exp〕\nwith no regard to appearances; without caring about how one looks.")))
     }
 
-    // JMdict Fanshi (Plaintext) on his bedroom TV, 2026-12-05: 〘〙 tags, ⛬ / 🅁 marks; 俺's meaning 1 was the headword line.
     @Test fun fanshiHeadwordWithMarksAndTagsLeavesTheMeaning() {
         assertEquals(listOf("I; me."), GlossaryNodes.meaningLines(GlossaryNodes.build("おれ・おらあ⛬・おり⛬・オレ【俺・己・🅁】\n〘pn〙\nI; me.")))
         assertEquals(listOf("I; me."), GlossaryNodes.meaningLines(GlossaryNodes.build("うら・おら【己・俺・俺ら】\n〘pn〙\n〘arch〙 I; me.")))

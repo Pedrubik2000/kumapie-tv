@@ -43,11 +43,6 @@ import io.github.pedrubik2000.kumapie.player.KeyContext
 import io.github.pedrubik2000.kumapie.player.defaultBindings
 import io.github.pedrubik2000.kumapie.player.isReservedKey
 
-/**
- * Settings > Change buttons. Every action with its buttons; choosing one waits for a button (a short press, or
- * held for a long press) and gives it to that action. A button does one thing per context, so it leaves the
- * action that had it. Clear removes an action's buttons; Reset brings back the defaults. Back can't be taken.
- */
 @Composable
 fun ButtonsScreen(settings: Settings) {
     val keys = remember {
@@ -78,7 +73,7 @@ fun ButtonsScreen(settings: Settings) {
             }
             Text(tr("Choose an action, then press the button for it (hold it for a long press). Back can't be changed."),
                 color = Colors.dim, fontSize = 15.sp, modifier = Modifier.padding(vertical = 10.dp))
-            LazyColumn(Modifier.fadeTop(0.05f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 14.dp, bottom = 8.dp)) { // fades out under the header
+            LazyColumn(Modifier.fadeTop(0.05f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 14.dp, bottom = 8.dp)) {
                 KeyContext.entries.forEach { context ->
                     item(key = context.name) {
                         Heading(context.text, Modifier.padding(top = 10.dp))
@@ -111,7 +106,6 @@ fun ButtonsScreen(settings: Settings) {
     LaunchedEffect(Unit) { runCatching { firstRow.requestFocus() } }
 }
 
-/** Waits for one button: pressed briefly = short, held = long. Back cancels. */
 @Composable
 private fun CaptureOverlay(action: Action, onDone: (Binding?) -> Unit) {
     val focus = remember { FocusRequester() }

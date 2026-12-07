@@ -11,34 +11,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * The words you added yourself by selecting them in a subtitle (user, 2026-11-03: 可可阿, which no dictionary has). An
- * entry is either the same as an existing word ([Entry.target]: 可可阿 = カカオ, sharing its card, colour and dictionaries)
- * or a word of its own, with a [Entry.reading] and [Entry.meaning]. The text is then one word in every episode when it
- * opens ([join]) and [YomitanDictionaries] finds it like a dictionary entry. A copy on each device (it works offline);
- * [sync] merges it with the PC's, so the phone, tablet and TV share them. Also the reading the person picked for a
- * Japanese word (core plan 5b way 3: [reading], [choose]): an entry of its own language [READINGS], so it is never a
- * word in an episode, and it syncs with the rest (the PC merges any language by its text, newest wins).
- */
 class PersonalDictionary internal constructor(private val file: File) {
     data class Entry(val lang: String, val text: String, val target: String = "", val reading: String = "", val meaning: String = "",
                      val time: Long = 0, val deleted: Boolean = false)
 
-    /** Where [entry] is in a subtitle line: characters [start] until [end]. */
     data class Span(val start: Int, val end: Int, val entry: Entry)
 
     @Volatile private var all: List<Entry> = load()
 
     private fun live(lang: String) = all.filter { it.lang == lang && !it.deleted }
 
-    /** The entry written exactly as [text] (spaced languages: in any case), or null. */
     fun entry(lang: String, text: String): Entry? = live(lang).firstOrNull { it.text.equals(text, ignoreCase = spaced(lang)) }
 
-    /** The entry under character [offset] of [text], or null. */
     fun at(lang: String, text: String, offset: Int): Entry? =
         spans(live(lang), text, spaced(lang)).firstOrNull { offset in it.start until it.end }?.entry
 
-    /** The longest entry [text] starts with, or null. */
     fun startingAt(lang: String, text: String): Entry? =
         spans(live(lang), text, spaced(lang)).firstOrNull { it.start == 0 }?.entry
 
@@ -50,19 +37,16 @@ class PersonalDictionary internal constructor(private val file: File) {
 
     fun choose(word: String, reading: String) = save(Entry(READINGS, word, reading = reading))
 
-    /** [episode] with this language's entries as one word each; a word new to the episode starts red. */
     fun join(episode: EpisodeDetail): EpisodeDetail {
         if (live(episode.lang).isEmpty()) return episode
         val scenes = joinScenes(episode.lang, episode.scenes)
         return episode.copy(scenes = scenes, words = episode.words + newKeys(scenes, episode.words.keys).associateWith { Word("u", "", marked = it in episode.marked) })
     }
 
-    /** [scenes] with this language's entries as one word each. */
     fun joinScenes(lang: String, scenes: List<Scene>): List<Scene> = live(lang).let { entries ->
         scenes.map { s -> s.copy(cues = s.cues.map { c -> c.copy(segments = join(entries, c.segments, spaced(lang))) }) }
     }
 
-    /** Sends this device's list with [send] (it answers the merged one) and keeps the answer. Offline: tries again next time. */
     suspend fun sync(send: suspend (String) -> String) {
         runCatching {
             val answer = JSONObject(send(toJson(all).toString())).getJSONArray("entries")
@@ -84,7 +68,6 @@ class PersonalDictionary internal constructor(private val file: File) {
     @Synchronized internal fun take(list: List<Entry>) = store(list)
 
     companion object {
-        /** The dictionary name an entry's meaning shows under. */
         const val TITLE = "Personal"
         const val READINGS = "ja-yomi"
 
@@ -93,20 +76,13 @@ class PersonalDictionary internal constructor(private val file: File) {
             instance ?: PersonalDictionary(File(context.applicationContext.filesDir, "personal-dictionary.json")).also { instance = it }
         }
 
-        /** Written with spaces: whole words only, in any case. */
         fun spaced(lang: String) = lang != Lang.JAPANESE.code
 
-        /** The word keys in [scenes] that aren't in [known]. */
         fun newKeys(scenes: List<Scene>, known: Set<String>): Set<String> =
             scenes.flatMap { s -> s.cues.flatMap { c -> c.segments.mapNotNull { it.word } } }.toSet() - known
 
-        /** The key an entry's text has in an episode: the word it is the same as, else itself; spaced keys are lowercase. */
         fun key(e: Entry): String = e.target.ifEmpty { e.text }.let { if (spaced(e.lang)) it.lowercase() else it }
 
-        /**
-         * Where [entries] are in [text], in order, a longer one first where they overlap. Japanese: anywhere.
-         * ponytail: a kana entry also matches inside longer words (はい in はいる); require word edges if that ever shows up.
-         */
         fun spans(entries: List<Entry>, text: String, spaced: Boolean): List<Span> {
             val out = ArrayList<Span>()
             for (e in entries.sortedByDescending { it.text.length }) {
@@ -122,7 +98,6 @@ class PersonalDictionary internal constructor(private val file: File) {
             return out.sortedBy { it.start }
         }
 
-        /** A line's pieces with each of [entries] as one word; what an entry cuts off a piece keeps that piece's word. */
         fun join(entries: List<Entry>, segments: List<Segment>, spaced: Boolean): List<Segment> {
             val text = segments.joinToString("") { it.text }
             val found = spans(entries, text, spaced)
@@ -132,7 +107,6 @@ class PersonalDictionary internal constructor(private val file: File) {
             for (s in segments) {
                 val end = at + s.text.length
                 var from = at
-                // The parts of this piece outside every entry; an entry itself goes in at its start.
                 for (span in found) {
                     if (span.end <= from || span.start >= end) continue
                     if (from < span.start) out += Segment(text.substring(from, span.start), s.word)
@@ -145,7 +119,6 @@ class PersonalDictionary internal constructor(private val file: File) {
             return out
         }
 
-        /** Both lists, the newest entry per language and text. */
         fun merge(old: List<Entry>, new: List<Entry>): List<Entry> {
             val best = LinkedHashMap<Pair<String, String>, Entry>()
             for (e in old + new) {

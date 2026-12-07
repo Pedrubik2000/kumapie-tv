@@ -11,7 +11,6 @@ import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
-/** LAN sync often: the debouncer, the 15-minute rule and a peer's ratings landing on the cards at once. */
 class SyncDebounceTest {
     private fun wait(until: () -> Boolean) { val end = System.currentTimeMillis() + 5_000; while (!until() && System.currentTimeMillis() < end) Thread.sleep(5) }
 
@@ -54,16 +53,15 @@ class SyncDebounceTest {
         assertFalse(DeviceSync.due(last, now))
         now += 20_000
         assertTrue(DeviceSync.due(last, now))
-        assertTrue(DeviceSync.due(0L, now)) // never synced
+        assertTrue(DeviceSync.due(0L, now))
     }
 
     @Test fun aPeersEventForACardHereIsTakenOnceAndNotAgainAfterItLanded() {
         val events = JSONArray().put(JSONObject().put("id", 7L).put("key", "ja|犬").put("time", 1L).put("ease", 3).put("device", "Tab"))
-            .put(JSONObject().put("id", 8L).put("key", "ja|猫").put("time", 2L).put("ease", 3).put("device", "Tab")) // no card here
+            .put(JSONObject().put("id", 8L).put("key", "ja|猫").put("time", 2L).put("ease", 3).put("device", "Tab"))
         val cards = mapOf(42L to "ja|犬")
         val first = WordSync.toAdd(events, cards, emptySet())
         assertEquals(listOf(7L to 42L), first.map { it.first.getLong("id") to it.second })
-        // Srs.take inserts the id (CONFLICT_IGNORE on the revlog id); the next share() has it in revlogIds: nothing to add.
         assertTrue(WordSync.toAdd(events, cards, setOf(7L)).isEmpty())
     }
 
@@ -102,9 +100,9 @@ class SyncDebounceTest {
     }
 
     @Test fun aMeteredVpnOverUnmeteredWifiStillSyncsButCellularOnlyDoesNot() {
-        assertTrue(DeviceSync.cheapLink(true, listOf(false to false, true to true))) // Tailscale active (metered) + Wi-Fi
-        assertFalse(DeviceSync.cheapLink(true, listOf(false to false))) // cellular only
-        assertFalse(DeviceSync.cheapLink(true, listOf(true to false))) // metered hotspot Wi-Fi
+        assertTrue(DeviceSync.cheapLink(true, listOf(false to false, true to true)))
+        assertFalse(DeviceSync.cheapLink(true, listOf(false to false)))
+        assertFalse(DeviceSync.cheapLink(true, listOf(true to false)))
         assertTrue(DeviceSync.cheapLink(false, emptyList()))
     }
 }

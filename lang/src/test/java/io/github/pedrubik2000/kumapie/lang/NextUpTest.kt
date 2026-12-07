@@ -6,7 +6,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** [nextUp] (Pedro, 2026-11-20): Home's Continue episode, else partway (over 20 s, over 2 min left), else the first unwatched, else the first. */
 class NextUpTest {
     private fun ep(id: String, resume: Double? = null, at: Long = 0, watched: Boolean = false) =
         Episode(id, id, 1, null, 1380.0, "", 100, 0, 0, resume, resumedAt = at, watchedFlag = watched)

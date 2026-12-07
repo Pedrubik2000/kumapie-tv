@@ -71,11 +71,6 @@ import kotlinx.coroutines.withContext
 private const val REFRESH_EVERY_MS = 10 * 60_000L
 private val SORTS = listOf(LibrarySort.MINE, LibrarySort.EASIEST, LibrarySort.SCORE)
 
-/**
- * The AniList lists: the cached ones at once, then fresh ones (not again within 10 minutes, unless this app changed the
- * list since ([AniList.wroteAt]): a play that moves a title to Watching shows at once; changes made on another device
- * wait). Null while loading, empty when not logged in. Read only: nothing is ever written to AniList from here.
- */
 @Composable
 internal fun rememberLists(settings: Settings): State<List<Mine>?> {
     val wrote = io.github.pedrubik2000.kumapie.data.AniList.wroteAt
@@ -83,7 +78,7 @@ internal fun rememberLists(settings: Settings): State<List<Mine>?> {
         val user = settings.anilist
         if (settings.anilistToken.isEmpty() || user.isEmpty()) return@produceState run { value = emptyList() }
         val cached = withContext(Dispatchers.IO) { AniListLists.cached(settings.prefs, user) }
-        if (value == null) value = cached // a refetch after a change keeps the rows on screen until the fresh ones come
+        if (value == null) value = cached
         if (LibraryMemory.account == user && System.currentTimeMillis() - LibraryMemory.at < REFRESH_EVERY_MS && wrote < LibraryMemory.at) return@produceState
         runCatching { AniListLists.refresh(settings.prefs, user, settings.anilistToken) }.onSuccess {
             LibraryMemory.account = user
@@ -132,7 +127,6 @@ private fun LibraryBody(all: List<Mine>, list: LibraryList, f: LibraryFilters, e
                         onFilters: (LibraryFilters) -> Unit, onOpen: (Found) -> Unit) {
     val inList = list.of(all)
     val levelOf = rememberLevelOf(all, inList.map { it.kitsuId }.filter { it.isNotEmpty() })
-    // Built in composition: reading levelOf here is what re-sorts when a difficulty arrives.
     val view = libraryView(all, list, f, levelOf)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         LibraryList.entries.forEach { l ->
@@ -154,7 +148,6 @@ private fun LibraryBody(all: List<Mine>, list: LibraryList, f: LibraryFilters, e
         sort()
     }
     if (view.items.isEmpty()) Text(if (view.total == 0) tr("Nothing in this list yet") else tr("Nothing here with these filters"), color = Colors.dim, modifier = Modifier.padding(horizontal = edge, vertical = 12.dp))
-    // Covers 4:5, not 2:3: on a landscape tablet the second row's titles show without scrolling.
     LazyVerticalGrid(GridCells.Adaptive(if (wide) 220.dp else 140.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = edge, end = edge, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         items(view.items, key = { it.anilistId }) { m -> Cover(m, list, levelOf(m.kitsuId)) { onOpen(m.found()) } }
@@ -204,7 +197,6 @@ private fun Filters(inList: List<Mine>, f: LibraryFilters, onFilters: (LibraryFi
         modifier = Modifier.clickable { onFilters(LibraryFilters(sort = f.sort)) }.padding(horizontal = 14.dp, vertical = 12.dp))
 }
 
-/** A filter chip with its menu; [value] is what is picked (the chip then reads "Format · TV" in the accent). */
 @Composable
 private fun Chip(name: String, value: String?, options: List<Pair<String, () -> Unit>>, keepOpen: Boolean = false) {
     var open by remember { mutableStateOf(false) }

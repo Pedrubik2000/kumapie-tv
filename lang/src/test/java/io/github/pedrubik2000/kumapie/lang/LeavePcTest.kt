@@ -4,7 +4,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The marks merge both apps use (TV leaving the PC, the phone's Progress): newest mark of a word wins. */
 class LeavePcTest {
     private fun part(vararg marks: Triple<String, Boolean, Long>) = JSONObject().put("marked",
         JSONObject().apply { marks.forEach { (w, k, at) -> put(w, org.json.JSONArray().put(k).put(at)) } })

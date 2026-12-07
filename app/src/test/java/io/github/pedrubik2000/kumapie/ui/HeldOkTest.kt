@@ -18,7 +18,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The modifier of the menus opened by holding OK (Home's Continue menu, the episode Mark menu). */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
@@ -37,7 +36,7 @@ class HeldOkTest {
 
     @Test fun theReleaseOfTheKeyThatOpenedTheMenuClicksNothing() {
         show()
-        val up = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DPAD_CENTER) // the held key was pressed before the menu existed
+        val up = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DPAD_CENTER)
         rule.onRoot().performKeyPress(androidx.compose.ui.input.key.KeyEvent(up))
         rule.waitForIdle()
         assertEquals(0, clicks)

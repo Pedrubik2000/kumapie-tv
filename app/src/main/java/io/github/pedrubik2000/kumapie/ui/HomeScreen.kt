@@ -104,8 +104,6 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
     val totals by produceState<LangTotal?>(null, lang) {
         val l = lang ?: return@produceState
         if (api is Api) { value = runCatching { api.stats().langs[l] }.getOrNull(); return@produceState }
-        // Counting known words reads every card (~4 s of CPU on the bedroom TV, 2026-12-06): the last count first,
-        // the fresh one once the start is over.
         val saved = settings.prefs.getInt("home_known_$l", -1)
         if (saved >= 0) { value = runCatching { aloneTotal(context, l, shows.orEmpty()) { saved } }.getOrNull(); kotlinx.coroutines.delay(KNOWN_LATER_MS) }
         value = runCatching { aloneTotal(context, l, shows.orEmpty()) {

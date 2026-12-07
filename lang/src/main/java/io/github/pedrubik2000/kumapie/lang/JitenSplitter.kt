@@ -16,30 +16,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * Japanese words as Jiten splits them (kumapie_plan.md item 26b: the Kotlin port in jiten/), as [JapaneseModel.Token]s
- * covering the whole text: words, and the text between them as non-words, so a line's segments still add up to it.
- * The port loads on the first [split] (the very first time a few seconds, then mapped): never call it on the main thread.
- * One split at a time (the port isn't thread-safe).
- *
- * A word's [JapaneseModel.Token.base] (its known-word key) is the JMdict form Jiten picked for it (`readingIndex`):
- * the dictionary form as written (呼ばれちゃった → 呼ぶ, わかった → わかる, 黒板消し → 黒板消し, ガク → ガク), the same kind of key
- * Sudachi's dictionary form was, so known words, marks and mined cards keyed by dictionary form keep matching.
- */
 class JitenSplitter(private val lexicon: File, private val systemDic: File, private val userDic: File?) {
     private var parser: JitenParser? = null
     private var sudachi: Tokenizer? = null
 
-    // mapped from jiten-lexicon.bin, written once beside the .tsv.gz (KumaHub 5aafcba): seconds -> ~0 ms
     private fun parser(): JitenParser = parser ?: JitenLexicon.cached(lexicon, File(lexicon.parentFile, "jiten-lexicon.bin")).let { lex ->
         JitenParser(lex, MorphologicalAnalyser(lex, systemDic.toPath(), userDic?.toPath()))
     }.also { parser = it }
 
-    /**
-     * The other spellings of a card's word: every form of its JMdict entry ([spelling] with [reading]; the only entry
-     * written so when the reading doesn't pick one), so a ガキ共 card colours ガキども and 餓鬼ども, a 分かる card わかる
-     * (user, 2026-10-13). A kana form only when no other entry is written so (かみ is 紙, 神 and 髪: never added).
-     */
     @Synchronized
     fun spellings(spelling: String, reading: String): Set<String> {
         val lex = parser().lexicon
@@ -65,7 +49,7 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
         for (w in words) {
             val surface = w.originalText
             val found = if (surface.isEmpty()) -1 else text.indexOf(surface, at)
-            if (found < 0) continue // not in the text as written: its text stays in the gap
+            if (found < 0) continue
             gap(text, at, found, out)
             out += token(p, w, found).let { t -> pieces.reading(found, found + surface.length)?.let { t.copy(reading = it) } ?: t }
             at = found + surface.length
@@ -74,7 +58,6 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
         return joinPrefix(out)
     }
 
-    /** Text Jiten gave no word for: Sudachi's words there when it has Japanese in it (never dropped), else one non-word. */
     private fun gap(text: String, from: Int, to: Int, out: MutableList<JapaneseModel.Token>) {
         if (from >= to) return
         val piece = text.substring(from, to)
@@ -88,11 +71,6 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
     private fun sudachi() = sudachi ?: DictionaryFactory().create(Config.defaultConfig().systemDictionary(SudachiSystem.of(systemDic.toPath()))).create()
         .also { sudachi = it }
 
-    /**
-     * A word's reading from Sudachi's own pieces of exactly its span of the line (its largest pieces that fit: mode C,
-     * then B, then A); null when none fit. Jiten's merges lose or double a piece's reading now and then (ずさんな read
-     * ズサン, 致命的な チメイテキテキナ: their cards couldn't be rated, user 2026-11-06).
-     */
     private inner class Pieces(private val text: String) {
         private val modes = listOf(Tokenizer.SplitMode.C, Tokenizer.SplitMode.B, Tokenizer.SplitMode.A)
         private val split = arrayOfNulls<List<com.worksap.nlp.sudachi.Morpheme>>(modes.size)
@@ -113,7 +91,6 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
     }
 
     private fun token(p: JitenParser, w: DeckWord, begin: Int): JapaneseModel.Token {
-        // Kana as written (ガク, not がく: Sudachi's dictionary forms kept the script too).
         val form = p.lexicon.getWord(w.wordId)?.forms?.getOrNull(w.readingIndex)?.text
             ?.takeUnless { katakana(it) == katakana(w.originalText) }
         val pos = w.partsOfSpeech.firstOrNull() ?: w.sudachiPartOfSpeech
@@ -122,18 +99,12 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
     }
 
     companion object {
-        /** Stamped on episodes split with this ([resplitEpisode]); a new one re-splits them. */
         const val ID = "jiten-2"
         private val JAPANESE = Regex("[぀-ヿ㐀-鿿々]")
 
         private val PREFIX = setOf("お", "ご", "御")
         private val JOINS = setOf("名詞", "形状詞", "形容詞", "動詞")
 
-        /**
-         * A bare お/ご/御 (a prefix Jiten left alone because JMdict has no お-form) + the noun, adjective or verb right
-         * after it is one word keyed by that word (お料理 → 料理, ご理解 → 理解, お優しい → 優しい, お待たせ → 待たせる; not names or
-         * pronouns): kumapie_plan.md item 31. Words JMdict has whole (お茶, お風呂) are already Jiten's.
-         */
         fun joinPrefix(tokens: List<JapaneseModel.Token>): List<JapaneseModel.Token> {
             val out = ArrayList<JapaneseModel.Token>()
             for (t in tokens) {
@@ -146,10 +117,8 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
             return out
         }
 
-        /** Readings in katakana, as Sudachi gives them (Jiten's are sometimes hiragana). */
         private fun katakana(s: String) = buildString { for (c in s) append(if (c in 'ぁ'..'ゖ') c + 0x60 else c) }
 
-        /** Jiten's parts of speech as Sudachi's (what the app checks: 補助記号/空白 are not words). */
         private val SUDACHI_POS = mapOf(
             PartOfSpeech.Verb to "動詞", PartOfSpeech.IAdjective to "形容詞", PartOfSpeech.NaAdjective to "形状詞",
             PartOfSpeech.Adverb to "副詞", PartOfSpeech.AdverbTo to "副詞", PartOfSpeech.Particle to "助詞",
@@ -160,9 +129,6 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
             PartOfSpeech.BlankSpace to "空白",
         )
 
-        /**
-         * A cue's segments as newepisode.py's segments() makes them: [surface, key] per word, [text, null] between.
-         */
         fun segments(text: String, tokens: List<JapaneseModel.Token>): JSONArray {
             val out = JSONArray()
             var pos = 0
@@ -178,19 +144,13 @@ class JitenSplitter(private val lexicon: File, private val systemDic: File, priv
     }
 }
 
-/**
- * An episode (episode.json / .kumapie.json) split again with [split]: every target-language cue's segments from its
- * text, and the words map rebuilt as newepisode.py builds it (in order of first use; a key that was there keeps its
- * entry: s, g, lemma, ...; a new one gets newepisode's {"s": "u", "g": ""}), stamped "splitter": [JitenSplitter.ID].
- * Changes [json] in place and returns it.
- */
 fun resplitEpisode(json: JSONObject, split: (String) -> List<JapaneseModel.Token>): JSONObject {
     val old = json.optJSONObject("words") ?: JSONObject()
     val words = JSONObject()
     val scenes = json.optJSONArray("scenes") ?: JSONArray()
     for (i in 0 until scenes.length()) {
         val scene = scenes.getJSONObject(i)
-        if (!scene.optBoolean("german", true)) continue // a scene not in the language: one plain segment per cue
+        if (!scene.optBoolean("german", true)) continue
         val cues = scene.optJSONArray("cues") ?: continue
         for (j in 0 until cues.length()) {
             val cue = cues.getJSONObject(j)
@@ -209,5 +169,4 @@ fun resplitEpisode(json: JSONObject, split: (String) -> List<JapaneseModel.Token
     return json
 }
 
-/** [resplitEpisode] with a splitter. */
 fun resplitEpisode(json: JSONObject, splitter: JitenSplitter): JSONObject = resplitEpisode(json, splitter::split)

@@ -6,11 +6,6 @@ import io.github.pedrubik2000.kumapie.player.DecodeRetry.Step
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * [DecodeRetry] (core plan step 11): "decoding failed" on the Chromecast (Dandadan 12, line 78) stopped the episode
- * behind a popup. Now: prepare again at the same place up to 3 times, 1 s further on when it fails at the same spot
- * twice, the popup only after that; once playback has gone on, a new failure starts over.
- */
 class DecodeRetryTest {
     private val failed = PlaybackException.ERROR_CODE_DECODING_FAILED
 

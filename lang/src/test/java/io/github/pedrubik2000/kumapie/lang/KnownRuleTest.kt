@@ -5,11 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** One known rule for every card source: reviewed once = known, never reviewed = not (stability does not matter). */
 class KnownRuleTest {
     private fun note(id: Long, word: String) = AnkiCards.Note(id, mapOf("Word" to word, "Sentence" to ""), emptySet())
 
-    /** kuma3: FSRS stability (here 2 days, under the old 7-day line); stock AnkiDroid: none; own store: stability only once rated. */
     private val kuma3 = AnkiCards.Card(1, 1, true, 2.0, 0, type = 2)
     private val ankiDroid = AnkiCards.Card(2, 2, true, null, 0, type = 2)
     private val ankiDroidLearning = AnkiCards.Card(3, 3, true, null, 0, type = 1)
@@ -18,11 +16,11 @@ class KnownRuleTest {
     @Test fun parsedWordsFollowTheRule() {
         val morphs = mapOf(1L to setOf("a"), 2L to setOf("b"), 3L to setOf("c"), 4L to setOf("d"))
         val facts = KnownWords.factsOf(morphs, emptySet(), listOf(kuma3, ankiDroid, ankiDroidLearning, never))
-        assertTrue(facts.getValue("a").reviewed) // kuma3, 2 days: known now
-        assertTrue(facts.getValue("b").reviewed) // AnkiDroid, no stability
-        assertTrue(facts.getValue("c").reviewed) // learning, answered once
-        assertFalse(facts.getValue("d").reviewed) // new
-        assertEquals(2.0, facts.getValue("a").best!!, 0.0) // the stability stays for display
+        assertTrue(facts.getValue("a").reviewed)
+        assertTrue(facts.getValue("b").reviewed)
+        assertTrue(facts.getValue("c").reviewed)
+        assertFalse(facts.getValue("d").reviewed)
+        assertEquals(2.0, facts.getValue("a").best!!, 0.0)
     }
 
     @Test fun cardIndexFollowsTheRule() {
@@ -39,8 +37,8 @@ class KnownRuleTest {
         index.build(listOf(tagged, dueTagged, note(4, "neu")), listOf(AnkiCards.Card(5, 5, false, null, 0, type = 0), AnkiCards.Card(6, 6, false, null, 0, type = 0), never),
             mapOf(6L to "review", 4L to "new"))
         assertEquals("k", index.state("tagged"))
-        assertEquals("d", index.state("duetagged")) // due still shows green
-        assertEquals("b", index.state("neu")) // mined and not tagged: still blue
+        assertEquals("d", index.state("duetagged"))
+        assertEquals("b", index.state("neu"))
         assertEquals(listOf("tagged"), index.known(emptyList(), emptySet(), { false }, { null }).filter { it == "tagged" })
         assertEquals(setOf(5L, 6L), index.manualNotes())
     }

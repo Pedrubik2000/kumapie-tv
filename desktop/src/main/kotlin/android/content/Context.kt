@@ -2,7 +2,6 @@ package android.content
 
 import java.util.prefs.Preferences
 
-/** Desktop stand-in for what :core's Settings needs from a Context: SharedPreferences, kept in java.util.prefs. */
 open class Context {
     fun getSharedPreferences(name: String, mode: Int): SharedPreferences = SharedPreferences(Preferences.userRoot().node("kumapie/$name"))
 

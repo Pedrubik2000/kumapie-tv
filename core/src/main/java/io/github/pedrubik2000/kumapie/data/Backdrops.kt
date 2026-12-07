@@ -8,13 +8,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * A title's big picture, the one its title page shows (its meta's "background"), for Home's and Discover's heroes too
- * (Pedro, 2026-11-18: Home showed the episode's frame, Discover the catalog's banner cropped). Kept on the device, so
- * Home's first frame has it; a title with none (or a failed ask) is asked again next time the app runs.
- */
 object Backdrops {
-    private const val HERO = " hero" // not a title id
+    private const val HERO = " hero"
     private val missing = java.util.Collections.synchronizedSet(HashSet<String>())
 
     private fun store(context: Context) = context.getSharedPreferences("backdrops_kitsu", Context.MODE_PRIVATE).also { if (!it.getBoolean(BACKDROP_FIRST, false)) backdropFirst(it) }
@@ -27,7 +22,6 @@ object Backdrops {
         prefs.edit().apply { keys.filter { it != HERO && !it.startsWith(CHOSEN) && it !in chosen }.forEach(::remove) }.putBoolean(BACKDROP_FIRST, true).apply()
     }
 
-    /** The saved picture of [id], or null (not asked yet / none). */
     fun saved(context: Context, id: String): String? = store(context).getString(id, null)
 
     fun put(context: Context, id: String, image: String) {
@@ -41,7 +35,6 @@ object Backdrops {
     private fun kitsuNumber(id: String): String? =
         id.removePrefix("kitsu:").takeIf { id.startsWith("kitsu:") && it.isNotEmpty() && it.all(Char::isDigit) && it !in noKitsuCover }
 
-    /** The picture Home's top showed last: decoded again as the TV app opens, before Home asks for it. */
     fun lastHero(context: Context): String? = store(context).getString(HERO, null)
 
     fun putHero(context: Context, image: String) {
@@ -50,7 +43,6 @@ object Backdrops {
 
     val noKitsuCover = setOf("10016", "49537", "50021", "46729")
 
-    /** The picture of [id], asked once ([api]'s meta background, else Kitsu's cover for a `kitsu:` title); null when it has none. */
     suspend fun get(context: Context, api: Discovery, type: String, id: String): String? =
         get(context, id, ::kitsuCover) { api.discoverMeta(type, id).optString("background") }
 

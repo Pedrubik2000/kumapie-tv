@@ -8,7 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Dandadan 2 on the bedroom TV (2026-12-05): → in a 45 s+ fight without talking skipped it as an "intro". */
 class SkipGapTest {
     private fun scene(start: Double, end: Double, text: String = "台詞") =
         Scene("$start", 0, start, end, true, 0, false, listOf(Cue(start, end, listOf(Segment(text, null)))), emptyList(), emptyMap())

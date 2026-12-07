@@ -2,7 +2,6 @@ package io.github.pedrubik2000.kumapie.i18n
 
 internal val esPlayer: Map<String, String> = mapOf(
     "Skip" to "Saltar",
-    // Player
     "Its spoken audio (%1\$s) can't play on this device: choose another source" to "Su audio hablado (%1\$s) no se puede reproducir en este dispositivo: elige otra fuente",
     "Try again" to "Reintentar",
     "Back" to "Volver",
@@ -83,14 +82,12 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Add" to "Añadir",
     "%d senses" to "%d acepciones",
     "Word audio" to "Audio de la palabra",
-    // Personal dictionary
     "Personal dictionary" to "Diccionario personal",
     "Word, as written" to "Palabra, como está escrita",
     "Same as (an existing word)" to "Igual que (una palabra que ya existe)",
     "Not in your dictionaries." to "No está en tus diccionarios.",
     "Reading" to "Lectura",
     "Meaning" to "Significado",
-    // Dictionary panel, Yomitan popup
     "Looking it up…" to "Buscando…",
     "In this line: %s" to "En esta línea: %s",
     "Not in the dictionary." to "No está en el diccionario.",
@@ -102,7 +99,6 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Not in your %s dictionaries." to "No está en tus diccionarios de %s.",
     "All %d" to "Todos %d",
     "Say it" to "Pronunciar",
-    // Cards that don't stick (ImproveScreen)
     "Reading Anki…" to "Leyendo Anki…",
     "No cards are struggling right now." to "Ahora no hay tarjetas que cuesten.",
     "Improve: %s" to "Mejorar: %s",
@@ -120,7 +116,6 @@ internal val esPlayer: Map<String, String> = mapOf(
         "%1\$d líneas más con \"%2\$s\" (las más fáciles primero). Toca una para usarla, ▶ para verla.",
     "Watch the line" to "Ver la línea",
     "No kuma3 Anki on this device." to "No hay kuma3 Anki en este dispositivo.",
-    // No more scenes: the line is the unit
     "Primed Listening: wait before each line (read, then play)" to "Primed Listening: esperar antes de cada línea (lee y luego reproduce)",
     "Pause after each line" to "Pausa después de cada línea",
     "Wait only on lines with a new or due word" to "Esperar solo en líneas con una palabra nueva o pendiente",

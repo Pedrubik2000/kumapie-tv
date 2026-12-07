@@ -50,13 +50,6 @@ class AloneStream(
         it.hand = { handed(prefs, id) }
     }
 
-    /**
-     * The file's own line starts from its index, so the fit doesn't wait to hear them ([MkvIndex]); nothing when the
-     * file can't say. Not cancelled on leave: a pause in the first seconds would lose it for the whole episode.
-     * When the index has no line starts (Cues for the video only), [MkvAhead] reads them from the blocks of the first
-     * minutes, as [LiveLines.addAhead]; not when the episode already has a fitted offset of its own. It lasts as long as
-     * the stream does ([close]), not a pause: the waiting screen is up while it runs, and a pause must not lose it.
-     */
     init {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             val index = MkvIndex.read(video)
@@ -71,7 +64,6 @@ class AloneStream(
         }
     }
 
-    /** The stream is left for good (not paused): the read-ahead stops. */
     fun close() {
         closed = true
     }
@@ -90,7 +82,6 @@ class AloneStream(
         }
     }
 
-    /** The video's frame rate as its file says it, known before a frame is shown: the TV's display mode can change while the stream still loads. */
     val frameRate = androidx.compose.runtime.mutableStateOf<Float?>(null)
 
     private var lastMs = 0L
@@ -138,7 +129,6 @@ class AloneStream(
         val known = languages.of(built0.lang).known
         val laps = Laps()
         laps("saved wait") { wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved) }
-        // This open's read already done: the second pass below would colour the same (~1 s, tablet 2026-12-03).
         val readBefore = reading?.isCompleted == true
         ep = laps("due+paint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } } }
         built = live.offset - startNudge
@@ -234,12 +224,10 @@ class AloneStream(
 
         const val BORROWED_WAIT = 6_000L
 
-        /** The index read is not waited for longer than this, and a fit from lines just handed over gets this long to land. */
         const val INDEX_WAIT = 3_000L
 
         const val LANDING = 600L
 
-        /** How long the first build waits for the fit while lines are read ahead: not with an offset of its own, a short while with a neighbour's, the whole cap with none; never when nothing is read ahead. */
         fun fitWait(own: Boolean, borrowed: Boolean, reading: Boolean): Long = if (!reading || own) 0 else if (borrowed) BORROWED_WAIT else FIT_WAIT
 
         fun offKey(id: String, file: String = "") = "alone_off_" + id.removePrefix("alone:") + if (file.isEmpty()) "" else "|$file"
@@ -329,20 +317,9 @@ class AloneStream(
 
         fun worthSaving(positionMs: Long, durationMs: Long) = positionMs > 0 && durationMs > 0 && !io.github.pedrubik2000.kumapie.data.notAnEpisode(durationMs)
 
-        /**
-         * The episode's own saved offset: one a fit gave (marked "|fit", so a fitted 0 counts) or any other than 0 (older
-         * saves, a hand's); null when there is none: a 0 without the mark is written before any fit.
-         */
         fun ownOffset(all: Map<String, *>, id: String, file: String): Double? =
             (all[offKey(id, file)] as? Float)?.takeIf { it != 0f || isTrue(all[offKey(id, file) + FIT]) }?.toDouble()
 
-        /**
-         * Where an episode's lines start before its own fit lands: [ownOffset], else the offset of the nearest episode
-         * (the earlier one of two as near) of the same show whose video file has the same name but for its digits and
-         * its checksum (the same release: Baby Steps 5 to 9, HorribleSubs, are all -1.1 s against Jimaku's Netflix
-         * files, and each episode's fit needs about two minutes of lines when the file's index has no line starts).
-         * A borrowed offset is never saved as the episode's own ([saveOffset]), so it is not lent on.
-         */
         fun startOffset(all: Map<String, *>, id: String, file: String): Double {
             ownOffset(all, id, file)?.let { return it }
             val bare = id.removePrefix("alone:")

@@ -55,7 +55,6 @@ object DeviceSync {
     internal const val PEERS = "sync_peers"
     private const val LAST = "sync_last"
     private const val OK = "sync_ok"
-    /** The last fully applied hub answer's seq + part versions (next to events.json, so a backup restores both together). */
     internal const val SINCE = "devices/since.json"
     internal const val EVERY_MS = 15 * 60_000L
     private const val BACKSTOP_S = 15L
@@ -125,7 +124,7 @@ object DeviceSync {
 
     internal fun files(context: Context) = DeviceFiles(context, LangKit.get(context, Settings(context)).languages.all)
     internal fun now() = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-    internal val EMULATOR = android.os.Build.HARDWARE in setOf("ranchu", "goldfish") // proof runs: test ratings must never reach a real store
+    internal val EMULATOR = android.os.Build.HARDWARE in setOf("ranchu", "goldfish")
     internal fun say(settings: Settings, line: String) {
         last.value = line
         settings.prefs.edit().putString(LAST, line).apply()
@@ -282,7 +281,7 @@ object DeviceSync {
         poll
     }
 
-    suspend fun share(context: Context) = withContext(Dispatchers.IO) { lock.withLock { runCatching { files(context).share() } } } // can't race a /sync apply (RateFlow)
+    suspend fun share(context: Context) = withContext(Dispatchers.IO) { lock.withLock { runCatching { files(context).share() } } }
     suspend fun syncNow(context: Context): String = withContext(Dispatchers.IO) {
         val settings = Settings(context)
         if (settings.server.isNotEmpty() || EMULATOR) return@withContext ""
@@ -319,7 +318,7 @@ object DeviceSync {
         KumapieHub.dismiss(name)
     }
 
-    fun allow(context: Context, a: Asking): Thread { allow(Settings(context).prefs, a, System.currentTimeMillis()); return kotlin.concurrent.thread { runCatching { KumapieHub.allowed(context, a) }.onFailure { Log.w("kumapie", "sync: allow not stored: $it") } } } // the store may be mid-merge: not on the tap's thread
+    fun allow(context: Context, a: Asking): Thread { allow(Settings(context).prefs, a, System.currentTimeMillis()); return kotlin.concurrent.thread { runCatching { KumapieHub.allowed(context, a) }.onFailure { Log.w("kumapie", "sync: allow not stored: $it") } } }
 
     internal fun allow(prefs: SharedPreferences, a: Asking, now: Long) {
         SetupBundle.grant(prefs, a.device, a.pub, now)

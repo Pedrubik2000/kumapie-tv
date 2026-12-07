@@ -37,7 +37,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.net.InetSocketAddress
 
-/** The focused element's first text (a card's title), else its icon's name. */
 private fun ComposeContentTestRule.focusedTitle(): String? = onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()?.config?.let { c ->
     c.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text ?: c.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
 }
@@ -45,9 +44,8 @@ private fun ComposeContentTestRule.focusedTitle(): String? = onAllNodes(isFocuse
 @OptIn(ExperimentalTestApi::class)
 private fun ComposeContentTestRule.press(k: Key) { onRoot().performKeyInput { pressKey(k) }; waitForIdle() }
 
-/** The Show page with the remote: it opens on the episode played last (f66496b, 61e8713), even far down the list. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi") // the Chromecast
+@Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
 class TvShowFocusTest {
     @get:Rule val rule = createComposeRule()
     private lateinit var server: HttpServer
@@ -65,7 +63,6 @@ class TvShowFocusTest {
 
     @After fun stopServer() = server.stop(0)
 
-    /** A show of 15 episodes, [resumed] = (episode number, when it was left). */
     private fun open(vararg resumed: Pair<Int, Long>) {
         val left = resumed.toMap()
         shows = """{"shows":[{"id":"s","title":"Show","kind":"anime","poster":"/p/s.jpg","lang":"ja","episodes":[${(1..15).joinToString(",") { n ->
@@ -98,14 +95,13 @@ class TvShowFocusTest {
     }
 
     @Test fun opensOnTheEpisodePlayedLastFarDownTheList() {
-        open(3 to 100L, 12 to 200L) // 12 is off screen: it must be scrolled to before it can take the focus
+        open(3 to 100L, 12 to 200L)
         rule.waitUntil(5_000) { rule.focusedTitle() == "Episode 12" }
         rule.press(Key.DirectionDown)
         assertEquals("Episode 13", rule.focusedTitle())
     }
 }
 
-/** The TV's first run without a PC (bug hunt 2026-11-17: Back quit the app; a failed dictionary download said "Starting…" forever). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
 class TvOnboardingTest {
@@ -188,7 +184,6 @@ class TvOnboardingTest {
     }
 }
 
-/** Review with the remote (core plan 5d): every button was below the Chromecast's screen, under a 300 dp picture (8a2b9f0). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
 class TvReviewTest {

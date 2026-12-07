@@ -10,18 +10,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/**
- * Recordings of Japanese words by people: first the local collection (NHK16, Shinmeikai 8, JapanesePod101, Forvo
- * speakers; `models/ja-audio.sqlite`, built by tools/audio/build_ja.py and copied to the tablet), else JapanesePod101
- * online (as Yomitan does), else nothing (the caller falls back to the device voice). Files go to the cache.
- */
 class JapaneseAudio(private val context: Context) {
     val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "models/ja-audio.sqlite")
-    private val cache get() = File(context.cacheDir, "ja-audio").apply { mkdirs() } // Android may empty the cache any time (the Chromecast while a torrent fills it)
+    private val cache get() = File(context.cacheDir, "ja-audio").apply { mkdirs() }
     private var db: SQLiteDatabase? = null
     private var player: MediaPlayer? = null
 
-    /** A recording of [expression] read [reading] (hiragana; blank = any), or null. */
     suspend fun recording(expression: String, reading: String): File? = withContext(Dispatchers.IO) {
         val key = key(expression, reading)
         cache.listFiles()?.firstOrNull { it.name.startsWith("$key.") && it.length() > 0 }?.let { return@withContext it }
@@ -30,7 +24,6 @@ class JapaneseAudio(private val context: Context) {
         null
     }
 
-    /** Every recording of the word, best first ([recording]'s order): source and file, for the mine sheet to pick from. */
     suspend fun recordings(expression: String, reading: String): List<Pair<String, File>> = withContext(Dispatchers.IO) {
         val key = key(expression, reading)
         val found = local(expression, reading).mapIndexed { i, (source, ext, bytes) ->
@@ -40,7 +33,6 @@ class JapaneseAudio(private val context: Context) {
         else found + listOfNotNull(online(expression, reading)?.let { "jpod" to File(cache, "$key-online.mp3").apply { writeBytes(it) } })
     }
 
-    /** Plays [f] (a recording from [recordings]). */
     suspend fun play(f: File) = withContext(Dispatchers.Main) {
         runCatching {
             player?.release()
@@ -48,17 +40,13 @@ class JapaneseAudio(private val context: Context) {
         }.isSuccess
     }
 
-    /** Plays a recording of the word; false when there is none (say it with the device voice then). */
     suspend fun play(expression: String, reading: String): Boolean = recording(expression, reading)?.let { play(it) } ?: false
 
     private fun key(expression: String, reading: String) = (expression + "|" + reading).hashCode().toUInt().toString(16)
 
-    /** Local recordings (source, extension, bytes), best first, at most 8. */
     private fun local(expression: String, reading: String): List<Triple<String, String, ByteArray>> {
         if (!file.exists()) return emptyList()
         val d = db ?: runCatching { SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) }.getOrNull()?.also { db = it } ?: return emptyList()
-        // The written form with this reading first, then the written form, then the reading alone; NHK before Shinmeikai,
-        // JapanesePod101 and Forvo.
         val order = "CASE w.source WHEN 'nhk16' THEN 0 WHEN 'shinmeikai8' THEN 1 WHEN 'jpod' THEN 2 ELSE 3 END"
         val tries = buildList {
             if (reading.isNotBlank()) add("w.term = ? AND w.reading = ?" to arrayOf(expression, reading))
@@ -74,7 +62,6 @@ class JapaneseAudio(private val context: Context) {
         return out.values.take(8)
     }
 
-    /** JapanesePod101's own word audio (Yomitan's default source); its "no audio" clip is left out by its size. */
     private fun online(expression: String, reading: String): ByteArray? = runCatching {
         val url = "https://assets.languagepod101.com/dictionary/japanese/audiomp3.php?kanji=" + URLEncoder.encode(expression, "UTF-8") +
             if (reading.isNotBlank()) "&kana=" + URLEncoder.encode(reading, "UTF-8") else ""
@@ -89,7 +76,6 @@ class JapaneseAudio(private val context: Context) {
     }.getOrNull()
 
     companion object {
-        /** Size of JapanesePod101's "the audio for this clip is currently not available" MP3. */
         private const val NO_AUDIO_SIZE = 52288
     }
 }

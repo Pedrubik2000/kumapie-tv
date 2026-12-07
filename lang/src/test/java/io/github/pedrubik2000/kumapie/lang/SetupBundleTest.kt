@@ -93,7 +93,6 @@ class SetupBundleTest {
 
     private fun fresh() { newServer(); DeviceSync.asking.value = emptyList(); DeviceSync.conflicts.value = emptySet() }
 
-    /** One /pair as the hub answers it (the library's [kumahub.srs.hub.HubServer.pair]; the prefs and `me` are not needed any more). */
     @Suppress("UNUSED_PARAMETER")
     private fun req(prefs: Any?, who: String, asked: String, pub: String, me: String, now: Long = System.currentTimeMillis()) =
         server.pair(who, asked, pub, now).let { DeviceSync.Answer(it.status, it.body, it.sig) }

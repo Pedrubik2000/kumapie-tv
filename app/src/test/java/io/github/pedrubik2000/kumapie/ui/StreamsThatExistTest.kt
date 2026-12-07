@@ -8,7 +8,6 @@ import io.github.pedrubik2000.kumapie.data.streamsThatExist
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Home's Continue watching never offers an episode that does not exist (Dandadan said "Episode 13 · Next episode · 12 episodes", 2026-11-24). */
 class StreamsThatExistTest {
     private fun anilist(episodes: Int?) = Mine(1, "1", "ダンダダン", "Dandadan", "", "", "TV", episodes, "CURRENT", 12, 0.0, 0, emptyList(), 2024)
     private fun card(n: Int): Pair<Show, Episode> {

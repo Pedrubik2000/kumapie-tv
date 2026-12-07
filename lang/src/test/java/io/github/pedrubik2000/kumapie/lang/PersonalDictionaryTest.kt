@@ -46,7 +46,6 @@ class PersonalDictionaryTest {
         assertEquals(listOf(false, true), merged.map { it.deleted })
     }
 
-    /** A picked reading (core plan 5b way 3) is kept in the file, the newest wins, and it is never a Japanese word. */
     @Test fun aPickedReadingIsKept() {
         val f = java.io.File.createTempFile("personal", ".json").apply { delete(); deleteOnExit() }
         PersonalDictionary(f).choose("明日", "あす")

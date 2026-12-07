@@ -26,7 +26,6 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URL
 
-/** kumapie as a hub on KumaHub's HubServer + HubStore, against the real DeviceFiles (Robolectric): one /sync over HTTP and the pieces around it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class KumapieHubTest {

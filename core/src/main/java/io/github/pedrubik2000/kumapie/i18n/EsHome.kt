@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.i18n
 
 internal val esHome: Map<String, String> = mapOf(
-    // Home
     "Refresh" to "Actualizar",
     "Cards that don't stick" to "Tarjetas que no se quedan",
     "Stats" to "Estadísticas",
@@ -48,7 +47,6 @@ internal val esHome: Map<String, String> = mapOf(
     "Finished" to "Terminada",
     "%d left" to "quedan %d",
     "%1\$d%% easy · %2\$d left" to "%1\$d%% fácil · quedan %2\$d",
-    // Show
     "Back" to "Volver",
     "%s · on this device" to "%s · en este dispositivo",
     "%1\$s · %2\$d of %3\$d lines easy" to "%1\$s · %2\$d de %3\$d líneas fáciles",
@@ -57,8 +55,6 @@ internal val esHome: Map<String, String> = mapOf(
     "Remove" to "Borrar",
     "Keep" to "Conservar",
     "Download" to "Descargar",
-    // Downloads
-    // Stats
     "The stats couldn't be worked out." to "No se pudieron calcular las estadísticas.",
     "Today" to "Hoy",
     "Last 7 days" to "Últimos 7 días",
@@ -75,13 +71,10 @@ internal val esHome: Map<String, String> = mapOf(
     "Looked up most" to "Las más buscadas",
     "most: %s" to "máximo: %s",
     "today" to "hoy",
-    // Japanese dictionary
     "Download the Japanese dictionary (Sudachi) in Settings first." to "Primero descarga el diccionario de japonés (Sudachi) en Ajustes.",
     "%1\$d words · %2\$d ms" to "%1\$d palabras · %2\$d ms",
     "Japanese text" to "Texto en japonés",
-    // i+1 scenes
     "Reading episodes %1\$d of %2\$d…" to "Leyendo episodios %1\$d de %2\$d…",
-    // Feed
     "Mark as watched" to "Marcar como visto",
     "Mark as not watched" to "Marcar como no visto",
     "All episodes" to "Todos los episodios",
@@ -90,7 +83,6 @@ internal val esHome: Map<String, String> = mapOf(
     "Blur pictures of episodes I haven't watched (no spoilers)" to "Difuminar las imágenes de episodios que no he visto (sin spoilers)",
     "Characters of each series: faces and names, made when it first opens" to "Personajes de cada serie: caras y nombres, hechos al abrirla por primera vez",
     "i+2 and up" to "i+2 y más",
-    // Update
     "Allow kumapie to install apps on the page that opened, then tap Update again." to "Permite que kumapie instale apps en la página que se abrió y luego toca Actualizar otra vez.",
     "Downloading…" to "Descargando…",
     "Installing…" to "Instalando…",
@@ -99,7 +91,6 @@ internal val esHome: Map<String, String> = mapOf(
     "You have %s." to "Tienes la %s.",
     "Update" to "Actualizar",
     "Later" to "Después",
-    // Unlock
     "Close" to "Cerrar",
     "Delete here: only this device's copy goes; the episode stays and plays from the PC." to "Borrar aquí: solo se borra la copia de este dispositivo; el episodio sigue y se reproduce desde la PC.",
     "Delete everywhere: off the PC and all your devices." to "Borrar en todas partes: se quita de la PC y de todos tus dispositivos.",
@@ -107,7 +98,6 @@ internal val esHome: Map<String, String> = mapOf(
     "Delete everywhere" to "Borrar en todas partes",
     "Couldn't reach the PC: %s" to "No se pudo conectar con la PC: %s",
     "%s · on the PC" to "%s · en la PC",
-    // "Fix match" (show metadata)
     "Fix match" to "Corregir",
     "Search" to "Buscar",
     "No match found" to "Sin resultados",

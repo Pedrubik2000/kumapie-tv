@@ -8,7 +8,6 @@ import io.github.pedrubik2000.kumapie.data.lines
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The player's lines from the PC's scenes: one per subtitle line, pieces shown together as one. */
 class LinesTest {
     private fun cue(a: Double, b: Double, t: String) = Cue(a, b, listOf(Segment(t, null)))
     private val scene = Scene("s", 0, 0.7, 6.0, target = true, level = 0, seen = false,

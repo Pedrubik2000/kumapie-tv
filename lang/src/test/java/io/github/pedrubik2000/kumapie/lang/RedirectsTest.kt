@@ -7,11 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * [Redirects] (core plan step 12) on real entries: Jitendex 2026's redirect-glossary entries 勞働相 (old kanji form, with
- * its "redirected from" item and a reading), あっかんべ (kana spelling) and モノづくり (a link only), and JMdict Fanshi's
- * 轉送 ("【轉送】\n.", no meaning, no target). Targets shortened to their first sense (JMdict data, CC BY-SA 4.0, EDRDG).
- */
 class RedirectsTest {
     private val jitendex = "Jitendex.org [2026-10-03]"
     private val fanshi = "JMdict Fanshi"

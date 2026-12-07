@@ -1,15 +1,10 @@
-"""Text subtitles inside an MKV (called from local/ProcessWorker.kt; the tablet has no ffmpeg): the file's subtitle
-tracks from its EBML structure, and one track written out as .srt / .ass. Subtitles inside the file are timed for
-exactly this video, so they need no sync. Image subtitles (PGS, VobSub) can't be read as text and are skipped."""
 import json
 import os
 import struct
 import sys
 import zlib
 
-# EBML element ids
 SEGMENT, CLUSTER, TRACKS, TRACK_ENTRY, INFO, BLOCK_GROUP = 0x18538067, 0x1F43B675, 0x1654AE6B, 0xAE, 0x1549A966, 0xA0
-# A track's ContentEncodings: its blocks zlib-compressed (algo 0, the default) or with header bytes stripped (algo 3)
 ENCODINGS, ENCODING, COMPRESSION, COMP_ALGO, COMP_SETTINGS, ENC_SCOPE = 0x6D80, 0x6240, 0x5034, 0x4254, 0x4255, 0x5032
 CONTAINERS = {SEGMENT, CLUSTER, TRACKS, TRACK_ENTRY, INFO, BLOCK_GROUP, ENCODINGS, ENCODING, COMPRESSION}
 TRACK_NUMBER, TRACK_TYPE, CODEC_ID, CODEC_PRIVATE, LANGUAGE, LANGUAGE_BCP47, NAME, FORCED = (
@@ -38,7 +33,6 @@ def _vint(f, keep_marker):
 
 
 def _elements(f, end):
-    """(id, size or None when unknown, data offset) of every element before [end], descending into containers."""
     while f.tell() < end:
         try:
             eid, _ = _vint(f, True)
@@ -56,7 +50,6 @@ def _uint(data):
 
 
 def read(path, want_track=None):
-    """{"tracks": [subtitle tracks], "events": [(start s, duration s or None, payload)] of [want_track]}."""
     tracks, events, scale, cluster = [], [], 1_000_000, 0
     entry, last = None, None
     with open(path, "rb") as f:
@@ -73,7 +66,7 @@ def read(path, want_track=None):
                 entry[key] = _uint(data) if key in ("number", "type") else bool(_uint(data)) if key == "forced" \
                     else data if key == "private" else data.decode("utf-8", "replace").rstrip("\0")
             elif entry is not None and eid == COMPRESSION:
-                entry["comp"] = 0  # zlib unless ContentCompAlgo says otherwise
+                entry["comp"] = 0
             elif entry is not None and eid in (COMP_ALGO, COMP_SETTINGS, ENC_SCOPE):
                 data = f.read(size)
                 if eid == COMP_ALGO:
@@ -86,7 +79,7 @@ def read(path, want_track=None):
                 scale = _uint(f.read(size))
             elif eid == CLUSTER:
                 entry = None
-                if want_track is None:  # only the track list was asked for
+                if want_track is None:
                     break
             elif eid == CLUSTER_TIME:
                 cluster = _uint(f.read(size))
@@ -106,13 +99,12 @@ def read(path, want_track=None):
                 if last is not None:
                     last[1] = duration * scale / 1e9
     for t in tracks:
-        if t["scope"] & 2:  # its CodecPrivate (the ASS header) is compressed too
+        if t["scope"] & 2:
             t["private"] = _decoded([t], t["number"], t["private"])
     return {"tracks": [t for t in tracks if t["type"] == 0x11], "events": events}
 
 
 def _decoded(tracks, number, data):
-    """A block of track [number] as written: zlib-inflated or its stripped header bytes put back."""
     t = next((t for t in tracks if t["number"] == number), None)
     if not t or t["comp"] is None or not t["scope"] & 1 and data is not t["private"]:
         return data
@@ -120,11 +112,10 @@ def _decoded(tracks, number, data):
         return zlib.decompress(data)
     if t["comp"] == 3:
         return t["strip"] + data
-    return data  # bzlib / lzo1x: not seen in subtitle tracks
+    return data
 
 
 def pick(tracks, lang):
-    """The best text subtitle track for [lang]: full dialogue over forced / signs tracks, then the first."""
     codes = LANGS.get(lang, (lang,))
     ok = [t for t in tracks if t["codec"] in TEXT_CODECS and t["lang"].split("-")[0].lower() in codes]
     signs = lambda t: t["forced"] or any(w in t["name"].lower() for w in ("forced", "sign", "song", "karaoke"))
@@ -140,7 +131,6 @@ def _ts(t, ass):
 
 
 def extract(path, lang, folder):
-    """The [lang] text subtitles inside [path] as a file in [folder]; JSON {"path", "name"} or {} when there are none."""
     tracks = read(path)["tracks"]
     track = pick(tracks, lang)
     if track is None:
@@ -153,7 +143,6 @@ def extract(path, lang, folder):
         if kind == "ass":
             w.write(track["private"].decode("utf-8", "replace").rstrip() + "\n")
             for start, dur, payload in events:
-                # Block text: ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 parts = payload.decode("utf-8", "replace").split(",", 8)
                 if len(parts) == 9:
                     w.write(f"Dialogue: {parts[1]},{_ts(start, True)},{_ts(start + (dur or 0), True)},{','.join(parts[2:])}\n")
@@ -163,7 +152,7 @@ def extract(path, lang, folder):
     return json.dumps({"path": out, "name": track["name"] or track["codec"]}, ensure_ascii=False)
 
 
-if __name__ == "__main__":  # python mkvsubs.py <file.mkv> [lang]: its subtitle tracks, and the [lang] one written out
+if __name__ == "__main__":
     info = read(sys.argv[1])
     for t in info["tracks"]:
         print(t["number"], t["codec"], t["lang"], t["name"], "forced" if t["forced"] else "")

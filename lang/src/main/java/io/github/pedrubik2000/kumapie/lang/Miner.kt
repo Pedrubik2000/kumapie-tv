@@ -43,37 +43,26 @@ import java.net.URL
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * Mines a card from kumapie into kuma3 Anki (the language's Mined deck), on the device: a new note of the language's note type with
- * the line, a video clip of the line (cut here with Media3 Transformer, WebM like the PC's), the English and, for a word
- * card, the word, its audio and the meaning picked, in the same layout as the Core 1000 cards. Mined cards count
- * as known only once reviewed (their words are new until then).
- */
 class Miner(
     private val context: Context,
     private val languages: Languages,
-    /** The PC (kumapie-server) now, which cuts what this device can't decode ([cutOnPc]); "" = none. */
     private val serverNow: () -> String = { "" },
 ) {
     private val server get() = serverNow()
     private val anki: Cards = Cards.get(context)
     private val dir = File(context.cacheDir, "mining")
-    /** One card at a time: mines share [dir]'s files (clip.webm, line.ogg); two at once broke a clip ("Muxer error"). */
     private val lock = Mutex()
 
-    /** The line mined; [word] set for a word card. */
     data class Request(
         val episode: EpisodeDetail,
         val scene: Scene,
         val line: Int,
         val word: Word? = null,
-        /** A picture already taken (the TV: the frame on screen), else one is cut from the video. */
         val picture: File? = null,
         val lineAudio: File? = null,
         val strict: Boolean = false,
     )
 
-    /** A word card's word: as written, its morph key ("steht auf"), dictionary form, and the meaning picked. */
     data class Word(
         val surface: String,
         val key: String?,
@@ -81,20 +70,15 @@ class Miner(
         val gloss: String,
         val example: Pair<String, String>? = null,
         val definition: LineDef? = null,
-        /** Japanese: the dictionary form's reading (hiragana), its pitch downstep, a monolingual definition. */
         val reading: String? = null,
         val pitch: Int? = null,
         val mono: String? = null,
-        /** Japanese: the headword this form is a form of (気にしない -> 気にする), said in Notes. */
         val formOf: String? = null,
-        /** Japanese: the word audio picked in the mine sheet; null: the best recording, else the device voice. */
         val audio: File? = null,
     )
 
-    /** The note [mine] added last (the TV opens it in kuma3's previewer). */
     @Volatile var lastNote: Long = 0
 
-    /** Adds the card; answers a line for the user ("Added to Deutsch Mined"). */
     private var mediaTiming = ""
 
     suspend fun mine(r: Request, progress: (String) -> Unit): String = mineCard(r, progress).first
@@ -104,11 +88,6 @@ class Miner(
         mineJapanese(r, languages.japanese, progress)
     } }
 
-    /**
-     * A 🐻 Japanese card (the Kaishi 1.5k layout): the tapped subtitle line with the word in bold, that line's audio cut
-     * from the episode, a screenshot, the English, and for a word card `届く[とどく]:0-` (reading, pitch), the meaning
-     * picked, a monolingual definition and the device voice saying the word. Into Japanese Mined.
-     */
     private suspend fun mineJapanese(r: Request, japanese: Japanese, progress: (String) -> Unit): Pair<String, Long> {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val ja = japanese.lang
@@ -121,7 +100,6 @@ class Miner(
         val tags = mutableListOf(slug, "kumapie", ja.tag(if (r.word != null) "word" else "sentence"))
         val fields = HashMap<String, String>()
         val w = r.word
-        // The word's own fields first: the sentence shows its reading in bold when written as in the dictionary (Kaishi: 私[わたし]).
         val reading = w?.let { japaneseWord(fields, it, japanese, pkg) }?.let { (expression, reading) -> reading?.takeIf { w.surface == expression } }
         val tWord = android.os.SystemClock.elapsedRealtime()
         val done = tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")
@@ -137,13 +115,6 @@ class Miner(
         return done to lastNote
     }
 
-    /**
-     * The scene part of a card from [r]'s line, as mining writes it (Improve's Save and a rating's new scene too):
-     * with a `Video` field (🐻 German, the parents' 🐻 English) the sentence's audio then a clip of the whole scene,
-     * else the line's audio and a picture (🐻 Japanese, older 🐻 English); `Sentence` (Japanese: the line, [r]'s word in
-     * bold, with [reading] when given; else the whole sentence, the template bolds the word), `Notes` (the English),
-     * `Context` ("[how] in kumapie: show · episode, scene N."). The media go into kuma3 [pkg].
-     */
     suspend fun sceneFields(r: Request, pkg: String, fieldNames: Collection<String>, how: String, reading: String? = null,
                             progress: (String) -> Unit = {}): HashMap<String, String> =
         lock.withLock { cutScene(r, pkg, fieldNames, how, reading, progress) }
@@ -164,7 +135,6 @@ class Miner(
         val line = addAudio(pkg, lineFile, "${slug}_$startMs-$endMs")
         lineFile.delete()
         if ("Video" in fieldNames) {
-            // The front plays word audio -> sentence audio -> video.
             progress(tr("Cutting the line…"))
             val clipFile = File(dir, "clip.webm").apply { delete() }
             val start = (r.scene.start * 1000).toLong()
@@ -191,15 +161,9 @@ class Miner(
         fields
     }
 
-    /**
-     * kumapie's own cards' media (Pedro, 2026-11-19): the line's audio as Opus 16 kbps and a frame 480 px wide
-     * ([CardMedia]), no clip. Either failing leaves the card without it (Review then skips the card) rather than no card.
-     */
     private suspend fun ownMedia(asked: Request, fieldNames: Collection<String>, slug: String, startMs: Long, endMs: Long,
                                  progress: (String) -> Unit, fields: HashMap<String, String>) {
         val pkg = SrsCards.PKG
-        // A PC episode's video is the PC's path (/api/sync/…/video.mp4), as the player gets it: the PC's address first,
-        // unless the file is on this device (a download). Cutting it as a file found nothing (tablet, 2026-11-19).
         val v = asked.episode.video
         val r = if (v.startsWith("/") && !File(v).exists() && server.isNotEmpty()) asked.copy(episode = asked.episode.copy(video = server.trimEnd('/') + v)) else asked
         progress(tr("Cutting the line's audio…"))
@@ -226,11 +190,6 @@ class Miner(
         mediaTiming = "audio ${tAudio - t0} ms${if (played) " from played" else ""}, picture ${android.os.SystemClock.elapsedRealtime() - tAudio} ms"
     }
 
-    /**
-     * A card from a book or manga (kumapie_plan.md, "Readers"): no video, so no audio or clip. [sentence] with the word
-     * in bold (Japanese, with its reading when written as in the dictionary), the word's fields as from an episode, the
-     * [picture] (a manga page) where the note type has an Image field, and Context naming [source]. Into the Mined deck.
-     */
     suspend fun mineText(lang: io.github.pedrubik2000.kumapie.data.Lang, sentence: String, word: Word?, source: String,
                          picture: File? = null): String = lock.withLock { withContext(Dispatchers.IO) {
         val language = languages.of(lang)
@@ -259,10 +218,6 @@ class Miner(
         tr("Added to %s", lang.deck) + (word?.let { ": ${it.lemma ?: it.surface}" } ?: "")
     } }
 
-    /**
-     * A 🐻 Japanese word card from the Japanese dictionary screen: word, reading, meaning, word audio; no sentence or
-     * clip (the card's front is the Word). Into Japanese Mined.
-     */
     suspend fun mineJapaneseWord(w: Word): String = lock.withLock { withContext(Dispatchers.IO) {
         val japanese = languages.japanese
         val pkg = japanese.known.ankiApp() ?: error(tr("No kuma3 Anki on this device."))
@@ -280,36 +235,26 @@ class Miner(
         tr("Added to %s", ja.deck) + ": ${w.lemma ?: w.surface}"
     } }
 
-    /**
-     * A Japanese word card's Word (`届く[とどく]:0-`: reading when it has kanji, pitch), meanings and word audio (a person's
-     * recording: NHK, Shinmeikai, JapanesePod101, Forvo; else the device voice). Answers the word and the reading shown.
-     */
     private suspend fun japaneseWord(fields: HashMap<String, String>, w: Word, japanese: Japanese, pkg: String): Pair<String, String?> {
         val expression = w.lemma ?: w.surface
         val kanji = expression.any { it.code in 0x3400..0x9FFF }
         val reading = w.reading?.takeIf { kanji && it.isNotBlank() }
         fields["Word"] = esc(expression) + (reading?.let { "[${esc(it)}]" } ?: "") + (w.pitch?.let { ":$it-" } ?: "")
-        // The whole Daijirin/Sankoku (Spanish), JMdict Spanish or Jitendex entry (user, 2026-10-30); else the meaning picked.
         fields[KnownWords.DEF_BI] = (CardDefinition.find(japanese.yomitan, expression, w.reading)
             ?: w.formOf?.let { CardDefinition.find(japanese.yomitan, it, null) })?.second ?: esc(w.gloss)
         w.mono?.takeIf { it.isNotBlank() }?.let { fields[KnownWords.DEF_MONO] = esc(it) }
         val recorded = w.audio ?: japanese.audio.recording(expression, w.reading.orEmpty())
         val wav = File(dir, "word.wav").apply { delete() }
-        val audio = if (pkg == SrsCards.PKG) null else recorded ?: wav.takeIf { japanese.voice.toFile(expression, it, w.reading) } // as written (箸, not はし): the voice's dictionary gives the accent
+        val audio = if (pkg == SrsCards.PKG) null else recorded ?: wav.takeIf { japanese.voice.toFile(expression, it, w.reading) }
         audio?.let { fields["Word Audio"] = "[audio:${addAudio(pkg, it, "kumapie-ja-${expression}")}]" }
         return expression to reading
     }
 
-    /** Opus (Ogg) can be written here: Android 10+ with an Opus encoder. */
     @OptIn(UnstableApi::class)
     val opus by lazy { android.os.Build.VERSION.SDK_INT >= 29 && EncoderUtil.getSupportedEncoders(MimeTypes.AUDIO_OPUS).isNotEmpty() }
 
-    /**
-     * Puts an audio file into kuma3 [pkg] as Opus (32 kbps .ogg, about half an MP3's size); answers Anki's name. A file
-     * that is .ogg already goes as it is; when Opus can't be made, the file itself (a card beats a small file).
-     */
     suspend fun addAudio(pkg: String, file: File, name: String): String {
-        if (pkg == SrsCards.PKG) return "" // kumapie's own cards are text only
+        if (pkg == SrsCards.PKG) return ""
         if (file.extension == "ogg" || !opus) return anki.addMedia(pkg, file, name)
         val ogg = File(dir.apply { mkdirs() }, "audio.ogg").apply { delete() }
         return try {
@@ -323,11 +268,6 @@ class Miner(
         }
     }
 
-    /**
-     * [onDevice] (cutting [out] from [r]'s video here); when the device can't decode the episode's audio (the living-room
-     * Chromecast has no AC-3/E-AC-3 decoder, so Netflix tracks failed every mine, 2026-11-16), the PC cuts it with
-     * ffmpeg (`/api/tv/cut`, same formats) from the same stream.
-     */
     private suspend fun cutOnPc(r: Request, startMs: Long, endMs: Long, out: File, onDevice: suspend () -> Unit) {
         try {
             onDevice()
@@ -346,18 +286,15 @@ class Miner(
         }
     }
 
-    /** Transformer reading the [lang] audio track: by default it took the file's first ("Castellano (Netflix)" of a Japanese episode). */
     @OptIn(UnstableApi::class)
     private fun Transformer.Builder.audioOf(lang: String?): Transformer.Builder = if (lang == null) this else setAssetLoaderFactory(
         DefaultAssetLoaderFactory(context, DefaultDecoderFactory.Builder(context).build(), Clock.DEFAULT, DefaultMediaSourceFactory(context),
             DataSourceBitmapLoader(context)) { c ->
-            // As Transformer's own selector, plus the language.
             DefaultTrackSelector(c, DefaultTrackSelector.Parameters.Builder().setConstrainAudioChannelCountToDeviceCapabilities(false)
                 .setForceHighestSupportedBitrate(true).setPreferredAudioLanguage(lang).build())
         },
     )
 
-    /** [startMs]..[endMs] of [source]'s audio alone ([lang]'s track): Opus [bitrate] 48 kHz when [out] is .ogg, else AAC in .m4a. */
     @OptIn(UnstableApi::class)
     suspend fun audioClip(source: String, startMs: Long, endMs: Long, out: File, lang: String? = null, bitrate: Int = 32_000) = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
@@ -383,18 +320,15 @@ class Miner(
                     }
                 })
                 .build()
-            // Opus takes 8-48 kHz only: episodes at 44.1 kHz and TTS wavs go to 48 kHz.
             val resample = if (ogg) listOf(SonicAudioProcessor().apply { setOutputSampleRateHz(48_000) }) else listOf()
             transformer.start(EditedMediaItem.Builder(item).setRemoveVideo(true).setEffects(Effects(resample, listOf())).build(), out.path)
             cont.invokeOnCancellation { transformer.cancel() }
         }
     }
 
-    /** The frame at [ms], 480 p, as WebP; null when the video can't give one. */
     private fun screenshot(source: String, ms: Long): File? = runCatching {
         val out = File(dir, "shot.webp").apply { delete() }
         android.media.MediaMetadataRetriever().use { r ->
-            // A streamed episode: setDataSource(context, uri) takes only file and content URIs (no frame, no Image).
             val local = io.github.pedrubik2000.kumapie.torrent.TorrentEngine.local(source); when {
                 local.startsWith("/") -> r.setDataSource(local)
                 local.startsWith("http") -> r.setDataSource(local, HashMap())
@@ -410,11 +344,6 @@ class Miner(
         }
     }.onFailure { Log.w("kumapie", "screenshot: $it") }.getOrNull()
 
-    /**
-     * The scene from [startMs] to [endMs] as WebM like the PC's clips (~360 kbps: VP9 480 p at 280 kbps with a keyframe
-     * every 10 s, as the default 1 s took ~180 kbps alone, + Opus at 64 kbps; the card template shows only .webm clips
-     * as video), from the downloaded file or the PC's stream.
-     */
     @OptIn(UnstableApi::class)
     suspend fun clip(source: String, startMs: Long, endMs: Long, out: File, lang: String? = null) = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
@@ -448,13 +377,6 @@ class Miner(
         }
     }
 
-    /**
-     * A rating's new scene (kumapie_plan.md 37b): each of [notes] (the rated word's own Mined cards) takes [r]'s line
-     * ([sceneFields], "Rated in kumapie"), unless it has that sentence already. Word, definitions, word audio, tags and
-     * scheduling stay; no flag; a Japanese "form of …" note stays. The line's audio and picture come with it (a card
-     * from the PC gets its first, [CardMedia]); the old ones are deleted when no card uses them. The TV and the phone.
-     * Answers how many notes changed.
-     */
     suspend fun recontext(notes: List<Long>, r: Request): Int = withContext(Dispatchers.IO) {
         if (r.episode.lang != "ja") return@withContext 0
         val language = languages.of(r.episode.lang)
@@ -463,7 +385,6 @@ class Miner(
         val text = plain(sentence(r.scene, r.line, r.word?.surface).first)
         val stale = anki.notes(pkg, "nid:" + notes.joinToString(",")).filter { plain(it.fields["Sentence"].orEmpty()) != text }
         if (stale.isEmpty()) return@withContext 0
-        // Every field of the note type (an own card keeps only its filled ones: one from the PC has no media yet).
         val names = anki.noteType(pkg, language.known.noteTypes)?.second ?: stale.first().fields.keys
         val scene = sceneFields(r, pkg, names, "Rated")
         val own = Cards.get(context).srs
@@ -479,11 +400,9 @@ class Miner(
         stale.size
     }
 
-    /** A field's text without HTML, MvJ furigana or spaces (to compare sentences). */
     private fun plain(field: String) = android.text.Html.fromHtml(field, 0).toString()
         .replace(Regex("""\[[^\]]*]"""), "").replace(Regex("""\s+"""), "")
 
-    /** The English of those cues: the scene's English lines that overlap them, else all of them. */
     fun english(scene: Scene, cues: List<Cue>): String {
         val start = cues.first().start
         val end = cues.last().end
@@ -493,11 +412,9 @@ class Miner(
 
     private fun esc(s: String) = TextUtils.htmlEncode(s)
 
-    /** "You and I Are Polar Opposites" -> "you_and_i_are_polar_opposites", the show tag of the PC's cards. */
     fun slug(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_')
 
     companion object {
-        /** The line [line] and its cue: Japanese lines are one sentence each; of a two-line cue, the line holding [surface]. */
         fun sentence(scene: Scene, line: Int, surface: String? = null): Pair<String, List<Cue>> {
             val text = scene.cues[line].text.trim()
             val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }

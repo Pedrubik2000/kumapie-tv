@@ -36,7 +36,6 @@ import io.github.pedrubik2000.kumapie.update.Updater
 import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.launch
 
-/** "Version X is out": Update downloads it and hands it to Android's installer; Later closes. */
 @Composable
 fun UpdateDialog(release: Updater.Release, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -44,7 +43,7 @@ fun UpdateDialog(release: Updater.Release, onClose: () -> Unit) {
     var progress by remember { mutableFloatStateOf(-1f) }
     var message by remember { mutableStateOf("") }
 
-    fun update() { scope.launch { // shared with the TV (Updater.update)
+    fun update() { scope.launch {
         Updater.update(context, release, tr("Allow kumapie to install apps on the page that opened, then tap Update again."),
             { progress = it }, { message = it }) }
     }
@@ -62,10 +61,6 @@ fun UpdateDialog(release: Updater.Release, onClose: () -> Unit) {
     })
 }
 
-/**
- * The no-panel dialog (DESIGN.md): a black band under one accent line: title and a scrolling body on the left, buttons
- * right-aligned below, wrapping when they don't fit (secondary first, the primary last). While [busy] the sheet refuses to hide, as SubReportDialog does.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun LookDialog(title: String?, onDismiss: () -> Unit, busy: Boolean = false, body: @Composable ColumnScope.() -> Unit,

@@ -9,7 +9,6 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The ring of played PCM: media time -> sample, across flushes (seeks) and what it no longer holds. */
 class PlayedAudioTest {
     private fun ramp(from: Int, n: Int) = ShortArray(n) { (from + it).toShort() }
 

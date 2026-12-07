@@ -53,12 +53,6 @@ import io.github.pedrubik2000.kumapie.ui.DiscoverMode
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/**
- * Discover (kumapie-server discover.py), laid out like Stremio's board and Nuvio's home: a hero banner that turns every
- * 8 s, then rows of posters (the person's AniList Planning list first, then Kitsu's catalogs); a search shows a grid.
- * A title opens its page; [onWatch] with a picked file: [WatchScreen] streams it from Real-Debrid, the PC makes only its
- * words. [start]: a title kept on Home, opened straight away (Back goes back to Home).
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onBack: () -> Unit, start: Found? = null, keep: DiscoverKeep = remember { DiscoverKeep(library.settings, start) }) {
@@ -73,7 +67,7 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
     val (column, grid, rowStates) = Triple(keep.column, keep.grid, keep.rows)
     LaunchedEffect(Unit) {
         if (start == null) {
-            if (rows == null) rows = (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.lastBoard() // last time's rows at once (as the TV)
+            if (rows == null) rows = (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.lastBoard()
             runCatching { library.discovery.board() }.onSuccess { rows = it }.onFailure { if (rows == null) error = it.message ?: it.toString() }
         }
     }
@@ -107,12 +101,10 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
                     items(list!!.distinctBy { it.id }, key = { it.id }) { f -> PosterCard(f, Modifier.fillMaxWidth()) { open = f } }
                 }
                 else -> {
-                    // The TV's hero: the first row's first title (your newest plans when you have an AniList list).
                     val hero = board!!.firstOrNull()?.second?.firstOrNull()
                     hero?.let { DiscoverBackdrop(library, it) }
                     LazyColumn(Modifier.fillMaxSize(), column, contentPadding = PaddingValues(bottom = 24.dp)) {
                         hero?.let { h -> item(key = "hero") { DiscoverHero(library, h, board[0].first) { open = h } } }
-                        // Two addons may name a catalog alike, and two AniList entries may share a kitsu id: keys unique.
                         board.forEachIndexed { index, (name, titles) ->
                             item(key = "row-$index") {
                                 RowTitle(tr(name))
@@ -131,18 +123,13 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
     }
 }
 
-/**
- * A title, Stremio's way: its backdrop with logo, rating, runtime and genres; ▶ (the episode after the last watched,
- * else the first the PC got ready, else the first one's files) and its text; then the episodes. An episode
- * (or the movie) opens its files; a long press offers other files and watched / not watched (✓).
- */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, String>) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current; val page = remember(title.id) { io.github.pedrubik2000.kumapie.data.TitlePage(library.discovery, title, fresh = io.github.pedrubik2000.kumapie.data.SavedMeta.saver(context, title.id)) }
     var more by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var menu by remember { mutableStateOf<String?>(null) } // the long-pressed episode's id
+    var menu by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(page) { page.load() }
     LaunchedEffect(page) { page.loadKept() }
     var media by remember { mutableStateOf<Int?>(null) }
@@ -157,7 +144,6 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         val t = page.shown
         val eps = page.episodes
         val wide = wide()
-        // The logo, line, ▶, the text, then "Episodes". A tablet: left column over the dimmed backdrop.
         val info = @Composable { FoundPlace(library, title)
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -189,7 +175,6 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 }
                 }
         }
-        // The episodes as the TV's shelf of stills, scrolled to ▶'s episode.
         val at = eps.indexOf(page.next).coerceAtLeast(0)
         val row = androidx.compose.foundation.lazy.rememberLazyListState()
         LaunchedEffect(at) { row.scrollToItem(at) }
@@ -200,7 +185,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
             }
         }
         if (wide) {
-            val haze = dev.chrisbanes.haze.rememberHazeState() // the pills blur it
+            val haze = dev.chrisbanes.haze.rememberHazeState()
             Box(Modifier.matchParentSize().hazeSource(haze)) {
                 Backdrop(t.background.ifEmpty { t.poster })
                 Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Colors.background, 0.6f to Colors.background.copy(alpha = 0.55f), 1f to Color.Transparent)))
@@ -228,7 +213,6 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
             }
             item(key = "episodes") { shelf() }
         }
-        // Over the backdrop, like Stremio's: only the back arrow.
         SquareBack(onBack, Modifier.padding(8.dp).statusBarsPadding())
     }
     LaunchedEffect(page.picking) { page.loadFiles() }
@@ -236,14 +220,12 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         AccentSheet({ page.closeFiles() }) {
             Files(library, page) { f ->
                 page.closeFiles()
-                // An addon's link (no PC): it plays as it is, its Japanese lines live, its words made on the phone.
                 scope.launch { onWatch(page.pick(at, f)) }
             }
         }
     }
 }
 
-/** Torrentio's files for the picked episode, best first; asking the indexers takes up to a minute. */
 @Composable
 private fun Files(library: Library, page: io.github.pedrubik2000.kumapie.data.TitlePage, onPick: (JSONObject) -> Unit) {
     val list = page.files

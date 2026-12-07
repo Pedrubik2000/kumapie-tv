@@ -12,11 +12,9 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** The character dictionary builder's two Android parts (kumahon's, as is): a Bitmap-based [ImageResizer] and a capped image download (no java.awt / javax.imageio: R8). */
 object AndroidImages {
     private const val MAX_BYTES = 2 * 1024 * 1024
 
-    /** Decodes at the biggest power-of-two sample that still covers the thumbnail, scales to [ImageSizes.fit], writes a JPEG on white. An image it can't read comes back as the original with size 0. */
     val resizer = ImageResizer { bytes ->
         val fail = ResizedImage(bytes, ImageSizes.detectExtension(bytes), 0, 0)
         runCatching {
@@ -40,7 +38,6 @@ object AndroidImages {
         }.getOrDefault(fail)
     }
 
-    /** [url]'s bytes, or null on any failure or when it is bigger than 2 MB. Timeouts: 10 s connect, 15 s read. */
     fun download(url: String): ByteArray? = runCatching {
         if (!url.startsWith("https://") && !url.startsWith("http://")) return@runCatching null
         val c = URL(url).openConnection() as HttpURLConnection

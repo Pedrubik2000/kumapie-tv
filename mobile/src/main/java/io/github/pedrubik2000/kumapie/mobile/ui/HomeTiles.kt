@@ -54,7 +54,6 @@ import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.NeutralPoster
 
-/** A wide still (another episode in progress; a title page's episode): [mark] ✓ / ▶ and [progress] on it, [name] and [line] under it. */
 @Composable
 internal fun WideTile(image: Any?, name: String, line: String, progress: Float?, width: Dp = 296.dp, mark: String = "", onLongClick: (() -> Unit)? = null, onPlay: () -> Unit) {
     Column(Modifier.width(width).combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
@@ -68,15 +67,13 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
     }
 }
 
-/** The episode left most recently: the show's poster cropped wide, where it was left and how easy it is. */
 @Composable
 internal fun ResumeCard(image: Any?, s: Show, e: Episode, onLongClick: () -> Unit, onPlay: () -> Unit) {
     Surface(shape = RectangleShape, color = Colors.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
         Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).zIndex(1f)) { // the play button sits on its bottom edge, over the text
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).zIndex(1f)) {
                 NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)
                 AsyncImage(image, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize())
-                // The art fades into the card, so the title under it reads as part of it.
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Colors.surface)))
                 FilledIconButton(onClick = onPlay, modifier = Modifier.align(Alignment.BottomEnd).offset(y = 32.dp).padding(end = 16.dp).size(64.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Colors.accent, contentColor = Color.Black)) {
@@ -85,7 +82,6 @@ internal fun ResumeCard(image: Any?, s: Show, e: Episode, onLongClick: () -> Uni
             }
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 Text(s.shown, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 72.dp))
-                // Two lines, so a narrow card never cuts off how easy it is.
                 Text(e.title, style = MaterialTheme.typography.bodyMedium, color = Colors.dim, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 Text(resumeLine(e), style = MaterialTheme.typography.bodyMedium, color = Colors.dim, maxLines = 1)
@@ -94,7 +90,6 @@ internal fun ResumeCard(image: Any?, s: Show, e: Episode, onLongClick: () -> Uni
     }
 }
 
-/** Another show in progress: a small poster, the episode, time left; one tap plays it. */
 @Composable
 internal fun Tile(image: Any?, s: Show, e: Episode, modifier: Modifier, onLongClick: () -> Unit, onPlay: () -> Unit) {
     Surface(shape = RectangleShape, color = Colors.surface, modifier = modifier.combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
@@ -113,17 +108,15 @@ internal fun Tile(image: Any?, s: Show, e: Episode, modifier: Modifier, onLongCl
     }
 }
 
-// A tablet: a little smaller, so Continue and a whole type's grid fit on the first screen in landscape.
 internal fun posterWidth(wide: Boolean) = if (wide) 112.dp else 118.dp
 
-/** A poster with its title and [sub] below (and [progress] over it): shows and episodes look the same. */
 @Composable
 internal fun Poster(image: Any?, title: String, sub: String, width: Dp, progress: Float? = null, more: String? = null,
                     onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     Column(Modifier.width(width).combinedClickable(onLongClick = onLongClick, onClick = onClick)) {
         Box {
             val art = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RectangleShape)
-            NeutralPoster(title, art, fontSize = 15.sp) // shows where there's no poster (never an episode frame)
+            NeutralPoster(title, art, fontSize = 15.sp)
             AsyncImage(image, title, contentScale = ContentScale.Crop, modifier = art)
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp))
         }

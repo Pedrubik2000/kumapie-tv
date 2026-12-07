@@ -2,12 +2,6 @@ package io.github.pedrubik2000.kumapie.lang
 
 import kumahub.srs.Srs
 
-/**
- * A word card's rating, the TV's and the phone's (core plan step 5): [rate] answers the form's own cards with where it was
- * watched ([Srs.Watch]) and keeps the line it was rated on; [undo] takes it back and reads the due queue again (the card
- * is due again); [sceneLeft] reads the queue once after a scene rated in; [leave] (the player closing, the stream
- * stopped) moves every rated card to its line ([Miner.recontext], kumapie_plan.md 37b).
- */
 class RateFlow(
     private val answer: suspend (form: String, ease: Int, ms: Long, watch: Srs.Watch?) -> KnownWords.Rated?,
     private val takeBack: suspend (KnownWords.Rated) -> Boolean,

@@ -4,12 +4,6 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
-/**
- * A Discover stream through the PC (kumapie://watch, kumapie-server discover.py), the TV's and the phone's: asks every
- * 3 s; [step] gets what the PC is doing, [url] the video link as soon as it exists (it plays at once), [next] the next
- * episode's id, [file] the file the PC took. Answers the PC's reply once the words are ready (its "id" and "url");
- * throws when no file is ready or the PC failed.
- */
 suspend fun Api.watchReady(query: Map<String, String>, step: (String) -> Unit, url: (String) -> Unit, next: (String) -> Unit,
                            file: (String) -> Unit = {}): JSONObject {
     while (true) {
@@ -27,14 +21,8 @@ suspend fun Api.watchReady(query: Map<String, String>, step: (String) -> Unit, u
     }
 }
 
-/** Where a stream starts once its words are ready: where the plain video got to ([at] s) when that is further in. */
 fun resumeAt(at: Double, saved: Double?): Double? = if (at > 1 && at >= (saved ?: 0.0)) at else saved
 
-/**
- * Starting a Discover episode, the TV's and the phone's: an addon's link ("url") plays on this device from its saved
- * place (over 20 s in, [RESUME_AFTER_S]), anything else goes to the PC ([watchReady]). [ready] is the PC's ready file, [picked] a file from
- * the list: an addon's link also puts the title on Home (no PC keeps "Continue watching"), answering the new list.
- */
 sealed interface StreamStart {
     data class Alone(val url: String, val resumeAt: Double?) : StreamStart
     data class Pc(val query: Map<String, String>) : StreamStart
@@ -58,11 +46,6 @@ sealed interface StreamStart {
     }
 }
 
-/**
- * A no-PC stream played to its end, the TV's and the phone's: its episode marked watched, then the next one's query:
- * a file of the same release group first, else the first that plays here, else the first ([nextQuery] over [files]).
- * Null: no next to look for (a movie, a whole title); throws when it has no files or the addons fail.
- */
 const val EPISODE_MIN_MS = 60_000L
 
 fun notAnEpisode(durationMs: Long) = durationMs in 1 until EPISODE_MIN_MS

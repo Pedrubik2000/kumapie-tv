@@ -13,7 +13,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Core plan 16d: after a sync every device counts the same "Words known" (KnownWords.knownList = CardIndex.known). */
 class WordsKnownTest {
     private val files = DeviceFileTest()
     private val fsrs = Fsrs6()
@@ -29,9 +28,7 @@ class WordsKnownTest {
 
     private fun key(word: String) = "ja|" + CardIndex.japaneseKeys(note(0, word)).first()
 
-    /** A device as DeviceFiles and SrsCards see it: its own cards' schedules come from the word events (16c). */
     private inner class Device(val dev: DeviceFileTest.Dev, val cards: List<String>, val tapped: Map<String, String> = emptyMap()) {
-        /** [Language.cardKeys] here: the card's keys and the form its sentence bolds (Language.tapped). */
         fun keys(note: AnkiCards.Note) = CardIndex.japaneseKeys(note) + listOfNotNull(tapped[note.fields["Word"]])
 
         fun export(): JSONObject = dev.export().put("carded", WordSync.carded(
@@ -92,11 +89,6 @@ class WordsKnownTest {
         assertEquals(cc.known().size, tab.known().size)
     }
 
-    /**
-     * Core plan 16e, the real 85: a rated Chromecast card 罠[わな] whose sentence bolds わな is white there under わな too
-     * (the TV's card index keys the tapped form), but the tablet heard only the card's key: わな counted on one device.
-     * Also the other way: the tablet's own new card of that form is blue there and white on the Chromecast.
-     */
     @Test fun aCardsTappedFormCountsOnBothDevices() {
         val cc = Device(DeviceFileTest.Dev("Chromecast-aaa", JSONObject().put("Chromecast-aaa", files.part(0.0)), emptyMap(), emptyList(), mutableMapOf(),
             JSONArray().put(rated(3, "罠[わな]"))), listOf("罠[わな]"), mapOf("罠[わな]" to "わな"))
@@ -108,10 +100,6 @@ class WordsKnownTest {
         assertEquals("the Chromecast's tapped form, white as there", cc.known(), tab.known())
     }
 
-    /**
-     * Core plan 16f, the real 12(tablet 17,435, Chromecast 17,423): the same card 罠[わな] on both devices, each with its own
-     * tapped form. Each device threw away the other's extra form because the key is carded here, so each counted only its own.
-     */
     @Test fun aFormTheOtherDeviceHoldsForASharedCardCountsHereToo() {
         val cc = Device(DeviceFileTest.Dev("Chromecast-aaa", JSONObject().put("Chromecast-aaa", files.part(0.0)), emptyMap(), emptyList(), mutableMapOf(),
             JSONArray().put(rated(3, "罠[わな]"))), listOf("罠[わな]"), mapOf("罠[わな]" to "罠を"))
@@ -126,7 +114,6 @@ class WordsKnownTest {
         assertNull(WordSync.refusal("ja", "ja|罠を"))
     }
 
-    /** The two-emulator sync proof (core plan 16e): the TV rates its card of フランメ, the tablet marks 魂, they sync; the tablet makes its own card of フランメ after "Already a card on <TV>", they sync again. */
     @Test fun aWordCardedOnBothDevicesAndAMarkCountTheSameOnBoth() {
         val tv = Device(DeviceFileTest.Dev("sdk_google_atv64-aaa", JSONObject().put("sdk_google_atv64-aaa", files.part(0.0)), emptyMap(), emptyList(), mutableMapOf(),
             JSONArray().put(rated(0, "フランメ"))), listOf("フランメ"))

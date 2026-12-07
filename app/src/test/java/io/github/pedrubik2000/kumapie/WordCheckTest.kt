@@ -4,17 +4,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * The words on screen, checked in the source (idea from HolyArrs' word check), all five modules:
- * - every `tr("...")` text has its Spanish (core/i18n/Es*.kt): a missing one shows in English to Giovanna and Jackson,
- *   and nothing else would tell;
- * - retired words never reach the screen, in English or Spanish ([RETIRED]).
- * Texts built at run time (`tr(x)`, `tr("$a")`) can't be checked here.
- */
 class WordCheckTest {
-    private val root = File("..").canonicalFile // Gradle runs a module's tests from the module's folder
-    private val str = """"(?:[^"\\]|\\.)*"""" // one Kotlin "..." string, escapes as written
-    private val joined = """$str(?:\s*\+\s*$str)*""" // "a" + "b" across lines
+    private val root = File("..").canonicalFile
+    private val str = """"(?:[^"\\]|\\.)*""""
+    private val joined = """$str(?:\s*\+\s*$str)*"""
 
     private fun literal(s: String) = Regex(str).findAll(s).joinToString("") { it.value.drop(1).dropLast(1) }
 
@@ -22,7 +15,6 @@ class WordCheckTest {
         File(root, "$m/src/main").walk().filter { it.extension == "kt" && "/i18n/" !in it.invariantSeparatorsPath }.toList()
     }
 
-    /** English text -> where it's used, for every tr("literal"). */
     private fun used(): Map<String, List<String>> = sources().flatMap { f ->
         val text = f.readText()
         Regex("""\btr\(\s*($joined)\s*[,)]""").findAll(text).map { m ->
@@ -30,7 +22,6 @@ class WordCheckTest {
         }.filter { (k, _) -> !Regex("""(?<!\\)\$[{a-zA-Z]""").containsMatchIn(k) }.toList()
     }.groupBy({ it.first }, { it.second })
 
-    /** English -> Spanish, from the tables. */
     private fun spanish(): Map<String, String> = File(root, "core/src/main/java/io/github/pedrubik2000/kumapie/i18n").listFiles()!!
         .filter { it.name.startsWith("Es") }.flatMap { f ->
             Regex("""($joined)\s+to\s+($joined)""").findAll(f.readText()).map { literal(it.groupValues[1]) to literal(it.groupValues[2]) }.toList()
@@ -50,7 +41,6 @@ class WordCheckTest {
     }
 
     private companion object {
-        /** Word (regex) -> why it's retired. Add one only with the decision behind it (plans/kumapie_plan.md). */
         val RETIRED = listOf(
             """\bscenes?\b|\bescenas?\b""" to "the player goes line by line since \"no more scenes\" (2026-11-17): say line / línea",
         )

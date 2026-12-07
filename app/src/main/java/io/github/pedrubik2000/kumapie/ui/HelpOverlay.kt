@@ -40,7 +40,6 @@ private fun helpItems(settings: Settings, lang: Lang, context: KeyContext): List
     return items.filter { it.keys.isNotEmpty() } + back
 }
 
-/** Every action that has a button, as set now (Settings > Change buttons), named for the episode's [lang]. Any button closes it. */
 @Composable
 fun HelpOverlay(settings: Settings, lang: Lang) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f))) {

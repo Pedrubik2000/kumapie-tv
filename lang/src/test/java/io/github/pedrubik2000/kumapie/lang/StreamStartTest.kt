@@ -11,7 +11,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** [StreamStart]: a Discover episode plays alone from an addon's link (from its saved place) or goes to the PC; a picked link puts its title on Home. */
 class StreamStartTest {
     private val frieren = Found("kitsu:46474", "series", "Sousou no Frieren", "", "")
     private val alone = mapOf("type" to "series", "id" to "kitsu:46474:3", "url" to "http://addon/clip.mp4", "file" to "[Proof] Frieren - 03.mp4")

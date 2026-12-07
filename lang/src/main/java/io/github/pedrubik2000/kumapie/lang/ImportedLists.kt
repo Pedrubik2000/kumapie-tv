@@ -3,13 +3,6 @@ package io.github.pedrubik2000.kumapie.lang
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * One language's imported known words and their sync time. The list describes the person, not a device: the newest
- * list wins, whole, everywhere. A local import or removal ([ImportedSources.JITEN]) is "my whole list is now this" and
- * empties the other sources; a newer list from another device or the PC ([use]) is stored as [ImportedSources.PEERS] and
- * empties the rest too, keeping the sender's time (an equal time is never applied again). The wire is unchanged: [body] sends
- * `{time, words}` (the union, the words only until the PC has them).
- */
 class ImportedLists(private val sources: ImportedSources, private val stamps: Stamps, private val code: String,
                     private val now: () -> Long = System::currentTimeMillis) {
     interface Stamps {

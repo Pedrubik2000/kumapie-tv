@@ -7,7 +7,6 @@ import io.github.pedrubik2000.kumapie.player.KeyContext
 import io.github.pedrubik2000.kumapie.player.defaultBindings
 import org.json.JSONObject
 
-/** The TV's buttons for a context (kept in the shared settings file): what you set in Settings > Change buttons, else the defaults. */
 fun Settings.keys(context: KeyContext): Map<Binding, Action> {
     val json = prefs.getString("keys_${context.name}", null) ?: return defaultBindings(context)
     return runCatching {

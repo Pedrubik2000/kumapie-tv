@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 
-/** Stats from Progress, one implementation for the phone and the TV without a PC ([Progress.statsOf]). */
 class StatsTest {
     private val today = LocalDate.parse("2026-11-19")
 
@@ -15,9 +14,9 @@ class StatsTest {
         val s = Progress.statsOf(view(mapOf("2026-11-19" to 120.0, "2026-11-18" to 600.0, "2026-11-17" to 30.0,
             "2026-11-12" to 50.0, "2026-11-01" to 1000.0)), emptyList(), today)
         assertEquals(120.0, s.today, 0.0)
-        assertEquals(750.0, s.week, 0.0) // 11-13..11-19: 120 + 600 + 30 (11-12 is 7 days back: outside)
+        assertEquals(750.0, s.week, 0.0)
         assertEquals(1800.0, s.total, 0.0)
-        assertEquals(2, s.streak) // 11-17 had under a minute
+        assertEquals(2, s.streak)
         assertEquals(1, s.markedKnown)
     }
 

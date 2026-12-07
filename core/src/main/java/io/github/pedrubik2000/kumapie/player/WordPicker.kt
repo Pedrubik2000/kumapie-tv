@@ -13,21 +13,11 @@ import io.github.pedrubik2000.kumapie.data.Segment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * The word picker: a cursor on the words of the paused scene. ← / → move one word, whatever its colour; held, they
- * jump to the previous / next coloured word (red, blue, green; not white), across lines. Moving is silent and shows
- * nothing but the highlight; the card opens only on request:
- *
- * OK opens the selected word's card, plays the word and counts a lookup. While the card is open, OK plays
- * the word again and OK twice in a row reads the whole German definition aloud; ↑ moves the cursor into
- * the German definition (its words can be picked too), ↓ back to the line. Moving to another word closes it.
- */
 class WordPicker(
     private val ctl: SceneController,
     private val api: Backend,
     private val scope: CoroutineScope,
 ) {
-    /** A word's place in the scene: line (cue) and segment. */
     data class Spot(val line: Int, val seg: Int)
 
     var isOpen by mutableStateOf(false)
@@ -36,12 +26,10 @@ class WordPicker(
         private set
     var seg by mutableIntStateOf(0)
         private set
-    /** The cursor is inside the selected word's German definition, on segment [defSeg]. */
     var inDef by mutableStateOf(false)
         private set
     var defSeg by mutableIntStateOf(0)
         private set
-    /** The selected word's card is shown (opened with OK, closed by moving to another word). */
     var cardOpen by mutableStateOf(false)
         private set
     private var lastOk = 0L
@@ -50,19 +38,16 @@ class WordPicker(
 
     val selected: Segment? get() = ctl.scene.cues.getOrNull(line)?.segments?.getOrNull(seg)
 
-    /** The selected word's definition in this line, if written. */
     val definition: LineDef? get() = selected?.word?.let { ctl.scene.def(line, it) }
 
-    /** The word picked inside the definition (only while [inDef]). */
     val selectedInDef: Segment? get() = if (inDef) definition?.target?.getOrNull(defSeg) else null
 
-    /** Pauses and puts the cursor on the scene's first coloured word (red, blue or green), else its first word. */
     fun open(): Boolean {
         val spots = spots()
         if (spots.isEmpty()) return false
         ctl.pause()
         isOpen = true
-        landFirst(spots) // from the top line down (user, 2026-10-14, 2026-11-25)
+        landFirst(spots)
         return true
     }
 
@@ -75,10 +60,8 @@ class WordPicker(
     fun right(coloured: Boolean = false) = if (inDef) stepInDef(+1) else step(+1, coloured)
     fun left(coloured: Boolean = false) = if (inDef) stepInDef(-1) else step(-1, coloured)
 
-    /** ↓: out of the definition, else the first word on the next line that has one. */
     fun down() { if (inDef) inDef = false else changeLine(+1) }
 
-    /** ↑: into the German definition when its card is open, else the line above. */
     fun up() {
         if (inDef) return
         val spots = defSpots()
@@ -90,10 +73,6 @@ class WordPicker(
         }
     }
 
-    /**
-     * OK: opens the card (plays the word, counts a lookup). With the card open: the word again (inside the
-     * definition: the definition's word); OK twice in a row: the whole German definition read aloud.
-     */
     fun hearAgain() {
         if (!cardOpen) {
             openCard()
@@ -111,9 +90,7 @@ class WordPicker(
         (selectedInDef ?: selected)?.let { audio.play(api.wordAudio(it.text, ctl.lang.code), it.text) }
     }
 
-    // ------------------------------------------------------------ touch (phone and tablet)
 
-    /** A word tapped in the subtitles: pauses, selects it and opens its card (word audio, a lookup). */
     fun tap(line: Int, seg: Int) {
         if (ctl.scene.cues.getOrNull(line)?.segments?.getOrNull(seg)?.word == null) return
         if (!isOpen) ctl.pause()
@@ -122,7 +99,6 @@ class WordPicker(
         openCard()
     }
 
-    /** A word tapped inside the open card's German definition: selected there, and read aloud. */
     fun tapInDef(seg: Int) {
         val segment = definition?.target?.getOrNull(seg) ?: return
         if (segment.word == null) return
@@ -131,19 +107,15 @@ class WordPicker(
         audio.play(api.wordAudio(segment.text, ctl.lang.code), segment.text)
     }
 
-    /** The selected word read aloud again. */
     fun hearWord() { (selectedInDef ?: selected)?.let { audio.play(api.wordAudio(it.text, ctl.lang.code), it.text) } }
 
-    /** The selected word's German definition read aloud. */
     fun hearDefinition() {
         val word = selected?.word ?: return
         if (definition != null) audio.play(api.definitionAudio(ctl.scene.source, ctl.scene.sourceLineOf(line), word))
     }
 
-    /** The selected word's line again; the picker stays open. */
     fun replayLine() = ctl.replayCue(line)
 
-    /** Marks the selected word known (no card needed), or undoes it. */
     fun toggleKnown() {
         val word = (selectedInDef ?: selected)?.word ?: return
         val now = ctl.words[word] ?: return
@@ -157,9 +129,7 @@ class WordPicker(
 
     fun release() = audio.release()
 
-    // ------------------------------------------------------------ helpers
 
-    /** The colour drawn ("k" = white), so the cursor lands on the red, blue and green words you see. */
     private fun status(spot: Spot): String? =
         ctl.scene.cues[spot.line].segments[spot.seg].let { s -> s.word?.let { ctl.words[it]?.shownFor(s.text) ?: "u" } }
 
@@ -193,7 +163,6 @@ class WordPicker(
         spots.getOrNull(if (i < 0) 0 else i + by)?.let { defSeg = it }
     }
 
-    /** Moving: only the highlight changes; the card closes. */
     private fun land(spot: Spot) {
         inDef = false
         cardOpen = false
@@ -201,7 +170,6 @@ class WordPicker(
         seg = spot.seg
     }
 
-    /** OK on a word: its card, its audio, and a lookup on the PC. */
     private fun openCard() {
         val segment = selected ?: return
         cardOpen = true
@@ -218,10 +186,6 @@ class WordPicker(
     }
 }
 
-/**
- * Plays one short clip at a time (a new one stops the last). "tts:<text>" is said by the backend's voice, which also
- * says [play]'s text when the clip can't be played (e.g. a URL while offline).
- */
 class WordAudio(private val backend: Backend? = null) {
     private var player: MediaPlayer? = null
 

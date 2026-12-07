@@ -4,25 +4,22 @@ import android.view.KeyEvent
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-/** Where a button press counts: while watching, or inside the word picker (each has its own buttons). */
 enum class KeyContext(val label: String) { WATCH("While watching"), PICKER("In the word picker") }
 
-/** Everything a button can do in the player. */
 enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH) {
     PLAY_PAUSE("Play / pause"),
     NEXT_SCENE("Next line"),
     PREVIOUS_SCENE("Previous line"),
     REPLAY_LINE("Replay line"),
-    REPLAY_SCENE("Replay line and play on"), // REPLAY_LINE pauses after it
+    REPLAY_SCENE("Replay line and play on"),
     CYCLE_SUBTITLES("Subtitles: hidden → blurred → both blurred → %s → both"),
-    TOGGLE_GERMAN("%s subtitles"),   // the episode's language (the name stays: saved button maps use it)
-    TOGGLE_ENGLISH("%s subtitles"),  // the translation's
+    TOGGLE_GERMAN("%s subtitles"),
+    TOGGLE_ENGLISH("%s subtitles"),
     SLOW("Speed 0.75x"),
     PAUSE_AT_SCENE_END("Pause after each line / play on"),
     OPTIONS("Options"),
     HELP("Help (this list of buttons)"),
     WORD_PICKER("Pick a word"),
-    // inside the word picker
     PICK_LEFT("Previous word", KeyContext.PICKER),
     PICK_RIGHT("Next word", KeyContext.PICKER),
     PICK_LEFT_COLOURED("Previous coloured word", KeyContext.PICKER),
@@ -38,7 +35,6 @@ enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH)
     PICK_UNDO("Undo the last rating", KeyContext.PICKER),
     PICK_CLOSE("Close the picker", KeyContext.PICKER);
 
-    /** The label in the menu language, with the episode's language names ([lang]; none: "the episode's language"). */
     fun text(lang: Lang? = null): String = when (this) {
         CYCLE_SUBTITLES, TOGGLE_GERMAN -> tr(label, lang?.displayName ?: tr("the episode's language"))
         TOGGLE_ENGLISH -> tr(label, lang?.translationDisplayName ?: tr("the translation"))
@@ -64,14 +60,8 @@ fun ratingOf(action: Action): Int? = when (action) {
     else -> null
 }
 
-/** The context's title in the menu language. */
 val KeyContext.text: String get() = tr(label)
 
-/**
- * Which key does what. A key with a long-press action acts when it is released (short) or held (long);
- * other keys act at once. Back is left to the system: it closes the player. Remote and gamepad (back
- * 2026-11-09): what has no key of its own (speed, pause at scene end, help) is in the Options menu.
- */
 class KeyMap(
     val short: Map<Int, Action> = DEFAULT_SHORT,
     val long: Map<Int, Action> = DEFAULT_LONG,
@@ -92,7 +82,6 @@ class KeyMap(
             KeyEvent.KEYCODE_MEDIA_REWIND to Action.PREVIOUS_SCENE,
             KeyEvent.KEYCODE_MEDIA_PREVIOUS to Action.PREVIOUS_SCENE,
             KeyEvent.KEYCODE_MENU to Action.OPTIONS,
-            // gamepad (8BitDo Ultimate 2C; its D-pad and stick arrive as the arrows, B as Back)
             KeyEvent.KEYCODE_BUTTON_A to Action.PLAY_PAUSE,
             KeyEvent.KEYCODE_BUTTON_X to Action.REPLAY_LINE,
             KeyEvent.KEYCODE_BUTTON_Y to Action.REPLAY_SCENE,
@@ -107,7 +96,6 @@ class KeyMap(
             KeyEvent.KEYCODE_DPAD_DOWN to Action.OPTIONS,
         )
 
-        /** While the word picker is open. Back closes it (handled here so it doesn't close the player). */
         val PICKER = KeyMap(
             short = mapOf(
                 KeyEvent.KEYCODE_DPAD_LEFT to Action.PICK_LEFT,
@@ -122,7 +110,7 @@ class KeyMap(
                 KeyEvent.KEYCODE_BUTTON_X to Action.PICK_REPLAY_LINE,
                 KeyEvent.KEYCODE_BUTTON_Y to Action.PICK_MINE,
                 KeyEvent.KEYCODE_BUTTON_SELECT to Action.PICK_MARK_KNOWN,
-                KeyEvent.KEYCODE_BUTTON_R2 to Action.PICK_HEAR, // on a due word A rates
+                KeyEvent.KEYCODE_BUTTON_R2 to Action.PICK_HEAR,
                 KeyEvent.KEYCODE_BUTTON_START to Action.PICK_UNDO,
             ),
             long = mapOf(
@@ -137,11 +125,8 @@ class KeyMap(
     }
 }
 
-/** Turns raw key events into actions, with long presses. Returns true when the event was used. */
 class KeyHandler(private val keyMap: () -> KeyMap, private val onAction: (Action) -> Unit) {
     private val longFired = mutableSetOf<Int>()
-    // Keys whose press was ours: their release is ours too, even if the map changed in between
-    // (Back closes the picker on press; its release must not then close the player).
     private val pressed = mutableSetOf<Int>()
 
     fun handle(event: KeyEvent): Boolean {
@@ -175,25 +160,20 @@ class KeyHandler(private val keyMap: () -> KeyMap, private val onAction: (Action
     }
 }
 
-// ------------------------------------------------------------ remappable buttons (Settings > Change buttons)
 
-/** One button: its key code, pressed briefly or held. */
 data class Binding(val code: Int, val long: Boolean) {
     val label: String get() = if (long) tr("hold %s", keyLabel(code)) else keyLabel(code)
 }
 
-/** "OK, Play/Pause, hold ←": the buttons' names, each once (OK and Enter are both "OK"), short ones first. */
 fun keyNames(bindings: Collection<Binding>): String =
     bindings.sortedBy { it.long }.map { it.label }.distinct().joinToString(", ")
 
-/** The default buttons of a context, as bindings. */
 fun defaultBindings(context: KeyContext): Map<Binding, Action> {
     val map = if (context == KeyContext.WATCH) KeyMap() else KeyMap.PICKER
     return (map.short.mapKeys { Binding(it.key, false) } + map.long.mapKeys { Binding(it.key, true) })
         .filterKeys { !isReservedKey(it.code) }
 }
 
-/** Bindings -> a KeyMap. Back always closes the picker (it can't be remapped, so there's always a way out). */
 fun keyMapOf(context: KeyContext, bindings: Map<Binding, Action>): KeyMap {
     val short = bindings.filterKeys { !it.long }.mapKeys { it.key.code }.toMutableMap()
     val long = bindings.filterKeys { it.long }.mapKeys { it.key.code }
@@ -201,10 +181,8 @@ fun keyMapOf(context: KeyContext, bindings: Map<Binding, Action>): KeyMap {
     return KeyMap(short, long)
 }
 
-/** Keys that can't be given to an action: Back and Home belong to the system. */
 fun isReservedKey(code: Int): Boolean = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_HOME
 
-/** A short, readable name for a key: "OK", "→", "Play/Pause". */
 fun keyLabel(code: Int): String = when (code) {
     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> "OK"
     KeyEvent.KEYCODE_DPAD_UP -> "↑"
@@ -219,7 +197,6 @@ fun keyLabel(code: Int): String = when (code) {
     KeyEvent.KEYCODE_MEDIA_NEXT -> tr("Next")
     KeyEvent.KEYCODE_MEDIA_PREVIOUS -> tr("Previous")
     KeyEvent.KEYCODE_MENU -> tr("Menu")
-    // a gamepad's buttons by their PS5 names (Android's: A is the bottom one, Y the top one)
     KeyEvent.KEYCODE_BUTTON_A -> "✕"
     KeyEvent.KEYCODE_BUTTON_B -> "○"
     KeyEvent.KEYCODE_BUTTON_X -> "□"

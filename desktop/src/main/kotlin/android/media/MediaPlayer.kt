@@ -2,7 +2,6 @@ package android.media
 
 import io.github.pedrubik2000.kumapie.desktop.Vlc
 
-/** Desktop stand-in for the calls :core's WordAudio makes: one short clip (a word) played by libVLC. */
 class MediaPlayer {
     private val player = Vlc.factory.mediaPlayers().newMediaPlayer()
     private var url = ""

@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.lang
 
-/** Named lap times for one log line: `laps("sync") { … }` … `"$laps"` = "sync 120, notes 840 ms". */
 class Laps {
     private val parts = StringBuilder()
     private var at = android.os.SystemClock.elapsedRealtime()

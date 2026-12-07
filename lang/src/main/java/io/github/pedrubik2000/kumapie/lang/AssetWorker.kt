@@ -24,12 +24,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * A big file the app downloads once (the German model, the dictionary): a foreground job with a notification,
- * resumed with HTTP Range after a break, retried by WorkManager. Subclasses fetch with [fetch] and unpack.
- */
 abstract class AssetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    /** "the German model": the notification says "Downloading <what>". */
     abstract val what: String
     abstract val notificationId: Int
     abstract suspend fun run()
@@ -46,7 +41,6 @@ abstract class AssetWorker(context: Context, params: WorkerParameters) : Corouti
         }
     }
 
-    /** GET [url] into [part], continuing a partial file; progress 0..[share] of the bar. */
     protected suspend fun fetch(url: String, part: File, share: Float = 0.9f, quiet: Boolean = false) {
         val have = if (part.exists()) part.length() else 0L
         val conn = URL(url).openConnection() as HttpURLConnection
@@ -56,7 +50,7 @@ abstract class AssetWorker(context: Context, params: WorkerParameters) : Corouti
         if (have > 0) conn.setRequestProperty("Range", "bytes=$have-")
         try {
             val code = conn.responseCode
-            if (code == 416 && have > 0) return // already complete
+            if (code == 416 && have > 0) return
             if (code != 200 && code != 206) throw IOException("HTTP $code")
             val append = code == 206
             val total = (if (append) have else 0L) + conn.contentLengthLong.coerceAtLeast(0)
@@ -112,11 +106,9 @@ abstract class AssetWorker(context: Context, params: WorkerParameters) : Corouti
     companion object {
         const val STAGE = "stage"
         const val ERROR = "error"
-        private const val CHANNEL = "downloads" // shared with episode downloads
-        /** Wikimedia asks for a descriptive User-Agent with a way to reach the maintainer: the public repo. */
+        private const val CHANNEL = "downloads"
         const val USER_AGENT = "kumapie/1 (https://github.com/Pedrubik2000/kumapie-tv)"
 
-        /** A unique download's state for Settings: a progress line, a failure, or null when none is running. */
         fun state(work: WorkManager, name: String): Flow<String?> = work.getWorkInfosForUniqueWorkFlow(name).map { infos ->
             val info = infos.firstOrNull() ?: return@map null
             when (info.state) {

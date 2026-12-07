@@ -17,11 +17,6 @@ import io.github.pedrubik2000.kumapie.lang.JapaneseLookup
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 
-/**
- * The offline word voice, better than the device's (Pedro's pick, 2026-10-24): VOICEVOX ずんだもん through VOICEVOX
- * core (its ONNX Runtime ships in the APK; Pedro agreed to VOICEVOX's terms 2026-10-24; credit "VOICEVOX:ずんだもん" if
- * shared). Downloaded once (0.vvm + Open JTalk's dictionary), the archive unpacked with Python's tarfile. [io.github.pedrubik2000.kumapie.lang.Voice] uses them before the device's own voice.
- */
 class NeuralVoices(private val context: Context) {
     data class Spec(val pkg: String, val name: String, val mb: Int, val sid: Int)
 
@@ -35,10 +30,6 @@ class NeuralVoices(private val context: Context) {
 
     fun state(lang: Lang): Flow<String?> = AssetWorker.state(work, "voice-${lang.code}")
 
-    /**
-     * [text] said into the WAV [out]; false when the voice isn't downloaded (the device's voice is used then). Japanese:
-     * as written, its dictionary gives the accent; [reading] instead when it would read the word otherwise (風邪薬 カゼヤク).
-     */
     fun say(lang: Lang, text: String, out: File, reading: String? = null): Boolean {
         val spec = VOICES[lang] ?: return false
         if (!isReady(lang)) return false
@@ -51,20 +42,19 @@ class NeuralVoices(private val context: Context) {
         return wav.size > 44
     }
 
-    /** VOICEVOX core with ずんだもん's model, made once (loading takes a few seconds). */
     private fun zundamon(): jp.hiroshiba.voicevoxcore.blocking.Synthesizer = synthesizer ?: run {
         val ort = jp.hiroshiba.voicevoxcore.blocking.Onnxruntime.loadOnce()
             .filename(File(context.applicationInfo.nativeLibraryDir, "libvoicevox_onnxruntime.so").path).perform()
         val s = jp.hiroshiba.voicevoxcore.blocking.Synthesizer.builder(ort,
             jp.hiroshiba.voicevoxcore.blocking.OpenJtalk(File(dir(Lang.JAPANESE), DIC).path)).cpuNumThreads(4).build()
         val model = jp.hiroshiba.voicevoxcore.blocking.VoiceModelFile(File(dir(Lang.JAPANESE), VVM).path)
-        s.loadVoiceModel(model).perform() // the model file is dropped by its finalizer (closing it too logs a double free)
+        s.loadVoiceModel(model).perform()
         s.also { synthesizer = it }
     }
 
     companion object {
         const val LANG = "lang"
-        const val VVM = "0.vvm" // 四国めたん, ずんだもん, 春日部つむぎ, 雨晴はう (voicevox_vvm)
+        const val VVM = "0.vvm"
         const val DIC = "open_jtalk_dic_utf_8-1.11"
         val VVM_URL = "https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.0/$VVM"
         val DIC_URL = "https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/$DIC.tar.gz"
@@ -76,7 +66,6 @@ class NeuralVoices(private val context: Context) {
     }
 }
 
-/** Downloads a voice package (resumable) and unpacks it next to where it's used. */
 class VoiceWorker(context: Context, params: WorkerParameters) : AssetWorker(context, params) {
     private val lang = Lang.of(params.inputData.getString(NeuralVoices.LANG))
     private val voices = NeuralVoices(context)
@@ -88,7 +77,7 @@ class VoiceWorker(context: Context, params: WorkerParameters) : AssetWorker(cont
         if (spec == null) return
         val dir = voices.dir(lang).apply { mkdirs() }
         report(tr("Downloading the %s voice", lang.displayName), 0f)
-        val vvm = File(dir, NeuralVoices.VVM) // the voice model as it is, then the dictionary (an archive)
+        val vvm = File(dir, NeuralVoices.VVM)
         if (!vvm.exists()) File(dir, "${NeuralVoices.VVM}.part").also { fetch(NeuralVoices.VVM_URL, it, share = 0.7f); it.renameTo(vvm) }
         unpack(NeuralVoices.DIC_URL, dir, "dic.tar.gz")
     }

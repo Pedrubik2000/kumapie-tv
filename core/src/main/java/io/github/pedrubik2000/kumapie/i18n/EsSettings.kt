@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.i18n
 
 internal val esSettings: Map<String, String> = mapOf(
-    // Settings screen
     "AniList" to "AniList",
     "Sending your last changes to AniList…" to "Enviando tus últimos cambios a AniList…",
     "1 change hasn't reached AniList yet: it will be lost" to "1 cambio aún no llegó a AniList: se perderá",
@@ -85,7 +84,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Stop syncing" to "Dejar de sincronizar",
     "Yes, it's %s's" to "Sí, es de %s",
 
-    // Word colours
     "Word colours from Anki" to "Colores de palabras desde Anki",
     "Word colours" to "Colores de palabras",
     "Word colours (off: plain subtitles, lookup still works)" to "Colores de palabras (apagado: subtítulos sin color, la consulta sigue)",
@@ -118,7 +116,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Reading Anki…" to "Leyendo Anki…",
     "Apply" to "Aplicar",
 
-    // Japanese / English words
     "Japanese words" to "Palabras en japonés",
     "The Japanese dictionary (about 80 MB to download, 200 MB on the device, once) splits Japanese into words." to
         "El diccionario de japonés (unos 80 MB de descarga, 200 MB en el dispositivo, una vez) divide el japonés en palabras.",
@@ -127,7 +124,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Download Jiten's word splitter from the PC" to "Descargar el divisor de palabras de Jiten desde la PC",
     "Splitting episodes again: %1\$d of %2\$d" to "Dividiendo episodios de nuevo: %1\$d de %2\$d",
 
-    // Yomitan dictionaries (%s = the language name, lowercase in Spanish)
     "German" to "Alemán",
     "Japanese" to "Japonés",
     "English" to "Inglés",
@@ -150,15 +146,12 @@ internal val esSettings: Map<String, String> = mapOf(
     "You can import it again later." to "Puedes importarlo de nuevo más tarde.",
     "Cancel" to "Cancelar",
 
-    // Word audio
     "Word audio" to "Audio de palabras",
     "Speech settings" to "Ajustes de voz",
 
-    // Unlock
     "If the separate Unlock Cards app is still on, turn it off so only one opens." to
         "Si la app Unlock Cards sigue activada, desactívala para que solo se abra una.",
 
-    // New episodes
     "New episodes" to "Episodios nuevos",
     "Transcription" to "Transcripción",
     "Soniox (best, paid)" to "Soniox (el mejor, de pago)",
@@ -182,7 +175,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Add episodes with + on the home screen (YouTube, magnets, Real-Debrid links, video files), or share a link to kumapie." to
         "Agrega episodios con + en la pantalla de inicio (YouTube, magnets, enlaces de Real-Debrid, archivos de video) o comparte un enlace con kumapie.",
 
-    // Followed channels
     "Followed channels" to "Canales seguidos",
     "Word popup" to "Ventana de palabra",
     "Max width" to "Ancho máximo",
@@ -205,7 +197,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Episodes made here go to the PC, and the PC's new episodes come here (on Wi-Fi)." to "Los episodios hechos aquí van a la PC, y los nuevos de la PC llegan aquí (con Wi-Fi).",
     "Nobody (no sync)" to "Nadie (sin sincronizar)",
 
-    // Copy between devices (Wi-Fi)
     "Another device on this Wi-Fi" to "Otro dispositivo en este Wi-Fi",
     "Copy episodes, dictionaries, models and keys from one kumapie to another, without the PC." to "Copia episodios, diccionarios, modelos y claves de un kumapie a otro, sin la PC.",
     "Sending. On the other device: Receive, then code %1\$s (address %2\$s)." to "Enviando. En el otro dispositivo: Recibir, y el código %1\$s (dirección %2\$s).",

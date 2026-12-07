@@ -11,7 +11,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A hero picture is the addon's background, else Kitsu's cover, asked once (Pedro 2026-12-04: backdrop first). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BackdropsTest {

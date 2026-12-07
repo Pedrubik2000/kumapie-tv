@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LangDefaultTest {
-    @Test fun anUnknownOrMissingLanguageIsJapanese() { // German and English episodes left on a device open as Japanese, never crash
+    @Test fun anUnknownOrMissingLanguageIsJapanese() {
         assertEquals(Lang.JAPANESE, Lang.of(null))
         assertEquals(Lang.JAPANESE, Lang.of(""))
         assertEquals(Lang.JAPANESE, Lang.of("xx"))

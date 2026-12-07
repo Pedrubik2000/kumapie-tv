@@ -42,7 +42,6 @@ internal fun AllowPrompt(hold: Boolean, onSettings: () -> Unit, paceMs: Long = 1
     LaunchedEffect(cool) { if (cool) { delay(paceMs); cool = false } }
     val name = conflicts.firstOrNull().takeIf { !hold }
     val a = open
-    // key: a new sheet state per prompt, else a swiped-away (Hidden) state is reused and the next prompt never shows.
     if (name != null) androidx.compose.runtime.key(name) { LookDialog(null, { DeviceSync.dismissConflict(name) }, body = { Prompt(DeviceSync.conflictLine(name)) },
         buttons = { Pill(tr("OK"), { DeviceSync.dismissConflict(name) }, primary = true) }) }
     else if (flood && !hold) LookDialog(null, { later += pending.map { "${it.device}/${it.code}" } },

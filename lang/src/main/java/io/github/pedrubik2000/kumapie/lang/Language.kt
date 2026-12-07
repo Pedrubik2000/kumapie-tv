@@ -13,78 +13,47 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * What kumapie does per language (kumapie_language_map.md), behind one interface: [Japanese]. Callers ask [Languages]
- * for one and don't branch on the language.
- */
 sealed interface Language {
     val lang: Lang
-    /** Word colours from kuma3 Anki. */
     val known: KnownWords
-    /** The device's voice in this language (words without a recording). */
     val voice: Voice
-    /** Why lookups can't run yet (a parser to download), or null. */
     val missing: String?
-    /** The popup's headwords for a tap (Yomitan dictionaries). */
     suspend fun lookup(tap: Tap): List<Headword>
-    /** The same word as dictionary entries with senses ; empty when the popup is all there is. */
     suspend fun entries(tap: Tap): List<DictEntry>
-    /** Says the word: a person's recording first, else [voice]. */
     fun say(hw: Headword)
-    /** The key a word marked known is kept under in [io.github.pedrubik2000.kumapie.lang.Progress] (shared by every language). */
     fun markKey(word: String): String
-    /** The word a Progress mark key stands for, or null when the mark is another language's. */
     fun wordOfMark(key: String): String?
-    /** The parser [known] and new episodes split this language with (downloaded once). */
     val model: Model
-    /** Names the parser and its version in [KnownWords]' parse cache: a new one parses again. */
     val parserId: String
-    /** The field a note's words are judged by, or null to skip the note. */
     fun judgedField(note: AnkiCards.Note): String?
-    /** A word note's keys in [KnownWords.cardIndex] (its own cards: [CardIndex.spacedKeys], [CardIndex.japaneseKeys]). */
     fun cardKeys(note: AnkiCards.Note): List<String>
-    /** Each field's word keys (the known-word keys), in the same order. */
     fun wordKeys(fields: List<String>): List<Set<String>>
-    /** Known without a card or a mark (Japanese: names and fillers, by Sudachi). */
     fun autoKnown(word: String): Boolean = false
-    /** The episode as this device's dictionaries split it further (Japanese: characters' names as one word). */
     fun joinNames(episode: EpisodeDetail): EpisodeDetail = episode
 }
 
-/** A language's parser: downloaded once, then [isReady]. Its texts are English keys, translated where they are shown. */
 interface Model {
-    /** "German model", "Japanese dictionary". */
     val label: String
-    /** What is loaded: "de_core_news_lg", "Sudachi core". */
     val name: String
-    /** One line before the download (size, what it does), or "". */
     val about: String
     val downloadText: String
     val isReady: Boolean
     fun download()
-    /** Download progress, a failure message, or null when no download is running. */
     fun state(): kotlinx.coroutines.flow.Flow<String?>
 }
 
-/**
- * A tapped word: [length] characters at [offset] in [text] (the subtitle line, or the word alone), with the episode's
- * morph [key] ("rufe an") and [lemma] when it has them. [length] 0: a tap inside a definition, no word picked yet.
- */
 data class Tap(val text: String, val offset: Int, val length: Int = 0, val key: String? = null, val lemma: String? = null) {
     val word: String get() = text.substring(offset.coerceIn(0, text.length), (offset + length).coerceIn(0, text.length))
 }
 
-/** One headword: a word with one reading ("" for spaced languages), and every dictionary's entries for it. */
 data class Headword(val expression: String, val reading: String, val terms: List<YomitanDictionaries.Term>) {
     val frequencies get() = terms.flatMap { it.frequencies }.distinctBy { it.first }
     val pitches get() = terms.flatMap { it.pitches }.distinctBy { it.first }
 }
 
-/** Japanese: Sudachi's word at the tap, then Yomitan's longest match ([JapaneseLookup]); recordings from JapanesePod101. */
 class Japanese(context: Context, settings: Settings, val yomitan: YomitanDictionaries, private val scope: CoroutineScope) : Language {
     private val appContext = context.applicationContext
     override val lang: Lang = Lang.JAPANESE
-    /** Sudachi. */
     override val model = JapaneseModel(appContext)
     override val parserId get() = "sudachi-B-${JapaneseModel.VERSION}" + if (model.splitterReady) "+${JitenSplitter.ID}" else ""
     override val known = KnownWords(context, settings, this)
@@ -92,16 +61,10 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
     override val voice by lazy {
         Voice(appContext, lang) { t -> runCatching { finder.lookup(t, 0, t.length).firstOrNull { it.expression == t }?.reading }.getOrNull()?.takeIf { it.isNotBlank() } }
     }
-    /** People's recordings of Japanese words (local collection, else JapanesePod101 online). */
     val audio by lazy { JapaneseAudio(appContext) }
     override val missing: String? get() = if (model.isReady) null else tr("Download the Japanese words dictionary (Sudachi) in Settings first.")
 
-    /** Kaishi and mined words: the card's word when it has one, else its sentence. */
     override fun judgedField(note: AnkiCards.Note): String? = if (note.fields["Word"].isNullOrBlank()) "Sentence" else "Word"
-    /**
-     * [CardIndex.japaneseKeys], the same for the word's other spellings ([JitenSplitter.spellings]) once Jiten's here,
-     * and the word bold in its sentence as the subtitles key it ([tapped]).
-     */
     override fun cardKeys(note: AnkiCards.Note): List<String> {
         val keys = CardIndex.japaneseKeys(note)
         val (spelling, reading) = keys.firstOrNull()?.split('	') ?: return keys
@@ -109,16 +72,9 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         return (keys + other.flatMap { listOf(CardIndex.japaneseKey(it, reading), it) } + tapped(note, spelling)).distinct()
     }
 
-    /**
-     * The word bold in the card's sentence (mined: what was tapped, `<b>ワナ</b>` on a 罠[わな] card) and its dictionary
-     * form as [JapaneseModel.words] splits it, when it is one word: a word the subtitles write in kana finds its card.
-     * Nothing when the bold is the card's own [spelling]: its split can be another word (the noun 覚え as the verb
-     * 覚える's stem made 覚え's card colour 覚える, 2026-11-07).
-     */
     private fun tapped(note: AnkiCards.Note, spelling: String): List<String> {
         val bold = Regex("""<b>([^<\[]+)""").find(note.fields["Sentence"].orEmpty())?.groupValues?.get(1)?.trim()
             ?.takeIf { it.isNotEmpty() && it != spelling } ?: return emptyList()
-        // No Sudachi (the TVs): the bold as written, or まひ on a 麻痺 card went back to red after mining (user, 2026-11-17).
         if (!model.isReady) return listOf(bold)
         val word = runCatching { model.words(listOf(bold)).first().filter { it.isWord }.singleOrNull() }.getOrNull() ?: return emptyList()
         return listOf(bold, word.base)
@@ -127,7 +83,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
     private val auto = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     @Volatile private var dictsSeen = -1
 
-    /** Forgets what was kept about words (names, faces) once the dictionaries changed: a series' characters just came in. */
     private fun fresh() {
         if (yomitan.version == dictsSeen) return
         dictsSeen = yomitan.version
@@ -135,10 +90,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         synchronized(faces) { faces.clear(); noFace.clear() }
     }
 
-    /**
-     * Names (固有名詞; a character only a character dictionary has) and interjections/fillers (感動詞: えっと, ああ) count as
-     * known: Sudachi's part of speech of the word alone.
-     */
     override fun autoKnown(word: String): Boolean {
         if (!model.isReady) return false
         fresh()
@@ -148,10 +99,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         }
     }
 
-    /**
-     * Characters' names as one word ([JapaneseLookup.joinNames]). Here when an episode opens, not in its stored split: the
-     * dictionary is this device's and changes with the person's AniList list.
-     */
     override fun joinNames(episode: EpisodeDetail): EpisodeDetail {
         fresh()
         val started = System.currentTimeMillis()
@@ -159,7 +106,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
             c.copy(segments = JapaneseLookup.joinNames(c.segments) { yomitan.characterName(lang, it) })
         }) }
         val names = scenes.flatMap { s -> s.cues.flatMap { c -> c.segments.mapNotNull { it.word } } }.toSet() - episode.words.keys
-        // Faces (user, 2026-11-12): names only a character dictionary has, and words Sudachi calls a name (エリス).
         val faceStart = System.currentTimeMillis()
         val keys = scenes.flatMap { s -> s.cues.flatMap { c -> c.segments.mapNotNull { it.word } } }.toSet()
         var faceMs = 0L
@@ -168,34 +114,22 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         var chars = 0
         fun <T> timed(add: (Long) -> Unit, f: () -> T): T { val t = System.currentTimeMillis(); return f().also { add(System.currentTimeMillis() - t) } }
         val portraits = keys.mapNotNull { k ->
-            // autoKnown asks characterName too and keeps the answer: the colours need it anyway (the TV has no parser).
             if (!timed({ charMs += it }) { yomitan.isCharacter(lang, k) }) return@mapNotNull null
             chars++
             if (!timed({ autoMs += it }) { if (model.isReady) autoKnown(k) else yomitan.characterName(lang, k) != null }) null
             else timed({ faceMs += it }) { face(k, episode.work) }?.let { k to it }
         }.toMap()
-        // Pictures (user, 2026-11-16: イナゴ like the faces): words not known yet that a [Pictures] dictionary has. Known by
-        // this device too ([KnownWords.status]): an episode just built here (a no-PC stream) has every word "u", and every
-        // word of Dandadan 10 was looked up (pictures 4.4 s of its 8.4 s open, Chromecast 2026-11-19).
         val pictureStart = System.currentTimeMillis()
         val unknown = (keys - portraits.keys - names).filter { episode.words[it]?.let { w -> w.status == "k" || w.marked } != true && known.status(it) != "k" }
         val pictures = unknown.mapNotNull { k -> picture(k)?.let { k to it } }.toMap()
         android.util.Log.i("kumapie", "names: ${names.size} in ${faceStart - started} ms, faces: ${portraits.keys} of ${keys.size} words in " +
             "${pictureStart - faceStart} ms (isCharacter $charMs, $chars characters: autoKnown $autoMs, pictures $faceMs), pictures: ${pictures.size} of ${unknown.size} asked in ${System.currentTimeMillis() - pictureStart} ms")
-        // Joined names (猫猫 from the PC's 猫|猫) are characters' names: known, as [autoKnown] says. Red here ignored every
-        // mark on the TV, whose colours come only from the PC's split (user 2026-11-16: "marked mao mao a lot of times").
         return episode.copy(scenes = scenes, words = episode.words + names.associateWith { Word("k", "") }, portraits = pictures + portraits)
     }
 
-    /**
-     * Faces and pictures of this app run, "work|word" (pictures "|pic|word") -> the small picture or null (none): a
-     * dictionary look-up and its media were ~330 ms a face on the Chromecast (Dandadan 10's 9 faces: 3 s of its open,
-     * 2026-11-19). At most [FACES] kept.
-     */
     private val faces = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>) = size > FACES
     }
-    /** The keys with no face or picture (most words): kept apart, so they never push a picture out of [faces]. */
     private val noFace = HashSet<String>()
 
     private fun cached(key: String, load: () -> ByteArray?): androidx.compose.ui.graphics.ImageBitmap? {
@@ -208,7 +142,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
     private fun face(word: String, work: String?) = cached("${work.orEmpty()}|$word") { yomitan.characterPortrait(lang, word, work) }
     private fun picture(word: String) = cached("|pic|$word") { yomitan.wordPicture(lang, word) }
 
-    /** A face or picture decoded at 128-255 px (drawn about a line high), not the dictionary's full size. */
     private fun small(bytes: ByteArray): android.graphics.Bitmap? {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -217,11 +150,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
-    /**
-     * Each field's word keys: Sudachi's dictionary forms of its pieces (the keys episodes had before Jiten), and the
-     * episodes' own keys ([JapaneseModel.words]: Jiten's words once its splitter is here), so a 黒板消し card makes
-     * both 黒板消し and 黒板 known.
-     */
     override fun wordKeys(fields: List<String>): List<Set<String>> {
         val texts = fields.map(::plain)
         val words = if (model.splitterReady) model.words(texts) else null
@@ -230,7 +158,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         }
     }
 
-    /** A Japanese field as plain text: no HTML, no MvJ furigana (" 私[わたし]" -> "私"), no pitch ("私[わたし]:0-" in Word fields), no spaces. */
     private fun plain(field: String): String = android.text.Html.fromHtml(field, 0).toString()
         .replace(Regex("""\[[^\]]*]"""), "").replace(Regex(""":[0-9A-Za-z\-,]*"""), "").replace(Regex("""\s+"""), "")
 
@@ -239,7 +166,6 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
 
     override suspend fun entries(tap: Tap): List<DictEntry> = emptyList()
 
-    /** The rows a tap at [offset] in [text] rates ([JapaneseLookup.forms]). */
     fun readings(word: String): List<String> = JapaneseLookup.readings(word, yomitan.query(lang, word))
 
     fun nextReading(word: String, now: String): String = JapaneseLookup.next(readings(word), now).also { yomitan.personal.choose(word, it) }
@@ -251,35 +177,25 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
     override fun wordOfMark(key: String) = markWord(key)
 
     override fun say(hw: Headword) {
-        // As written, so the voice gives the accent (箸 vs 橋; Pedro 2026-10-24); the reading only for a word it misreads.
         scope.launch { if (!audio.play(hw.expression, hw.reading)) voice.speak(hw.expression, hw.reading.takeIf { it.isNotBlank() }) }
     }
 }
 
-/** Every language kumapie plays, built once each. */
 class Languages(context: Context, settings: Settings, yomitan: YomitanDictionaries) {
-    /** Word audio plays from here (the main thread). */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val japanese = Japanese(context, settings, yomitan, scope)
     val all: List<Language> = listOf(japanese)
 
     fun of(lang: Lang): Language = all.firstOrNull { it.lang == lang } ?: japanese
     fun of(code: String): Language = of(Lang.of(code))
-    /** The language of a word marked in a [code] episode: kana or kanji in it means Japanese. */
     fun ofWord(word: String, code: String): Language = if (JAPANESE_TEXT.containsMatchIn(word)) japanese else of(code)
 }
 
-/** Faces and pictures a Japanese language keeps decoded (128-255 px: 150 are ~10-40 MB, outside the Java heap). */
 private const val FACES = 150
 
-/** Hiragana, katakana or kanji: a Japanese word. */
 private val JAPANESE_TEXT = Regex("[぀-ヿ㐀-鿿]")
-/** A Progress mark with a language prefix ("en:word"). */
 private val PREFIXED = Regex("^[a-z]{2}:")
-/** A Latin letter (German/English words; fullwidth ＫＯ isn't one). */
 private val LATIN = Regex("[A-Za-zÀ-ɏ]")
 
-/** The word of Progress mark [key] when it is Japanese's (told by its script), else null: the German and English marks left in Progress stay out. */
 internal fun markWord(key: String): String? =
-    // Also 3, ～, ＫＯ (no Latin letter): without this Japanese lost them on every sync and they came back red (user 2026-11-16).
     key.takeIf { !PREFIXED.containsMatchIn(it) && (JAPANESE_TEXT.containsMatchIn(it) || !LATIN.containsMatchIn(it)) }

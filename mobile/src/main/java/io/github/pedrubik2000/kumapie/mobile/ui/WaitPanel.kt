@@ -85,13 +85,6 @@ import kotlinx.coroutines.withContext
 
 private const val ROWS = 12
 
-/**
- * "While you wait" (kumapie-tablet-tv-screens, option A): the time before a stream's video plays. The title over its
- * backdrop, the real step (a thin bar when a % exists), the user's numbers, and two tabs: the words of the episode
- * (tap = the word card; they exist once the episode is made) and "If you like %s…" (an AniList pick). Landscape:
- * the title and step left, the tabs right; portrait: a backdrop band on top, the step under it, the tabs fill the rest.
- * A failure is its message and "Back". Drawn over the player by [WatchScreen], which decides when (not under 1.5 s).
- */
 @Composable
 internal fun WaitPanel(library: Library, query: Map<String, String>, step: String, error: String?, playing: Boolean, torrent: Boolean,
                        detail: EpisodeDetail?, noLines: Boolean, onBack: () -> Unit) {
@@ -232,7 +225,6 @@ private fun WordsTab(words: WaitWords?, noLines: Boolean, wide: Boolean, onTap: 
     }
 }
 
-/** The word card, the player's: the dictionaries' popup for the word in the line it comes from. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun WordSheet(library: Library, w: WaitWord, onDismiss: () -> Unit) = LookSheet(onDismiss, androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

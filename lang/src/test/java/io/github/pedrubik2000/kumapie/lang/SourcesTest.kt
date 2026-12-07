@@ -4,7 +4,6 @@ import io.github.pedrubik2000.kumapie.data.Addons
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The setup's "What to watch", one rule for the TV's setup page and the phone's onboarding ([Addons.sources]). */
 class SourcesTest {
     private val own = "https://example.org/my-addon/manifest.json"
 

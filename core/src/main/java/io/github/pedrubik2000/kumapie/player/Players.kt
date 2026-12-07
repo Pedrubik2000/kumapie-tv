@@ -19,15 +19,6 @@ import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
-/**
- * An ExoPlayer for videos in [lang] (its audio track picked, also by the track's name: [SpokenAudio]): as ExoPlayer's
- * own, but a FLAC audio track gets a decoder input buffer of 1 MB. A Blu-ray file streamed from Discover had FLAC frames
- * of 33-34 KB; Samsung's FLAC decoder (tablet) got ExoPlayer's 32 KB, every bigger frame was dropped ("Buffer too
- * small") and the video froze and paused with the audio (2026-11-15).
- * Its buffer stops at [BUFFER_BYTES]: ExoPlayer's own aims at 50 s up to ~130 MB, in the Java heap; a 4K "AI upscale"
- * Dandadan 10 filled 86 MB of it in seconds and, with Jiten's ~60 MB lexicon, the Chromecast's 256 MB heap ran out
- * (crash, 2026-11-19; heap dump in work\kumapie\oom).
- */
 fun videoPlayer(context: Context, lang: String?): ExoPlayer {
     val owner = Any()
     return ExoPlayer.Builder(context, object : DefaultRenderersFactory(context) {
@@ -63,13 +54,8 @@ fun videoPlayer(context: Context, lang: String?): ExoPlayer {
     }
 }
 
-/** The most video+audio [videoPlayer] holds ahead: ~10 s of a 40 Mbps 4K file, ~40 s of a usual 10 Mbps one. */
 const val BUFFER_BYTES = 48 shl 20
 
-/**
- * The [lang] audio track when its language tag doesn't say so: a dual-audio file named its tracks "Eng" (default) and
- * "Jap" with no language at all, and ExoPlayer played the English one (Dandadan 2 [RUBaDUB], bedroom TV, 2026-11-15).
- */
 class SpokenAudio(private val player: ExoPlayer, lang: String, private val context: Context? = null) : Player.Listener {
     private val names = NAMES[lang] ?: listOf(lang)
 
@@ -79,8 +65,6 @@ class SpokenAudio(private val player: ExoPlayer, lang: String, private val conte
     override fun onTracksChanged(tracks: Tracks) {
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.length > 0 }
         if (audio.size < 2 || audio.any { it.isSelected && spoken(it.getTrackFormat(0)) }) return
-        // Only a track this device can decode: forcing the Japanese DTS-HD MA track of a Blu-ray rip stopped the video on
-        // the Chromecast (no DTS decoder, 2026-11-18). None playable: the device's pick plays on, and the person is told.
         val spokenOnes = audio.filter { spoken(it.getTrackFormat(0)) }
         val want = spokenOnes.firstOrNull { it.isTrackSupported(0) } ?: run {
             spokenOnes.firstOrNull()?.getTrackFormat(0)?.let { f ->

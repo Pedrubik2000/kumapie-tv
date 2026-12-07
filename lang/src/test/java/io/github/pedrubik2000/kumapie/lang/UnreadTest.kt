@@ -8,7 +8,6 @@ import io.github.pedrubik2000.kumapie.data.Word
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Before Anki is read on the device (plan item 7): the PC's "all known" doesn't survive; only marked words are white. */
 class UnreadTest {
     @Test fun redUntilRead() {
         val cue = Cue(0.0, 1.0, listOf(Segment("I", "i"), Segment(" ", null), Segment("love", "love"), Segment(" ", null), Segment("you", "you")))

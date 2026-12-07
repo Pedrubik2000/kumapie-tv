@@ -13,7 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.net.InetSocketAddress
 
-/** Settings > Check setup without the internet: no keys set, so only the PC (a local server) and the addon lines run. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SetupCheckTest {
@@ -27,12 +26,12 @@ class SetupCheckTest {
         }
         try {
             val s = settings().apply { prefs.edit().putString("server", "http://127.0.0.1:${pc.address.port}").commit() }
-            assertEquals(listOf("Main kumapie" to Verdict.OK), verdicts(s)) // with a PC, no Jimaku / addon lines
+            assertEquals(listOf("Main kumapie" to Verdict.OK), verdicts(s))
         } finally { pc.stop(0) }
     }
 
     @Test fun aPcThatDoesntAnswerFails() {
-        val s = settings().apply { prefs.edit().putString("server", "http://127.0.0.1:9").commit() } // nothing listens on 9
+        val s = settings().apply { prefs.edit().putString("server", "http://127.0.0.1:9").commit() }
         assertEquals(listOf("Main kumapie" to Verdict.FAIL), verdicts(s))
     }
 

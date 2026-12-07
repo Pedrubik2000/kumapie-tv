@@ -8,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** Without a PC (Settings: no server) no call reaches the network: the tablet logged "no protocol" for each (2026-11-19). */
 class NoPcTest {
     private fun refused(call: suspend Api.() -> Unit) {
         try { runBlocking { Api("", "pedro").call() }; fail("asked the PC") } catch (_: NoPc) { }

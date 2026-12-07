@@ -1,6 +1,5 @@
 package androidx.media3.common
 
-/** Desktop stand-in: the part of media3's Player that :core's SceneController drives (VlcPlayer implements it). */
 interface Player {
     val currentPosition: Long
     val duration: Long

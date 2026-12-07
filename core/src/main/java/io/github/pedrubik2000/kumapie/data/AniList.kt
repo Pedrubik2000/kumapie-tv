@@ -16,15 +16,9 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * The user's AniList lists as Discover rows without a PC (kumapie_plan.md "Onboarding"): no Stremio addon does this
- * simply, so kumapie asks AniList's public API by username (a public profile, no login), and maps each title to its
- * Kitsu id (Kitsu's mappings, cached in [store]) so the Kitsu and Torrentio addons know it, as the PC's anilist.py does.
- */
 object AniList {
-    private const val CACHE = "anilist_kitsu_2" // _2: the first build cached every title as "not on Kitsu"
+    private const val CACHE = "anilist_kitsu_2"
 
-    /** "AniList · Watching" and "AniList · Planning" for [user]; titles Kitsu doesn't know are left out. */
     suspend fun rows(user: String, store: SharedPreferences): List<Pair<String, List<Found>>> = withContext(Dispatchers.IO) {
         val taste = "status score media{id type format status averageScore genres tags{name rank isMediaSpoiler}"
         val q = "query(\$u:String){anime:MediaListCollection(userName:\$u,type:ANIME){lists{entries{$taste " +
@@ -44,7 +38,6 @@ object AniList {
             val found = byStatus[status].orEmpty().mapNotNull { m ->
                 val k = kitsu[m.getInt("id")] ?: return@mapNotNull null
                 val t = m.getJSONObject("title")
-                // The Japanese title first (user, 2026-11-17), else English, else romaji.
                 fun name(field: String) = t.optString(field).takeIf { it.isNotEmpty() && it != "null" }
                 Found("kitsu:$k", "anime", name("native") ?: name("english") ?: t.optString("romaji"),
                     m.optJSONObject("coverImage")?.optString("extraLarge").orEmpty(), m.optJSONObject("startDate")?.optInt("year")?.takeIf { it > 0 }?.toString().orEmpty(),
@@ -56,7 +49,6 @@ object AniList {
         }
     }
 
-    /** AniList ids -> Kitsu ids, 20 per request, kept in [store] (a mapping doesn't change). */
     private const val CHUNK_PAUSE_MS = 250L
     private const val RETRY_PAUSE_MS = 800L
 
@@ -196,7 +188,6 @@ object AniList {
             .also { wroteAt = System.currentTimeMillis() }
     }
 
-    /** When this app last changed the user's list (Compose state: screens showing the lists refetch when it moves). */
     var wroteAt by mutableLongStateOf(0L)
 
     fun saveVars(media: Int, e: Entry, before: Entry? = null): JSONObject {

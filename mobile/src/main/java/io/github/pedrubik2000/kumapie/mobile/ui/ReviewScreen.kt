@@ -39,10 +39,6 @@ import io.github.pedrubik2000.kumapie.lang.wordRanges
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.launch
 
-/**
- * Review without a PC (kumapie for other people): the device's own cards, due now then new ([ReviewSource]). The line
- * with the word marked; Show gives the reading and meaning; four buttons rate it (FSRS on the device). As the TV's.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReviewScreen(source: ReviewSource) {
@@ -56,7 +52,6 @@ fun ReviewScreen(source: ReviewSource) {
     fun load() = scope.launch { runCatching { source.due() }.onSuccess { cards = it; i = 0; shown = false }.onFailure { error = it.message ?: it.toString() } }
     LaunchedEffect(Unit) { load() }
     val card = cards?.getOrNull(i)
-    // The card's line audio: plays when the card comes, and on Listen (as the TV's).
     val context = androidx.compose.ui.platform.LocalContext.current
     val audio = remember { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { audio.release() } }
@@ -90,7 +85,6 @@ fun ReviewScreen(source: ReviewSource) {
                 }
                 else -> Column(Modifier.widthIn(max = 700.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    // The line's picture (own cards: ownReview) in only the height the line and the buttons leave: full width on a tablet pushed the ratings off the screen.
                     io.github.pedrubik2000.kumapie.ui.CardPicture(card.image, Modifier.weight(1f, fill = false).fillMaxWidth())
                     Text(buildAnnotatedString {
                         var at = 0
@@ -106,7 +100,6 @@ fun ReviewScreen(source: ReviewSource) {
                         Text(card.word, fontSize = 30.sp, color = Colors.text, fontWeight = FontWeight.SemiBold)
                         if (card.meaning.isNotBlank()) Text(card.meaning, fontSize = 24.sp, textAlign = TextAlign.Center)
                     }
-                    // The TV's row of pills (Good white), wrapped on a phone's width; Listen last, as the TV's.
                     if (shown) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         listOf("Again" to Colors.unknown, "Hard" to Colors.ratingHard, "Good" to Colors.due, "Easy" to Colors.mined).forEachIndexed { n, (label, color) ->
                             RateButton(tr(label), color, Modifier.weight(1f)) { rate(n + 1) }

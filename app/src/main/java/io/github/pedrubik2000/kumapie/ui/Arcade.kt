@@ -90,30 +90,22 @@ fun Modifier.arcadePanel(): Modifier = background(Arcade.band)
 
 fun Modifier.arcadeCard(): Modifier = background(Arcade.band).padding(start = 16.dp, end = 24.dp)
 
-/**
- * How lists follow the focus on a TV (user 2026-11-18, "add the animation"): a 300 ms glide. The list stays put
- * while the focused item shows away from the edges; past them it glides so the item starts at 30 % (a pivot, as
- * Google TV). Compose's default moved them in ~2 frames on the Chromecast (64 frames for a Home run, Google TV's
- * home 720), which read as lag.
- */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 val TvScroll = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
     override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
         androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
 
-    /** The item's start goes to 30 % of the list (a pivot), unless it already shows whole away from the edges. */
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val pivot = containerSize * 0.3f
         val visible = offset >= 0f && offset + size <= containerSize
         return when {
             visible && offset >= containerSize * 0.1f && offset + size <= containerSize * 0.9f -> 0f
-            size > containerSize - pivot -> offset // too big for the pivot: its start at the list's start
+            size > containerSize - pivot -> offset
             else -> offset - pivot
         }
     }
 }
 
-/** A list's top edge fades out: rows scrolled up under a fixed header showed cut flat in half. */
 fun Modifier.fadeTop(until: Float = 0.08f): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -130,10 +122,6 @@ fun CoverPicture(image: String, modifier: Modifier) {
         modifier = modifier, onLoading = { glowCovered.value = false }, onSuccess = { glowCovered.value = true }, onError = { glowCovered.value = false })
 }
 
-/**
- * A cover picture with [NeutralPoster] only until it loads: drawing both cost the Chromecast's GPU a layer per card
- * while lists moved (2026-11-18).
- */
 @Composable
 internal fun Cover(model: Any?, title: String, modifier: Modifier, showTitle: Boolean = true,
                    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
@@ -157,7 +145,6 @@ private fun HeroPicture(model: Any?, alignment: Alignment, modifier: Modifier) {
         alignment = alignment, modifier = modifier, placeholder = last, onSuccess = { last = it.painter })
 }
 
-/** A card's fill: none, the picture covers it (one GPU layer less per card). */
 @Composable fun arcadeCardColors() = CardDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent,
     pressedContainerColor = Color.Transparent)
 
@@ -187,17 +174,13 @@ fun Title(white: String, yellow: String = "", fontSize: TextUnit = 34.sp, modifi
 fun Heading(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
     Text(text, color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
 
-// ------------------------------------------------------------ remote or gamepad: the last one used
 
-/** The last input used: hints show PS5 glyphs after a gamepad press, the remote's names after a remote press. */
 object Pad {
     var on by mutableStateOf(false)
         private set
 
-    /** Every key press passes here (the activities' dispatchKeyEvent). */
     fun seen(e: KeyEvent) {
         if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount > 0) return
-        // The pad's D-pad and B arrive as arrows and Back: its device says it is a gamepad.
         on = KeyEvent.isGamepadButton(e.keyCode) || e.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
             e.device?.let { it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD } == true
     }
@@ -207,17 +190,14 @@ private val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
 
 private val SIX_BUTTONS = ARROWS + setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
 
-/** The buttons of [bindings] on the input in use: the pad's own (else its D-pad), or the remote's. A six-button remote's first (← → ↑ ↓ OK), then short ones first. */
 fun forInput(bindings: Collection<Binding>): List<Binding> {
     val all = bindings.sortedWith(compareBy({ it.code !in SIX_BUTTONS }, { it.long })).distinctBy { it.label }
     if (!Pad.on) return all.filter { !KeyEvent.isGamepadButton(it.code) }
     return all.filter { KeyEvent.isGamepadButton(it.code) }.ifEmpty { all.filter { it.code in ARROWS } }
 }
 
-/** The whole D-pad, for [Glyph]. */
 const val DPAD = -1
 
-/** A PS5 button on a 48 x 48 grid, [dp] tall: ✕ ○ □ △, L1/R1/L2/R2, Options, Create, the D-pad. */
 @Composable
 fun Glyph(code: Int, dp: Dp = 26.dp) {
     val pill = when (code) {
@@ -238,18 +218,18 @@ fun Glyph(code: Int, dp: Dp = 26.dp) {
             fun line(c: Color, x1: Float, y1: Float, x2: Float, y2: Float, w: Float = 3.2f) =
                 drawLine(c, Offset(x1, y1), Offset(x2, y2), w, StrokeCap.Round)
             fun disc() = drawCircle(Color.Black, 21f, Offset(24f, 24f))
-            val edge = Color.White.copy(alpha = 0.85f) // black on the dark slabs needs one
+            val edge = Color.White.copy(alpha = 0.85f)
             when (code) {
                 KeyEvent.KEYCODE_BUTTON_A -> { disc(); val c = Color(0xFF6FA8FF); line(c, 15f, 15f, 33f, 33f); line(c, 33f, 15f, 15f, 33f) }
                 KeyEvent.KEYCODE_BUTTON_B -> { disc(); drawCircle(Color(0xFFFF5A6E), 10f, Offset(24f, 24f), style = pen) }
                 KeyEvent.KEYCODE_BUTTON_X -> { disc(); drawRect(Color(0xFFF08BD0), Offset(14.5f, 14.5f), Size(19f, 19f), style = pen) }
                 KeyEvent.KEYCODE_BUTTON_Y -> { disc(); drawPath(PathParser().parsePathString("M24 12 36 33H12Z").toPath(), Color(0xFF39D5A0), style = pen) }
-                KeyEvent.KEYCODE_BUTTON_START -> { // Options
+                KeyEvent.KEYCODE_BUTTON_START -> {
                     drawRoundRect(Color.Black, Offset(15f, 8f), Size(18f, 32f), CornerRadius(9f))
                     drawRoundRect(edge, Offset(15f, 8f), Size(18f, 32f), CornerRadius(9f), style = Stroke(1.6f))
                     for (y in listOf(19f, 24f, 29f)) line(Color.White, 20f, y, 28f, y, 2.2f)
                 }
-                KeyEvent.KEYCODE_BUTTON_SELECT -> { // Create
+                KeyEvent.KEYCODE_BUTTON_SELECT -> {
                     drawRoundRect(Color.Black, Offset(15f, 14f), Size(18f, 28f), CornerRadius(9f))
                     drawRoundRect(edge, Offset(15f, 14f), Size(18f, 28f), CornerRadius(9f), style = Stroke(1.6f))
                     line(Color.White, 24f, 4f, 24f, 10f, 2.2f); line(Color.White, 14f, 6f, 17f, 11f, 2.2f); line(Color.White, 34f, 6f, 31f, 11f, 2.2f)
@@ -264,7 +244,6 @@ fun Glyph(code: Int, dp: Dp = 26.dp) {
     }
 }
 
-/** The D-pad with one arm lit in [color]: [arm] 0 left, 1 down, 2 right, 3 up. The same arrows on the remote. */
 @Composable
 fun DpadArm(arm: Int, color: Color, dp: Dp = 26.dp) = Canvas(Modifier.size(dp)) {
     scale(size.width / 48f, pivot = Offset.Zero) {
@@ -274,19 +253,16 @@ fun DpadArm(arm: Int, color: Color, dp: Dp = 26.dp) = Canvas(Modifier.size(dp)) 
     }
 }
 
-/** A remote button's name in a key cap. */
 @Composable
 fun KeyCap(name: String, color: Color = Colors.text) = Text(name, color = color, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
     modifier = Modifier.background(block(12)).padding(horizontal = 7.dp, vertical = 1.dp))
 
-/** One button: its PS5 glyph, or its name on the remote; a small dim "hold" before a long press. */
 @Composable
 fun KeyHint(b: Binding, color: Color = Colors.text, holdWord: Boolean = true) = Row(verticalAlignment = Alignment.CenterVertically) {
     if (b.long && holdWord) Text(tr("hold"), color = color.copy(alpha = 0.65f), fontSize = 11.sp, modifier = Modifier.padding(end = 5.dp))
     if (KeyEvent.isGamepadButton(b.code)) Glyph(b.code) else KeyCap(keyLabel(b.code), color)
 }
 
-/** An action's buttons on the input in use (all of them when it has none there), "—" without any; [color]: on a focused row, its text's. */
 @Composable
 fun KeyHints(bindings: Collection<Binding>, modifier: Modifier = Modifier, color: Color = Colors.text) =
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +270,6 @@ fun KeyHints(bindings: Collection<Binding>, modifier: Modifier = Modifier, color
         if (shown.isEmpty()) Text("—", color = color.copy(alpha = 0.6f)) else shown.forEach { KeyHint(it, color) }
     }
 
-/** One slab of the [HintBar]: a button ([key]) and what it does; [on] = the chosen one (accent). */
 class Hint(val label: String, val on: Boolean = false, val hold: Boolean = false, val key: (@Composable () -> Unit)? = null)
 
 

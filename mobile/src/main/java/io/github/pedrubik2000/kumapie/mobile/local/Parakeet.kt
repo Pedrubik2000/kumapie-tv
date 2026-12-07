@@ -28,21 +28,10 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.ByteOrder
 
-/** "soniox" (best, paid, online) or "parakeet" (free, offline, on the tablet). */
 var Settings.transcriber: String
     get() = prefs.getString("transcriber", "soniox") ?: "soniox"
     set(value) = prefs.edit().putString("transcriber", value).apply()
 
-/**
- * NVIDIA's Parakeet TDT 0.6B v3 (int8, sherpa-onnx; CC-BY-4.0) on the device: free, offline speech recognition for
- * new episodes. Tested on the Tab S7+ with a 60 s German Short: 10x faster than real time, 11.8 % of words different
- * from Soniox (which stays the most accurate). Files (~640 MB) come once from Hugging Face; Silero VAD splits the
- * audio at pauses.
- *
- * [japanese]: NVIDIA's Parakeet TDT-CTC 0.6B ja (CTC head, int8; CC-BY-4.0) for Japanese YouTube, its own ~655 MB. The best
- * free model in a 2026-10-14 test on Japanese YouTube with human captions (16 % of characters different; Kitsune, ReazonSpeech
- * and SenseVoice did worse).
- */
 class Parakeet(private val context: Context, val japanese: Boolean = false) {
     val dir = File(context.getExternalFilesDir(null) ?: context.filesDir, if (japanese) "models/parakeet-ja" else "models/parakeet")
     private val files get() = if (japanese) FILES_JA else FILES
@@ -58,10 +47,6 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
 
     fun state(): Flow<String?> = AssetWorker.state(work, workName)
 
-    /**
-     * Japanese: an audio file -> cues [[start, end, text]] as Jimaku's give them: each stretch of speech cut into lines
-     * by [splitLines]. No word times: Japanese words come from the splitter, as for subtitles.
-     */
     suspend fun cuesJa(audio: File, progress: suspend (String) -> Unit): String {
         progress(tr("Reading the audio…"))
         val rec = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = OfflineModelConfig(
@@ -90,10 +75,6 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
 
     private fun round(t: Double) = "%.3f".format(java.util.Locale.ROOT, t).toDouble()
 
-    /**
-     * An audio file (any format Android decodes) -> the same JSON the Soniox path gives newepisode.cues:
-     * {"words": canonical words (word/spacing with start/end), "english": []}.
-     */
     suspend fun transcribe(audio: File, progress: suspend (String) -> Unit): String {
         progress(tr("Reading the audio…"))
         val rec = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = OfflineModelConfig(
@@ -102,7 +83,6 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
         val words = JSONArray()
         var shown = -1
         try {
-            // Decoded, cut at pauses and transcribed a piece at a time: a 104-min film decoded whole ran out of memory.
             speech(audio) { start, pcm, done ->
                 val percent = (done * 100).toInt()
                 if (percent != shown) { shown = percent; progress(tr("Transcribing on this device: %d%%", percent)) }
@@ -114,10 +94,9 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
                 val offset = start / 16000.0
                 val end = offset + pcm.size / 16000.0
                 r.tokens.forEachIndexed { k, raw ->
-                    val tok = raw.replace('▁', ' ') // SentencePiece's word start
+                    val tok = raw.replace('▁', ' ')
                     val t0 = offset + r.timestamps.getOrElse(k) { 0f }
                     val t1 = (offset + (r.timestamps.getOrNull(k + 1) ?: (r.timestamps.getOrElse(k) { 0f } + 0.3f))).coerceAtMost(end)
-                    // A piece starting with a space begins a new word (as Soniox's tokens).
                     if (tok.startsWith(" ") || k == 0) words.put(word(" ", t0, t0, "spacing"))
                     val text = tok.trimStart()
                     if (text.isNotEmpty()) words.put(word(text, t0, t1, "word"))
@@ -136,10 +115,6 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
 
     private fun f(part: String) = dir.listFiles()!!.first { it.name.contains(part) }.path
 
-    /**
-     * [audio]'s speech stretches (start sample, 16 kHz samples) of at most 20 s, cut at pauses (Silero VAD), handed to
-     * [onSpeech] with the share of the audio read so far, while decoding.
-     */
     internal suspend fun speech(audio: File, vadModel: File = File(dir, "silero_vad.onnx"), maxSeconds: Float = 20f,
                                 onSpeech: suspend (start: Int, pcm: FloatArray, done: Float) -> Unit) {
         val vad = Vad(null, VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = vadModel.path,
@@ -161,10 +136,6 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
         }
     }
 
-    /**
-     * Decodes the audio track to mono 16 kHz floats (MediaCodec, then averaging channels and linear resampling), handed
-     * to [block] in pieces of [BLOCK] samples (a multiple of the VAD's 512) with the share of the audio read so far.
-     */
     private suspend fun decode16k(file: File, block: suspend (FloatArray, Float) -> Unit) {
         val ex = MediaExtractor().apply { setDataSource(file.path) }
         val track = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
@@ -178,8 +149,8 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
         val duration = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
         val mono = FloatArray(BLOCK)
         var size = 0
-        var n = 0L          // input samples so far
-        var next = 0.0      // the next 16 kHz sample's position, in input samples
+        var n = 0L
+        var next = 0.0
         var prev = 0f
         val info = MediaCodec.BufferInfo()
         var inputDone = false
@@ -233,9 +204,8 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
         private const val WORK = "parakeet-model"
         internal const val JA = "ja"
         private const val HF_JA = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8/resolve/main/"
-        private const val BLOCK = 512 * 1024 // ~33 s
+        private const val BLOCK = 512 * 1024
         private const val HF = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/"
-        /** (file, URL): the model from Hugging Face, Silero VAD from sherpa-onnx's releases. */
         val FILES = listOf(
             "encoder.int8.onnx" to HF + "encoder.int8.onnx",
             "decoder.int8.onnx" to HF + "decoder.int8.onnx",
@@ -247,17 +217,10 @@ class Parakeet(private val context: Context, val japanese: Boolean = false) {
     }
 }
 
-/**
- * One stretch of speech -> subtitle lines (start, end, text): a line ends at a sentence mark, or at 、 or a pause
- * once it is long enough, always at 2 s of silence (a song between words); past 7.5 s at the best place after its
- * first 2 s, right after a particle if it can (Silero doesn't cut long speech by itself). Never before hiragana
- * (誤|った: a word's ending). A line lasts until 1 s after its last token at most. Same rule as
- * kumapie-server's pipeline\parakeet.py.
- */
 internal fun splitLines(tokens: List<String>, times: List<Double>, end: Double): List<Triple<Double, Double, String>> {
     val n = tokens.size
-    fun gap(i: Int) = (if (i + 1 < n) times[i + 1] else end) - times[i] // this token and the silence after it
-    fun after(i: Int) = times[i] + minOf(gap(i), 1.0) // this token's end
+    fun gap(i: Int) = (if (i + 1 < n) times[i + 1] else end) - times[i]
+    fun after(i: Int) = times[i] + minOf(gap(i), 1.0)
     fun free(i: Int) = i + 1 < n && tokens[i + 1].trim().firstOrNull().let { it != null && it !in 'ぁ'..'ゖ' && it != 'ー' && it != 'っ' }
     fun score(i: Int) = gap(i) + if (tokens[i].trim().lastOrNull()?.let { it in "はがをにでともへや" } == true) 1.0 else 0.0
     val out = mutableListOf<Triple<Double, Double, String>>()
@@ -282,7 +245,6 @@ internal fun splitLines(tokens: List<String>, times: List<Double>, end: Double):
     return out
 }
 
-/** Downloads Parakeet's files (resumable), each to a .part then renamed. */
 class ParakeetWorker(context: Context, params: WorkerParameters) : AssetWorker(context, params) {
     private val parakeet = Parakeet(context, params.inputData.getBoolean(Parakeet.JA, false))
     override val what = if (parakeet.japanese) tr("the Japanese speech model (Parakeet)") else tr("the speech model (Parakeet)")

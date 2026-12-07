@@ -4,7 +4,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The moras are VOICEVOX's own for these words: only a real misreading may send the voice to the dictionary's reading. */
 class SameSoundTest {
     private fun same(said: String, reading: String) = JapaneseLookup.sameSound(said, reading)
 

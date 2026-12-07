@@ -1,6 +1,3 @@
-"""Japanese subtitles from Jimaku (jimaku.cc) for an anime episode (called from local/ProcessWorker.kt): the show's
-AniList entry (AniList search, no key) -> its Jimaku entry -> the file for the episode (a season .zip: the episode's
-file inside it). The API key (jimaku.cc > Account) is typed into kumapie's Settings."""
 import io
 import json
 import os
@@ -29,7 +26,7 @@ def _get(url, key=None, raw=False):
                 body = r.read()
                 return body if raw else json.loads(body)
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 3:  # rate limit per IP: wait what the server says
+            if e.code == 429 and attempt < 3:
                 time.sleep(float(e.headers.get("x-ratelimit-reset-after") or 5) + 0.5)
                 continue
             if e.code == 401 and key:
@@ -38,7 +35,6 @@ def _get(url, key=None, raw=False):
 
 
 def anilist(show: str, season=None) -> dict | None:
-    """{"id", "romaji", "english", "native"} of [show] on AniList; for season 2+ the entry named for that season."""
     query = "query($s:String){Page(perPage:8){media(search:$s,type:ANIME){id title{romaji english native}}}}"
     req = urllib.request.Request("https://graphql.anilist.co", method="POST",
                                  data=json.dumps({"query": query, "variables": {"s": show}}).encode(),
@@ -55,8 +51,6 @@ def anilist(show: str, season=None) -> dict | None:
 
 
 def rank(files: list, episode, video_name: str = "") -> list:
-    """Jimaku files for [episode], best first: the episode's own files (else season packs), subtitles over archives,
-    then the most words shared with the video's file name (same release: WEB / BD / group)."""
     words = set(re.findall(r"[a-z0-9]+", video_name.lower()))
 
     def score(f):
@@ -71,12 +65,11 @@ def rank(files: list, episode, video_name: str = "") -> list:
 
 
 def candidates(key: str, show: str, season, episode, video_name: str = "") -> str:
-    """JSON {"anilist", "entry", "files": [{"name", "url", "size"}...]} best first; files is empty when nothing fits."""
     media = anilist(show, season)
     q = {"anime": "true"}
     q.update({"anilist_id": media["id"]} if media else {"query": show})
     entries = _get(f"{API}/entries/search?" + urllib.parse.urlencode(q), key)
-    if not entries and media:  # an entry without its AniList ID: by name
+    if not entries and media:
         entries = _get(f"{API}/entries/search?" + urllib.parse.urlencode({"anime": "true", "query": media["romaji"]}), key)
     if not entries:
         return json.dumps({"anilist": media, "entry": None, "files": []}, ensure_ascii=False)
@@ -87,7 +80,6 @@ def candidates(key: str, show: str, season, episode, video_name: str = "") -> st
 
 
 def download(key: str, url: str, name: str, episode, folder: str) -> str:
-    """One Jimaku file -> a subtitle file in [folder] (from a .zip: the member for [episode]); answers its path."""
     data = _get(url, key, raw=True)
     if name.lower().endswith(".zip"):
         with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -118,9 +110,6 @@ def _text(raw: bytes) -> str:
 
 
 def cues(path: str, lang: str = "ja") -> str:
-    r"""A subtitle file (.srt / .vtt / .ass / .ssa) -> cues [[start, end, text]] in time order, as JSON: styling
-    dropped, ASS signs (lines placed with \pos / \move, drawings) left out, line breaks joined with a space; Japanese
-    only what is said ([spoken]), other languages without SDH brackets and music."""
     text = _text(open(path, "rb").read()).replace("\r", "")
     out = []
     if path.lower().endswith((".ass", ".ssa")):
@@ -135,7 +124,7 @@ def cues(path: str, lang: str = "ja") -> str:
                 row = dict(zip(fields, line[9:].split(",", len(fields) - 1)))
                 body = row.get("text", "")
                 if lang == "ja" and CHINESE_STYLE.search(row.get("style", "")):
-                    continue  # a bilingual file's Chinese half (Zombieland Saga movie: MainCN beside MainJP)
+                    continue
                 sung = lang == "ja" and lyric(row.get("style", ""), body)
                 if not sung and not dialogue(row.get("style", ""), body):
                     continue
@@ -157,17 +146,15 @@ def cues(path: str, lang: str = "ja") -> str:
     clean = spoken if lang == "ja" else plain
     seen, kept = set(), []
     for a, b, t in out:
-        # Japanese: a sung line (an ASS song style, ♪ in an SRT) is kept and starts with [SONG]. It needs kana: not the
-        # "♪～" that only says music plays, nor a romaji or Chinese line of the same song.
         sung = lang == "ja" and "♪" in t
         if sung and not re.search(r"[ぁ-ヿ]", t):
             continue
         if lang == "ja" and not re.search(r"[ぁ-ヿ]", t) and SIMPLIFIED.search(t):
-            continue  # a Chinese fansub credit or note (字幕组, 请勿…) with no kana
+            continue
         t = clean(t)
         if sung and t:
             t = SONG + t
-        if t and (a, b, t) not in seen:  # layered karaoke / shadow lines repeat the same text
+        if t and (a, b, t) not in seen:
             seen.add((a, b, t))
             kept.append([round(a, 3), round(b, 3), t])
     return json.dumps(kept, ensure_ascii=False)
@@ -177,45 +164,38 @@ SONG_OR_SIGN = re.compile(r"sign|\bop\d*\b|\bed\d*\b|opening|ending|song|karaoke
                           r"typeset|\bts\b|stars|eyecatch|logo|card", re.I)
 
 
-CHINESE_STYLE = re.compile(r"CN|CHS|CHT|ZH|[中简繁]|(?i:(?:^|[\W_])(?:cn|chs|cht|zh|chi)(?:$|[\W_]))")  # MainCN, Default-chs
+CHINESE_STYLE = re.compile(r"CN|CHS|CHT|ZH|[中简繁]|(?i:(?:^|[\W_])(?:cn|chs|cht|zh|chi)(?:$|[\W_]))")
 SIMPLIFIED = re.compile(r"[们这说吗么个关发问还时对没会东组贺尸电让谁吧呢啥咱该样请删载协词效注从开为里给见现国过长门车马鸟鱼并纵转轮闪传达远层图]")
-SONG = "♪ "  # how a sung line starts: Skip intro / ending and the watched count go by it (kumapie's Scene.song)
+SONG = "♪ "
 SONG_STYLE = re.compile(r"\bop\d*\b|\bed\d*\b|opening|ending|song|karaoke|lyric|insert|\bin\b", re.I)
 NOT_LYRICS = re.compile(r"sign|\brom|romaji|title|typeset|\bts\b|stars|eyecatch|logo|card|kfx|staff|credit", re.I)
 
 
 def lyric(style: str, body: str) -> bool:
-    r"""An ASS line that is sung: a song style (OP, ED-JP, Insert...), whole lines only (no \k syllables, no drawing,
-    no placed piece of a karaoke effect)."""
     style = re.sub(r"[-_]", " ", style)
     return bool(SONG_STYLE.search(style)) and not NOT_LYRICS.search(style) \
         and not re.search(r"\\(k[fo]?\d|p[1-9]|pos|move)", body)
 
 
 def dialogue(style: str, body: str) -> bool:
-    r"""An ASS line that is said: not in a sign / song / karaoke style, no karaoke timing (\k), no drawing; a line placed
-    with \pos counts only in a dialogue-looking style (fansubs place Default lines too)."""
     if SONG_OR_SIGN.search(style) or re.search(r"\\(k[fo]?\d|p[1-9])", body):
         return False
     return not re.search(r"\\(pos|move)", body) or re.search(r"default|main|dialog|alt|italic|top|flash|overlap", style, re.I)
 
 
 def plain(text: str) -> str:
-    """A line in a spaced language without SDH's [door opens] / (laughs) and music; "" when nothing is left."""
     text = re.sub(r"\[[^\]]*\]|\([^)]*\)|[♪♬]", "", text)
     return re.sub(r"\s+", " ", text).strip(" -")
 
 
 def spoken(text: str) -> str:
-    """Only what is said: SDH's readings 後藤(ごとう), speaker names and sounds （園児）（拍手）, music ♪ dropped;
-    "" when nothing Japanese is left."""
     text = re.sub(r"\([^)]*\)", "", text)
     text = re.sub(r"（[^）]*）|［[^］]*］|\[[^\]]*\]|[♪♬～〜]", "", text).strip()
     said = re.search(r"[぀-ヿ一-鿿]", text) or (re.search(r"[0-9０-９]", text) and not re.search(r"[A-Za-zＡ-Ｚａ-ｚ]", text))
     return re.sub(r"\s+", " ", text) if said else ""
 
 
-if __name__ == "__main__":  # python jimaku.py: the picking rules (and AniList, online)
+if __name__ == "__main__":
     files = [{"name": n, "url": "", "size": 0} for n in (
         "[Erai-raws] Sousou no Frieren - 07 [1080p][Multiple Subtitle].ja.ass",
         "Sousou.no.Frieren.S01E07.WEBRip.Netflix.ja[cc].srt",
@@ -225,7 +205,7 @@ if __name__ == "__main__":  # python jimaku.py: the picking rules (and AniList, 
     got = [f["name"] for f in rank(files, 7, "Sousou.no.Frieren.S01E07.1080p.NF.WEB-DL.mkv")]
     assert got == [files[1]["name"], files[0]["name"], "Frieren BD 1-28.zip"], got
     import tempfile
-    with tempfile.NamedTemporaryFile("w", suffix=".ass", delete=False, encoding="utf-8") as t:  # a bilingual file
+    with tempfile.NamedTemporaryFile("w", suffix=".ass", delete=False, encoding="utf-8") as t:
         t.write("[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
                 "Dialogue: 0,0:00:01.00,0:00:02.00,MainCN,,0,0,0,,这个时间点\n"
                 "Dialogue: 0,0:00:01.00,0:00:02.00,MainJP,,0,0,0,,このタイミングで\n"

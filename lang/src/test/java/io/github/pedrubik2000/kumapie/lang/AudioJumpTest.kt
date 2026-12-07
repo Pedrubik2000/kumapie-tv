@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** [AudioJump]: a forward leap of the audio seeks back once per spot; small or backward ones, and a repeat, play on. */
 class AudioJumpTest {
     private fun jump() = AudioJump {}
 

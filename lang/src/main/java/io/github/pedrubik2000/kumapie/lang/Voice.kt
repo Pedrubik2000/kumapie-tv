@@ -10,13 +10,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.coroutines.resume
 
-/**
- * The device's own text-to-speech in a language (Google's or Samsung's engine), for words without a recording:
- * works offline once the engine's voice for it is installed (Settings shows whether it is, with a button to the
- * engine's settings).
- */
 class Voice(context: Context, private val lang: Lang = Lang.JAPANESE,
-            /** Japanese: the reading of a word written exactly so, for a voice that may misread it. */
             private val readingOf: (String) -> String? = { null }) {
     private val cache = File(context.cacheDir, "voice").apply { mkdirs() }
     private var player: android.media.MediaPlayer? = null
@@ -32,7 +26,7 @@ class Voice(context: Context, private val lang: Lang = Lang.JAPANESE,
 
     fun speak(text: String, reading: String? = null) {
         val n = neural
-        if (n != null) { // the downloaded voice says it into a file (kept), played here; else the device's voice
+        if (n != null) {
             Thread {
                 val r = reading ?: readingOf(text)
                 val f = File(cache, "${lang.code}-${(if (r == null) text else "$text|$r").hashCode().toUInt()}.wav")
@@ -58,12 +52,11 @@ class Voice(context: Context, private val lang: Lang = Lang.JAPANESE,
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word")
     }
 
-    /** Says [text] into a WAV file (a mined card's word audio); false if the voice can't. */
     suspend fun toFile(text: String, out: File, reading: String? = null): Boolean {
         neural?.let { n ->
             if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { n(lang, text, reading ?: readingOf(text), out) }.getOrDefault(false) }) return true
         }
-        repeat(20) { if (!ready) delay(150) } // the engine may still be starting
+        repeat(20) { if (!ready) delay(150) }
         if (!ready) return false
         val id = "file-" + System.nanoTime()
         val done = withTimeoutOrNull(15_000) {
@@ -86,7 +79,6 @@ class Voice(context: Context, private val lang: Lang = Lang.JAPANESE,
     }
 
     companion object {
-        /** A better offline voice the app has downloaded (kumapie mobile's NeuralVoices): text (and its reading, if known) into a WAV, false when it has none. */
         @Volatile var neural: ((Lang, String, String?, File) -> Boolean)? = null
     }
 }

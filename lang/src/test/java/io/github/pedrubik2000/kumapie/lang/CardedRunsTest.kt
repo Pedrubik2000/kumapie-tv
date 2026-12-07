@@ -5,7 +5,6 @@ import io.github.pedrubik2000.kumapie.data.joinCarded
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A card the splitter cuts in pieces (怪奇現象 → 怪奇 + 現象) becomes one word again, so it takes its card's colour. */
 class CardedRunsTest {
     private fun segs(vararg s: Pair<String, String?>) = s.map { Segment(it.first, it.second) }
 

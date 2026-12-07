@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** core's no-PC streaming bits: the next episode's id, VTT times without hours, 8-bit HEVC. */
 class StreamFixesTest {
     @Test fun movieHasNoNext() = assertEquals(null, Addons.nextId("movie", "kitsu:12345"))
     @Test fun wholeTitleHasNoNext() = assertEquals(null, Addons.nextId("series", "kitsu:12345"))

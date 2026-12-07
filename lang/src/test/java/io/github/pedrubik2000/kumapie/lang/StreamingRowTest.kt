@@ -6,7 +6,6 @@ import io.github.pedrubik2000.kumapie.data.streamingRow
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Home's Streaming row: the title played last first, never played ones after in kept order (core plan 7b). */
 class StreamingRowTest {
     private val kept = listOf("kitsu:1", "kitsu:2", "kitsu:3", "kitsu:4").map { Found(it, "series", it, "", "") }
 
@@ -20,7 +19,6 @@ class StreamingRowTest {
         assertEquals(kept.map { it.id }, row(emptyMap()))
     }
 
-    // Addons' going() drops a title whose last episode is finished; its last play is still in alone_last_<title>.
     @Test fun aFinishedTitleStillCountsAsPlayed() {
         val prefs = mapOf<String, Any?>(
             "alone_last_kitsu:4" to """{"id":"kitsu:4:12","at":300}""", "alone_seen" to setOf("kitsu:4:12"),

@@ -11,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
 
-/** A setting that is on or off: its sentence, then the switch. [read] gives the stored value, [write] stores a new one. */
 @Composable
 internal fun SwitchRow(text: String, read: () -> Boolean, write: (Boolean) -> Unit) {
     var on by remember { mutableStateOf(read()) }

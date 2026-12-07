@@ -3,14 +3,6 @@ package io.github.pedrubik2000.kumapie.lang
 import android.util.Log
 import java.io.File
 
-/**
- * The words imported as known, one file per source in `imported/<source>.txt`, so one source refreshing never drops
- * another's; the known words are the union. Sources: [JITEN] (this device's Jiten import), [PEERS] (the list other
- * devices and the PC send, which is their union), [LEGACY] (the single imported.txt of older versions, moved in once).
- * The migration reads imported.txt first and renames the new folder in last: when either fails nothing is half done,
- * imported.txt stays (and is read as [LEGACY] meanwhile) and it is tried again at the next start. A source is replaced whole (empty: it goes);
- * a failed write is logged and answered false. [ImportedLists] says what a local action and a newer list from elsewhere replace.
- */
 class ImportedSources(private val dir: File, private val legacyFile: File) {
     private val folder = File(dir, "imported")
 

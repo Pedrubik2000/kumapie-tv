@@ -54,17 +54,12 @@ sealed interface Screen {
     data object Home : Screen
     data class ShowEpisodes(val showId: String) : Screen
     data class Player(val show: Show, val episode: Episode, val startAt: Double? = null) : Screen
-    /** [open]: a title kept on Home, opened straight away. */
     data class Discover(val open: io.github.pedrubik2000.kumapie.data.Found? = null) : Screen { var keep: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep? = null }
-    /** A Discover file: the PC makes its words, then it streams (the next episode at the video's end). */
     data class Watch(val query: Map<String, String>) : Screen
     data class Settings(val section: String? = null) : Screen
     data object Stats : Screen
-    /** The AniList lists (read only); a title opens as a Discover title page. */
     data object Library : Screen
-    /** Review of kumapie's own cards (no PC). */
     data object Review : Screen
-    /** A kumapie://prepare link's query: the PC makes the episode, then it plays. */
     data class Prepare(val query: Map<String, String>) : Screen
 }
 
@@ -72,31 +67,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         io.github.pedrubik2000.kumapie.torrent.TorrentEngine.sweep(this)
-        // kumapie-vX.Y.Z-mobile.apk (sorts after kumapie-tv-*, see release.yml)
         io.github.pedrubik2000.kumapie.lang.CrashCollector.install(this)
         io.github.pedrubik2000.kumapie.data.Startup.updates(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME, "kumapie-v")
         val settings = Settings(this)
         io.github.pedrubik2000.kumapie.lang.OldStores.purge(filesDir, settings.owner).takeIf { it.isNotEmpty() }?.let { android.util.Log.i("kumapie", "old stores deleted: ${it.joinToString()}") }
         io.github.pedrubik2000.kumapie.data.AniListSync(settings.prefs).retry()
-        if (settings.server.isBlank()) io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm() // no PC: streams' words
+        if (settings.server.isBlank()) io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm()
         io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(applicationContext)
-        io.github.pedrubik2000.kumapie.data.Jimaku.cache = cacheDir // an episode's lines kept for the next time it opens
-        // Downloaded voices (Settings > Word audio) before the device's own: Thorsten (German), Michael (English).
+        io.github.pedrubik2000.kumapie.data.Jimaku.cache = cacheDir
         val voices = io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices(applicationContext)
         io.github.pedrubik2000.kumapie.lang.Voice.neural = { l, t, r, f -> voices.say(l, t, f, r) }
-        // The server address can be sent from the PC instead of typed:
-        //   adb shell am start -n <app id>/io.github.pedrubik2000.kumapie.mobile.MainActivity --es server https://...
         intent?.getStringExtra("server")?.let { settings.server = it }
-        if (savedInstanceState == null) addonsAndKey(intent, settings) // not again on rotation: an addon removed since came back
-        // The download notification (Android 13+ asks once).
+        if (savedInstanceState == null) addonsAndKey(intent, settings)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val library = Library(applicationContext, settings)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.start(applicationContext) }, 5000)
-        // kumapie://prepare?person&lang&type&id (the kumapie add-on's stream in Stremio): the PC makes the episode, then it plays.
         val prepare = intent?.takeIf { it.action == android.content.Intent.ACTION_VIEW }?.data?.takeIf { it.host == "prepare" }
             ?.let { u -> u.queryParameterNames.associateWith { u.getQueryParameter(it).orEmpty() } }
-        // A voice test from the PC (`--es say_to_file "ja|箸|はし"`): each text said into files/tts/<n>.wav (item 32).
         intent?.getStringExtra("say_to_file")?.let { spec ->
             val parts = spec.split("|")
             val l = library.languages.of(parts[0])
@@ -120,7 +108,6 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    /** A server address sent while the app is already open: save it and start over with it. A prepare link too. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (aniListLogin(intent)) return
@@ -136,8 +123,6 @@ class MainActivity : ComponentActivity() {
         if (addonsAndKey(intent, Settings(this))) recreate()
     }
 
-    /** Without a PC, the same way as on the TV (long to type; the keyboard autocorrects addresses): --es addon <address>
-     *  adds one ('' clears them), --es jimaku <key>. Answers whether anything came. */
     private fun addonsAndKey(intent: android.content.Intent?, settings: Settings): Boolean {
         var any = false
         intent?.getStringExtra("addon")?.let { a -> settings.addons = if (a.isBlank()) emptyList() else (settings.addons + a.trim()).distinct(); any = true }
@@ -154,22 +139,16 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home).apply { if (prepare != null) add(Screen.Prepare(prepare)) } }
     val context = androidx.compose.ui.platform.LocalContext.current
     var update by remember { mutableStateOf<Updater.Release?>(null) }
-    // The show list, kept here so the episode list and the player see the same (refreshed) shows.
     var shows by remember { mutableStateOf<List<Show>>(emptyList()) }
-    // Home's language: Home, the feed and the i+1 list show only its shows.
-    // Without a PC: Japanese (Discover is there), the only language at launch.
     var homeLang by remember { mutableStateOf("ja") }
 
-    LaunchedEffect(Unit) { // opened straight on another screen (an intent): Home, which loads the shows, isn't shown
+    LaunchedEffect(Unit) {
         if (stack.last() != Screen.Home) runCatching { library.shows().first }.onSuccess { shows = it }
     }
-    LaunchedEffect(Unit) { // once per start; debug builds have their own app id, so they don't self-update
+    LaunchedEffect(Unit) {
         update = io.github.pedrubik2000.kumapie.data.Startup.update(BuildConfig.DEBUG)
     }
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    // Without a PC, as on the TV: JMdict, JMnedict and JPDB download in the background on the first run (and again if it
-    // didn't finish, or JPDB joined the set later), so a word has a meaning without a trip to Settings.
-    // Not during onboarding: its last step installs them (a second install waited on the first, "Starting…").
     val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(server, onboarded)
     LaunchedEffect(gate, server) {
         if (gate != io.github.pedrubik2000.kumapie.data.Gate.APP || server.isNotEmpty()) return@LaunchedEffect
@@ -178,24 +157,20 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
             runCatching { dicts.installRecommended(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) {} }
                 .onSuccess { it.forEach { l -> android.util.Log.i("kumapie", "ja dictionary: $l") } }
     }
-    LaunchedEffect(Unit) { // the books' and manga's characters (Hoshi, chimahon): titles to the PC, its dictionary back
+    LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ReadingCharacters.sync(appContext, library.settings) }
     }
-    LaunchedEffect(Unit) { // fresh word colours from Anki (cheap after the first time: only new or changed notes are parsed)
-        // Only once reading Anki was allowed here (Settings > Allow reading Anki, done after kuma3 is set up): reading
-        // wakes AnkiDroid, and an AnkiDroid that was never opened then sets itself up with a new empty collection in
-        // /sdcard/AnkiDroid. Before the first read every word is red ([KnownWords.apply]); kumapie_plan.md item 7.
+    LaunchedEffect(Unit) {
         library.refreshWordColours()
-        library.syncProgress() // positions, scenes, time and marks from the other devices (through Anki)
+        library.syncProgress()
     }
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
 
-    // Glass menu (tablet) beside the top-level screens: a button goes there from Home, so Back returns Home.
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
     var more by remember { mutableStateOf(false) }
     val (main, extra) = destinations(homeLang, { top(Screen.Discover()) }, { top(Screen.Library) },
         { top(Screen.Stats) }, if (server.isEmpty()) ({ top(Screen.Review) }) else null, refresh = stack.last()) { top(Screen.Settings(null)) }
-    val tab: String? = when (stack.last()) { // the button shown selected: "" = Home, null = More, "-" = no menu
+    val tab: String? = when (stack.last()) {
         is Screen.Discover -> tr("Discover")
         Screen.Library -> tr("Library")
         Screen.Review -> tr("Review")
@@ -211,13 +186,12 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
         TabletRail(main, tab, { top(null) }, { more = true })
     }
     Box(Modifier.weight(1f).fillMaxHeight()) {
-        if (gate == io.github.pedrubik2000.kumapie.data.Gate.ONBOARDING) { // the setup (language, main server, Jimaku, sources, downloads), once
+        if (gate == io.github.pedrubik2000.kumapie.data.Gate.ONBOARDING) {
             io.github.pedrubik2000.kumapie.mobile.ui.OnboardingScreen(library, onDone = { server = settings.server; onboarded = true })
         } else when (val screen = stack.last()) {
             Screen.Home -> HomeScreen(
                 library,
                 onShows = { shows = it },
-                // A streamed show (Discover) has no library page: its title page, with its episodes.
                 onShow = { s ->
                     if (s.kind != "stream") stack += Screen.ShowEpisodes(s.id)
                     else s.episodes.firstOrNull()?.let { e -> stack += Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e)) }
@@ -244,7 +218,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
             is Screen.Player -> PlayerScreen(library, screen.show, screen.episode, screen.startAt, onBack = { stack.removeAt(stack.lastIndex) })
             is Screen.Discover -> DiscoverScreen(library, onWatch = { stack += Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, start = screen.open,
                 keep = screen.keep ?: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep(library.settings, screen.open).also { screen.keep = it })
-            is Screen.Watch -> androidx.compose.runtime.key(screen.query) { // the next episode: a new screen, not this one's state
+            is Screen.Watch -> androidx.compose.runtime.key(screen.query) {
                 WatchScreen(library, screen.query, onNext = { stack[stack.lastIndex] = Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) })
             }
             is Screen.Prepare -> PrepareScreen(library, screen.query, onPlay = { s, e -> stack[stack.lastIndex] = Screen.Player(s, e) }, onBack = { stack.removeAt(stack.lastIndex) })

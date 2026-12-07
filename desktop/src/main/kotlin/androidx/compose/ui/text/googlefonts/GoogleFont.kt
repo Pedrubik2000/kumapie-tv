@@ -4,7 +4,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 
-/** Stand-in for Android's Google Fonts (core's JapaneseFonts): the PC keeps the system font, so it is never asked. */
 class GoogleFont(val name: String) {
     class Provider(val providerAuthority: String, val providerPackage: String, val certificates: Int)
 }

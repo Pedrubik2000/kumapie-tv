@@ -15,7 +15,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** [TitlePage]: a Discover title page's deciding, the TV's and the phone's (▶, play, the file list, + Home, ✓). */
 class TitlePageTest {
     private val frieren = Found("kitsu:46474", "series", "Sousou no Frieren", "", "")
 
@@ -55,7 +54,7 @@ class TitlePageTest {
         val p = page(Fake().apply { watched.clear() }).apply { load(); aniProgress = 2 }
         assertEquals("kitsu:46474:3", p.next?.getString("id"))
         p.aniProgress = 3
-        assertEquals("kitsu:46474:1", p.next?.getString("id")) // no episode 4 in the meta: as before
+        assertEquals("kitsu:46474:1", p.next?.getString("id"))
     }
 
     @Test fun aHalfWatchedLocalEpisodeWinsOverAniList() = runBlocking {

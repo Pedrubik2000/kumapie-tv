@@ -23,7 +23,6 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
 
-/** The player's modes, saved on the device; and a reminder of the gestures. */
 @Composable
 internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> Unit, onUpright: (() -> Unit)? = null, uprightNow: Boolean = false,
                     onShift: ((Double) -> Unit)? = null, shifted: Double? = null, onReset: (() -> Unit)? = null,
@@ -57,7 +56,6 @@ internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> U
             }
         }
         CapsLabel(tr("Subtitles"), Modifier.padding(top = 14.dp, bottom = 4.dp), Colors.dim)
-        // Scrolls: on a phone "German + English" was squeezed into three lines.
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf(SubtitleMode.HIDDEN, SubtitleMode.BLURRED, SubtitleMode.BOTH_BLURRED, SubtitleMode.TARGET, SubtitleMode.BOTH).forEach { m ->
                 GlassChip(m.label(ctl.lang), ctl.subtitles == m) { ctl.changeSubtitles(m) }

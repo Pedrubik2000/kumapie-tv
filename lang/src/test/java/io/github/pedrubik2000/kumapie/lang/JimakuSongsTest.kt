@@ -5,7 +5,6 @@ import io.github.pedrubik2000.kumapie.player.LiveLines
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Sung lines of a Jimaku file ([Jimaku.cues] `songs`), as the phone's jimaku.py keeps them: "♪ " + text, kana only. */
 class JimakuSongsTest {
     private val ass = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +
         "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,おはよう\n" +

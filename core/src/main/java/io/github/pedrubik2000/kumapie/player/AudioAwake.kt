@@ -7,12 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.Player
 
-/**
- * Keeps the device's sound output awake while the word player is paused (a scene's end, a line), for at most a minute:
- * a silent looping track. Asleep, it took ~1 s to wake and ExoPlayer held the picture until the sound ran: Right at a
- * scene's end showed the next scene 1.2 s later on the Chromecast (HDMI audio in standby), 0.9 s on the tablet
- * (2026-11-18). ponytail: one minute, then the output may sleep; longer if long pauses feel slow to resume.
- */
 class AudioAwake : Player.Listener {
     private var track: AudioTrack? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -33,7 +27,7 @@ class AudioAwake : Player.Listener {
     }
 
     private fun silence(): AudioTrack {
-        val frames = 4800 // 0.1 s, looped
+        val frames = 4800
         val bytes = frames * 4
         return AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())

@@ -59,16 +59,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Settings' sections, most visited first (kumapie_settings_ia.html, 2026-10-15): key and title. */
 internal val SECTIONS = listOf(
     "anilist" to "AniList", "episodes" to "Making episodes", "words" to "Known words", "dicts" to "Dictionaries & word audio",
     "watching" to "Watching", "device" to "You & this device", "storage" to "Storage & updates",
 )
 
-/**
- * Settings: seven sections, each row with a one-line summary; a phone opens one at a time, a wide screen shows the
- * list and the open section side by side. [section] opens one directly (the Add sheet's "Open Settings").
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(library: Library, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit,
@@ -79,7 +74,6 @@ fun SettingsScreen(library: Library, onSaved: () -> Unit, onUpdate: (Updater.Rel
     if (colouring) return WordColouringScreen(library, onboarding = false, onBack = { colouring = false })
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
-        // A phone: Back closes the open section first (registered after the app's own Back, so it wins).
         androidx.activity.compose.BackHandler(enabled = !wide && open != null) { open = null }
         val title = if (!wide) open?.let { k -> SECTIONS.first { it.first == k }.second } else null
         Scaffold(containerColor = androidx.compose.ui.graphics.Color.Black, topBar = {
@@ -100,7 +94,6 @@ fun SettingsScreen(library: Library, onSaved: () -> Unit, onUpdate: (Updater.Rel
     }
 }
 
-/** A scrolling page of settings. */
 @Composable
 private fun Page(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -110,7 +103,6 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable androidx.co
 private fun Version(modifier: Modifier = Modifier) =
     Text(tr("Version %s", BuildConfig.VERSION_NAME), color = Colors.dim, fontSize = 12.sp, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, modifier = modifier.padding(top = 12.dp))
 
-/** The seven rows: title and what is set now, so a look is often enough. */
 @Composable
 private fun SectionList(library: Library, selected: String?, onOpen: (String) -> Unit) {
     val summaries = rememberSummaries(library)
@@ -127,7 +119,6 @@ private fun SectionList(library: Library, selected: String?, onOpen: (String) ->
     }
 }
 
-/** Each section's one-line summary (read off the IO thread: the known-word lists and the download size take a moment). */
 @Composable
 private fun rememberSummaries(library: Library): Map<String, String> {
     val settings = library.settings
@@ -161,12 +152,11 @@ private fun rememberSummaries(library: Library): Map<String, String> {
     )
 }
 
-/** One section's settings: the existing blocks, regrouped. */
 @Composable
 private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit, onColouring: () -> Unit) {
     val settings = library.settings
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val learning = remember { settings.learning() } // only the languages this device learns (a parent's phone: English)
+    val learning = remember { settings.learning() }
     when (key) {
         "anilist" -> AniListSection(settings); "episodes" -> NewEpisodesSection(library, learning)
         "words" -> KnownWordsSection(library, learning)
@@ -197,7 +187,6 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
     }
 }
 
-/** Use without the PC, keeping what came from it ([Library.leavePc]); the address can be set again above later. */
 @Composable
 private fun LeavePcSection(library: Library, onSaved: () -> Unit) {
     if (library.settings.server.isEmpty()) return
@@ -217,7 +206,6 @@ private fun LeavePcSection(library: Library, onSaved: () -> Unit) {
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
 }
 
-/** The PC's address: saved only once the PC answers. */
 @Composable
 private fun ServerSection(library: Library, onSaved: () -> Unit) {
     val settings = library.settings
@@ -244,7 +232,6 @@ private fun ServerSection(library: Library, onSaved: () -> Unit) {
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
 }
 
-/** Reports waiting for the PC, the app's updates and version. */
 @Composable
 private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -255,7 +242,6 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
         waiting = library.pending.count()
     }
     CapsLabel(tr("On this device"), Modifier, Colors.dim)
-    // No PC: nothing is ever sent, so no line about it.
     if (library.settings.server.isNotEmpty()) Text(if (waiting == 0) tr("Nothing waiting to be sent to the PC.") else tr("%d reports waiting for the PC (sent when it answers).", waiting),
         fontSize = 15.sp, color = Colors.dim)
     if (waiting > 0 && library.settings.server.isNotEmpty()) LookButton(onClick = {
@@ -271,7 +257,6 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
         }
     }) { CapsText(tr("Check for a new kumapie version")) }
     if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
-    // Ideas and bugs go to GitHub issues (kumapie_plan.md "for other people": no Discord).
     val context = androidx.compose.ui.platform.LocalContext.current
     LookButton(onClick = {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(ISSUES))) }
@@ -279,13 +264,8 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
     Version()
 }
 
-/** Where people report bugs and ideas (GitHub issues of the public repo). */
 const val ISSUES = "https://github.com/Pedrubik2000/kumapie-tv/issues"
 
-/**
- * Yomitan dictionaries (kumapie_languages_plan.md step 2b): import .zip files per language, turn them on or off,
- * order them (the popup shows meanings in this order), delete. German words are looked up in them first.
- */
 @Composable
 private fun YomitanSection(library: Library, learning: Set<String> = emptySet()) {
     val dicts = library.yomitan
@@ -312,7 +292,7 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
         }
     }
     val mine = all.filter { it.lang == lang.code }
-    val langName = tr(lang.name).let { if (io.github.pedrubik2000.kumapie.i18n.Tr.spanish) it.lowercase() else it } // "alemán" mid-sentence
+    val langName = tr(lang.name).let { if (io.github.pedrubik2000.kumapie.i18n.Tr.spanish) it.lowercase() else it }
     if (mine.isEmpty()) Text(tr("No %s dictionaries yet. Import Yomitan .zip files (e.g. kty-de-en for German, Jitendex for Japanese).", langName),
         fontSize = 14.sp, color = Colors.dim)
     mine.forEachIndexed { i, d ->
@@ -363,7 +343,6 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
     }
 }
 
-/** The offline Japanese word voice (local/NeuralVoices.kt), one download on Wi-Fi, and the device's speech settings. */
 @Composable
 private fun VoiceSection() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -386,7 +365,6 @@ private fun VoiceSection() {
     }) { CapsText(tr("Speech settings")) }
 }
 
-/** New episodes made on the tablet: the Soniox key (kept only in kumapie's private settings) and the English source. */
 @Composable
 private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     var key by remember { mutableStateOf(library.settings.sonioxKey) }
@@ -421,7 +399,6 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     TorrentsSwitch(library.settings)
     if ("ja" in learning) KeyField(jimaku, { jimaku = it; library.settings.jimakuKey = it }, tr("Jimaku API key (jimaku.cc > Account), Japanese subtitles"), KeyService.JIMAKU)
     if (library.settings.server.isEmpty()) AddonsField(library.settings)
-    // Japanese YouTube without Japanese subtitles: transcribed on the device.
     if ("ja" in learning) when {
         parakeetJaReady -> Text(tr("Japanese YouTube: Parakeet ja ready (free, offline). About 1 character in 6 differs from people's subtitles."),
             fontSize = 13.sp, color = Colors.dim)
@@ -446,7 +423,6 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     FollowedChannels(library)
 }
 
-/** Followed YouTube channels (Add an episode > Follow): the hours they may download in, how many a check, remove, check now. */
 @Composable
 private fun FollowedChannels(library: Library) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -462,11 +438,9 @@ private fun FollowedChannels(library: Library) {
     list.forEach { s ->
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                // Its language too: Yamanobori 0 was followed as German, which wasn't visible here (2026-10-26).
                 Text((s.name.ifBlank { s.url.substringAfter("youtube.com/").substringBefore('?') }) + " · " + tr(io.github.pedrubik2000.kumapie.data.Lang.of(s.lang).name) +
                     " · " + (if (s.kind == "shorts") tr("shorts") else tr("videos"))
                     + if (s.here) "" else " · " + tr("downloads on %s", s.device), fontSize = 15.sp)
-                // Checked hourly inside the download hours: perRun is per check, not per night.
                 val hours = ((to - from) % 24 + 24) % 24
                 Text(tr("%1\$d an hour · up to %2\$d a night", s.perRun, s.perRun * hours) + " · " + (if (s.lastCheck > 0) tr("checked %s", android.text.format.DateUtils.getRelativeTimeSpanString(s.lastCheck)) else tr("not checked yet")),
                     fontSize = 13.sp, color = Colors.dim)
@@ -474,7 +448,7 @@ private fun FollowedChannels(library: Library) {
             }
             listOf(1, 5, 10).forEach { n ->
                 LookChip(selected = s.perRun == n, label = { Text("$n") }, modifier = Modifier.padding(start = 4.dp),
-                    onClick = { subs.add(s.copy(perRun = n)); list = subs.all() }) // add replaces it in place, and shares the change
+                    onClick = { subs.add(s.copy(perRun = n)); list = subs.all() })
             }
             androidx.compose.material3.TextButton(onClick = { subs.remove(s); list = subs.all() }) { Text(tr("Remove")) }
         }
@@ -486,14 +460,12 @@ private fun FollowedChannels(library: Library) {
         HourField(to, 0..24) { to = it; library.settings.subTo = it }
         Text(tr("o'clock, on Wi-Fi"), fontSize = 14.sp)
     }
-    // From == to is an empty window: SubscriptionWorker.inHours never matches, so nothing would ever download.
     if (from == to || (from == 0 && to == 24)) Text(if (from == to) tr("No hours: the two times are the same, so nothing downloads by itself.")
         else tr("All day: downloads may run at any hour."), fontSize = 13.sp, color = Colors.unknown)
     LookButton(onClick = { io.github.pedrubik2000.kumapie.mobile.local.SubscriptionWorker.checkNow(context) }) { CapsText(tr("Check now")) }
 }
 
 
-/** Japanese subtitles' font (JapaneseFonts): each chip in its own font, the sample line in the one picked. */
 @Composable
 private fun JapaneseFont(settings: Settings) {
     val font = settings.japaneseFont
@@ -509,7 +481,6 @@ private fun JapaneseFont(settings: Settings) {
     }
 }
 
-/** The menus' language: the phone's, English or Spanish. The screen restarts so every text redraws. */
 @Composable
 internal fun MenuLanguage(settings: Settings) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -522,7 +493,6 @@ internal fun MenuLanguage(settings: Settings) {
             })
         }
     }
-    // The language the person speaks: translation lines and meanings (Spanish for Giovanna and Jackson).
     CapsLabel(tr("I speak"), Modifier, Colors.dim)
     Text(tr("Meanings and the second subtitle line come in this language."), color = Colors.dim, fontSize = 14.sp)
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -564,10 +534,6 @@ internal fun MenuLanguage(settings: Settings) {
     }
 }
 
-/**
- * kumapie to / from another device on the same Wi-Fi, without the PC ([io.github.pedrubik2000.kumapie.mobile.local.Transfer]):
- * episodes, dictionaries, models and keys. Also on the first-run screen, so a new phone gets everything from another.
- */
 @Composable
 private fun TransferSection() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -577,7 +543,6 @@ private fun TransferSection() {
     val sending = sends.firstOrNull { !it.state.isFinished }
     val receiving = gets.lastOrNull()
     var dialog by remember { mutableStateOf(false) }
-    // Android 17 blocks the local network until the app holds ACCESS_LOCAL_NETWORK: asked once, before the first transfer.
     var then by remember { mutableStateOf<(() -> Unit)?>(null) }
     val lan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { then?.invoke(); then = null }
     fun withLan(go: () -> Unit) {
@@ -610,7 +575,6 @@ private fun TransferSection() {
     if (dialog) ReceiveDialog { dialog = false }
 }
 
-/** Finds sending devices (network service discovery), then the code and what to copy. */
 @Composable
 private fun ReceiveDialog(onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -623,7 +587,7 @@ private fun ReceiveDialog(onDismiss: () -> Unit) {
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         val listener = object : android.net.nsd.NsdManager.DiscoveryListener {
             override fun onServiceFound(info: android.net.nsd.NsdServiceInfo) {
-                @Suppress("DEPRECATION") // its replacement needs Android 14
+                @Suppress("DEPRECATION")
                 nsd.resolveService(info, object : android.net.nsd.NsdManager.ResolveListener {
                     override fun onServiceResolved(i: android.net.nsd.NsdServiceInfo) {
                         val a = "${i.host.hostAddress}:${i.port}"
@@ -671,7 +635,6 @@ private fun ReceiveDialog(onDismiss: () -> Unit) {
     })
 }
 
-/** The player's word popup: at most this wide and tall (dp). */
 var Settings.popupWidth: Int
     get() = prefs.getInt("popup_width", 460)
     set(value) = prefs.edit().putInt("popup_width", value).apply()
@@ -698,7 +661,6 @@ private fun PopupSize(settings: Settings) {
             fontSize = 13.sp, color = Colors.unknown)
 }
 
-/** An hour of the day: free to clear and retype; saved only when it is a valid hour, else says so. */
 @Composable
 private fun HourField(value: Int, range: IntRange, onValid: (Int) -> Unit) {
     var text by remember { mutableStateOf(value.toString()) }
@@ -708,10 +670,6 @@ private fun HourField(value: Int, range: IntRange, onValid: (Int) -> Unit) {
         modifier = Modifier.width(70.dp))
 }
 
-/**
- * Without a PC, Discover asks the user's own Stremio addons (kumapie ships with none, kumapie_plan.md "for other
- * people"): one that lists titles (Cinemeta, Kitsu) and one that gives links (a torrent addon with their debrid key).
- */
 @Composable
 private fun AddonsField(settings: Settings) {
     var addons by remember { mutableStateOf(settings.addons) }
@@ -721,7 +679,6 @@ private fun AddonsField(settings: Settings) {
         fontSize = 13.sp, color = Colors.dim)
     addons.forEach { a ->
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            // The address can carry a debrid key: only its host shows.
             Text(runCatching { java.net.URI(a.removePrefix("stremio://").let { if ("://" in it) it else "https://$it" }).host }.getOrNull() ?: a,
                 modifier = Modifier.weight(1f), fontSize = 14.sp)
             androidx.compose.material3.TextButton(onClick = { addons = addons - a; settings.addons = addons }) { Text(tr("Remove")) }
@@ -734,7 +691,6 @@ private fun AddonsField(settings: Settings) {
     }) { CapsText(tr("Add")) }
 }
 
-/** Every part tried once, each problem with its fix (as HolyArrs' doctor): the PC, keys, addons, AniList. */
 @Composable
 private fun CheckSetupSection(settings: Settings) {
     val scope = rememberCoroutineScope()

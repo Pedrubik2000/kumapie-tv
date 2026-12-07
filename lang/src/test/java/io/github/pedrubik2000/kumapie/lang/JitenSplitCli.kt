@@ -4,14 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * The PC side of [JitenSplitter] (`gradlew :lang:jitenSplit --args="..."`; C:\dojo\code\tools\kumapie\jiten_split.ps1):
- *   files <episode.kumapie.json>...  re-split each in place ([resplitEpisode]; <file>.bak keeps the first original)
- *   lines [in.json [out.json]]        a JSON list of texts (in.json, else stdin) -> per text [[surface, offset, key or
- *                                     null, null]], the parsed_json newepisode.build takes (tools\kumapie\ja_words.py),
- *                                     to out.json, else stdout
- * Dictionaries from KUMAPIE_SUDACHI_DIC, KUMAPIE_SUDACHI_USER and KUMAPIE_JITEN_LEXICON.
- */
 object JitenSplitCli {
     @JvmStatic fun main(args: Array<String>) {
         fun env(name: String) = File(System.getenv(name) ?: error("$name isn't set"))

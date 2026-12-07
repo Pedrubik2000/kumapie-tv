@@ -8,7 +8,6 @@ import io.github.pedrubik2000.kumapie.data.resumeAt
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Small helpers the TV and the phone/tablet now share (kumapie_plan.md 4e). */
 class SharedHelpersTest {
     private fun ep(easy: Int, watched: Boolean = false) = Episode("e", "e", 1, 1, 1380.0, "", 10, 0, easy, null, watchedFlag = watched)
     private fun show(id: String, kind: String, vararg eps: Episode) = Show(id, id, kind, "", eps.toList())
@@ -18,7 +17,7 @@ class SharedHelpersTest {
             show("easy", "anime", ep(8)), show("short", "reels", ep(5)), show("odd", "music", ep(5))))
         assertEquals(listOf("Anime", "Shows", "Movies", "YouTube", "Other"), rows.map { it.first })
         assertEquals(listOf("easy", "hard", "done"), rows[0].second.map { it.id })
-        assertEquals(listOf("odd"), rows.last().second.map { it.id }) // reels are feed-only
+        assertEquals(listOf("odd"), rows.last().second.map { it.id })
     }
 
     @Test fun hoursAndMinutes() {
@@ -29,12 +28,12 @@ class SharedHelpersTest {
 
     @Test fun pitchMorae() {
         assertEquals(listOf("きょ", "う"), JapaneseLookup.morae("きょう"))
-        assertEquals(listOf(false, true, true), (0..2).map { JapaneseLookup.high(it, 0) }) // heiban
-        assertEquals(listOf(true, false, false), (0..2).map { JapaneseLookup.high(it, 1) }) // atamadaka
+        assertEquals(listOf(false, true, true), (0..2).map { JapaneseLookup.high(it, 0) })
+        assertEquals(listOf(true, false, false), (0..2).map { JapaneseLookup.high(it, 1) })
     }
 
     @Test fun resumeWhereThePlainVideoGot() {
         assertEquals(300.0, resumeAt(300.0, 120.0)!!, 0.0)
-        assertEquals(120.0, resumeAt(0.5, 120.0)!!, 0.0) // barely started: the saved place
+        assertEquals(120.0, resumeAt(0.5, 120.0)!!, 0.0)
     }
 }

@@ -23,7 +23,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Bug hunt 2026-11-24: the update dialog cut its notes and lost its buttons; Pair was out of the D-pad's reach. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
 class TvUpdateAndPairTest {

@@ -11,34 +11,23 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 
-/**
- * A Discover stream's Japanese lines while its episode is still being made (SubMiner's way: one line at a time, as it
- * plays, nothing prepared): the file's own Japanese text track as ExoPlayer reads it, else a Jimaku file's lines
- * ([jimaku]: [[start, end, text]] from the PC) shown by the player's clock, [offset] seconds moved (it may be timed for
- * another release). [line] is the one on screen now. [stop] before the player goes on with the episode's scenes.
- */
 class LiveLines(
     private val player: ExoPlayer,
-    /** Jimaku's next files for the episode (1: the second best…), tried when the first never fits ([OTHERS_AFTER]). */
     private val others: suspend (Int) -> List<Triple<Double, Double, String>> = { emptyList() },
-    /** The file that fitted instead of the first: keep it for next time. */
     private val switched: (List<Triple<Double, Double, String>>) -> Unit = {},
     private val jimaku: suspend () -> List<Triple<Double, Double, String>>,
 ) : Player.Listener {
     var line by mutableStateOf<String?>(null)
         private set
 
-    /** "file" (its own track), "jimaku", "" (not known yet / none). */
     var source by mutableStateOf("")
         private set
     var offset by mutableDoubleStateOf(0.0)
 
-    /** The [offset] it started from (saved last time): the fit replaces it, as it does 0; a hand nudge doesn't. */
     var guess: Double? = null
 
     var hand: () -> Boolean = { false }
 
-    /** The offset [fit] found from the file's other subtitle track (null: not yet / no track); a hand nudge after it wins. */
     var fitted by mutableStateOf<Double?>(null)
         private set
 
@@ -50,16 +39,13 @@ class LiveLines(
     private var otherCut = false
     private var pieced = 0
 
-    /** No Japanese lines at all: none in the file, none on Jimaku. */
     var noLines by mutableStateOf(false)
         private set
     private var needJimaku = false
-    private var starts = emptyList<Double>() // Jimaku's line starts
+    private var starts = emptyList<Double>()
 
-    /** Jimaku's lines once they came ([start, end, text], its own timing: [offset] not applied). */
     var lines by mutableStateOf(emptyList<Triple<Double, Double, String>>())
         private set
-    /** The file has a subtitle track whose line starts [fit] can use; without one, waiting for a fit is pointless. */
     var canFit by mutableStateOf(false)
         private set
     var english by mutableStateOf(emptyList<io.github.pedrubik2000.kumapie.data.Jimaku.Line>())
@@ -69,10 +55,10 @@ class LiveLines(
     var englishOpen by mutableStateOf(emptySet<Int>())
         private set
     private val heard = HashSet<Long>()
-    private val refs = ArrayList<Double>() // when the file's other track showed a line (seconds of video)
+    private val refs = ArrayList<Double>()
     val refCount get() = refs.size
-    private var shown = emptyList<androidx.media3.common.text.Cue>() // the last group: a line ending under another isn't a new one
-    private var tried = 0 // refs.size [fit] last ran on
+    private var shown = emptyList<androidx.media3.common.text.Cue>()
+    private var tried = 0
     private var seeded = false
     private var pending: List<Long>? = null
 
@@ -100,8 +86,6 @@ class LiveLines(
         val ja = tracks.groups.any { g ->
             g.type == C.TRACK_TYPE_TEXT && (0 until g.length).any { g.getTrackFormat(it).language.orEmpty().startsWith("ja") }
         }
-        // No Japanese track: Jimaku's lines, and the file's other text track (English…) stays on, never shown (players hide
-        // ExoPlayer's subtitle view): its cue times are the video's own clock, to fit Jimaku's file to ([fit]).
         if (ja) source = "file" else needJimaku = true
         canFit = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.length > 0 }
         dialogue(tracks)?.let { (g, i) -> if (!g.isTrackSelected(i)) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -114,12 +98,10 @@ class LiveLines(
         if (stopWhenKnown && !canFit) stop()
     }
 
-    /** The file's tracks were read ([canFit] means something from then on). */
     var tracksKnown = false
         private set
     private var stopWhenKnown = false
 
-    /** The episode was made: stop, unless the file has a track to fit to (the fit goes on in [pieces]; tracks not read yet: decided then). */
     fun stopUnlessFitting() {
         if (!tracksKnown) stopWhenKnown = true
         else if (!canFit) stop()
@@ -132,7 +114,6 @@ class LiveLines(
     }
 
     override fun onCues(cueGroup: CueGroup) {
-        // Either track's line starts are the video's own clock: Jimaku's file is fitted to them ([fit]).
         if (cueGroup.cues.any { it !in shown }) addRef(refs, heard, cueGroup.presentationTimeUs.takeIf { it != C.TIME_UNSET }?.div(1000) ?: player.currentPosition, player.currentPosition / 1000.0)
         shown = cueGroup.cues
         if (englishTrack) {
@@ -143,20 +124,11 @@ class LiveLines(
             englishOpen = open
         }
         if (needJimaku) return
-        // Netflix's Japanese track is closed captions: （モモ）, （男子生徒の話し声）, ♪ go, as in a Jimaku file. Line by line,
-        // so a two-line cue keeps its break.
         if (source == "file") line = cueGroup.cues.flatMap { it.text?.toString().orEmpty().lines() }
             .map(io.github.pedrubik2000.kumapie.data.Jimaku::spoken).filter { it.isNotEmpty() }.joinToString("\n").ifBlank { null }
     }
 
-    /**
-     * Jimaku's lines, once the tracks are known; runs until cancelled. Without a Japanese track they are the lines
-     * shown, by the clock. With one (Netflix-style) the file's own lines stay on screen and Jimaku's only make the
-     * episode ([lines]): a track's lines only come as it plays, the words need them all.
-     */
     suspend fun run() = kotlinx.coroutines.coroutineScope {
-        // Asked at once and handed on as soon as they come: the words need only them, not the file's tracks (waiting for
-        // those first was ~1.4 s of a stream's words, tablet 2026-11-18).
         val got = japanese(runCatching { jimaku() }.getOrDefault(emptyList()))
         if (got.isNotEmpty()) { starts = said(got); lines = got }
         while (source.isEmpty() && !needJimaku) delay(50)
@@ -176,8 +148,6 @@ class LiveLines(
                 if (whole) { pieced = all.size; if (f.pieces == null) otherCut = true else pieces = f.pieces }
                 f.offset?.let { if (replaceable(hand(), offset, guess)) offset = it; fitted = it; android.util.Log.i("LiveLines", "fitted $it s from ${refs.size} lines") }
             }
-            // The first file never fits (another script, or a loose one): the next ranked files against the lines heard so
-            // far; one that fits replaces it (its new [lines] remake the episode's words).
             if (fitted == null && !triedOthers && refs.size >= OTHERS_AFTER) {
                 triedOthers = true
                 for (i in 1..3) {
@@ -214,17 +184,11 @@ class LiveLines(
     }
 
     companion object {
-        /**
-         * The text track with the dialogue (Japanese first): a dual-audio release's default English track is often
-         * "Signs/Song" only, which shows a line every few minutes, so the fit never got its [MIN_REFS] lines (Space
-         * Dandy [commie]: "English Signs/Song" selected, "English Subs" not, tablet 2026-11-19).
-         */
         fun dialogue(tracks: Tracks): Pair<Tracks.Group, Int>? = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
             .flatMap { g -> (0 until g.length).map { g to it } }
             .filter { (g, i) -> g.getTrackFormat(i).let { f -> f.selectionFlags and C.SELECTION_FLAG_FORCED == 0 && !notDialogue(f.label.orEmpty()) } }
             .maxByOrNull { (g, i) -> if (g.getTrackFormat(i).language.orEmpty().startsWith("ja")) 1 else 0 }
 
-        /** A track label that says signs, songs or forced only ("English Signs/Song [commie]", "Forced"). */
         fun notDialogue(label: String) = Regex("""sign|song|forced|karaoke|\bop\b|\bed\b""",RegexOption.IGNORE_CASE).containsMatchIn(label)
 
         fun stop(cues: List<io.github.pedrubik2000.kumapie.data.Jimaku.Line>, open: Set<Int>, at: Double) =
@@ -278,12 +242,6 @@ class LiveLines(
         private const val OTHERS_AFTER = 30
         private const val CHUNK = 180.0
 
-        /**
-         * Another file's line starts ([other], seconds) moved onto the [japanese] ones: [fit] per [CHUNK] s, as two
-         * releases' files often differ by one amount before the opening and another after it (AoT 1: -0.8 s, then
-         * -2.8 s). A chunk that doesn't fit takes the nearest one's. Null when under half the chunks fit (another
-         * episode, another cut).
-         */
         fun place(japanese: List<Double>, other: List<Double>): List<Double>? {
             if (other.isEmpty()) return null
             val chunks = (0..(other.max() / CHUNK).toInt()).mapNotNull { c ->
@@ -295,8 +253,6 @@ class LiveLines(
             if (fitted.size * 2 < chunks.size) return null
             val near = { c: Int -> fitted.minBy { kotlin.math.abs(it.first - c) }.second!! }
             val gap = { t: Double -> japanese.minOf { kotlin.math.abs(it - t) } }
-            // The chunk holding the opening has both amounts in it and fits one: a line over 0.5 s off a Japanese one by
-            // its chunk's offset takes a neighbour chunk's when that puts it nearer.
             return other.map { t ->
                 val c = (t / CHUNK).toInt()
                 val own = near(c)
@@ -304,31 +260,9 @@ class LiveLines(
             }
         }
 
-        /**
-         * One offset for Jimaku's line [starts] (seconds) that puts the most of them on the other track's line starts
-         * [refs]: every pair within 180 s proposes its difference (0.1 s steps); a proposal counts the refs it puts within
-         * 0.15 s of a Jimaku line. The winner needs 6 of them, half of [refs], and 1.5 times any other offset's (over 0.3 s
-         * away). Null when nothing agrees (no match, another script, or a loose one: Eden of the East 2's Coalgirls
-         * Japanese file, where 5 smeared votes from 8 lines fitted noise as 2.8, 16.8, 26.1 s, tablet 2026-11-19; on
-         * that episode's English track and Netflix file: 1 wrong in 1200 tries, against 2 % and 0-74 % on Coalgirls). 180 s, not
-         * 60: Coalgirls' file is a good one, 80.1 s off this release (an opening it doesn't have), fitted 292 of 360 tries.
-         * Half of what can land: of [refs], or of the Jimaku lines in their stretch when those are fewer (an English
-         * track that splits lines 2:1, Dekinai; core plan 11b).
-         * [pieces]: [fit] per [PIECE] s of [refs] (seconds of video): (from, offset) for each stretch with its own offset, the first
-         * from 0; a change lands between the two refs that split the lines best between the two offsets (an inserted or
-         * removed block, an OP of another length). Offset null: the stretch after the last fit doesn't fit (yet). Null:
-         * another cut (fewer stretches fit than not, over [PIECES] offsets, or over [SPAN] s apart: Rakugo's TV-cut file
-         * on the Blu-ray, +12 s then -352 ... -1968 s).
-         * A shift over [BIG] s (Rakugo 1: 71.3 s from 8 lines of a monologue, the lines then off for the whole episode) needs
-         * 20 lines heard, two thirds of them hit, 4 times any other offset's hits (2.5 from 30 hits) and 3 times the hits a random offset gets
-         * (the lines heard times the odds a 0.3 s window holds a Jimaku line, by the density of the file's lines 180 s
-         * around the lines heard, not where the offset lands) + 6, so it waits for more lines; a real one (Eden of
-         * the East 2's 80.1 s, a 60 s cut: 44 hits against 13 and 5) has them.
-         * ponytail: at most [PIECES] offsets [SPAN] s apart, by [PIECE] s windows; a file of another cut is "not fitted".
-         */
         fun fit(refs: List<Double>, starts: List<Double>): Double? {
             if (refs.isEmpty()) return null
-            val proposed = HashMap<Long, Int>() // offset (0.1 s) -> refs proposing it
+            val proposed = HashMap<Long, Int>()
             for (r in refs) starts.filter { kotlin.math.abs(r - it) <= 180 }.map { Math.round((r - it) * 10) }.toSet()
                 .forEach { proposed.merge(it, 1, Int::plus) }
             fun hits(bin: Long) = refs.count { r -> starts.any { kotlin.math.abs(r - it - bin / 10.0) <= 0.15 } }

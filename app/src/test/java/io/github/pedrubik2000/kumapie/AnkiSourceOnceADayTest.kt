@@ -16,7 +16,6 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.lang.reflect.Proxy
 
-/** kuma3's collection (the known-words source) is read at most once a day; a forced read (Settings) always reads. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AnkiSourceOnceADayTest {

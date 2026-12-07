@@ -1,14 +1,3 @@
-"""Show metadata for kumapie (kumapie_plan.md items 20-23): titles, year, poster, description, episode titles.
-Used by the phone (Chaquopy) and by the PC's dojo-feed (services/feed/tv.py imports this file), so both match shows
-the same way. No keys: anime from AniList -> Jikan (MyAnimeList) -> Kitsu, shows from TVmaze, movies from Wikidata
-(TMDB with a key comes later, user 2026-10-11).
-
-    search(kind, query, year=None) -> [{"source", "id", "title", "year", "poster"}], best first
-    details(source, id, langs=("en",)) -> {"source", "id", "title": {lang: ...}, "original", "year", "poster",
-                                           "description": {lang: ...}, "episodes": {"S-E": title}}
-
-kind: "anime", "shows", "movies", "visual_novels", "manga" (kumapie's Home categories). Self-test: python meta.py
-"""
 import html
 import json
 import re
@@ -21,7 +10,7 @@ AGENT = "kumapie (github.com/Pedrubik2000/kumapie-tv)"
 
 
 def _get(url, data=None):
-    headers = {"User-Agent": AGENT, "Accept": "application/vnd.api+json, application/json"}  # Kitsu wants the first
+    headers = {"User-Agent": AGENT, "Accept": "application/vnd.api+json, application/json"}
     if data is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, headers=headers)
@@ -30,20 +19,18 @@ def _get(url, data=None):
             with urllib.request.urlopen(req, timeout=15) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < 2:  # Jikan and AniList rate-limit per IP
+            if e.code == 429 and attempt < 2:
                 time.sleep(2 + 2 * attempt)
                 continue
             raise
 
 
 def _text(s):
-    """HTML (AniList, TVmaze, Jikan) to plain text."""
     s = re.sub(r"<br\s*/?>", "\n", s or "")
     s = re.sub(r"\(Source: [^)]*\)|\[Written by [^]]*\]", "", html.unescape(re.sub(r"<[^>]+>", "", s)))
     return re.sub(r"\n{3,}", "\n\n", s).strip()
 
 
-# ------------------------------------------------------------------ anime: AniList -> Jikan -> Kitsu
 
 _ANILIST_FIELDS = "id idMal title{romaji english native} seasonYear format episodes coverImage{extraLarge} description(asHtml:false)"
 
@@ -73,7 +60,6 @@ def _anime_search(q, year):
 
 
 def _mal_episodes(mal_id):
-    """Episode titles from Jikan (AniList has none): {"1-N": title}; anime are one season per entry."""
     out, page = {}, 1
     while page and page < 10:
         r = _get(f"https://api.jikan.moe/v4/anime/{mal_id}/episodes?page={page}")
@@ -83,7 +69,6 @@ def _mal_episodes(mal_id):
 
 
 def _kitsu_episodes(site, ext_id):
-    """{"1-N": title} from Kitsu; [site] "anilist/anime" / "myanimelist/anime" finds the Kitsu entry by that id."""
     kid = ext_id
     if site:
         r = _get(f"https://kitsu.app/api/edge/mappings?filter[externalSite]={site}&filter[externalId]={ext_id}&include=item")
@@ -104,7 +89,6 @@ def _anime_details(source, id_):
         m = _anilist(f"query($i:Int){{Media(id:$i,type:ANIME){{{_ANILIST_FIELDS} streamingEpisodes{{title}}}}}}",
                      {"i": int(id_)})["Media"]
         t = m["title"]
-        # "Episode 3 - The Title" from the streaming sites: the episode titles when Jikan doesn't answer
         streamed = {f"1-{int(g[0])}": g[1] for e in m.get("streamingEpisodes") or []
                     for g in re.findall(r"^Episode (\d+) - (.+)$", e.get("title") or "")}
         out = {"title": {"en": t["english"] or t["romaji"], "ja": t["native"]}, "original": t["romaji"],
@@ -123,8 +107,6 @@ def _anime_details(source, id_):
                "original": a["titles"].get("en_jp") or a["canonicalTitle"],
                "year": int((a["startDate"] or "0")[:4]) or None, "poster": (a["posterImage"] or {}).get("large"),
                "description": {"en": _text(a["synopsis"])}, "mal": None, "kitsu": ("", id_)}
-    # Episode titles: AniList's streaming list (already fetched), else Kitsu's episodes (found by the AniList/MAL id;
-    # AniList has none for many shows, e.g. You and I Are Polar Opposites), else Jikan (slow, sometimes unreachable).
     out["episodes"] = out.pop("streamed", None) or {}
     site, ext = out.pop("kitsu")
     if not out["episodes"]:
@@ -141,7 +123,6 @@ def _anime_details(source, id_):
     return out
 
 
-# ------------------------------------------------------------------ manga: AniList (type MANGA)
 
 _MANGA_FIELDS = "id title{romaji english native} startDate{year} coverImage{extraLarge} description(asHtml:false)"
 
@@ -160,7 +141,6 @@ def _manga_details(id_):
             "description": {"en": _text(m["description"])}, "episodes": {}}
 
 
-# ------------------------------------------------------------------ shows: TVmaze (English)
 
 def _show_search(q, year):
     found = _get("https://api.tvmaze.com/search/shows?q=" + urllib.parse.quote(q))
@@ -176,10 +156,9 @@ def _show_details(id_):
             "episodes": {f"{e['season']}-{e['number']}": e["name"] for e in s["_embedded"]["episodes"] if e.get("number")}}
 
 
-# ------------------------------------------------------------------ movies: Wikidata (every language)
 
 _WD = "https://www.wikidata.org/w/api.php?format=json&"
-FILMS = {"Q11424", "Q202866", "Q24869", "Q506240", "Q20650540", "Q226730"}  # film, animated film, feature, TV film, …
+FILMS = {"Q11424", "Q202866", "Q24869", "Q506240", "Q20650540", "Q226730"}
 
 
 def _claim(e, prop):
@@ -229,7 +208,6 @@ def _movie_details(id_, langs):
             "description": {l: v["value"] for l, v in e.get("descriptions", {}).items()}, "episodes": {}}
 
 
-# ------------------------------------------------------------------ visual novels: VNDB (no key)
 
 def _vn_search(q, year):
     r = _get("https://api.vndb.org/kana/vn", {"filters": ["search", "=", q], "fields": "title, released, image.url",
@@ -242,16 +220,14 @@ def _vn_details(id_):
     v = _get("https://api.vndb.org/kana/vn", {"filters": ["id", "=", id_],
                                               "fields": "title, alttitle, released, image.url, description, titles.lang, titles.title"})["results"][0]
     titles = {t["lang"]: t["title"] for t in v.get("titles", [])}
-    desc = re.sub(r"\[url=[^]]*\]|\[/url\]", "", v.get("description") or "")  # VNDB's own markup
+    desc = re.sub(r"\[url=[^]]*\]|\[/url\]", "", v.get("description") or "")
     return {"title": {"en": titles.get("en") or v["title"], "ja": titles.get("ja") or v.get("alttitle")}, "original": v["title"],
             "year": int((v.get("released") or "0")[:4] or 0) or None, "poster": (v.get("image") or {}).get("url"),
             "description": {"en": _text(desc)}, "episodes": {}}
 
 
-# ------------------------------------------------------------------ YouTube: the channel and its picture (no key)
 
 def _youtube(video_url):
-    """A video's channel: name, page and picture (oEmbed + the channel page's og:image)."""
     o = _get("https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(video_url))
     page = o["author_url"]
     req = urllib.request.Request(page, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en"})
@@ -269,20 +245,18 @@ def _youtube_search(video_url, year):
     return [{"source": "youtube", "id": video_url, "title": d["original"], "year": None, "poster": d["poster"]}]
 
 
-# ------------------------------------------------------------------ public
 
 def search(kind, query, year=None):
-    """Candidates for [query] (a show name, a file name's guess), best first; a [year] match moves up."""
     find = {"anime": _anime_search, "shows": _show_search, "movies": _movie_search, "visual_novels": _vn_search,
-            "manga": _manga_search, "youtube": _youtube_search}[kind]  # youtube: [query] is one of the channel's video links
+            "manga": _manga_search, "youtube": _youtube_search}[kind]
     found = find(query.strip(), year)
     if year:
-        found.sort(key=lambda c: c["year"] != year)  # stable: same order otherwise
+        found.sort(key=lambda c: c["year"] != year)
     return found
 
 
 def details(source, id_, langs=("en",)):
-    if isinstance(langs, str):  # "en,de" from Kotlin
+    if isinstance(langs, str):
         langs = langs.split(",")
     if source in ("anilist", "mal", "kitsu"):
         d = _anime_details(source, id_)
@@ -292,7 +266,7 @@ def details(source, id_, langs=("en",)):
         d = _show_details(id_)
     elif source == "vndb":
         d = _vn_details(id_)
-    elif source == "youtube":  # [id_]: a video of the channel
+    elif source == "youtube":
         d = _youtube(id_)
     elif source == "wikidata":
         d = _movie_details(id_, langs)

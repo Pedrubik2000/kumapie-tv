@@ -10,7 +10,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** [ImportedLists]: what a device's own import, other devices' lists and the wire do to each other. */
 class ImportedListsTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -33,8 +32,8 @@ class ImportedListsTest {
         assertEquals(setOf("old1", "old2"), d.words)
         assertEquals(1L, d.time())
         d.use(wire(100, "p1"))
-        assertEquals(setOf("p1"), d.words) // the migrated list went too
-        d.use(wire(200)) // a newer, empty list (a removal elsewhere)
+        assertEquals(setOf("p1"), d.words)
+        d.use(wire(200))
         assertEquals(emptySet<String>(), d.words)
         d.set(ImportedSources.JITEN, setOf("j"), 300)
         d.use(wire(250, "stale"))
@@ -51,11 +50,11 @@ class ImportedListsTest {
         b.set(ImportedSources.JITEN, setOf("k"), 200)
         assertEquals(setOf("k"), b.words)
         assertTrue(send(b, a))
-        assertEquals(setOf("k"), a.words) // the newest list wins, whole
+        assertEquals(setOf("k"), a.words)
         a.set(ImportedSources.JITEN, emptySet(), 300)
         assertTrue(send(a, b))
         assertEquals(emptySet<String>(), b.words)
-        assertFalse(send(b, a)) // the same time is never applied again
+        assertFalse(send(b, a))
         assertEquals(emptySet<String>(), a.words)
     }
 
@@ -69,12 +68,12 @@ class ImportedListsTest {
         assertEquals(200L, b.time())
         assertEquals(0, b.body().getJSONObject("imported").getJSONArray("words").length())
         send(b, a)
-        assertEquals(emptySet<String>(), a.words) // A's own import is replaced by the newer removal
+        assertEquals(emptySet<String>(), a.words)
     }
 
     @Test fun anUnmigratedDeviceStillSendsItsOldList() {
         val legacy = tmp.newFile("imported.txt").apply { writeText("a\nb") }
-        val s = ImportedSources(File(tmp.newFile(), "known"), legacy) // its folder cannot be made: not migrated
+        val s = ImportedSources(File(tmp.newFile(), "known"), legacy)
         assertEquals(mapOf(ImportedSources.LEGACY to setOf("a", "b")), s.read())
         val words = ImportedLists(s, Prefs(), "ja").body().getJSONObject("imported").getJSONArray("words")
         assertEquals(listOf("a", "b"), List(words.length()) { words.getString(it) })
@@ -84,7 +83,7 @@ class ImportedListsTest {
         val a = device()
         a.set(ImportedSources.JITEN, setOf("j"), 100)
         assertTrue(a.body().getJSONObject("imported").has("words"))
-        a.use(wire(100)) // the PC answers with the same time: it has them
+        a.use(wire(100))
         assertFalse(a.body().getJSONObject("imported").has("words"))
     }
 

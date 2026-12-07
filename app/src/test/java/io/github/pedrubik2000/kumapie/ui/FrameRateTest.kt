@@ -3,7 +3,6 @@ package io.github.pedrubik2000.kumapie.ui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** [modeForFrameRate] on the living-room Chromecast's 4K modes (2026-11-18). */
 class FrameRateTest {
     companion object { val CC = listOf(143 to 59.94006f, 144 to 60.000004f, 145 to 50f, 146 to 29.97003f, 147 to 30.000002f,
         148 to 25f, 149 to 23.976025f, 150 to 24.000002f) }
@@ -17,7 +16,6 @@ class FrameRateTest {
     @Test fun sixtyOnlyTv() = assertEquals(null, modeForFrameRate(23.976f, 1, listOf(1 to 60f)))
 }
 
-/** [frameRateOf] on MKV-style times (whole ms) with a dropped frame. */
 class MeasuredFrameRateTest {
     private fun mkv(fps: Double, n: Int) = (0 until n).map { (it * 1000.0 / fps).toLong() * 1000 }
 

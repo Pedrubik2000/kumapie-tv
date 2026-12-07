@@ -5,7 +5,6 @@ import io.github.pedrubik2000.kumapie.data.streamFacts
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The TV file list's facts from a stream's name and description (title page, option D, 2026-11-27). */
 class StreamFactsTest {
     @Test fun cachedGroupRelease() = assertEquals(
         StreamFacts(true, "1080p", "HorribleSubs", emptyList(), "1.3 GB", 41, "NyaaSi", "[HorribleSubs] Ore Monogatari!! - 09 [1080p].mkv"),

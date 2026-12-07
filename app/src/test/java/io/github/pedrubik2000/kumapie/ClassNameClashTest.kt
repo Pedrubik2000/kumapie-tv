@@ -5,16 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * Two top-level classes with the same name in the same package, one in each of two modules that end in one app, are one
- * class on the device: the dex keeps one and the other's callers crash with NoSuchMethodError (a private `Shown` in
- * :app's and in :core's `ui` package: the TV Library crashed on opening, 2026-11-23). The compiler allows it (each is
- * private to its file) and the unit tests pass (the module's own class comes first on their classpath), so it is
- * checked here in the source. A file with top-level functions or values is the class `FileKt`: two such files of one
- * name in one package of two modules clash the same way.
- */
 class ClassNameClashTest {
-    private val root = File("..").canonicalFile // Gradle runs a module's tests from the module's folder
+    private val root = File("..").canonicalFile
     private val annotation = """(?:@[\w.]+(?:\([^)]*\))?\s+)*"""
     private val declared = Regex("""^$annotation(?:(?:private|internal|public|data|enum|sealed|abstract|open|value|annotation|fun)\s+)*(?:class|object|interface)\s+([A-Z]\w*)""", RegexOption.MULTILINE)
     private val topLevel = Regex("""^(?:(?:private|internal|public|inline|suspend|tailrec|operator|const|lateinit|infix)\s+)*(?:fun|val|var)\s""", RegexOption.MULTILINE)

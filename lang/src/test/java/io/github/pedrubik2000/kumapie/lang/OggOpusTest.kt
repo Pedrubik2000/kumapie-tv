@@ -7,7 +7,6 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** [OggOpusWriter] (core plan 11c), checked by parsing its output with a reader of its own (bitwise CRC, page by page). */
 class OggOpusTest {
     class Page(val flags: Int, val granule: Long, val serial: Int, val seq: Int, val lacing: List<Int>, val body: ByteArray)
 
@@ -67,7 +66,7 @@ class OggOpusTest {
         return o.toByteArray()
     }
 
-    private fun celt20(size: Int) = ByteArray(size) { (it * 7).toByte() }.also { it[0] = (31 shl 3).toByte() } // 960 samples
+    private fun celt20(size: Int) = ByteArray(size) { (it * 7).toByte() }.also { it[0] = (31 shl 3).toByte() }
 
     private fun checkStream(b: ByteArray, sent: List<ByteArray>): List<Page> {
         val ps = pages(b)
@@ -154,14 +153,12 @@ class OggOpusTest {
     @Test(expected = IllegalArgumentException::class)
     fun surroundRefused() { OggOpusWriter.opusHead(listOf(), 6, 48_000) }
 
-    /** ffprobe check by hand: `OGG_OUT=C:\...\t.ogg gradlew :lang:testDebugUnitTest --tests '*OggOpusTest*'`, then ffprobe it. */
     @Test fun writeForFfprobe() {
         val path = System.getenv("OGG_OUT") ?: return
         val silence = ByteArray(3) { 0 }.also { it[0] = (31 shl 3).toByte(); it[1] = 0xFF.toByte(); it[2] = 0xFE.toByte() }
         File(path).writeBytes(write(List(150) { silence }, 48_000L * 5 / 2))
     }
 
-    /** A file a device wrote (`OGG_IN=<dir of .ogg>`): every page and packet through this reader; prints each file's numbers. */
     @Test fun readDeviceFiles() {
         val dir = System.getenv("OGG_IN") ?: return
         val files = File(dir).listFiles { f -> f.extension == "ogg" }.orEmpty()

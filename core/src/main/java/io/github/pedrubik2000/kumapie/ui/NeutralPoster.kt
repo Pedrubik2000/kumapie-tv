@@ -16,10 +16,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * A show without a poster: its title on a colour picked from the name (never an episode frame: no spoilers, item 24).
- * Drawn under the poster image, so it shows wherever the image is missing or fails to load.
- */
 @Composable
 fun NeutralPoster(title: String, modifier: Modifier = Modifier, fontSize: TextUnit = 18.sp, showTitle: Boolean = true) {
     val hue = ((title.hashCode() % 360) + 360) % 360

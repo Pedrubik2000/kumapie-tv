@@ -18,15 +18,10 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.launch
 
-/**
- * Japanese words imported as known from jiten.moe (kumapie_plan.md item 6): its top words by frequency and the
- * picked word sets. They count as known while the word has no Mined card; names and fillers are known anyway.
- */
 @Composable
 internal fun JitenImport(known: io.github.pedrubik2000.kumapie.lang.KnownWords, onImported: () -> Unit) {
     val jiten = io.github.pedrubik2000.kumapie.lang.Jiten
     val scope = rememberCoroutineScope()
-    // What was imported last time, to change it (the words you marked yourself are kept apart: an import never touches them).
     val last = remember { known.jitenChoice }
     var top by remember { mutableStateOf((last?.first ?: 10000).toString()) }
     val sets = remember { androidx.compose.runtime.mutableStateMapOf(*jiten.SETS.keys.map { it to (last?.second?.contains(it) ?: true) }.toTypedArray()) }

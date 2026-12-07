@@ -8,11 +8,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * [JitenSplitter] on real lines: whole words (Jiten's), keys by dictionary form, the text kept whole. Runs only with
- * KUMAPIE_SUDACHI_DIC and KUMAPIE_JITEN_LEXICON set (KUMAPIE_SUDACHI_USER: Jiten's user dictionary), as
- * jiten/JitenParserCasesTest.
- */
 class JitenSplitterTest {
     private val splitter: JitenSplitter? by lazy {
         val dic = System.getenv("KUMAPIE_SUDACHI_DIC")?.let(::File)
@@ -21,10 +16,9 @@ class JitenSplitterTest {
         else JitenSplitter(lexicon, dic, System.getenv("KUMAPIE_SUDACHI_USER")?.takeIf { it.isNotBlank() }?.let(::File))
     }
 
-    /** "surface→key" per word ("surface" when they are the same), non-words as [text]. */
     private fun show(text: String): String {
         val tokens = splitter!!.split(text)
-        assertEquals(text, tokens.joinToString("") { it.surface }) // nothing dropped, in order
+        assertEquals(text, tokens.joinToString("") { it.surface })
         tokens.forEach { assertEquals(it.surface, text.substring(it.begin, it.begin + it.surface.length)) }
         return tokens.joinToString(" | ") { t ->
             if (!t.isWord) "[${t.surface}]" else if (t.surface == t.base) t.surface else "${t.surface}→${t.base}"
@@ -39,7 +33,6 @@ class JitenSplitterTest {
         assertEquals("呼ばれちゃった→呼ぶ | [！]", show("呼ばれちゃった！"))
     }
 
-    /** A word Jiten joined reads as its whole text (ずさんな read ずさん, 致命的な ちめいてきてきな: the card couldn't be rated). */
     @Test fun joinedReadings() {
         assumeTrue(splitter != null)
         fun reading(text: String, word: String) = splitter!!.split(text).first { it.surface == word }.reading
@@ -52,8 +45,8 @@ class JitenSplitterTest {
         val s = splitter!!
         assertTrue(s.spellings("ガキ共", "がきども").containsAll(listOf("ガキども", "餓鬼ども")))
         assertTrue("わかる" in s.spellings("分かる", "わかる"))
-        assertFalse("かみ" in s.spellings("紙", "かみ")) // 神, 髪 are かみ too
-        assertFalse("うわて" in s.spellings("上手", "じょうず")) // the reading picks the entry
+        assertFalse("かみ" in s.spellings("紙", "かみ"))
+        assertFalse("うわて" in s.spellings("上手", "じょうず"))
     }
 
     @Test fun resplit() {
@@ -66,12 +59,11 @@ class JitenSplitterTest {
         val words = ep.getJSONObject("words")
         assertEquals(setOf("黒板消し", "は", "普通"), words.keys().asSequence().toSet())
         assertEquals("""{"s":"u","g":""}""", words.getJSONObject("黒板消し").toString())
-        assertEquals("normal", words.getJSONObject("普通").getString("g")) // a surviving key keeps its entry
+        assertEquals("normal", words.getJSONObject("普通").getString("g"))
         assertEquals("x", words.getJSONObject("普通").getString("lemma"))
         assertEquals(JitenSplitter.ID, ep.getString("splitter"))
     }
 
-    /** [JitenSplitter.joinPrefix] on Jiten-style tokens ("surface/key/pos/sub"): needs no dictionary. */
     @Test fun prefix() {
         fun words(vararg pieces: String): String {
             var at = 0

@@ -39,14 +39,6 @@ import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlin.math.roundToInt
 
-/**
- * The picked word's card, right above the word. With a per-line definition (definitions v2): dictionary form,
- * the word (if different), English, the German definition with its words coloured (first when all are known),
- * grammar, status. Without one: the short meaning, as before.
- *
- * Touch: [onTapDef] gets the segment of a word tapped in the German definition; [footer] goes at the bottom
- * (the phone's buttons). [maxWidth] keeps the card narrower on small screens.
- */
 @Composable
 fun MeaningCard(
     ctl: SceneController,
@@ -55,13 +47,9 @@ fun MeaningCard(
     maxWidth: androidx.compose.ui.unit.Dp = 720.dp,
     onTapDef: ((Int) -> Unit)? = null,
     footer: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
-    /** The episode's own meaning of the word (and its German definition); off when the footer has the dictionaries. */
     ownMeaning: Boolean = true,
-    /** A see-through ✕ in the card's top right corner. */
     onClose: (() -> Unit)? = null,
-    /** The card's own background and shape (the TV's look); null = the rounded surface. */
     container: Modifier? = null,
-    /** The word as a heading in this style (the TV's bold italic); null = no heading, as on the phone. */
     heading: androidx.compose.ui.text.TextStyle? = null,
 ) {
     val segment = picker.selected ?: return
@@ -69,20 +57,16 @@ fun MeaningCard(
     val word = ctl.words[key] ?: Word("u", "")
     val def = picker.definition
     AboveAnchor(anchor) { Box(Modifier.widthIn(max = maxWidth).then(container ?: Modifier.background(Colors.surface, RoundedCornerShape(12.dp)))
-        .pointerInput(Unit) { detectTapGestures { } }) { // taps on the card stay on the card
+        .pointerInput(Unit) { detectTapGestures { } }) {
         Column(
-            // With the dictionaries the footer's popup scrolls itself (sized to fit): a second scroller here took the
-            // swipes and they reached the popup as taps.
             (if (ownMeaning) Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier)
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // With the dictionaries the footer starts at the word chips and header (user, 2026-10-13): no title or status here.
             if (ownMeaning) {
                 if (def != null) DefinitionParts(ctl, picker, segment.text, def, onTapDef, heading) else ShortMeaning(ctl, key, segment.text, word, heading)
                 WordStatus(word, segment.text)
             }
-            // The word picked inside the German definition: its own short meaning and status.
             picker.selectedInDef?.word?.let { inner ->
                 val w = ctl.words[inner] ?: Word("u", "")
                 val (s, c) = statusLine(w)
@@ -123,9 +107,8 @@ private fun DefinitionParts(ctl: SceneController, picker: WordPicker, written: S
 private fun ShortMeaning(ctl: SceneController, key: String, written: String, word: Word, style: androidx.compose.ui.text.TextStyle?) {
     val meaning = withoutSameWord(ctl.scene.meanings[key] ?: word.meaning, written)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val headed = style != null // the heading is the dictionary form: no line for it below
+        val headed = style != null
         if (style != null) Text(word.lemma.ifBlank { written }, color = Colors.text, fontSize = 34.sp, style = style)
-        // Japanese with kanji: the word and its reading first (取る · とる), then the meaning (user, 2026-10-14).
         if (word.reading.isNotBlank()) Text("${word.lemma.ifBlank { written }}  ·  ${word.reading}", color = Colors.dim, fontSize = 18.sp)
         if (meaning.isNotBlank()) {
             Text(meaning, color = Colors.text, fontSize = 22.sp)
@@ -139,7 +122,6 @@ private fun ShortMeaning(ctl: SceneController, key: String, written: String, wor
     }
 }
 
-/** The segment of the definition whose word is under [p], or null. */
 private fun segmentAt(l: TextLayoutResult, p: Offset, def: LineDef): Int? {
     var at = 0
     def.target.forEachIndexed { i, seg ->
@@ -150,7 +132,6 @@ private fun segmentAt(l: TextLayoutResult, p: Offset, def: LineDef): Int? {
     return null
 }
 
-/** The German definition, its words coloured like the subtitles (red new, green due), [selected] highlighted. */
 private fun coloredDefinition(def: LineDef, words: Map<String, Word>, selected: Int, plain: Boolean = false): AnnotatedString = buildAnnotatedString {
     def.target.forEachIndexed { i, seg ->
         val color = wordColor(if (plain) "k" else seg.word?.let { words[it]?.shown ?: "u" })
@@ -160,11 +141,6 @@ private fun coloredDefinition(def: LineDef, words: Map<String, Word>, selected: 
     }
 }
 
-/**
- * "echt = really" under a highlighted "echt" says the word twice: show "really". The "word" part stays when
- * it differs from the selected word (a split verb: "sehen aus: to look" while "sehen" is selected).
- * No "=" on screen (user, 2026-10-11): the stored "word = gloss" shows as "word: gloss".
- */
 private fun withoutSameWord(meaning: String, selected: String): String {
     val head = meaning.substringBefore(" = ", missingDelimiterValue = "")
     return if (head.isNotEmpty() && head.equals(selected, ignoreCase = true)) noEquals(meaning.substringAfter(" = ")) else noEquals(meaning)
@@ -172,7 +148,6 @@ private fun withoutSameWord(meaning: String, selected: String): String {
 
 private fun noEquals(text: String) = text.replace(" = ", ": ")
 
-/** The word's Anki/known state in a few words and its colour (also the TV's Japanese card). */
 fun statusLine(w: Word) = when {
     w.marked -> tr("marked known") to Colors.dim
     w.card == "d" -> tr("due in Anki") to Colors.due
@@ -196,13 +171,11 @@ fun WordStatus(w: Word, form: String) {
 
 private fun days(d: Double) = if (d < 1) tr("under a day") else if (d.roundToInt() == 1) tr("1 day") else tr("%d days", d.roundToInt())
 
-/** Places [content] centred above [anchor] (screen coordinates), 10 dp up, kept inside the screen. */
 @Composable
 fun AboveAnchor(anchor: Rect, content: @Composable () -> Unit) {
     val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
     val margin = with(LocalDensity.current) { 24.dp.roundToPx() }
     Layout(content = content, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
-        // At most the screen's height (a phone in landscape): the card scrolls, so its buttons stay reachable.
         val card = measurables.first().measure(Constraints(maxWidth = constraints.maxWidth - 2 * margin,
             maxHeight = (constraints.maxHeight - 2 * margin).coerceAtLeast(0)))
         layout(constraints.maxWidth, constraints.maxHeight) {

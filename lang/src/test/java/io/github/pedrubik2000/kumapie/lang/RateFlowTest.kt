@@ -12,13 +12,11 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** [RateFlow]: rate -> the card's due changes, undo -> due again and the queue read, leaving -> each rated card takes its scene. */
 class RateFlowTest {
     private val episode = EpisodeDetail("alone:kitsu:46474:10", "Sousou no Frieren", "10", "ja", 1400.0, "", null, emptyList(), emptyMap())
     private fun scene(i: Int) = Scene("s$i", i, i * 60.0, i * 60.0 + 60, true, 0, false, emptyList(), emptyList(), emptyMap())
     private val watch = Srs.Watch(episode.id, 120_000, "ja", true, 1.0)
 
-    /** kumapie's own store in miniature: due cards per form, the queue reads, the recontexts. */
     private inner class Store {
         val due = mutableSetOf("魔法", "勇者")
         var undoLabel = ""
@@ -59,7 +57,7 @@ class RateFlowTest {
         val a = requireNotNull(s.flow.rate("魔法", 3, 2_000, watch, Miner.Request(episode, scene(2), 4)))
         s.flow.sceneLeft()
         assertEquals("leaving the scene reads the queue", 1, s.reads)
-        s.flow.rate("勇者", 4, 2_000, watch, null) // rated in the dictionary: no line, no move
+        s.flow.rate("勇者", 4, 2_000, watch, null)
         assertTrue("nothing moves before the player closes", s.moved.isEmpty())
         s.flow.leave()
         assertEquals(listOf(a.notes to 2), s.moved.map { it.first to it.second.scene.index })

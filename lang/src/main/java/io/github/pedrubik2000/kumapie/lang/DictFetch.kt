@@ -3,11 +3,9 @@ package io.github.pedrubik2000.kumapie.lang
 import java.io.File
 import java.io.IOException
 
-/** Downloads for [YomitanDictionaries]: dictionary indexes and zips, with kumapie's User-Agent. Blocking. */
 internal object DictFetch {
     fun text(url: String): String = open(url).use { it.readBytes().toString(Charsets.UTF_8) }
 
-    /** [url] into [out]; [progress] gets the megabytes so far, once per megabyte. */
     fun download(url: String, out: File, progress: (Long) -> Unit) {
         open(url).use { input ->
             out.outputStream().use { output ->

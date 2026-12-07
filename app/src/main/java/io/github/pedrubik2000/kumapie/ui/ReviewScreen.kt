@@ -53,14 +53,8 @@ import io.github.pedrubik2000.kumapie.lang.ReviewSource
 import io.github.pedrubik2000.kumapie.lang.wordRanges
 import kotlinx.coroutines.launch
 
-/** A person whose cards are on the PC (Jackson, user 2026-11-13): FSRS on the PC. Without a PC: [ownReview]. */
 fun pcReview(api: Api, lang: String) = ReviewSource({ api.srsDue(lang).cards }, { c, r -> api.srsRate(c.word, r, lang = lang) }, api::url)
 
-/**
- * "Review" (Home): the due cards, then the new ones. Front: the line with the word marked, its audio plays (cards from
- * the PC); OK shows the meaning and the translation; four buttons rate it. When the list ends it asks again
- * (learning steps come back in minutes).
- */
 @Composable
 internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, lang: String, server: Boolean = true, then: ReviewThen? = null) {
     val context = LocalContext.current
@@ -119,7 +113,7 @@ private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: (
     val subtitles = remember { JapaneseFonts.family(Settings(context).japaneseFont) }
     val face = lookFace(card.sentence)
     Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        CardPicture(card.image, Modifier.weight(1f, fill = false).padding(bottom = 20.dp).heightIn(max = 300.dp)) // own cards: the line's frame
+        CardPicture(card.image, Modifier.weight(1f, fill = false).padding(bottom = 20.dp).heightIn(max = 300.dp))
         Text(marked(card.sentence, card.word), fontSize = 34.sp, lineHeight = 46.sp, color = Colors.text, textAlign = TextAlign.Center,
             fontFamily = subtitles?.takeIf { face == LookFonts.jpBig } ?: face, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (shown) {
@@ -173,7 +167,6 @@ private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Uni
     }
 }
 
-/** The line with every use of [word] marked as the player marks the picked word ([wordRanges]). */
 private fun marked(sentence: String, word: String) = buildAnnotatedString {
     var at = 0
     for (r in wordRanges(sentence, word)) {

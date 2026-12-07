@@ -13,7 +13,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Core plan 16c: the word events drive every device's schedule and colours (two stores, synced as DeviceSync does). */
 class WordSyncTest {
     private val files = DeviceFileTest()
     private val day = Srs.DAY

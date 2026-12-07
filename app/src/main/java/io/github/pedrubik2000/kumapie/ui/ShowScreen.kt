@@ -46,20 +46,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 
-/**
- * A show's episodes. Focus starts on the next episode ([nextUp]). Holding OK on
- * an episode: mark it, or its whole season, watched or not watched (every device).
- */
 @Composable
 fun ShowScreen(api: Api, settings: Settings, initial: Show, onEpisode: (Show, Episode) -> Unit) {
     var show by remember { mutableStateOf(initial) }
     var menu by remember { mutableStateOf<Episode?>(null) }
     var marked by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(initial.id, marked) { // fresh progress after coming back from the player, or after a mark
+    LaunchedEffect(initial.id, marked) {
         runCatching { api.shows() }.getOrNull()?.firstOrNull { it.id == initial.id }?.let { show = it }
     }
-    val episodes = show.episodes.filter { it.scenes > 0 } // nothing to play scene by scene (a reel without speech)
+    val episodes = show.episodes.filter { it.scenes > 0 }
     val start = episodes.indexOf(nextUp(episodes, continueRow(listOf(show)).firstOrNull()?.second?.id)).coerceAtLeast(0)
     val focus = remember { FocusRequester() }
     val list = rememberLazyListState()
@@ -94,7 +90,7 @@ fun ShowScreen(api: Api, settings: Settings, initial: Show, onEpisode: (Show, Ep
         }
         HintBar()
     }
-    LaunchedEffect(show.id, start) { // the episode must be laid out before it can take the focus
+    LaunchedEffect(show.id, start) {
         if (episodes.isNotEmpty()) { list.scrollToItem(start); focus.focusSoon() }
     }
     menu?.let { ep ->
@@ -125,7 +121,6 @@ private fun SeasonTabs(seasons: List<Int>, current: Int?, tabs: MutableMap<Int, 
         }
     }
 
-/** Mark an episode, or every episode of its season ([count]), watched or not watched. Back closes it. */
 @Composable
 private fun MarkMenu(ep: Episode, count: Int, onClose: () -> Unit, onMark: (whole: Boolean, watched: Boolean) -> Unit) {
     val focus = remember { FocusRequester() }

@@ -1,7 +1,3 @@
-"""Draws the launcher banner (TV home row) and icon: a bear face and the app name.
-
-    python tools/make_icons.py        (needs Pillow; uses Segoe UI Bold on Windows, DejaVu Sans Bold elsewhere)
-"""
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -18,19 +14,19 @@ def font(size):
 
 
 def bear(d, cx, cy, r):
-    for ex in (-1, 1):  # ears
+    for ex in (-1, 1):
         d.ellipse([cx + ex * r * 0.72 - r * 0.38, cy - r * 0.95 - r * 0.38,
                    cx + ex * r * 0.72 + r * 0.38, cy - r * 0.95 + r * 0.38], fill=BEAR)
         d.ellipse([cx + ex * r * 0.72 - r * 0.2, cy - r * 0.95 - r * 0.2,
                    cx + ex * r * 0.72 + r * 0.2, cy - r * 0.95 + r * 0.2], fill=INNER)
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=BEAR)
-    d.ellipse([cx - r * 0.42, cy + r * 0.05, cx + r * 0.42, cy + r * 0.62], fill=INNER)  # muzzle
-    d.ellipse([cx - r * 0.13, cy + r * 0.12, cx + r * 0.13, cy + r * 0.3], fill=EYE)  # nose
+    d.ellipse([cx - r * 0.42, cy + r * 0.05, cx + r * 0.42, cy + r * 0.62], fill=INNER)
+    d.ellipse([cx - r * 0.13, cy + r * 0.12, cx + r * 0.13, cy + r * 0.3], fill=EYE)
     for ex in (-1, 1):
         d.ellipse([cx + ex * r * 0.38 - r * 0.09, cy - r * 0.28, cx + ex * r * 0.38 + r * 0.09, cy - r * 0.1], fill=EYE)
 
 
-def banner(w=640, h=360):  # 320x180 dp at xhdpi
+def banner(w=640, h=360):
     img = Image.new("RGB", (w, h), BG)
     d = ImageDraw.Draw(img)
     bear(d, h * 0.42, h * 0.56, h * 0.24)
@@ -44,7 +40,7 @@ def banner(w=640, h=360):  # 320x180 dp at xhdpi
     img.save(out)
 
 
-def icon(size=192):  # xxxhdpi launcher icon
+def icon(size=192):
     img = Image.new("RGB", (size, size), BG)
     bear(ImageDraw.Draw(img), size / 2, size * 0.57, size * 0.3)
     out = RES / "mipmap-xxxhdpi" / "ic_launcher.png"
@@ -52,7 +48,7 @@ def icon(size=192):  # xxxhdpi launcher icon
     img.save(out)
 
 
-def adaptive(s=432):  # phone/tablet launcher icon: 108 dp layers at xxxhdpi, the launcher shows the middle 72 dp
+def adaptive(s=432):
     from PIL import ImageFilter
     res = RES.parents[3] / "mobile" / "src" / "main" / "res"
     bg = Image.new("RGB", (s, s))
@@ -61,9 +57,9 @@ def adaptive(s=432):  # phone/tablet launcher icon: 108 dp layers at xxxhdpi, th
     for y in range(s):
         d.line([(0, y), (s, y)], fill=tuple(round(a + (b - a) * y / s) for a, b in zip(top, bottom)))
     shine = Image.new("L", (s, s))
-    ImageDraw.Draw(shine).ellipse((-60, -230, s + 60, 190), fill=60)  # glossy light across the top
+    ImageDraw.Draw(shine).ellipse((-60, -230, s + 60, 190), fill=60)
     bg.paste((255, 255, 255), mask=shine.filter(ImageFilter.GaussianBlur(30)))
-    face = Image.new("RGBA", (s * 4, s * 4))  # drawn 4x and scaled down: smooth edges
+    face = Image.new("RGBA", (s * 4, s * 4))
     bear(ImageDraw.Draw(face), s * 2, s * 4 * 0.57, s * 4 * 0.165)
     face = face.resize((s, s), Image.LANCZOS)
     shadow = Image.new("RGBA", (s, s))

@@ -31,7 +31,6 @@ class NoiseTest {
         assertEquals("b", Noise.white(w.copy(card = "b")).shown)
     }
 
-    /** A noise word is known for colouring (with or without a list) and is left out of the count. */
     @Test fun noiseIsKnownButNotCounted() {
         val index = CardIndex("ja")
         val extra = { w: String -> noise(w) }

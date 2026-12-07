@@ -51,10 +51,6 @@ import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
 
-/**
- * Watch time and what was done, from kumapie's progress in Anki (every device, plus the PC's history: TV): today / 7 days / total / streak, a year
- * heatmap, the last 30 days as bars, scenes, lookups, words marked known. A study day starts at 4 am.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(library: Library) {
@@ -103,7 +99,6 @@ private fun StatsContent(s: Stats) {
         item {
             Column {
                 Heading(tr("The last year"))
-                // Scrolled to today (the right end) at first.
                 val scroll = rememberScrollState(Int.MAX_VALUE)
                 Box(Modifier.horizontalScroll(scroll)) { Heatmap(s.days, today, Modifier.padding(top = 8.dp)) }
                 Text(tr("A square is a day: the more minutes, the brighter. Weeks start on Monday."), fontSize = 13.sp,
@@ -166,7 +161,6 @@ private fun StatRow(label: String, value: String) =
         Text(value, fontSize = 14.sp, color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold)
     }
 
-/** A stat tile: the number in the text colour (mono), its label in caps under it. */
 @Composable
 private fun Tile(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.background(block(6)).padding(horizontal = 14.dp, vertical = 14.dp)) {
@@ -175,7 +169,6 @@ private fun Tile(label: String, value: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 53 weeks × 7 days, Monday on top, today in the last column. */
 @Composable
 private fun Heatmap(days: Map<String, Double>, today: LocalDate, modifier: Modifier = Modifier) {
     val start = today.minusWeeks(52).with(DayOfWeek.MONDAY)
@@ -205,9 +198,8 @@ private fun Heatmap(days: Map<String, Double>, today: LocalDate, modifier: Modif
     }
 }
 
-private fun heat(seconds: Double) = io.github.pedrubik2000.kumapie.ui.heat(seconds) // shared with the TV
+private fun heat(seconds: Double) = io.github.pedrubik2000.kumapie.ui.heat(seconds)
 
-/** Minutes per day for the last 30 days, the longest day's minutes on top. */
 @Composable
 private fun Bars(days: Map<String, Double>, today: LocalDate, modifier: Modifier = Modifier) {
     val values = (29 downTo 0).map { (days[today.minusDays(it.toLong()).toString()] ?: 0.0) / 60 }
@@ -226,7 +218,7 @@ private fun Bars(days: Map<String, Double>, today: LocalDate, modifier: Modifier
             Text(today.minusDays(29).let { "${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, io.github.pedrubik2000.kumapie.i18n.Tr.locale)}" },
                 fontSize = 11.sp, color = Colors.dim)
             Box(Modifier.weight(1f))
-            Text(tr("today"), fontSize = 11.sp, color = Colors.text) // Glass: no orange (user 2026-11-17)
+            Text(tr("today"), fontSize = 11.sp, color = Colors.text)
         }
     }
 }

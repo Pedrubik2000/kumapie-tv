@@ -26,7 +26,6 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 
-/** Phone screen header of the look: optional back arrow, caps mono title, a mono line on the right. */
 @Composable
 internal fun LookTopBar(title: String, onBack: (() -> Unit)? = null, trailing: String = "") =
     Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(start = if (onBack == null) 18.dp else 6.dp, end = 18.dp),
@@ -37,7 +36,6 @@ internal fun LookTopBar(title: String, onBack: (() -> Unit)? = null, trailing: S
         if (trailing.isNotEmpty()) Text(trailing, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp)
     }
 
-/** A coloured square rating button, black caps text. */
 @Composable
 internal fun RateButton(label: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Box(modifier.height(44.dp).background(color).clickable(onClick = onClick), contentAlignment = Alignment.Center) {

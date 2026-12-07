@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
-/** kumapie_plan.md "Words and colors": the subtitle and definition words' colours ([wordColor], [Word.shownFor]). */
 class WordColourTest {
     @Test fun noOrangeAnywhere() {
         val states = listOf(null, "u", "l", "d", "b", "k", "w", "")

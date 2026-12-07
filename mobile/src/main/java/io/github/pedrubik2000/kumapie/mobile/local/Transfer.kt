@@ -29,13 +29,6 @@ import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-/**
- * kumapie copied from one device to another on the same Wi-Fi, without the PC (kumapie_languages_plan.md "PC sync and
- * Android <-> Android"): the sending device serves its episodes, dictionaries, models and keys over HTTP, found through
- * Android's network service discovery and guarded by a 4-digit code it shows; the receiving one copies what it doesn't
- * have yet. Each episode / dictionary / model is a folder or file under the app's external files, copied into
- * `.transfer/` first (resumable) and moved into place whole. Progress, known words and the owner stay per device.
- */
 class Transfer(private val context: Context) {
     private val base = context.getExternalFilesDir(null) ?: context.filesDir
 
@@ -43,7 +36,6 @@ class Transfer(private val context: Context) {
         val size get() = files.sumOf { it.second }
     }
 
-    /** What this device can give, by [CATEGORIES]. */
     fun items(): List<Item> {
         val out = ArrayList<Item>()
         fun add(path: String, category: String, title: String, extra: JSONObject? = null) {
@@ -61,9 +53,7 @@ class Transfer(private val context: Context) {
         return out
     }
 
-    // ------------------------------------------------------------------ sending
 
-    /** The sending side: answers /list and /file (with Range) for [code] until [close]d. */
     inner class Server(private val code: String) : AutoCloseable {
         private val socket = ServerSocket(0)
         val port: Int get() = socket.localPort
@@ -73,7 +63,6 @@ class Transfer(private val context: Context) {
 
         fun start() = Thread {
             while (!socket.isClosed) {
-                // ponytail: one request at a time; the receiver copies one file after another anyway
                 val s = runCatching { socket.accept() }.getOrNull() ?: break
                 runCatching { s.use(::handle) }.onFailure { Log.w("kumapie", "transfer: $it") }
             }
@@ -126,9 +115,7 @@ class Transfer(private val context: Context) {
         override fun close() = socket.close()
     }
 
-    // ------------------------------------------------------------------ receiving
 
-    /** Copies from [address] ("192.168.1.20:41234") the [categories] it has and this device doesn't. Answers a summary. */
     fun receive(address: String, code: String, categories: Set<String>, progress: (String, Float) -> Unit): String {
         val url = "http://$address"
         val c = "code=" + URLEncoder.encode(code, "UTF-8")
@@ -140,7 +127,6 @@ class Transfer(private val context: Context) {
             .filter { it.getString("category") in categories && !File(base, it.getString("path")).exists() }
         val total = wanted.sumOf { i -> i.getJSONArray("files").let { f -> (0 until f.length()).sumOf { f.getJSONArray(it).getLong(1) } } }
             .coerceAtLeast(1)
-        // Phones fill up: never start what doesn't fit (with 0.5 GB to spare).
         val free = base.usableSpace - (1L shl 29)
         if (total > free) throw IOException(tr("Not enough space here: %1\$.1f GB needed, %2\$.1f GB free.", total / 1e9, free.coerceAtLeast(0) / 1e9))
         var done = 0L
@@ -164,7 +150,7 @@ class Transfer(private val context: Context) {
                 when (item.getString("path").substringBefore('/')) {
                     "local" -> {
                         LocalEpisodes(context).add(LocalEpisodes.fromJson(extra))
-                        Sync(context).markOnPc(extra.getString("id")) // the sender's copy is its own: not uploaded again from here
+                        Sync(context).markOnPc(extra.getString("id"))
                     }
                     "yomitan" -> YomitanDictionaries.get(context).addCopied(YomitanDictionaries.fromJson(extra))
                 }
@@ -174,7 +160,6 @@ class Transfer(private val context: Context) {
         stage.deleteRecursively()
         var keys = 0
         if ("keys" in categories) {
-            // Only where this device has none: a key typed here is never replaced.
             val settings = Settings(context)
             val given = list.getJSONObject("keys")
             for (k in KEYS) if (given.has(k) && settings.prefs.getString(k, null).isNullOrBlank()) {
@@ -188,7 +173,6 @@ class Transfer(private val context: Context) {
         ).joinToString(", ").ifEmpty { tr("nothing new") }
     }
 
-    /** [url] into [out], continuing its .part (Range). */
     private fun fetch(url: String, out: File, progress: (Long) -> Unit) {
         out.parentFile!!.mkdirs()
         val part = File(out.path + ".part")
@@ -217,17 +201,14 @@ class Transfer(private val context: Context) {
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 10_000
         readTimeout = 60_000
-        // Opened explicitly: a 403 / Range answer is read before the body.
         connect()
     }
 
     companion object {
         const val SERVICE = "_kumapie._tcp."
         val CATEGORIES = listOf("episodes", "dictionaries", "models", "keys")
-        /** Settings copied with "keys": the PC's address and the services' keys (only where the receiver has none). */
         private val KEYS = listOf("server", "soniox_key", "rd_token", "jimaku_key")
 
-        /** This device's Wi-Fi address (for typing it on the other device when discovery finds nothing). */
         fun address(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
                 .sortedByDescending { it.name.startsWith("wlan") }
@@ -258,7 +239,6 @@ class Transfer(private val context: Context) {
     }
 }
 
-/** Sends while it runs: the server, announced on the Wi-Fi; stops after 15 minutes without a request (or Stop). */
 class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val code = inputData.getString("code") ?: return Result.failure()
@@ -285,7 +265,6 @@ class SendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     }
 }
 
-/** Copies from the sending device, in the foreground (episodes are big). */
 class ReceiveWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val address = inputData.getString("address") ?: return Result.failure()

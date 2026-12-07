@@ -29,7 +29,6 @@ import io.github.pedrubik2000.kumapie.mobile.BuildConfig
 import io.github.pedrubik2000.kumapie.player.SceneController
 import kotlinx.coroutines.launch
 
-/** "Report subtitle timing": CrashPrompt's dialog (PC first, else a ready-filled GitHub issue) for the subtitle lines on screen. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun SubReportDialog(ctl: SceneController, prefs: SharedPreferences, shift: Double?, close: () -> Unit) {
@@ -39,7 +38,6 @@ internal fun SubReportDialog(ctl: SceneController, prefs: SharedPreferences, shi
     var refused by remember { mutableStateOf(false) }
     val report = remember { SubReports.of(ctl, prefs, shift) }
     val env = remember { CrashCollector.env(context, "mobile", BuildConfig.VERSION_NAME) }
-    // Refuses to hide while sending: a hidden sheet would stay composed and the result (or the GitHub button) never show.
     LookSheet({ if (phase != "sending") close() }, androidx.compose.material3.rememberModalBottomSheetState(
         skipPartiallyExpanded = true, confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || phase != "sending" })) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {

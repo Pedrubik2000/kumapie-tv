@@ -9,14 +9,6 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Paths
 
-/**
- * kumapie's Japanese words against Jiten's 1 434 gold segmentations (kumapie_plan.md item 26b; Jiten is Apache-2.0,
- * github.com/Sirush/Jiten, its cases partly from ichiran). A measurement, not a pass/fail test: it runs only when
- * KUMAPIE_JITEN_CASES (cases.json from C:\dojo\work\jiten-port\extract_cases.py) and KUMAPIE_SUDACHI_DIC are set
- * (KUMAPIE_SUDACHI_USER: a user dictionary, e.g. Jiten's user_dic.dic),
- * prints the pass rate and writes the failures next to the cases (failures.txt).
- *   gradlew :lang:testDebugUnitTest --tests '*JitenCasesTest*'
- */
 class JitenCasesTest {
     @Test fun passRate() {
         val cases = System.getenv("KUMAPIE_JITEN_CASES")?.let(::File)

@@ -7,12 +7,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.URL
 
-/**
- * A device-made show's metadata (kumapie_plan.md items 20-21): `local/shows/<key>/meta.json` + `poster.jpg`, found with
- * python/meta.py (AniList/Jikan/Kitsu, TVmaze, Wikidata; the same file the PC uses). Kept beside the show, keyed like its
- * id ("local-show-<key>"), so the episodes keep their show name (PC folders and grouping don't change); the apps show
- * the matched title in the person's language instead.
- */
 class ShowMeta(private val context: Context) {
     private val local = LocalEpisodes(context)
 
@@ -25,20 +19,17 @@ class ShowMeta(private val context: Context) {
 
     fun of(showId: String): JSONObject? = local.meta(showId)
 
-    /** Candidates, best first: [{"source", "id", "title", "year", "poster"}]. Needs internet. */
     fun search(kind: String, query: String): List<JSONObject> {
         val py = py()
         val found = py.getModule("json").callAttr("dumps", py.getModule("meta").callAttr("search", kind, query)).toString()
         return JSONArray(found).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
     }
 
-    /** Saves the pick's details (in [langs]) and poster for the show, and sets its episodes' Home category to [kind]. */
     fun apply(showId: String, kind: String, source: String, id: String, langs: List<String>) {
         save(dir(showId), source, id, langs)
         local.setKind(showId, kind)
     }
 
-    /** The pick's details as `meta.json` + `poster.jpg` in [dir]. */
     fun save(dir: File, source: String, id: String, langs: List<String>) {
         val py = py()
         val d = JSONObject(py.getModule("json").callAttr("dumps",
@@ -51,7 +42,6 @@ class ShowMeta(private val context: Context) {
         File(dir, "meta.json").writeText(d.toString())
     }
 
-    /** YouTube shows made before 2026-10-11 have no picture yet: their channel's, found from one of their videos. */
     fun fillYouTube() {
         for ((show, all) in local.entries().groupBy { it.show }) {
             val e = all.first()
@@ -61,7 +51,6 @@ class ShowMeta(private val context: Context) {
     }
 
     companion object {
-        /** The title in [lang] (the person's), else English, else the original. */
         fun title(meta: JSONObject, lang: String): String? = meta.optJSONObject("title")?.let { t ->
             t.optString(lang).ifBlank { t.optString("en") }.ifBlank { null }
         } ?: meta.optString("original").ifBlank { null }
@@ -70,7 +59,6 @@ class ShowMeta(private val context: Context) {
             d.optString(lang).ifBlank { d.optString("en") }.ifBlank { null }
         }
 
-        /** An episode's title, only once it is watched (titles can spoil, user 2026-10-11). */
         fun episodeTitle(meta: JSONObject?, season: Int?, number: Int?): String? =
             number?.let { meta?.optJSONObject("episodes")?.optString("${season ?: 1}-$it")?.ifBlank { null } }
     }

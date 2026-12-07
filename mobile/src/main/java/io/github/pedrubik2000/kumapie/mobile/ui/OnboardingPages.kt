@@ -65,7 +65,6 @@ import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.launch
 
-/** Mono dim line over a page title ("Step 1 of 5 · Optional"). */
 @Composable
 internal fun OnbCaption(text: String, modifier: Modifier = Modifier) {
     if (text.isNotEmpty()) Text(text, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, letterSpacing = 0.5.sp, modifier = modifier)

@@ -5,11 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * Apocalypse Hotel 1 (core plan 17, Pedro 2026-11-22: Chinese subtitles), real lines from Jimaku's entry 9465: seven
- * files, one Nekomoe kissaten&LoliHouse "[CHS, JPN]" .ass whose Chinese style is "Dial_CH" (not caught by the Chinese
- * style names), so its short Chinese lines passed as Japanese (162 of 267); a LoliHouse video ranked it first.
- */
 class JimakuLanguageTest {
     private val names = listOf(
         "[NanakoRaws] Apocalypse Hotel - 01 (AT-X 1920x1080 x265 AAC).ass",
@@ -45,8 +40,6 @@ class JimakuLanguageTest {
     }
 
     @Test fun aJapaneseFileKeepsItsKanjiOnlyLines() {
-        // Baby Steps 9 (Netflix file, Pedro 2026-12-01: dialogue with no subtitle): the announcer, not one kana.
-        // The umpire's score, said aloud: digits only. A sign in English stays out.
         val talk = japanese + japanese + japanese
         val said = talk + "18歳以下男子１回戦 89番 丸尾栄一郎君" + "（審判）15-０" + "（審判）30-０"
         val file = (said + "EPISODE 9").withIndex().joinToString("") { (i, l) -> "${i + 1}\n00:${10 + i}:00,000 --> 00:${10 + i}:02,000\n$l\n\n" }

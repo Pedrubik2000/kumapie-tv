@@ -4,16 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 
-/**
- * A Japanese episode made on the device without Python (the TV has none; kumapie_plan.md "for other people"):
- * `newepisode.build`'s Japanese path in Kotlin, the same JSON. Every subtitle line is a "scene" of its own (a line
- * is kumapie's only unit), its words as segments, the translation lines that overlap it, every word.
- * Words come split already ([JapaneseModel.words]), one token list per cue.
- */
 object EpisodeBuilder {
     data class Cue(val start: Double, val end: Double, val text: String)
 
-    /** Cues starting within this of each other are shown together: one line. */
     private const val SAME = 0.05
 
     fun build(id: String, show: String, title: String, duration: Double, video: String,
@@ -46,10 +39,6 @@ object EpisodeBuilder {
             .put("video", video).put("resume", JSONObject.NULL).put("scenes", scenes).put("words", all)
     }
 
-    /**
-     * Styled subtitles cut a line that overlaps another into slices with the same text, each starting the ms the last
-     * ends: one line, its end the last slice's. -> the kept cues' indices, the cues with each line once.
-     */
     fun unsplit(cues: List<Cue>): Pair<List<Int>, List<Cue>> {
         val kept = ArrayList<Int>()
         val out = ArrayList<Cue>()
@@ -64,7 +53,6 @@ object EpisodeBuilder {
         return kept to out
     }
 
-    /** [[surface, dictionary form or null]] covering [text]: the words, the text between them. */
     fun segments(text: String, tokens: List<JapaneseModel.Token>): JSONArray {
         val out = JSONArray()
         var pos = 0
@@ -79,11 +67,6 @@ object EpisodeBuilder {
         return out
     }
 
-    /**
-     * A Jimaku stream's episode made on the device without a PC (TV and phone): its lines moved by [offset] (the fit
-     * or the hand shift), its words split by Sudachi, the [english] lines (already on the video's clock) under them.
-     * Null while Sudachi's dictionary isn't on the device yet: its download starts here (about 80 MB, once).
-     */
     suspend fun fromLines(context: android.content.Context, id: String, show: String, title: String, video: String, duration: Double,
                           lines: List<Triple<Double, Double, String>>, offset: Double, resume: Double,
                           english: List<io.github.pedrubik2000.kumapie.data.Jimaku.Line> = emptyList()): io.github.pedrubik2000.kumapie.data.EpisodeDetail? =

@@ -6,10 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Cyberpunk Edgerunners 1-3 with a 60 s scene cut at 600 s (retime bench, 2026-11-26): the stretch after the cut had 44
- * hits at the right offset against 13 at a chance one, and a flat 4 times the runner-up refused it on 2 of 3 episodes.
- */
 class LiveLinesCutTest {
     private val starts = java.util.Random(17).let { r -> (0 until 320).runningFold(5.0) { t, _ -> t + 2.0 + r.nextInt(50) / 10.0 } }
     private val before = starts.filterIndexed { i, s -> s < 600 && i % 4 != 3 }

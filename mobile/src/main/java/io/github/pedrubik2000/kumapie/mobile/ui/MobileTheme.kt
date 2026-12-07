@@ -36,12 +36,6 @@ import androidx.compose.ui.unit.em
 import io.github.pedrubik2000.kumapie.ui.accentPreset
 import io.github.pedrubik2000.kumapie.ui.block
 
-/**
- * The app's look (DESIGN.md, 2026-11-30): true black, light blocks (the text colour at low opacity) instead of outlines,
- * square corners, one accent the user picks ([Colors.accent], stored in Settings). The name [Glass] stays because
- * ~70 screen call sites read it: they recolour from here; [Glass.line] is transparent so their borders and dividers
- * show nothing until each screen's own stage. Subtitle word colours are not touched.
- */
 object Glass {
     val page = Color.Black
     val fill get() = block(6)
@@ -51,7 +45,6 @@ object Glass {
     val solid = Color.Black
 }
 
-/** Kept so screens that provide it still compile: a see-through blurred panel is not part of the look any more. */
 val LocalHaze = androidx.compose.runtime.staticCompositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
 
 fun Modifier.glass(shape: Shape = RectangleShape, percent: Int = 6) = clip(shape).background(block(percent))
@@ -137,9 +130,7 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** "24 min", "1 h 5 min". */
-fun minutes(seconds: Double): String = io.github.pedrubik2000.kumapie.data.hoursMinutes(seconds) // shared with the TV
+fun minutes(seconds: Double): String = io.github.pedrubik2000.kumapie.data.hoursMinutes(seconds)
 
-/** Every bottom sheet: dark system bars under it (Material's sheet followed the system's light theme: a white bar). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal val DarkSheet = androidx.compose.material3.ModalBottomSheetProperties(isAppearanceLightStatusBars = false, isAppearanceLightNavigationBars = false)

@@ -48,12 +48,11 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
 
-/** The player's look pieces (DESIGN.md): black band under one accent line for every sheet, square switch, block field. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LookSheet(onDismiss: () -> Unit, sheetState: SheetState = rememberModalBottomSheetState(), scrim: Color = androidx.compose.material3.BottomSheetDefaults.ScrimColor, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, properties = DarkSheet, shape = RectangleShape, containerColor = Color.Black, scrimColor = scrim,
-        sheetMaxWidth = androidx.compose.ui.unit.Dp.Unspecified, // full width in landscape too (Material caps it at 640 dp)
+        sheetMaxWidth = androidx.compose.ui.unit.Dp.Unspecified,
         dragHandle = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Colors.accent))
@@ -71,12 +70,10 @@ internal fun LookSwitch(on: Boolean, onChange: ((Boolean) -> Unit)?) =
         }
     }
 
-/** A text field as a block with its caps label above, 8 % (14 % focused), accent caret, no line under it. */
 @Composable
 internal fun LookField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, singleLine: Boolean = false) =
     LookTextField(value, onChange, modifier, label = label, singleLine = singleLine)
 
-/** Back, show and episode in caps, the modes and Line n / N (mono; tap = the list), its level, and the menu. */
 @Composable
 internal fun TopBar(ctl: SceneController, onBack: () -> Unit, onOptions: () -> Unit, onScenes: () -> Unit) {
     val scene = ctl.scene
@@ -95,7 +92,6 @@ internal fun TopBar(ctl: SceneController, onBack: () -> Unit, onOptions: () -> U
             if (ctl.slow) "0.75x" else null)
         if (modes.isNotEmpty()) Text(modes.joinToString(" · "), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 8.dp))
-        // One scene alone (feed): its place in the episode. Tap: the list of scenes, to jump to one.
         Text(if (ctl.scenes.size == 1) tr("line %d", scene.index + 1) else tr("Line %1\$d / %2\$d", scene.index + 1, ctl.scenes.size),
             color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = if (ctl.scenes.size > 1)
                 Modifier.clickable(onClick = onScenes).padding(horizontal = 6.dp, vertical = 8.dp) else Modifier)
@@ -104,7 +100,6 @@ internal fun TopBar(ctl: SceneController, onBack: () -> Unit, onOptions: () -> U
     }
 }
 
-/** Position, the episode's timeline (a thin accent line on a light track, small light thumb), its length. Dragging shows where it will land. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Timeline(position: Double, total: Double, onSeek: (Double) -> Unit, modifier: Modifier) {
@@ -132,7 +127,6 @@ private fun clock(seconds: Double) = seconds.toInt().let { s ->
     if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
-/** i+0 green, i+1 yellow, i+2 and more red: a square tag, black mono text. */
 @Composable
 internal fun LevelBadge(level: Int?, modifier: Modifier = Modifier) {
     val (text, color) = when {
@@ -145,7 +139,6 @@ internal fun LevelBadge(level: Int?, modifier: Modifier = Modifier) {
         modifier = modifier.background(color).padding(horizontal = 8.dp, vertical = 2.dp))
 }
 
-/** Every scene: number, start time, first line, level, a check when seen; the one playing on a lighter block. Tap = play it. */
 @Composable
 internal fun SceneList(ctl: SceneController, onPick: (Int) -> Unit) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (ctl.index - 3).coerceAtLeast(0))

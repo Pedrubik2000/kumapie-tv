@@ -11,7 +11,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** [Startup]: which gate both apps show first, the onboarded flag, the update check. */
 class StartupTest {
     @Test fun aFreshInstallOpensTheOnboarding() = assertEquals(Gate.ONBOARDING, Startup.gate("", onboarded = false))
 
@@ -23,7 +22,6 @@ class StartupTest {
     }
 
     @Test fun onboardedIsTheKeyBothAppsWrote() {
-        // The TV's TV_ONBOARDED and the phone's ONBOARDED were both "onboarded": nobody's flag is lost.
         assertEquals("onboarded", Startup.ONBOARDED)
         assertTrue(Startup.onboarded(mapOf("onboarded" to true)))
         assertFalse(Startup.onboarded(mapOf("onboarded" to false)))

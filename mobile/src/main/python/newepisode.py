@@ -1,7 +1,3 @@
-"""A new episode made on the device (called from Kotlin, local/ProcessWorker.kt), the way the PC's pipeline does it:
-audio -> Soniox (dojo skills/scripts/transcribe.py) -> German cues (srt_spaced.py) -> scenes (tools/feed/feed.py's
-exchanges) with their words (Sudachi, from Kotlin) -> the episode JSON the player reads (services/feed/tv.py's format).
-The English cues come from Kotlin (the device's translator) or from Soniox's translation."""
 import hashlib
 import json
 import re
@@ -12,14 +8,11 @@ import requests
 import srt_spaced
 
 SONIOX_API = "https://api.soniox.com/v1"
-SAME = 0.05     # cues that start within this of each other are shown together: one line ([build])
+SAME = 0.05
 
 
-# ---------------------------------------------------------------- Soniox
 
 def transcribe(audio_path: str, key: str, language: str, translate_to: str, log) -> str:
-    """Soniox async: upload, transcribe (with one-way translation to [translate_to] if set), fetch, clean up.
-    Answers JSON {"words": canonical words, "english": [[start, end, text], ...] or []}."""
     auth = {"Authorization": f"Bearer {key}"}
     log.log("Uploading the audio…")
     with open(audio_path, "rb") as f:
@@ -76,7 +69,6 @@ def transcribe(audio_path: str, key: str, language: str, translate_to: str, log)
 
 
 def canonical(tokens: list) -> list:
-    """Soniox tokens -> the canonical word list srt_spaced reads (as transcribe.py's soniox_to_canonical)."""
     words = []
     for t in tokens:
         text = t.get("text", "")
@@ -96,11 +88,8 @@ def canonical(tokens: list) -> list:
 
 
 def translation_cues(tokens: list) -> list:
-    """Soniox's token stream (spoken German, then its English translation, then more German...) -> English sentences
-    [[start, end, text]]. Translated tokens have no times: each translated stretch gets the times of the German stretch
-    just before it."""
     out = []
-    seg_start = seg_end = None   # the German since the last translation
+    seg_start = seg_end = None
     eng, eng_start, eng_end = "", None, None
 
     def flush():
@@ -126,21 +115,14 @@ def translation_cues(tokens: list) -> list:
 
 
 def cues(transcript_json: str) -> str:
-    """Soniox result -> German cues [[start, end, text]] as srt_spaced makes them (lines joined)."""
     words = srt_spaced.words_of({"words": json.loads(transcript_json)["words"]})
     return json.dumps([[round(s, 3), round(e, 3), " ".join(t.split("\n"))] for s, e, t in srt_spaced.build_cues(words)],
                       ensure_ascii=False)
 
 
-# ---------------------------------------------------------------- scenes (tools/feed/feed.py)
 
 def unsplit(cues):
-    """Subtitles converted from styled ones cut a line that overlaps another into slices, each a cue with the same
-    text, the next starting the ms the last ends (BOFURI 11: ホーリージャベリン 7:09.908-7:10.325, 7:10.325-7:11.618);
-    kumapie's scene box listed each. -> (the kept cues' indices, the cues with each line once, its end the last
-    slice's). Only for Japanese ([build]): its subtitles are downloaded ones; German and English are mostly our
-    transcripts, whose cues touch, so "What?" "What?" there is said twice."""
-    kept, out, last = [], [], {}  # last: text -> its cue in out
+    kept, out, last = [], [], {}
     for i, (a, b, t) in enumerate(cues):
         j = last.get(t)
         if j is not None and abs(a - out[j][1]) <= 0.001:
@@ -167,8 +149,6 @@ def segments(text, tokens):
 
 
 def nearest(scenes, line):
-    """The scene a translation line belongs to: the one it overlaps most, else the closest (English subtitles split
-    and time lines differently, so some fall between two scenes)."""
     def score(sc):
         p = sc[0]
         a, b = p[0][0], p[-1][1]
@@ -179,10 +159,6 @@ def nearest(scenes, line):
 
 def build(episode_id: str, show: str, title: str, duration: float, video: str,
           cues_json: str, english_json: str, lang: str, parsed_json: str) -> str:
-    """Target-language and English cues -> the episode JSON: every subtitle line as a "scene" of its own (the line is
-    kumapie's only unit, kumapie_plan.md "no more scenes"; the JSON keeps the key so older files and builds still
-    read), its words as segments, the translation lines that overlap it, every word. The words come parsed from Kotlin
-    ([parsed_json]: per cue, in order, [[surface, offset, dictionary form or None, None]]: Sudachi for Japanese)."""
     cues = [tuple(c) for c in json.loads(cues_json)]
     english = json.loads(english_json)
     kept, cues = unsplit(cues) if lang == "ja" else (range(len(cues)), cues)
@@ -192,15 +168,12 @@ def build(episode_id: str, show: str, title: str, duration: float, video: str,
     parsed = iter([given[i] for i in kept])
     scenes, words, lemmas = [], {}, {}
     plan = []
-    # Pieces shown together are one line: downloaded subtitles cut a subtitle into cues with the same start (a
-    # name, a thought, each row); the PC has the same rule (ranges.together) for the files made before.
     lines = []
     for c in cues:
         if lines and abs(c[0] - lines[-1][0][0]) < SAME:
             lines[-1].append(c)
         else:
             lines.append([c])
-    # A line's translation: the English lines it overlaps most (else the closest line gets them).
     owner = [nearest([(p,) for p in lines], e) for e in english]
     for i, p in enumerate(lines):
         en = [[e[0], e[1], re.sub(r"\s*\([^)]*\)", "", e[2]).strip()] for e, o in zip(english, owner) if o == i]
@@ -224,14 +197,14 @@ def build(episode_id: str, show: str, title: str, duration: float, video: str,
                        "resume": None, "scenes": scenes, "words": words}, ensure_ascii=False)
 
 
-if __name__ == "__main__":  # self-check: python newepisode.py
+if __name__ == "__main__":
     assert unsplit([(1, 2, "a"), (1.5, 2.5, "b"), (2, 3, "a"), (3.04, 4, "a")]) == \
         ([0, 1, 3], [(1, 3, "a"), (1.5, 2.5, "b"), (3.04, 4, "a")])
     ep = json.loads(build("ep", "Show", "1", 30.0, "", json.dumps([[1.0, 2.5, "ねこ"], [2.6, 4.0, "いぬ だ"], [20.0, 21.0, "♪ うた"], [20.0, 22.0, "♪ うた"]]),
                           json.dumps([[1.1, 2.4, "A cat"], [2.7, 3.9, "It's a dog (barks)"], [4.5, 5.0, "Hm"]]), "ja",
                           json.dumps([[["ねこ", 0, "猫", None]], [["いぬ", 0, "犬", None], ["だ", 3, "だ", None]], [], []])))
     sc = ep["scenes"]
-    assert [len(x["cues"]) for x in sc] == [1, 1, 2] and [x["i"] for x in sc] == [0, 1, 2], sc  # shown together: one line
+    assert [len(x["cues"]) for x in sc] == [1, 1, 2] and [x["i"] for x in sc] == [0, 1, 2], sc
     assert [(x["start"], x["end"]) for x in sc] == [(1.0, 2.5), (2.6, 4.0), (20.0, 22.0)]
     assert [[e[2] for e in x["english"]] for x in sc] == [["A cat"], ["It's a dog", "Hm"], []], sc
     assert sc[1]["cues"][0]["seg"] == [["いぬ", "犬"], [" ", None], ["だ", "だ"]] and set(ep["words"]) == {"猫", "犬", "だ"}

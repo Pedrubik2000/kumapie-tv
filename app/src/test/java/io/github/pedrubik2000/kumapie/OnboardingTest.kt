@@ -72,7 +72,6 @@ class OnboardingTest {
     }
 
     @Test fun copiedStepStaysInTheList() {
-        // A copied step is skipped by next() but still listed, so it can be opened.
         assertEquals(true, Onboarding.list(emptySet(), setOf("anilist"), true).any { it.step == "anilist" && it.state == State.COPIED })
     }
 

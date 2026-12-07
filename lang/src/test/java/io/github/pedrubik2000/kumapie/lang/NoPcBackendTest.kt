@@ -8,10 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 
-/**
- * [NoPcBackend], the TV's and the phone's player without a PC: a mark is in Progress and the colour list at once (the
- * phone's used to wait until Anki was read here: KnownWords.ready), and nothing is kept for a PC.
- */
 class NoPcBackendTest {
     private val dir = Files.createTempDirectory("nopc").toFile()
     private val progress = Progress(dir, null)

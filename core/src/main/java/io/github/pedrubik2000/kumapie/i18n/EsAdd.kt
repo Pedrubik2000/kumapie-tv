@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.i18n
 
 internal val esAdd: Map<String, String> = mapOf(
-    // Add an episode (AddEpisodeSheet)
     "AniWorld: the PC downloads the %s dub, transcribes it (Parakeet) and adds it to its shows, a few minutes an episode. A season link brings the whole season, the show's own link every season." to
         "AniWorld: el PC descarga el doblaje en %s, lo transcribe (Parakeet) y lo añade a sus series, unos minutos por episodio. Un enlace de temporada trae la temporada entera; el de la serie, todas las temporadas.",
     "This device" to "Este dispositivo",
@@ -41,7 +40,6 @@ internal val esAdd: Map<String, String> = mapOf(
         " → líneas. Serie vacía: su nombre de AniList. Los archivos MKV conservan su audio en japonés. Las tareas se hacen una tras otra en segundo plano.",
     " → lines. A season (magnet) becomes one episode per file; MKV files keep their %s audio. Jobs run one after another in the background; each episode appears on the home screen when done." to
         " → líneas. Una temporada (magnet) se vuelve un episodio por archivo; los archivos MKV conservan su audio en %s. Las tareas se hacen una tras otra en segundo plano; cada episodio aparece en la pantalla de inicio al terminar.",
-    // Making an episode (ProcessWorker): Downloads page and notification
     "Starting…" to "Empezando…",
     "Failed: %s" to "Error: %s",
     "Asking YouTube…" to "Consultando YouTube…",
@@ -75,7 +73,6 @@ internal val esAdd: Map<String, String> = mapOf(
     "Episode" to "Episodio",
     "Queued" to "En cola",
     "Done" to "Listo",
-    // Parakeet, subtitle sync
     "Reading the audio…" to "Leyendo el audio…",
     "Transcribing on this device: %d%%" to "Transcribiendo en este dispositivo: %d%%",
     "File %1\$d of %2\$d" to "Archivo %1\$d de %2\$d",

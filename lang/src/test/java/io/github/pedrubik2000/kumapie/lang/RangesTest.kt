@@ -8,7 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The same cases as the PC's `ranges.py` self-check. */
 class RangesTest {
     private fun s(vararg ms: Long) = ms.toList().chunked(2).map { Span(it[0], it[1]) }
     private val need = Ranges.spoken(listOf(90.0 to 95.0, 100.0 to 130.0, 135.0 to 600.0, 700.0 to 720.0).map { Cue(it.first, it.second, emptyList()) })
@@ -22,7 +21,6 @@ class RangesTest {
     @Test fun theLastLineNeverPlayed() = assertFalse(Ranges.watched(need, s(90000, 600000)))
     @Test fun noLinesIsNeverWatched() = assertFalse(Ranges.watched(emptyList(), s(0, 1000)))
 
-    /** "Mark as not watched" is a time: a device's ranges started before it stop counting. */
     @Test fun rangesFromBeforeAMarkDontCount() {
         val parts = listOf(mapOf("ep" to (100L to s(0, 5000))), mapOf("ep" to (300L to s(9000, 12000))))
         assertEquals(mapOf("ep" to s(9000, 12000)), Progress.stillWatched(parts, mapOf("ep" to 200L)))

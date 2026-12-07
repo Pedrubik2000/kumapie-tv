@@ -30,10 +30,6 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * A personal dictionary entry for the text selected in a subtitle: the same as a word that exists (可可阿 = カカオ) or a
- * word of its own, with its reading and meaning. Opened on an entry you already have, it edits or deletes it.
- */
 @Composable
 internal fun PersonalEntrySheet(library: Library, lang: Lang, selected: String, onDone: () -> Unit) {
     val personal = library.yomitan.personal
@@ -43,7 +39,6 @@ internal fun PersonalEntrySheet(library: Library, lang: Lang, selected: String, 
     var reading by remember { mutableStateOf(old?.reading.orEmpty()) }
     var meaning by remember { mutableStateOf(old?.meaning.orEmpty()) }
     val same = target.trim()
-    // What "same as" points to, so a typo shows before it is saved.
     val found by produceState<String?>(null, same) {
         value = if (same.isEmpty()) null else withContext(Dispatchers.IO) {
             library.yomitan.query(lang, same).firstOrNull()?.let { t ->
@@ -58,7 +53,6 @@ internal fun PersonalEntrySheet(library: Library, lang: Lang, selected: String, 
         LookField(text, { text = it }, tr("Word, as written"), Modifier.fillMaxWidth(), singleLine = true)
         LookField(target, { target = it }, tr("Same as (an existing word)"), Modifier.fillMaxWidth(), singleLine = true)
         found?.let { Text(it, color = Colors.dim, fontSize = 14.sp, maxLines = 2) }
-        // Same as a word: it has its own reading and meanings.
         if (same.isEmpty()) {
             if (lang == Lang.JAPANESE) LookField(reading, { reading = it }, tr("Reading"), Modifier.fillMaxWidth(), singleLine = true)
             LookField(meaning, { meaning = it }, tr("Meaning"), Modifier.fillMaxWidth())

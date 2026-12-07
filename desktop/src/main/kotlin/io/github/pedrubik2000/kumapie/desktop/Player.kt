@@ -79,7 +79,6 @@ private val RATINGS = listOf("Again", "Hard", "Good", "Easy")
 
 fun colorOf(state: String) = when (state) { "u" -> Colors.unknown; "d" -> Colors.due; "b" -> Colors.mined; else -> Colors.text }
 
-/** The server, with each lookup's senses kept for the word card (one request counts the lookup and brings them). */
 private class DesktopBackend(private val api: Api, private val bridge: Bridge) : Backend by api {
     val senses = mutableStateMapOf<String, List<String>>()
     override suspend fun lookup(word: String, scene: String): Int = bridge.lookup(word, scene).let { (n, s) -> senses[word] = s; n }
@@ -102,7 +101,6 @@ fun PlayerScreen(api: Api, bridge: Bridge, settings: Settings, show: Show, episo
     }
 }
 
-/** What the word card shows under its buttons: a line, and the button that goes with it. */
 private class Status(val text: String, val button: String? = null, val action: (suspend () -> Unit)? = null)
 
 @Composable
@@ -120,13 +118,11 @@ private fun ScenePlayer(api: Api, bridge: Bridge, settings: Settings, episode: E
     var mining by remember { mutableStateOf(false) }
     var looked by remember { mutableIntStateOf(0) }
     var transcript by remember { mutableStateOf(settings.prefs.getBoolean("desktop_transcript", false)) }
-    var anchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) } // the picked word on screen
+    var anchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var options by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(android.os.SystemClock.uptimeMillis()) }
-    // Read through derivedStateOf: `now` changes every 40 ms, and reading it directly rebuilt the whole player 25 times a second.
     val showTop by remember { derivedStateOf { !ctl.playing || picker.isOpen } }
 
-    /** kuma3's card states onto the episode's words (KnownWords.paint): a word with its own card gets its state. */
     suspend fun reloadCards() {
         ankiUp = bridge.up()
         cards = if (ankiUp) runCatching { bridge.cards(lang) }.getOrNull() else null
@@ -174,7 +170,7 @@ private fun ScenePlayer(api: Api, bridge: Bridge, settings: Settings, episode: E
                     }
                     status = added
                     delay(10_000)
-                    if (status === added) status = Status("Added to ${m.deck}") // Undo for 10 s
+                    if (status === added) status = Status("Added to ${m.deck}")
                 }
                 .onFailure { status = Status("Couldn't mine: ${it.message}") }
         }
@@ -182,17 +178,16 @@ private fun ScenePlayer(api: Api, bridge: Bridge, settings: Settings, episode: E
 
     LaunchedEffect(Unit) {
         player.open(api.url(episode.video))
-        while (!player.seekable) delay(50) // VLC seeks once the media has started
+        while (!player.seekable) delay(50)
         ctl.begin()
         reloadCards()
     }
     LaunchedEffect(Unit) { while (true) { ctl.tick(); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
-    // A new word picked: the card starts clean.
     LaunchedEffect(picker.line, picker.seg, picker.cardOpen) { status = null; mining = false; if (picker.cardOpen) looked++ }
     DisposableEffect(Unit) {
         keys = handler@{ e ->
             if (e.type != KeyEventType.KeyDown) return@handler false
-            if (mining) return@handler if (e.key == Key.Escape) { mining = false; true } else false // typing in the form
+            if (mining) return@handler if (e.key == Key.Escape) { mining = false; true } else false
             when (e.key) {
                 Key.Spacebar -> ctl.togglePlay()
                 Key.Enter, Key.NumPadEnter -> if (picker.isOpen && !picker.cardOpen) picker.hearAgain() else ctl.nextScene()
@@ -210,7 +205,7 @@ private fun ScenePlayer(api: Api, bridge: Bridge, settings: Settings, episode: E
                 Key.A -> picker.hearWord()
                 Key.T -> { transcript = !transcript; settings.prefs.edit().putBoolean("desktop_transcript", transcript).apply() }
                 Key.O -> options = !options
-                Key.Escape -> if (options) options = false else if (picker.isOpen) picker.close() else return@handler false // else: leaves fullscreen
+                Key.Escape -> if (options) options = false else if (picker.isOpen) picker.close() else return@handler false
                 else -> return@handler false
             }
             true
@@ -224,8 +219,6 @@ private fun ScenePlayer(api: Api, bridge: Bridge, settings: Settings, episode: E
         }
     }
 
-    // The tablet in landscape: the picture fills the window, the lines over its bottom, the word's card right above the
-    // word (rate, mine and the mine form in it: the eyes stay where the word is). The transcript is a side panel (T).
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxSize()) {
             VideoFrame(player, Modifier.fillMaxSize().pointerInput(Unit) {
@@ -237,7 +230,6 @@ private fun ScenePlayer(api: Api, bridge: Bridge, settings: Settings, episode: E
             if (showTop) {
                 TopRow(ctl, transcript, onTranscript = { transcript = !transcript; settings.prefs.edit().putBoolean("desktop_transcript", transcript).apply() }, onOptions = { options = !options }, onClose)
             }
-            // Hover = the word's short gloss, no click, no pause (kumapie_pc_plan.md: the PC's one new gesture).
             var hover by remember { mutableStateOf<Pair<String, androidx.compose.ui.geometry.Rect>?>(null) }
             Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { tap ->
                 when (tap) {
@@ -323,7 +315,6 @@ private fun ColumnScope.WordCard(
 ) {
     val seg = picker.selected ?: return
     val word = ctl.words[key] ?: Word("u", "")
-    // The sense that fits this line first (the phone's "In this line"), then every sense from the dictionaries.
     val senses = (listOf(ctl.scene.meanings[key], word.meaning.takeIf { it.isNotBlank() }) + backend.senses[key].orEmpty())
         .filterNotNull().distinct()
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -355,7 +346,6 @@ private fun ColumnScope.WordCard(
     }
 }
 
-/** M in the card: word or sentence card, the sense, the English; Add (or Enter in the English) mines it. */
 @Composable
 private fun MineForm(ctl: SceneController, picker: WordPicker, senses: List<String>, onAdd: (Boolean, String, String) -> Unit, onCancel: () -> Unit) {
     var wordCard by remember { mutableStateOf(true) }
@@ -390,7 +380,6 @@ private fun EpisodeDone(ctl: SceneController, looked: Int, onNext: (() -> Unit)?
     onNext?.let { ArcadeButton("Next episode", onClick = it) }
 }
 
-/** The TV's RateRow slab: a coloured slab, the label in capitals and the key cap. */
 @Composable
 private fun RateSlab(label: String, n: Int, color: Color, enabled: Boolean, onClick: () -> Unit) {
     Row(Modifier.background(color.copy(alpha = if (enabled) 1f else 0.35f), Slab)
@@ -401,7 +390,6 @@ private fun RateSlab(label: String, n: Int, color: Color, enabled: Boolean, onCl
     }
 }
 
-/** The whole episode by scene; scenes not watched yet show their number and level only (Pedro, 2026-10-15). */
 @Composable
 private fun Transcript(ctl: SceneController, modifier: Modifier) {
     val list = rememberLazyListState()

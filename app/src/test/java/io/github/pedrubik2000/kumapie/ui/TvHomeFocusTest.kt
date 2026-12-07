@@ -585,7 +585,7 @@ class TvHomeFocusTest {
     }
 
     private fun holdOk() {
-        rule.onRoot().performKeyInput { keyDown(Key(OK)); advanceEventTime(1000); keyUp(Key(OK)) } // the menu opens on the release
+        rule.onRoot().performKeyInput { keyDown(Key(OK)); advanceEventTime(1000); keyUp(Key(OK)) }
         rule.waitForIdle()
     }
 

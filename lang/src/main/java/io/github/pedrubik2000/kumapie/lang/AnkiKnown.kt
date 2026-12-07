@@ -77,8 +77,6 @@ class AnkiKnown(dir: File, private val settings: Settings, private val language:
         if (!force && settings.plainWords) return false
         val search = AnkiSource.reviewedSearch(settings.ankiDecks(language.lang))
         val what = listOf(pkg, search, settings.ankiWordField(language.lang), settings.ankiReadingField(language.lang)).joinToString("\n")
-        // The whole Anki collection on every episode start: most of the start's CPU on the bedroom TV (2026-12-06); once a
-        // day, unless the source, decks or fields changed since.
         if (!force && words.isNotEmpty() && System.currentTimeMillis() - file.lastModified() < READ_EVERY_MS &&
             runCatching { whatFile.readText() }.getOrNull() == what) return true
         val t0 = System.currentTimeMillis()
@@ -112,10 +110,6 @@ class AnkiKnown(dir: File, private val settings: Settings, private val language:
     }
 }
 
-/**
- * [Language.cardKeys] of each note, from the cache file when its Word, Reading, Sentence and the parser are the same as
- * last time: Japanese keys load Jiten's lexicon (~3 s of CPU and ~95 MB on a Pixel 8a), now only for new or edited notes.
- */
 internal fun cachedCardKeys(language: Language, cacheFile: File, notes: List<AnkiCards.Note>): (AnkiCards.Note) -> List<String> = synchronized(cacheFile.path.intern()) {
     val cache = runCatching { JSONObject(cacheFile.readText()) }.getOrDefault(JSONObject())
     val out = HashMap<Long, List<String>>()
@@ -130,11 +124,6 @@ internal fun cachedCardKeys(language: Language, cacheFile: File, notes: List<Ank
     return@synchronized { out[it.id].orEmpty() }
 }
 
-/**
- * Runs a read, again while the AnkiDroid it woke is still starting: its provider answers before the app has
- * finished starting ("Collection accessed before AnkiDroidApp was initialized"). "Storage is not configured"
- * is not retried: that AnkiDroid was never set up, and opening it again would give it an empty collection.
- */
 internal suspend fun <T> whileAnkiStarts(read: () -> T): T {
     repeat(5) {
         try {

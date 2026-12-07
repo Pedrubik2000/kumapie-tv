@@ -8,7 +8,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Core plan 5f: JPDB (a rank per reading) joins the recommended Japanese install; a zip comes in by hand on the TV too. */
 class RecommendedTest {
     private fun dict(title: String, freq: Long = 0) = YomitanDictionaries.Dict(title, title, "ja", "", if (freq > 0) 0 else 1000, freq, 0, 0)
 

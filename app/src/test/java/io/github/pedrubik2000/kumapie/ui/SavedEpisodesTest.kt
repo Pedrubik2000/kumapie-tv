@@ -23,7 +23,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The phone's Home (mobile HomeScreen) reads the title page's cached meta the same way: the cards and caption it would print. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SavedEpisodesTest {
@@ -38,7 +37,7 @@ class SavedEpisodesTest {
     @Test fun theCachedMetaOfTheTitlePageDecidesWhichNextEpisodeExists() {
         val app = RuntimeEnvironment.getApplication()
         val going = listOf(card(13))
-        assertEquals(listOf("Episode 13"), streamsThatExist(going, emptyList(), savedEpisodeIds(app, going), emptyMap()).map { it.second.title }) // no meta, no count: kept
+        assertEquals(listOf("Episode 13"), streamsThatExist(going, emptyList(), savedEpisodeIds(app, going), emptyMap()).map { it.second.title })
         cache(24)
         val shown = streamsThatExist(going, emptyList(), savedEpisodeIds(app, going), emptyMap())
         assertEquals(listOf("Episode 13 · Up next"), shown.map { (_, e) -> e.title + " · " + resumeLine(e) })

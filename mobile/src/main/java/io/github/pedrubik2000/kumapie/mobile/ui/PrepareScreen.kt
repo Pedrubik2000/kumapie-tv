@@ -28,10 +28,6 @@ import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.delay
 
-/**
- * A kumapie://prepare link (the kumapie add-on's stream in Stremio): the PC downloads the title and makes it a library
- * episode (kumapie-server stremio.py); asked every 3 s until it's ready, then [onPlay] with the episode from the show list.
- */
 @Composable
 fun PrepareScreen(library: Library, query: Map<String, String>, onPlay: (Show, Episode) -> Unit, onBack: () -> Unit) {
     var step by remember { mutableStateOf(tr("Asking the PC…")) }

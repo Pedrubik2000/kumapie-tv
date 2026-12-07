@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Item 4w: what an episode watched to the end does to the AniList entry, and typed scores. */
 class AniListEntryTest {
     private val today = "2026-11-20"
 

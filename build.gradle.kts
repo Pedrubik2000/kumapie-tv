@@ -3,15 +3,11 @@ plugins {
     id("com.android.library") version "9.4.1" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.20" apply false
     id("com.chaquo.python") version "17.0.0" apply false
-    // :desktop (kumapie on the PC): Kotlin/JVM + Compose Multiplatform
     id("org.jetbrains.kotlin.jvm") version "2.4.20" apply false
     id("org.jetbrains.compose") version "1.12.2" apply false
     id("dev.detekt") version "2.0.0-alpha.6" apply false
 }
 
-// Lint (C:\dojo\code\plans\kumapie_slop_plan.md): detekt on the TV app and core, no type resolution, only the rules in
-// detekt.yml. Old findings are in <module>/detekt-baseline.xml (`gradlew :app:detektBaseline` rewrites it, on purpose
-// only). A finding fails the build with its fix, read from the rule's "# fix:" line in detekt.yml.
 val detektFixes = file("detekt.yml").readLines().mapNotNull { Regex("""^\s+(\w+): # fix: (.+)""").find(it)?.destructured?.let { (r, f) -> r to f } }.toMap()
 listOf(":app", ":core").forEach { path ->
     project(path) {
@@ -88,12 +84,11 @@ val slopForbidden = listOf(
         "use TvMining.languages / miner (TV) or Library.languages / miner / yomitan (phone): both are lang LangKit, one language layer per app run", listOf("app", "mobile")),
 )
 
-/** [src] with comments removed and string contents blanked (newlines kept), and its number of comments. */
 fun kotlinCode(src: String): Pair<String, Int> {
     val out = StringBuilder(src.length)
     var comments = 0
     var i = 0
-    val modes = ArrayDeque(listOf(0)) // 0 code, 1 "string", 2 """raw""", 3 ${template}
+    val modes = ArrayDeque(listOf(0))
     val braces = ArrayDeque<Int>()
     fun at(p: String) = src.startsWith(p, i)
     fun blank(n: Int) { repeat(n) { if (i < src.length) out.append(if (src[i] == '\n') '\n' else ' '); i++ } }
@@ -141,16 +136,14 @@ tasks.register("slopCheck") {
             val was = base[key] ?: cap
             if (n > was) errors += error(was)
         }
-        val moduleComments = mutableMapOf<String, Int>()
-        listOf("app", "core", "lang", "mobile").forEach { m ->
-            file("$m/src/main").walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
+        listOf("app", "core", "lang", "mobile", "desktop").forEach { m ->
+            file("$m/src").walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
                 val rel = f.relativeTo(rootDir).invariantSeparatorsPath
+                val main = "/src/main/" in rel
                 val src = f.readText()
                 val (code, comments) = kotlinCode(src)
-                if (m == "app" || m == "core") {
-                    over("comments $rel", comments) { was -> "$rel: $comments comment(s), was $was. No comments in :app/:core src/main: the why goes in the commit message or kumapie_plan.md \"Decisions in force\", a rule the code must follow in detekt.yml or slopCheck." }
-                } else moduleComments.merge(":$m", comments, Int::plus)
-                val hits = code.lines().withIndex().flatMap { (n, line) ->
+                over("comments $rel", comments) { was -> "$rel: $comments comment(s), was $was. No comments in code: the why goes in the commit message or kumapie_plan.md \"Decisions in force\", a rule the code must follow in detekt.yml or slopCheck." }
+                val hits = if (!main) emptyList() else code.lines().withIndex().flatMap { (n, line) ->
                     slopForbidden.filter { m in it.modules && it.re.containsMatchIn(line) && it.allowedIn.none { a -> a in rel } }.map { "$rel:${n + 1}: `${it.text}`: ${it.why}" }
                 }
                 over("forbid $rel", hits.size) { was -> "forbidden text ($was allowed in this file by the baseline):\n    " + hits.joinToString("\n    ") }
@@ -161,14 +154,11 @@ tasks.register("slopCheck") {
                         else "$rel: $lines lines, was $was (already over the 400 cap, so it may not grow): move code out before adding."
                     }
                 }
-                if (f.nameWithoutExtension.last().isDigit()) {
+                if (main && f.nameWithoutExtension.last().isDigit()) {
                     now["digit $rel"] = 0
                     if ("digit $rel" !in base) errors += "$rel: a file name ending in a digit is a split by size, not by meaning: name it for what it holds."
                 }
             }
-        }
-        moduleComments.forEach { (m, n) ->
-            over("comments $m", n) { was -> "$m: $n comments in src/main, was $was: the count may not grow (the why goes in the commit message)." }
         }
         if (project.hasProperty("slopBaseline")) {
             baseFile.writeText("# slopCheck's baseline (build.gradle.kts): shrinks, never grows. Rewritten by `gradlew slopCheck -PslopBaseline`.\n" +
@@ -183,19 +173,12 @@ tasks.register("slopCheck") {
     }
 }
 
-// APK size budget (idea from HolyArrs: measure every build, or it grows unnoticed). A release APK over its limit fails
-// the build: CI's Build, the Release workflow and build_local.ps1. Sizes 2026-11-18: TV 10.2 MB (2.4 MB until v0.34,
-// then hoshidicts for two ABIs), phone 77.4 MB. The torrent sidecar (tools/torrsrv, Go, replaced libtorrent4j 2026-11-26):
-// TV 22.0 MB (arm + arm64, was 18.4 with libtorrent4j), phone 86.0 MB (arm64, was 84.8). Raise a limit only on purpose,
-// with the reason in the commit. 2026-11-30: TV 25.1 MB with the look's Japanese face (Zen Kaku, two weights, 2.9 MB).
-// 2026-12-03: TV 27.1 MB with the picked fonts (Inter, Oswald, Plex Mono, Noto Serif JP 400+700 JIS subsets, 8.9 MB raw).
 val apkBudgetMb = mapOf("app" to 28.0, "mobile" to 87.0)
-// A release APK without the torrent sidecar (gitignored, made by tools/torrsrv/build.sh) fails too.
 val sidecarAbis = mapOf("app" to listOf("arm64-v8a", "armeabi-v7a"), "mobile" to listOf("arm64-v8a"))
 subprojects {
     val budget = apkBudgetMb[name] ?: return@subprojects
     val abis = sidecarAbis.getValue(name)
-    val sized = !rootProject.hasProperty("debuggable") // a heap-dump build (app/build.gradle.kts), never shipped
+    val sized = !rootProject.hasProperty("debuggable")
     val apks = layout.buildDirectory.dir("outputs/apk/release")
     tasks.matching { it.name == "assembleRelease" }.configureEach {
         doLast {

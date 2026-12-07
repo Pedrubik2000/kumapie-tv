@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain HTTP: an episode's video straight from the PC on the home network (Api.findLan; its address isn't known
-     here, so no domain list), and a test TV without Tailscale through `adb reverse tcp:8769 tcp:8769`. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

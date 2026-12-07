@@ -47,10 +47,6 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
 
-/**
- * Discover's top as the TV's (look plan step 2): the hero title (the TV's before the D-pad moves: the first row's first)
- * with its row's name over it, its rating line and text, ▶ Watch (its page, as the TV's).
- */
 @Composable
 internal fun DiscoverHero(library: Library, f: Found, row: String, onOpen: () -> Unit) {
     Column((if (wide()) Modifier else Modifier.statusBarsPadding()).padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp).fillMaxWidth(if (wide()) 0.55f else 1f)) {
@@ -65,7 +61,6 @@ internal fun DiscoverHero(library: Library, f: Found, row: String, onOpen: () ->
     }
 }
 
-/** The hero's picture, the title page's (Backdrops) else the catalog's, over the page (a phone: its top), dark where the text and rows are. */
 @Composable
 internal fun BoxScope.DiscoverBackdrop(library: Library, f: Found) {
     val context = LocalContext.current

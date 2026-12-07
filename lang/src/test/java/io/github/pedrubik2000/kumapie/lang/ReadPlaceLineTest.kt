@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReadPlaceLineTest {
-    private val now = 1_700_007_200_000L // ms
+    private val now = 1_700_007_200_000L
 
     @Test fun showsTheNewestMangaPlaceAndNothingWithoutOne() {
         val p = JSONObject()
@@ -15,7 +15,7 @@ class ReadPlaceLineTest {
             .put("Pixel-a1", JSONObject().put("pos", JSONObject()))
         assertEquals("Read in kumahon · vol 3, p 43 / 180 · Tab · 2 h ago", ReadPlaceLine.of(p, listOf("al:2", "al:1"), now))
         assertNull(ReadPlaceLine.of(p, listOf("al:2", "t:x"), now))
-        assertEquals(1, p.length() - 1) // untouched
+        assertEquals(1, p.length() - 1)
     }
 
     @Test fun pageIsZeroBasedSoTheLineShowsTheNextNumber() {

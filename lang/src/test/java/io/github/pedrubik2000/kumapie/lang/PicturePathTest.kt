@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** [YomitanDictionaries.picturePath]: a picture dictionary's picture, not its EPWING gaiji (新世紀ビジュアル大辞典's いなご). */
 class PicturePathTest {
     @Test fun pictureNotGaiji() {
         val raw = """{"type":"structured-content","content":[{"tag":"span","content":["【稲子・",{"tag":"img","path":"media/res/font/wa54b.png.webp",""" +

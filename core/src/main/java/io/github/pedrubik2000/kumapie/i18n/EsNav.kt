@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.i18n
 
-/** Home's rows and navigation, and the show page (phone / tablet). */
 internal val esNav: Map<String, String> = mapOf(
     "Home" to "Inicio",
     "Continue watching" to "Seguir viendo",

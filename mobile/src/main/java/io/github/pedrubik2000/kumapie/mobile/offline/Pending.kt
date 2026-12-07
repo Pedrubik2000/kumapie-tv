@@ -10,14 +10,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * Reports made while offline (progress, lookups, words marked known), one JSON object per line, sent to the
- * PC in order as soon as it answers again. Watched seconds add up on the server, so nothing is merged.
- */
 class Pending(context: Context) {
     private val file = File(context.filesDir, "pending.jsonl")
     private val lock = Mutex()
-    /** When the PC last failed to answer: no new attempt for [BACKOFF_MS] (each try waits for a timeout). */
     @Volatile private var failedAt = 0L
 
     suspend fun add(item: JSONObject) = lock.withLock {
@@ -26,10 +21,6 @@ class Pending(context: Context) {
 
     suspend fun count(): Int = lock.withLock { lines().size }
 
-    /**
-     * Sends what is waiting, oldest first; stops at the first failure and keeps the rest. True if all went.
-     * Shortly after a failure it doesn't try again unless [force]d.
-     */
     suspend fun flush(api: Api, force: Boolean = false): Boolean = lock.withLock {
         val items = lines()
         if (items.isEmpty()) return@withLock true
@@ -55,7 +46,6 @@ class Pending(context: Context) {
         rest.isEmpty()
     }
 
-    /** The newest position still waiting for [episode], so an offline episode resumes where it was left. */
     suspend fun lastPosition(episode: String): Double? = lock.withLock {
         lines().map(::JSONObject)
             .lastOrNull { it.optString("t") == "progress" && it.optString("episode") == episode }

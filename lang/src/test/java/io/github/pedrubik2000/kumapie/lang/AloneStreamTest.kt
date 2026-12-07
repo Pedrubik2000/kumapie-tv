@@ -4,13 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The no-PC stream's bookkeeping, shared by the TV and the phone/tablet ([AloneStream]). */
 class AloneStreamTest {
     @Test fun theLateFitMovesTheBuiltLinesByTheDifference() {
         assertNull("not built yet", AloneStream.lateShift(null, 2.4, 2.4))
         assertNull("no fit yet", AloneStream.lateShift(0.0, 0.0, null))
         assertEquals(2.4, AloneStream.lateShift(0.0, 2.4, 2.4)!!, 1e-9)
-        // A hand shift saved earlier wins over the fit: the offset didn't change, nothing moves.
         assertEquals(0.0, AloneStream.lateShift(-1.5, -1.5, 2.4)!!, 1e-9)
     }
 
@@ -20,7 +18,6 @@ class AloneStreamTest {
     }
 
     @Test fun backBeforeTheVideoStartsSavesNoPlace() {
-        // A saved 0 means "finished, go on with the next": Back on the waiting screen (0 s played) must not write one.
         org.junit.Assert.assertFalse(AloneStream.worthSaving(0, 1_420_000))
         org.junit.Assert.assertTrue(AloneStream.worthSaving(1_500, 1_420_000))
     }

@@ -67,21 +67,14 @@ import kumahub.glossary.GlossaryTree.Block
 import org.json.JSONObject
 import java.net.URLDecoder
 
-/** The AI box's state: the voted sense, "loading", or why there is none ([failed]: the PC did not answer). */
 internal class Ai(val sense: JSONObject? = null, val loading: Boolean = false, val failed: Boolean = false)
 
-/** The first [OPEN_FIRST] dictionary cards are open the first time; after that each stays as it was left. */
 internal const val OPEN_FIRST = 2
 
 private class Ctx(val library: Library, val lang: Lang, val dict: String, val onOpen: (String) -> Unit, val onTapText: (String, Int) -> Unit)
 
 private const val BASE = 15f
 
-/**
- * The headword's dictionaries as native cards ("A · Compact list"): a block per dictionary, closed = name + first
- * meaning on one line, open = its whole glossary ([GlossaryTree]). The AI box and a picture dictionary's first picture
- * go on top. Scrolls inside [height] (less when the content is shorter).
- */
 @Composable
 internal fun NativeEntry(library: Library, lang: Lang, hw: Headword, group: String?, ai: Ai?, modifier: Modifier, height: Int,
                          onOpen: (String) -> Unit, onTapText: (String, Int) -> Unit) {
@@ -116,8 +109,6 @@ internal fun NativeEntry(library: Library, lang: Lang, hw: Headword, group: Stri
                     if (open) Text(grp.uppercase(), color = Colors.dim.copy(alpha = .6f), fontSize = 11.sp, fontFamily = LookFonts.mono, modifier = Modifier.weight(1f))
                     else Text(remember(hw, dict) { raws[dict].orEmpty().firstNotNullOfOrNull { GlossaryTree.firstMeaning(it).ifBlank { null } }.orEmpty() },
                         color = Colors.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    // Only a glossary's own sense list counts (Jitendex); Daijirin-style ①② inside one text is 1, and
-                    // several glossaries are entries, not senses: so "N senses" only shows when a glossary has 2+.
                     val n = remember(hw, dict) { items.maxOfOrNull { GlossaryTree.senses(it) } ?: 1 }
                     if (n > 1) Text(tr("%d senses", n), color = Colors.dim, fontSize = 11.sp, fontFamily = LookFonts.mono)
                 }
@@ -167,7 +158,6 @@ private fun BlockView(b: Block, c: Ctx, small: Boolean) {
             }
         }
         is GlossaryTree.Table -> Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            // ponytail: rowSpan is ignored; a cell spanning columns takes that much width.
             b.rows.forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                 r.forEach { cell -> Column(Modifier.weight(cell.colSpan.toFloat()).background(block(if (cell.header) 10 else 5)).padding(4.dp)) { cell.blocks.forEach { BlockView(it, c, small) } } }
             } }
@@ -175,7 +165,6 @@ private fun BlockView(b: Block, c: Ctx, small: Boolean) {
     }
 }
 
-/** Text runs flow in one [Text]; a picture breaks the paragraph (ponytail: a picture in the middle of a line sits on its own line). */
 @Composable
 private fun ParaView(p: GlossaryTree.Para, c: Ctx, small: Boolean, tap: Boolean = true) {
     var run = ArrayList<GlossaryTree.Inline>()
@@ -185,7 +174,6 @@ private fun ParaView(p: GlossaryTree.Para, c: Ctx, small: Boolean, tap: Boolean 
     if (run.isNotEmpty()) Run(run, c, small, tap)
 }
 
-/** [tap] false: a fold's title, whose tap opens the fold instead of looking a word up. */
 @Composable
 private fun Run(inlines: List<GlossaryTree.Inline>, c: Ctx, small: Boolean, tap: Boolean) {
     val cc by rememberUpdatedState(c)
@@ -216,7 +204,6 @@ private fun Run(inlines: List<GlossaryTree.Inline>, c: Ctx, small: Boolean, tap:
     }
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     val measurer = rememberTextMeasurer()
-    // Furigana is drawn over the base text from its layout, so the text a tap reads stays the base only.
     Text(text, color = if (small) Colors.dim else Colors.text, fontSize = fs.sp, inlineContent = inline, onTextLayout = { layout = it },
         style = if (rubies.isEmpty()) TextStyle(fontFamily = LookFonts.ui) else TextStyle(fontFamily = LookFonts.ui, lineHeight = (fs * 1.9f).sp, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None)),
         modifier = Modifier.fillMaxWidth()
@@ -224,7 +211,6 @@ private fun Run(inlines: List<GlossaryTree.Inline>, c: Ctx, small: Boolean, tap:
                 drawContent()
                 val l = layout ?: return@drawWithContent
                 rubies.forEach { (s, e, r) ->
-                    // a base that wraps: the reading is split over its lines by how many base characters each holds
                     val first = l.getLineForOffset(s); val last = l.getLineForOffset(e - 1)
                     var used = 0
                     for (k in first..last) {
@@ -243,7 +229,6 @@ private fun Run(inlines: List<GlossaryTree.Inline>, c: Ctx, small: Boolean, tap:
                 detectTapGestures { pos ->
                     val l = layout ?: return@detectTapGestures
                     var at = l.getOffsetForPosition(pos)
-                    // the caret sits before or after the tapped character: take the character under the finger
                     if (at > 0 && (at >= text.length || l.getLineForOffset(at) != l.getLineForVerticalPosition(pos.y) || pos.x < l.getBoundingBox(at).left)) at -= 1
                     text.getStringAnnotations("link", at, at + 1).firstOrNull()?.let { a -> linkWord(a.item)?.let { cc.onOpen(it); return@detectTapGestures } }
                     val ch = text.text.getOrNull(at)
@@ -252,19 +237,12 @@ private fun Run(inlines: List<GlossaryTree.Inline>, c: Ctx, small: Boolean, tap:
             } })
 }
 
-/** An entry link ("?query=word&primary_reading=..."), or a form-of target (the word); web links open nothing. */
 private fun linkWord(l: String): String? = when {
     l.startsWith("http") -> null
     l.startsWith("?query=") -> runCatching { URLDecoder.decode(l.substringAfter("?query=").substringBefore('&'), "UTF-8") }.getOrNull()
     else -> l.trim().ifBlank { null }
 }
 
-/**
- * The dictionary's picture from its folder, decoded off the main thread and sampled down to about a screen's width.
- * Sized like the WebView did: the dictionary's width (else the picture's pixels) as dp, within the column; [full]:
- * the column's whole width. ponytail: svg has no decoder here (shows nothing); no cache, add an LruCache if reopening
- * cards gets slow.
- */
 @Composable
 private fun DictImage(c: Ctx, img: GlossaryTree.Img, modifier: Modifier, full: Boolean = false) {
     val bmp by produceState<ImageBitmap?>(null, c.dict, img.path) {
@@ -280,7 +258,7 @@ private fun DictImage(c: Ctx, img: GlossaryTree.Img, modifier: Modifier, full: B
     }
     bmp?.let {
         val m = when {
-            img.em -> modifier.fillMaxSize() // a letter drawn as an image: fills its placeholder in the line
+            img.em -> modifier.fillMaxSize()
             full -> modifier.fillMaxWidth().aspectRatio(it.width / it.height.toFloat())
             else -> modifier.widthIn(max = (img.width ?: it.width.toDouble()).dp).fillMaxWidth().aspectRatio(it.width / it.height.toFloat())
         }
@@ -288,7 +266,6 @@ private fun DictImage(c: Ctx, img: GlossaryTree.Img, modifier: Modifier, full: B
     }
 }
 
-/** The first picture in a glossary that is not a letter drawn as an image (EPWING gaiji: sized in em). */
 private fun picture(b: Block): GlossaryTree.Img? = when (b) {
     is GlossaryTree.Para -> b.inlines.filterIsInstance<GlossaryTree.Img>().firstOrNull { !it.em }
     is GlossaryTree.Box -> b.blocks.firstNotNullOfOrNull(::picture)

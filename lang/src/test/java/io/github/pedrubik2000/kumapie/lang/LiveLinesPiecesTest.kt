@@ -7,11 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Core plan 17, bug 1 (Pedro, 2026-11-22: "good until a part, then out of sync by a lot"): one offset can't fit a
- * video whose cut differs partway. Synthetic timings: a Jimaku line every 2-7 s (about 24 min); the video's own
- * track (refs) on the same lines, moved.
- */
 class LiveLinesPiecesTest {
     private fun lines(n: Int) = java.util.Random(17).let { r -> (0 until n).runningFold(5.0) { t, _ -> t + 2.0 + r.nextInt(50) / 10.0 } }
     private val starts = lines(320)
@@ -34,7 +29,6 @@ class LiveLinesPiecesTest {
 
     @Test fun oneOffsetStaysOnePiece() = assertEquals(listOf(0.0 to -1.1), LiveLines.pieces(starts.map { it - 1.1 }, starts))
 
-    // Rakugo Shinjuu 1 (core plan 11b): Netflix's TV-cut file on the Blu-ray is +12.4 s, then -352 ... -1968 s.
     @Test fun anotherCutIsNotPieces() {
         val long = lines(900)
         val refs = long.filter { it < 600 }.map { it + 12.4 } + long.filter { it >= 2580 && it < 3780 }.map { it - 1968.0 }
@@ -48,7 +42,6 @@ class LiveLinesPiecesTest {
         assertNull(p.last().second)
     }
 
-    // Core plan 11b (a): an English track that splits lines ~2:1 (Dekinai), heard from mid-episode only.
     @Test fun anEnglishTrackOfMoreLinesFitsFromMidEpisode() {
         val mid = starts.filter { it in 900.0..1000.0 }
         val r = java.util.Random(3)
@@ -64,7 +57,6 @@ class LiveLinesPiecesTest {
         assertEquals(listOf(30.0 to 707.0), calls)
     }
 
-    // Rakugo Shinjuu 1 (Pedro, 2026-11-25): 8 lines of a monologue fitted 71.3 s, the lines were then off all episode.
     private val monologue = (0 until 8).map { 300.0 + it * 6.1 + (it % 3) * 0.7 }
     private val file = lines(60).filter { it < 280 || it > 420 } + monologue.map { it - 71.3 }
 

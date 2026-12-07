@@ -3,9 +3,7 @@ package io.github.pedrubik2000.kumapie.lang
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** [JapaneseModel.join] on Sudachi's real mode-B output (sudachipy, SudachiDict core) for Bofuri 01 lines. */
 class JapaneseJoinTest {
-    /** "surface/base/pos/sub" pieces, as Sudachi gives them. */
     private fun words(vararg pieces: String): String {
         var at = 0
         val tokens = pieces.map { p ->

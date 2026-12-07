@@ -45,12 +45,6 @@ import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.Locale
 
-/**
- * Watch time and what was done: today / 7 days / total / streak, a year heatmap, the last 30 days as bars,
- * scenes, lookups and words marked known. Each section can be focused, so ↑↓ scroll through them.
- * A study day starts at 4 am (as in Anki). [load]: the PC's (`api.stats()`), or without a PC this TV's own
- * ([io.github.pedrubik2000.kumapie.lang.Progress.stats], as the phone's).
- */
 @Composable
 internal fun StatsScreen(load: suspend () -> Stats, onSettings: () -> Unit, api: Discovery, nav: RailNav) {
     var stats by remember { mutableStateOf<Stats?>(null) }
@@ -72,7 +66,7 @@ internal fun StatsScreen(load: suspend () -> Stats, onSettings: () -> Unit, api:
 
 @Composable
 internal fun StatsContent(s: Stats, first: FocusRequester) {
-    val today = io.github.pedrubik2000.kumapie.lang.Progress.today() // the study day, as the server counts it
+    val today = io.github.pedrubik2000.kumapie.lang.Progress.today()
     val context = androidx.compose.ui.platform.LocalContext.current
     var visits by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { visits++ }
@@ -130,7 +124,6 @@ private fun Tile(label: String, value: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun SectionCaps(text: String) = Caps(text, color = Colors.dim, fontSize = 20.sp, mono = true)
 
-/** 53 weeks × 7 days, Monday on top, today in the last column. */
 @Composable
 private fun Heatmap(days: Map<String, Double>, today: LocalDate, modifier: Modifier = Modifier) {
     val start = today.minusWeeks(52).with(DayOfWeek.MONDAY)
@@ -166,7 +159,6 @@ internal fun barShares(minutes: List<Double>): List<Double> {
     return minutes.map { if (max < 1.0 || it < 1.0) 0.0 else it / max }
 }
 
-/** Minutes per day for the last 30 days, with the longest day's minutes on top. */
 @Composable
 private fun Bars(days: Map<String, Double>, today: LocalDate, modifier: Modifier = Modifier) {
     val values = (29 downTo 0).map { (days[today.minusDays(it.toLong()).toString()] ?: 0.0) / 60 }
@@ -191,7 +183,7 @@ private fun Bars(days: Map<String, Double>, today: LocalDate, modifier: Modifier
     }
 }
 
-internal fun hoursMinutes(seconds: Double): String = io.github.pedrubik2000.kumapie.data.hoursMinutes(seconds) // shared with the phone
+internal fun hoursMinutes(seconds: Double): String = io.github.pedrubik2000.kumapie.data.hoursMinutes(seconds)
 
 private fun menuLocale(): Locale = io.github.pedrubik2000.kumapie.i18n.Tr.locale
 
@@ -225,7 +217,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.linesAndWords(s: Stat
                         s.topLookups.forEach { t ->
                             Row {
                                 Text("${t.times}×", color = Colors.dim, fontSize = 16.sp, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, modifier = Modifier.width(56.dp))
-                                // The word, then its meaning: the meaning alone ("Este, esta.") hid which word it was.
                                 Text(t.word, color = Colors.text, fontSize = 16.sp, fontFamily = lookFace(t.word), modifier = Modifier.width(200.dp), maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 if (t.meaning.isNotBlank()) Text(t.meaning, color = Colors.dim, fontSize = 16.sp, fontFamily = lookFace(t.meaning), maxLines = 1,

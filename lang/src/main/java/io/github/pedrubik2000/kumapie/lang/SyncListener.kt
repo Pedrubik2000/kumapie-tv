@@ -27,7 +27,6 @@ object SyncListener {
 
     val running: Boolean @Synchronized get() = server != null
 
-    /** KumaHub's [HubServer] on the sync port (any free port when it is taken), announced as `_kumapiesync._tcp.` with `app=kumapie`. */
     @Synchronized fun start(context: Context) {
         if (server != null) return
         val app = context.applicationContext

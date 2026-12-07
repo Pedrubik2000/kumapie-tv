@@ -7,14 +7,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
-/** The services whose keys kumapie checks, with an endpoint that needs the key and answers 401/403 to a wrong one. */
 enum class KeyService(val label: String, val url: String, val bearer: Boolean, val where: String) {
     SONIOX("Soniox", "https://api.soniox.com/v1/files?limit=1", true, "soniox.com > API keys"),
     REAL_DEBRID("Real-Debrid", "https://api.real-debrid.com/rest/1.0/user", true, "real-debrid.com/apitoken"),
     JIMAKU("Jimaku", "https://jimaku.cc/api/entries/search?query=a", false, "jimaku.cc > Account"),
 }
 
-/** "ok", "rejected", "offline" or "http <code>": the key tried once against [service]. */
 suspend fun checkKey(service: KeyService, key: String): String = withContext(Dispatchers.IO) {
     runCatching {
         val c = java.net.URL(service.url).openConnection() as java.net.HttpURLConnection
@@ -25,25 +23,19 @@ suspend fun checkKey(service: KeyService, key: String): String = withContext(Dis
     }.fold({ code -> when (code) { in 200..299 -> "ok"; 401, 403 -> "rejected"; else -> "http $code" } }, { "offline" })
 }
 
-/**
- * Settings > Check setup (idea from HolyArrs' `doctor`: every line OK, WARN or FAIL, and each WARN or FAIL says how to
- * fix it): the PC, the keys, the addons and AniList, each tried once. Keys never show; addons show their host only.
- */
 object SetupCheck {
     enum class Verdict { OK, WARN, FAIL }
     class Line(val what: String, val verdict: Verdict, val say: String)
 
     suspend fun run(settings: Settings): List<Line> = coroutineScope {
         val p = settings.prefs
-        val noPc = settings.server.isEmpty() // with one, the PC finds the subtitles and videos
+        val noPc = settings.server.isEmpty()
         val jimaku = p.getString("jimaku_key", "").orEmpty()
-        // The phone keeps the token by itself; the TV only inside Torrentio's address.
         val rd = Startup.rdKey(settings.rdToken, settings.addons)
         val anilist = p.getString(Addons.ANILIST, "").orEmpty()
         val alone = noPc
         listOfNotNull(
             async { listOf(pc(settings)) },
-            // Jimaku and Real-Debrid matter without a PC (streams) or when set; a parent with a PC needs neither.
             when {
                 jimaku.isNotEmpty() -> async { listOf(key(KeyService.JIMAKU, jimaku, tr("Japanese subtitles"))) }
                 alone -> async { listOf(Line("Jimaku", Verdict.WARN, tr("No key: streams get no Japanese subtitles. Your free key: jimaku.cc > Account."))) }
@@ -74,7 +66,7 @@ object SetupCheck {
         if (all.isEmpty()) return listOf(Line(tr("Stremio addons"), Verdict.FAIL, tr("None: add one that lists titles (Kitsu) and one that gives links (Torrentio) in Settings.")))
         val names = runCatching { Addons(all, settings.prefs).names() }.getOrDefault(all.map { "" })
         return all.mapIndexed { i, a ->
-            val host = Addons.base(a).substringAfter("//").substringBefore('/') // the address can carry a debrid key
+            val host = Addons.base(a).substringAfter("//").substringBefore('/')
             val name = names.getOrNull(i).orEmpty()
             if (name.isNotEmpty()) Line(name, Verdict.OK, tr("Answers (%s).", host))
             else Line(host, Verdict.FAIL, tr("Doesn't answer: check its address, or remove it in Settings."))

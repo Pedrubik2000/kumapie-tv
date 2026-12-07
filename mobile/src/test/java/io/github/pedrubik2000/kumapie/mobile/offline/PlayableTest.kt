@@ -4,7 +4,6 @@ import io.github.pedrubik2000.kumapie.data.Playable
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A stream file's name -> the decoders it needs (real Torrentio names, AoT ep 1, 2026-11-17). */
 class PlayableTest {
     private fun needs(n: String) = Playable.needs(n).sorted().joinToString(",")
 

@@ -8,13 +8,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Shouwa Genroku Rakugo Shinjuu 1 (core plan 11b), real data, timestamps only. The Blu-ray releases on Real-Debrid are
- * the 82-min director's cut (4920.9 s: [CTZ], [sam], [Cleo], [Sokudo]); Jimaku has two files for episode 1: FMA1394's
- * "[J BD]" .ass (last line at 4909.2 s, timed to the Blu-ray) and Netflix's .srt (2896.2 s, the 48-min TV cut). Both
- * fit [Cleo]'s first English lines (-0.1 s and -13.0 s), so the fit can't tell the wrong cut; its length can.
- * Dandadan 12 (the control): seven Jimaku files ending 1399-1407 s, videos of 1407-1420 s: every one keeps fitting.
- */
 class JimakuCutTest {
     private val cleoEnglish = listOf(13.58, 13.68, 21.07, 22.01, 23.84, 26.14, 29.57, 34.91, 36.28, 39.65, 41.28, 42.99, 46.74, 47.04)
     private val fmaJapanese = listOf(12.61, 21.12, 23.96, 25.92, 27.54, 29.67, 34.97, 36.26, 38.72, 41.27, 43.02, 46.9, 49.44, 52.94, 55.74, 59.62)

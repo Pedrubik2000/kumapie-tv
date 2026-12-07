@@ -8,11 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Core plan 11b (b), Rakugo Shinjuu 1: the English line below the Japanese one. First choice the video's own English
- * track (cues arrive live on the video's clock: [LiveLines.grow], placed by [Jimaku.owner]); else an addon's English
- * file, unless it is the other cut ([Addons.fitEnglish] by duration).
- */
 class EmbeddedEnglishTest {
     private class Track {
         var cues = emptyList<Jimaku.Line>()

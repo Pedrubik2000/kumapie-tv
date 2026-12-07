@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.i18n
 
 internal val esOther: Map<String, String> = mapOf(
-    // Model and dictionary downloads (AssetWorker and its workers)
     "network error" to "error de red",
     "connection closed early" to "la conexión se cortó antes de tiempo",
     "Downloading: %1\$d of %2\$d MB" to "Descargando: %1\$d de %2\$d MB",
@@ -18,7 +17,6 @@ internal val esOther: Map<String, String> = mapOf(
     "the Japanese dictionary" to "el diccionario de japonés",
     "The Japanese dictionary isn't downloaded yet." to "El diccionario de japonés aún no está descargado.",
     "the download has no Sudachi dictionary" to "la descarga no tiene el diccionario de Sudachi",
-    // Anki
     "Anki couldn't make the deck %s" to "Anki no pudo crear el mazo %s",
     "Anki didn't take the file %s" to "Anki no aceptó el archivo %s",
     "Anki didn't add the note" to "Anki no agregó la nota",
@@ -40,7 +38,6 @@ internal val esOther: Map<String, String> = mapOf(
     "The Japanese note type has no field %s." to "El tipo de nota de japonés no tiene el campo %s.",
     "Couldn't cut the line's audio: %s" to "No se pudo cortar el audio de la línea: %s",
     "Couldn't cut the line: %s" to "No se pudo cortar la línea: %s",
-    // Known words (Settings status line)
     "No AnkiDroid found on this device." to "No se encontró AnkiDroid en este dispositivo.",
     "kumapie may not read Anki yet: allow it in Settings." to "kumapie aún no puede leer Anki: permítelo en Ajustes.",
     "The %s dictionary isn't downloaded yet." to "El diccionario (%s) aún no está descargado.",
@@ -65,8 +62,6 @@ internal val esOther: Map<String, String> = mapOf(
     "%d characters in" to "%d caracteres leídos",
     "%1\$d known, %2\$d new (%3\$d notes, read %4\$s)." to
         "%1\$d conocidas, %2\$d nuevas (%3\$d notas, leído %4\$s).",
-    // Voice
-    // Yomitan dictionaries (Hoshidicts)
     "Importing %s…" to "Importando %s…",
     "can't read %s" to "no se puede leer %s",
     "not a Yomitan dictionary" to "no es un diccionario de Yomitan",
@@ -81,13 +76,11 @@ internal val esOther: Map<String, String> = mapOf(
     "Checking %s…" to "Revisando %s…",
     "no download link" to "sin enlace de descarga",
     "%1\$s: update failed (%2\$s)" to "%1\$s: falló la actualización (%2\$s)",
-    // Offline episodes (offline/)
     "episode" to "episodio",
     "the PC stopped answering" to "la PC dejó de responder",
     "The PC doesn't answer." to "La PC no responde.",
     "Reading episodes %1\$d of %2\$d…" to "Leyendo episodios %1\$d de %2\$d…",
 
-    // Found missing by WordCheckTest (2026-11-18): TV streams, Discover, onboarding, voices, sync, AI meaning.
     "Open kumapie once and set the PC's address first" to "Abre kumapie una vez y pon primero la dirección del PC",
     "NuvioTV sent no Japanese, German or English subtitles: pick an add-on that has them" to
         "NuvioTV no envió subtítulos en japonés, alemán ni inglés: elige un addon que los tenga",
@@ -143,7 +136,6 @@ internal val esOther: Map<String, String> = mapOf(
     "AI: no clear meaning in this line." to "IA: no hay un significado claro en esta línea.",
     "%d imported as known." to "%d importadas como conocidas.",
 
-    // Settings > Check setup (SetupCheck).
     "Check setup" to "Revisar la configuración",
     "No key: streams get no Japanese subtitles. Your free key: jimaku.cc > Account." to
         "Sin clave: los streams no tienen subtítulos en japonés. Tu clave gratis: jimaku.cc > Account.",

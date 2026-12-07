@@ -20,13 +20,6 @@ import java.io.IOException
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
 
-/**
- * Japanese words for known-word colours and i+1, like spaCy for German (kumapie_languages_plan.md "Japanese parser
- * research": Sudachi Java + SudachiDict core, mode B). The dictionary (~200 MB) is downloaded once from the
- * sudachidict-core wheel on PyPI: SudachiDict's own zips are in the older format Sudachi Java 0.8 refuses.
- * Jiten's splitter ([JitenSplitter], item 26b) needs two more files from the device's PC (dojo-feed /api/models/):
- * optional, [words] uses it once they are here and Sudachi + [join] until then.
- */
 class JapaneseModel(private val context: Context) : Model {
     private val base = File(context.getExternalFilesDir(null) ?: context.filesDir, "models")
     val dic = File(base, "sudachi-core-$VERSION.dic")
@@ -35,16 +28,10 @@ class JapaneseModel(private val context: Context) : Model {
     override val about = "The Japanese dictionary (about 80 MB to download, 200 MB on the device, once) splits Japanese into words."
     override val downloadText = "Download the Japanese dictionary"
     override val isReady: Boolean get() = dic.exists()
-    /** Jiten's word database and Sudachi user dictionary ([JitenSplitter]). */
     val splitterFiles = SPLITTER_FILES.map { File(base, it) }
     val splitterReady: Boolean get() = isReady && splitterFiles.all { it.exists() }
     private val work get() = WorkManager.getInstance(context)
 
-    /**
-     * Leaving the PC (Use without the PC): Jiten's files from [server] now, since without a PC they never come
-     * ([JapaneseModelWorker] gets them only from the device's PC) and Sudachi alone split far worse (the no-PC TV,
-     * 2026-11-18). Network: off the main thread.
-     */
     fun fetchSplitter(server: String) {
         base.mkdirs()
         for (f in splitterFiles) if (!f.exists()) {
@@ -70,36 +57,23 @@ class JapaneseModel(private val context: Context) : Model {
 
     override fun state(): Flow<String?> = AssetWorker.state(work, WORK)
 
-    /** A word as Sudachi splits it: [base] is its dictionary form (the known-word key), [reading] in katakana. */
     data class Token(val surface: String, val base: String, val reading: String, val pos: String, val begin: Int, val sub: String = "") {
-        /** Punctuation, symbols and blanks: not words. */
         val isWord: Boolean get() = pos != "補助記号" && pos != "空白"
     }
 
-    /**
-     * Each text's tokens (mode B), in order. Loads the dictionary on first use (~1 s, ~250 MB). One at a time: Sudachi's
-     * tokenizer isn't thread-safe (the word card's lookup and its rating rows parse at once: NPE in its lattice).
-     */
     fun parse(texts: List<String>): List<List<Token>> = synchronized(Companion) {
         val tok = tokenizer()
         texts.map { tokens(tok, it) }
     }
 
-    /** Each text's words as a learner sees them ([join]): 届いた (届く), できない (できる), でも, 防御力. */
     fun words(texts: List<String>, background: Boolean = false): List<List<Token>> {
-        if (texts.size == 1) lines[texts[0]]?.let { return listOf(it) } // a lookup in the episode open: its line split already, no wait on [SPLIT] (held 72 s by the warm-up, Chromecast 2026-12-01)
+        if (texts.size == 1) lines[texts[0]]?.let { return listOf(it) }
         if (!background) building.incrementAndGet()
         try { return wordsOf(texts, background).also { if (!background && texts.size > 1) lines = texts.zip(it).toMap() } } finally { if (!background) building.decrementAndGet() }
     }
 
-    /**
-     * [words]: one line at a time under [SPLIT] (Sudachi isn't thread-safe; the warm-up and Home's [background] splits run
-     * beside a stream's); a [background] split waits while a stream's runs, so it never slows one.
-     */
     private fun wordsOf(texts: List<String>, background: Boolean): List<List<Token>> {
         val s = splitter() ?: return parse(texts).map(::join)
-        // An episode split before (reopened, resumed): its words from the device. The Chromecast splits ~20 ms a line
-        // (Dandadan 9: 374 lines in 7.6-9.7 s of the 10.4 s to its words, 2026-11-19); the key changes with Jiten's files.
         val saved = if (texts.size > 1) File(context.cacheDir, "jiten/" + key(texts, splitterFiles.sumOf { it.lastModified() }) + ".json") else null
         saved?.takeIf { it.exists() }?.let { f -> runCatching { decode(f.readText()) }.getOrNull()?.takeIf { it.size == texts.size } }?.let {
             android.util.Log.i("kumapie", "jiten split: ${texts.size} lines from the device")
@@ -115,16 +89,10 @@ class JapaneseModel(private val context: Context) : Model {
             .also { words -> saved?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(encode(words)) } } }
     }
 
-    /** Jiten's splitter once its files are here (one per process: ~95 MB), else null. */
     fun splitter(): JitenSplitter? = if (!splitterReady) null else synchronized(Companion) {
         jiten ?: JitenSplitter(splitterFiles[0], dic, splitterFiles[1]).also { jiten = it }
     }
 
-    /**
-     * No PC: Jiten's splitter loads in the background now. Its first split loads the lexicon: 22 s of the 27.5 s the
-     * Chromecast took to make a Frieren episode's words (2026-11-18, 228 lines; the other 227 took 5.5 s), paid when the
-     * first stream's words were made. Called when the app opens; the build waits on the same lock if it comes first.
-     */
     fun warm() {
         if (isReady) download()
         if (!splitterReady) return
@@ -148,11 +116,9 @@ class JapaneseModel(private val context: Context) : Model {
         @Volatile private var lines: Map<String, List<Token>> = emptyMap()
         private val building = java.util.concurrent.atomic.AtomicInteger()
 
-        /** [words]' file name for [texts] split with Jiten's files of [version]. */
         fun key(texts: List<String>, version: Long): String = java.security.MessageDigest.getInstance("SHA-1")
             .digest((version.toString() + "\n" + texts.joinToString("\n")).toByteArray()).joinToString("") { "%02x".format(it) }
 
-        // Lines, tokens and fields split by the ASCII separators (RS, US, GS): never in subtitle text.
         fun encode(words: List<List<Token>>): String = words.joinToString("\u001E") { line ->
             line.joinToString("\u001F") { listOf(it.surface, it.base, it.reading, it.pos, it.begin.toString(), it.sub).joinToString("\u001D") } }
 
@@ -164,33 +130,20 @@ class JapaneseModel(private val context: Context) : Model {
         val HONORIFIC = setOf("さん", "ちゃん", "くん", "君", "様", "さま", "たち", "達", "殿", "氏")
         private val CONNECTIVE = setOf("て", "で", "ちゃ", "じゃ")
 
-        /** Sudachi's mode-B tokens of [text]. */
         fun tokens(tok: Tokenizer, text: String): List<Token> = tok.tokenize(Tokenizer.SplitMode.B, text).map {
             Token(it.surface(), modern(it.surface(), it.dictionaryForm()), it.readingForm(), it.partOfSpeech()[0], it.begin(), it.partOfSpeech()[1])
         }
 
-        /**
-         * Sudachi reads 感じ (感じました, 感じた) as a form of the old verb 感ずる; the word a learner knows, and the one the
-         * popup and Jiten's splitter give, is 感じる (信じる, 生じる, 応じる alike). The old forms themselves (感ずる, 感ぜず)
-         * keep 感ずる. Found in kumahon, whose code is a port of this one (its 2a768966df, 2026-11-28).
-         */
         internal fun modern(surface: String, dictionary: String): String =
             if (dictionary.endsWith("ずる") && surface.startsWith(dictionary.dropLast(2) + "じ")) dictionary.dropLast(2) + "じる" else dictionary
 
-        /**
-         * Sudachi's mode-B pieces joined into learner words (prototype and checks: C:\dojo\work\ja-parser\chunks.py):
-         * a verb or adjective takes its auxiliaries, て/で and the helper verbs after them (届い+た, 教え+て+い+ませ+ん,
-         * し+なさい), keyed by its dictionary form; a noun takes its suffix (防御+力, 素早+さ; not さん/ちゃん), keyed by the
-         * whole; だ/で + particle opening a phrase is a conjunction (でも, だって, だけど). Particles stay words of their own.
-         */
         fun join(tokens: List<Token>): List<Token> {
             val out = ArrayList<Token>()
-            var last = ""          // part of speech of the piece just joined
-            var opens = true       // the current word opens a phrase (start, after a space or punctuation)
+            var last = ""
+            var opens = true
             var boundary = true
             for (t in tokens) {
                 val cur = out.lastOrNull()
-                // お/ご (a prefix) + noun or verb is one word keyed by it (お風呂 → 風呂, ご丁寧 → 丁寧, お待ちください → 待つ; item 31).
                 if (cur != null && !boundary && cur.pos == "接頭辞" && t.pos in setOf("名詞", "形状詞", "動詞")) {
                     out[out.lastIndex] = cur.copy(surface = cur.surface + t.surface, base = t.base,
                         reading = cur.reading + t.reading, pos = t.pos, sub = t.sub)
@@ -231,12 +184,10 @@ class JapaneseModel(private val context: Context) : Model {
         private const val WORK = "japanese-model"
         @Volatile private var loaded: Pair<String, Tokenizer>? = null
         @Volatile private var jiten: JitenSplitter? = null
-        /** On the PC: state\dicts, served by dojo-feed's GET /api/models/<file>. */
         val SPLITTER_FILES = listOf("jiten-lexicon.tsv.gz", "jiten_user_core.dic")
     }
 }
 
-/** Downloads the sudachidict-core wheel, keeps its system.dic and deletes the wheel. */
 class JapaneseModelWorker(context: Context, params: WorkerParameters) : AssetWorker(context, params) {
     private val model = JapaneseModel(context)
     override val what = tr("the Japanese dictionary")
@@ -249,7 +200,6 @@ class JapaneseModelWorker(context: Context, params: WorkerParameters) : AssetWor
         resplitLocal()
     }
 
-    /** Jiten's files: the device's PC first when one is set, else (or when it fails) the public pre-release, verified. */
     private suspend fun splitterFiles() {
         val server = io.github.pedrubik2000.kumapie.data.Settings(applicationContext).server
         if (server.isNotEmpty()) {
@@ -309,10 +259,6 @@ class JapaneseModelWorker(context: Context, params: WorkerParameters) : AssetWor
         if (!model.splitterFiles.all { it.exists() }) throw e
     }
 
-    /**
-     * Japanese episodes made on this device (local/<id>/episode.json) split before Jiten's splitter: split again once
-     * ([resplitEpisode]; stamped, so never twice).
-     */
     private suspend fun resplitLocal() {
         val splitter = model.splitter() ?: return
         val local = File(applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir, "local")

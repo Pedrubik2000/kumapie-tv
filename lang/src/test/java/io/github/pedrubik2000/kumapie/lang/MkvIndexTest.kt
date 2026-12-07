@@ -7,11 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/**
- * The fit before the first line (Pedro, 2026-11-28): a Matroska file's index says when each line of its own subtitle
- * track starts. A small file is written here as mkvmerge lays one out (SeekHead, Info, Tracks, a Cluster, Cues at the
- * end) and read back whole, cut short, and over HTTP ranges.
- */
 class MkvIndexTest {
     private fun bytes(v: Long, n: Int) = ByteArray(n) { (v shr (8 * (n - 1 - it))).toByte() }
     private fun id(v: Long) = bytes(v, (1..4).first { v < (1L shl (8 * it)) })
@@ -69,8 +64,6 @@ class MkvIndexTest {
         assertNull(MkvIndex.frameRate(MkvIndex.tracks(english)))
     }
 
-    // HorribleSubs' Baby Steps (Pedro, 2026-12-01: black twice after a fast start): 42 ms -> 23.81 fps matched no TV
-    // mode, so the switch waited for 75 decoded frames, after the waiting screen.
     @Test fun aFrameRoundedToWholeMsIsTheVideoRateItStandsFor() {
         assertEquals(24000f / 1001, requireNotNull(MkvIndex.frameRate(MkvIndex.tracks(track(1, 1, "V_MPEG4/ISO/AVC", "", "und", 42_000_000)))), 0.001f)
         assertEquals(25f, MkvIndex.standard(25f), 0.001f)
@@ -136,12 +129,6 @@ class MkvIndexTest {
         assertEquals(0.0, LiveLines.pieceShift(emptyList(), 2.0, 200.0), 1e-9)
     }
 
-    /**
-     * The whole episode's line starts at once (the index) on a file whose opening is another length: 2.0 s off before
-     * minute five, -0.8 s after. The first offset must be the first stretch's, as [AloneStream.moves] moves each
-     * later stretch from the one before; one offset for the whole file would be the majority's (-0.8) and the lines
-     * after the opening would then be moved twice.
-     */
     @Test fun theFirstOffsetOfAWholeEpisodeIsItsFirstStretchs() {
         val starts = java.util.Random(17).let { r -> (0 until 320).runningFold(5.0) { t, _ -> t + 2.0 + r.nextInt(50) / 10.0 } }
         val refs = starts.map { if (it < 300) it + 2.0 else it - 0.8 }
@@ -158,7 +145,6 @@ class MkvIndexTest {
         assertNull(LiveLines.first(refs, starts.map { it * 1.37 + 11 }, whole = true).offset)
     }
 
-    /** A real file: `KUMAPIE_MKV=<path or http url> gradlew :lang:testDebugUnitTest --tests '*MkvIndexTest*'`. */
     @Test fun aRealFile() {
         val path = System.getenv("KUMAPIE_MKV").orEmpty()
         assumeTrue(path.isNotEmpty())

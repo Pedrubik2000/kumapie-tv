@@ -84,7 +84,6 @@ class TvOnboardingFlowTest {
         rule.waitForIdle()
     }
 
-    /** What the D-pad is on: its text, its description, or "field" for the text field. */
     private fun focused(): String? = rule.onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()?.config?.let { c ->
         if (c.contains(SemanticsProperties.EditableText)) "field" else c.getOrNull(SemanticsProperties.Text)?.joinToString(" ") ?: c.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
     }

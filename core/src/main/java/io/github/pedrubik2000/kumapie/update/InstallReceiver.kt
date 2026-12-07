@@ -8,7 +8,6 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.widget.Toast
 
-/** The system installer's answers: show its confirmation screen, or say why it failed. */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
@@ -20,7 +19,7 @@ class InstallReceiver : BroadcastReceiver() {
                 }
                 confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // the app restarts as the new version
+            PackageInstaller.STATUS_SUCCESS -> Unit
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: tr("status %d", status)
                 Toast.makeText(context, tr("Update failed: %s", msg), Toast.LENGTH_LONG).show()

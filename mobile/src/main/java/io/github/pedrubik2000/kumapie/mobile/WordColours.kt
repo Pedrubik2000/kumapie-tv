@@ -20,24 +20,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
-/**
- * Word colours for other apps (chimahon's manga OCR boxes): `content://<app id>.words/colours`, selectionArgs = one
- * Japanese text. One row per word: start, length, state as the subtitles colour it ([Word.shownFor]: "k" known,
- * "u" unknown, "d" due today, "b" mined and never reviewed). Needs kumapie's READ_WORDS permission; [call] rates cards.
- * Long texts (book chapters) keep their split on disk ([words]), so only the colours are redone when asked again.
- * `…/faces` (same argument, then optionally the book's title): one row per character's name with a picture in a
- * character dictionary (only that book's characters when titled): start, length, name; the picture itself is the file
- * `content://<app id>.words/face?name=<name>[&work=<title>]` (user, 2026-11-12; title 2026-11-13).
- * `…/settings` (no argument): one row, column `plain_words` = 1 when the person turned word colours off (Settings.plainWords),
- * else 0; while it is 1, `…/colours` answers no rows (`…/faces` still answers: names and pictures aren't colours).
- */
 class WordColours : ContentProvider() {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val japanese by lazy {
         val ctx = context!!.applicationContext
         Japanese(ctx, Settings(ctx), YomitanDictionaries.get(ctx), background).also { ja ->
-            // Card states (green, blue) come from kuma3: read once here, then kept fresh by [fresh].
-            // ponytail: second KnownWords next to the app's own; one shared instance if they ever disagree.
             if (!Settings(ctx).plainWords) wordListRead = true
             background.launch { ja.known.refresh() }
         }
@@ -45,10 +32,6 @@ class WordColours : ContentProvider() {
     @Volatile private var cardsAt = System.currentTimeMillis()
     @Volatile private var wordListRead = false
 
-    /**
-     * What the app changed since: its marked and imported words (files), and the Mined deck's cards at most once a
-     * minute (ratings and cards made in kumapie or kuma3), so the colours asked for next are today's.
-     */
     private fun fresh(known: KnownWords) {
         known.reloadLists()
         if (System.currentTimeMillis() - cardsAt < 60_000 && WordSync.changedAt <= cardsAt) return
@@ -77,7 +60,7 @@ class WordColours : ContentProvider() {
         background.launch { known.refreshDue() }
         for (t in words(text)) {
             val w = known.paint(t.base, Word(status = known.status(t.base) ?: "u", meaning = "", forms = mapOf(t.surface to ""),
-                marked = t.base in known.markedWords)) // marked known draws white whatever its card says, as in the player
+                marked = t.base in known.markedWords))
             out.addRow(arrayOf<Any>(t.begin, t.surface.length, w.shownFor(t.surface)))
         }
         return out
@@ -86,7 +69,7 @@ class WordColours : ContentProvider() {
     private class Split(val begin: Int, val surface: String, val base: String)
 
     private fun faceFile(name: String, work: String?): File? = "$name\n${work.orEmpty()}".also {
-        ReadingCharacters.note(context!!, work) // its characters' dictionary is made on the PC
+        ReadingCharacters.note(context!!, work)
     }.let { key ->
         faceFiles.getOrPut(key) {
             val f = File(File(context!!.cacheDir, "faces").apply { mkdirs() }, "${key.hashCode().toUInt()}.jpg")
@@ -94,10 +77,6 @@ class WordColours : ContentProvider() {
         }.orElse(null)
     }
 
-    /**
-     * The characters' names in [text], as the player joins them (壬|氏|様 is 壬氏様, named 壬氏; up to 5 pieces): a name only
-     * a character dictionary has, or one word the parser calls a name. With [work] (the book's title), only its characters.
-     */
     private fun faces(text: String, work: String?): Cursor {
         val out = MatrixCursor(arrayOf("start", "length", "name"))
         if (!japanese.model.isReady) return out
@@ -109,7 +88,7 @@ class WordColours : ContentProvider() {
             if (first.surface.firstOrNull() !in 'ぁ'..'ゖ') for (n in minOf(5, ws.size - i) downTo 1) {
                 val last = ws[i + n - 1]
                 val t = text.substring(first.begin, last.begin + last.surface.length)
-                if (t.length != (i until i + n).sumOf { ws[it].surface.length }) continue // something between the pieces
+                if (t.length != (i until i + n).sumOf { ws[it].surface.length }) continue
                 val name = if (n > 1) japanese.yomitan.characterName(japanese.lang, t)
                     else first.base.takeIf { japanese.yomitan.isCharacter(japanese.lang, it) && japanese.autoKnown(it) }
                 if (name != null && faceFile(name, work) != null) { out.addRow(arrayOf<Any>(first.begin, t.length, name)); hit = n; break }
@@ -119,12 +98,7 @@ class WordColours : ContentProvider() {
         return out
     }
 
-    /**
-     * [text]'s words. A text of [CACHED]+ chars (a book chapter) is split once: its words are kept in the cache dir under
-     * a hash of the text and the dictionary files' dates, so a new dictionary splits it again.
-     */
     private fun words(text: String): List<Split> = synchronized(this) {
-        // ponytail: one lock for every split; a chapter's pre-split can delay the open chapter's colours by ~1 s.
         val split = { japanese.model.words(listOf(text)).first().filter { it.isWord }.map { Split(it.begin, it.surface, it.base) } }
         if (text.length < CACHED) return split()
         val model = japanese.model
@@ -139,30 +113,22 @@ class WordColours : ContentProvider() {
         return words
     }
 
-    /**
-     * The word card's rating row for other apps (Hoshi's popup), as [io.github.pedrubik2000.kumapie.mobile.ui.RatingRows]:
-     * extras `word` + `reading` name a Japanese word (its card key). Methods: "split" (+ `text`) splits a chapter ahead
-     * for [query]; "state" -> `state` (d/k/b/n/u, absent without kuma3) + `marked` (marked known);
-     * "mark" (+ `known`) marks the word known or unmarks it -> `marked`; "rate" (+ `ease` 1..4, `ms`) -> `notes`, `cards`, `undo` (empty: kuma3 took none); "undo" (+ the
-     * rate's answer) -> `undone`; "reload" (after the caller mined a card) re-reads the Mined deck. Callers need
-     * READ_WORDS, and kuma3's own permission to rate or undo (only apps you let into kuma3 change its cards).
-     */
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle {
         val ctx = context!!
         ctx.enforceCallingPermission("${ctx.packageName}.permission.READ_WORDS", "kumapie word colours")
-        if (method == "split") { // a chapter the reader will open next: split it now, for [query]
+        if (method == "split") {
             extras?.getString("text")?.takeIf { japanese.model.isReady }?.let(::words)
             return android.os.Bundle()
         }
-        if (method == "sense") { // the AI ✓ sense for Hoshi/chimahon popups: `word`, `reading`, `sentence`, `check` -> `json`
+        if (method == "sense") {
             val s = Settings(ctx)
             val json = runCatching {
-                check(s.server.isNotEmpty()) // no PC: no AI sense (kumapie_plan.md: AI only with a server or the user's own key)
+                check(s.server.isNotEmpty())
                 runBlocking {
                     io.github.pedrubik2000.kumapie.data.Api(s.server, s.owner).sense(extras?.getString("word").orEmpty(),
                         extras?.getString("reading").orEmpty(), extras?.getString("sentence").orEmpty(), extras?.getBoolean("check") == true)
                 }.toString()
-            }.getOrDefault("{\"error\": true}") // no PC: the caller shows no box (check) or "couldn't ask" (vote)
+            }.getOrDefault("{\"error\": true}")
             return android.os.Bundle().apply { putString("json", json) }
         }
         if (method == "mine" || method == "update") return mine(ctx, method, extras)
@@ -171,16 +137,13 @@ class WordColours : ContentProvider() {
         runBlocking {
             if (known.lastReading == null && !Settings(ctx).plainWords) known.refresh()
             if (method == "state") fresh(known)
-            if (method == "mark") known.reloadLists() // the app's marks since, so this one doesn't drop them
+            if (method == "mark") known.reloadLists()
             if (method == "rate" || method == "undo") {
                 val pkg = known.ankiApp() ?: return@runBlocking
-                // kumapie's own cards: READ_WORDS (checked above) lets an app rate too; kuma3's: its own permission.
                 if (pkg != io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) ctx.enforceCallingPermission(known.permission(pkg), "rating kuma3 cards")
             }
             val word = extras?.getString("word").orEmpty()
             val key = CardIndex.japaneseKey(word, extras?.getString("reading").orEmpty())
-            // The word and, from `text` (the page's matched text: となり for the dictionary's 隣), the word [query]
-            // colours there: marking both turns the page's word white too.
             val forms = { listOfNotNull(word.ifEmpty { null }, pageWord(extras?.getString("text").orEmpty())).distinct() }
             when (method) {
                 "state" -> {
@@ -188,7 +151,6 @@ class WordColours : ContentProvider() {
                     out.putBoolean("marked", forms().any { it in known.markedWords })
                 }
                 "mark" -> {
-                    // As the app's own mark (Library.markKnown): kept in progress too, so the next sync keeps it.
                     val markKnown = extras!!.getBoolean("known")
                     val progress = io.github.pedrubik2000.kumapie.lang.Progress.of(ctx)
                     for (f in forms()) {
@@ -208,16 +170,9 @@ class WordColours : ContentProvider() {
         return out
     }
 
-    /** [text]'s first word as [query] splits it (its dictionary form), or null. */
     private fun pageWord(text: String): String? =
         if (text.isEmpty() || !japanese.model.isReady) null else words(text).firstOrNull()?.base
 
-    /**
-     * Cards Hoshi and chimahon mine (kumapie_plan.md "own Anki", step 5): extras `deck` (the deck they were set to),
-     * `fields` (JSON: the 🐻 note type's fields by name), `tags` (space-separated); "update" also `note`. When the deck
-     * is a Mined deck whose cards kumapie keeps for this person, the card goes into kumapie's store (text only) ->
-     * `note`; "update" -> `updated`. Otherwise an empty answer: the caller adds it to kuma3 as before.
-     */
     private fun mine(ctx: android.content.Context, method: String, extras: android.os.Bundle?): android.os.Bundle {
         val out = android.os.Bundle()
         val lang = io.github.pedrubik2000.kumapie.data.Lang.ALL.firstOrNull { it.deck == extras?.getString("deck") } ?: return out
@@ -228,13 +183,12 @@ class WordColours : ContentProvider() {
             out.putBoolean("updated", srs.update(extras.getLong("note"), fields, extras.getString("tags")))
             return out
         }
-        // Already a card of that word ("Already in your reviews"): its note, flagged, not a crash in the calling app.
         val nid = try { srs.mine(lang, fields, extras.getString("tags").orEmpty()) } catch (e: IllegalStateException) {
             out.putBoolean("exists", true); out.putString("message", e.message)
             srs.existing(lang, fields)?.let { out.putLong("note", it) }
             return out
         }
-        if (lang == io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) runBlocking { japanese.known.addNote(nid) } // blue at once
+        if (lang == io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) runBlocking { japanese.known.addNote(nid) }
         android.util.Log.i("kumapie", "mined from $callingPackage: ${fields["Word"]} into ${lang.deck}")
         out.putLong("note", nid)
         return out
@@ -243,17 +197,11 @@ class WordColours : ContentProvider() {
     companion object {
         private const val CACHED = 2000
 
-        /** Name (+ work) -> its picture's file, or null when it is no character's name there (kept: a chapter asks for the same names again). */
         private val faceFiles = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<File>>()
 
-        /** After a new characters' dictionary: names without a face may have one now. */
         fun forgetFaces() = faceFiles.clear()
     }
 
-    /**
-     * `content://<app id>.words/say?text=…`: the Japanese text said by the downloaded ずんだもん into a WAV (Sentence
-     * Audio for cards chimahon mines from manga). Kept in the cache dir; no file when the voice isn't downloaded.
-     */
     override fun openFile(uri: Uri, mode: String): android.os.ParcelFileDescriptor {
         val ctx = context!!
         val text = uri.getQueryParameter("text")

@@ -10,7 +10,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Core plan 16b: pairing, the guard and one exchange between two devices (the client sends, the answering one merges and answers its view). */
 class DeviceSyncTest {
     private val files = DeviceFileTest()
     private val secret = "4f".repeat(32)

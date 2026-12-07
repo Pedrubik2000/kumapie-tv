@@ -10,7 +10,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The cached card list never goes stale: an added or rated card is seen at once. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SrsCardsOneReadTest {

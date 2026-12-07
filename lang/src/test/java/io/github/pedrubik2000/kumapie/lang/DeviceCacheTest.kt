@@ -14,7 +14,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** The hub sync's in-memory caches: reused while the files are the same, rebuilt when mtime / length / wal changed, never trusted for a fresh write. */
 class DeviceCacheTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -34,7 +33,7 @@ class DeviceCacheTest {
     }
 
     @Test fun aCarriedSnapshotServesOnlyWhileTheFilesAreUnsettled() {
-        val db = tmp.newFile("c.db").apply { writeText("x") } // just written: unsettled
+        val db = tmp.newFile("c.db").apply { writeText("x") }
         val old = DeviceCache.Snap(JSONObject(), listOf(JSONObject().put("id", 1)), emptyList())
         var dumps = 0
         DeviceCache.carry(db, old) { dumps++; JSONObject().put("fresh", true) }
@@ -43,7 +42,7 @@ class DeviceCacheTest {
         assertSame(old.cards, c.cards)
         assertEquals(0, dumps)
         assertEquals(true, c.dump.getBoolean("fresh"))
-        var built = 0 // the same files, settled now: a real rebuild
+        var built = 0
         DeviceCache.snap(db, System.currentTimeMillis() + DeviceCache.RACY + 1) { built++; snap() }
         assertEquals(1, built)
     }
@@ -53,7 +52,7 @@ class DeviceCacheTest {
         val a = DeviceCache.snap(db) { snap() }!!
         assertEquals(true, DeviceCache.current(db, a))
         assertEquals(false, DeviceCache.current(db, snap()))
-        db.appendText("y") // a rating since: not current, no carry
+        db.appendText("y")
         assertEquals(false, DeviceCache.current(db, a))
     }
 

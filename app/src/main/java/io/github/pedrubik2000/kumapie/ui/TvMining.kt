@@ -242,7 +242,7 @@ fun syncAnkiLater(context: Context, settings: Settings, ctl: SceneController) {
 
 internal fun repaint(language: Language, ctl: SceneController) = language.known.repaint(ctl, pcColours(ctl))
 
-internal fun pcColours(ctl: SceneController) = !ctl.episode.id.startsWith("alone:")
+internal fun pcColours(ctl: SceneController) = !io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(ctl.episode.id)
 
 suspend fun joinNames(context: Context, settings: Settings, episode: io.github.pedrubik2000.kumapie.data.EpisodeDetail): io.github.pedrubik2000.kumapie.data.EpisodeDetail {
     val language = TvMining.languages(context, settings).of(episode.lang)

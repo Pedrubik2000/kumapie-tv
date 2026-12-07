@@ -35,11 +35,11 @@ object SubReports {
         val id = ctl.episode.id
         val file = prefs.getString(AloneStream.fileKey(id), "").orEmpty()
         val key = AloneStream.offKey(id, file)
-        val titleId = io.github.pedrubik2000.kumapie.data.Addons.titleOf(id.removePrefix("alone:"))
+        val titleId = io.github.pedrubik2000.kumapie.data.Addons.titleOf(io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id))
         val (now, next) = cues(ctl, ctl.position)
         return SubReport(clean(ctl.episode.show), clean(titleId),
             prefs.getString("anilist_of_kitsu_" + titleId.removePrefix("kitsu:"), null)?.toIntOrNull(),
-            AloneStream.episodeNumber(id), if (id.startsWith("alone:")) "jimaku" else "pc", fileName(file),
+            AloneStream.episodeNumber(id), if (io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(id)) "jimaku" else "pc", fileName(file),
             shift ?: prefs.getFloat(key, 0f).toDouble(), AloneStream.nudge(prefs, id), clean(key),
             ctl.position, now, next, mediaName(ctl.episode.video))
     }

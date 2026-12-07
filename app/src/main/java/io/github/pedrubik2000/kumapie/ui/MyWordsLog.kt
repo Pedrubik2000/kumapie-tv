@@ -12,4 +12,4 @@ internal fun loggedWord(ctl: SceneController, picker: WordPicker, word: String):
 }
 
 internal fun playableQuery(context: android.content.Context, episode: String): Map<String, String>? =
-    episode.takeIf { it.startsWith("alone:") }?.let { io.github.pedrubik2000.kumapie.data.Settings(context).prefs.fileUsed(it.removePrefix("alone:")) }
+    episode.takeIf { io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(it) }?.let { io.github.pedrubik2000.kumapie.data.Settings(context).prefs.fileUsed(io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(it)) }

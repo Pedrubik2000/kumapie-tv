@@ -83,3 +83,10 @@ fun nextQuery(query: Map<String, String>, files: List<JSONObject>, has: Set<Stri
 }
 
 fun hasEpisode(type: String, id: String, delta: Int) = Addons.nextId(type, id, delta) != null
+
+object StreamedEpisode {
+    private const val PREFIX = "alone:"
+    fun id(addonId: String) = PREFIX + addonId
+    fun isOne(episodeId: String) = episodeId.startsWith(PREFIX)
+    fun addonId(episodeId: String) = episodeId.removePrefix(PREFIX)
+}

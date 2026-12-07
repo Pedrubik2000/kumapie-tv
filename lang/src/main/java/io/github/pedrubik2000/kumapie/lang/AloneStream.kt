@@ -121,7 +121,7 @@ class AloneStream(
         val tEnglish = android.os.SystemClock.elapsedRealtime()
         var ep: EpisodeDetail? = null
         while (ep == null) {
-            ep = EpisodeBuilder.fromLines(context, "alone:$id", show, title, video, duration, live.lines, live.offset, position(), english)
+            ep = EpisodeBuilder.fromLines(context, io.github.pedrubik2000.kumapie.data.StreamedEpisode.id(id), show, title, video, duration, live.lines, live.offset, position(), english)
             if (ep == null) { onWait(); delay(5_000) }
         }
         val built0 = ep
@@ -230,7 +230,7 @@ class AloneStream(
 
         fun fitWait(own: Boolean, borrowed: Boolean, reading: Boolean): Long = if (!reading || own) 0 else if (borrowed) BORROWED_WAIT else FIT_WAIT
 
-        fun offKey(id: String, file: String = "") = "alone_off_" + id.removePrefix("alone:") + if (file.isEmpty()) "" else "|$file"
+        fun offKey(id: String, file: String = "") = "alone_off_" + io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id) + if (file.isEmpty()) "" else "|$file"
 
         fun fitNote(live: LiveLines): String? = if (live.source == "jimaku" && (live.fitted == null || live.unfitted)) tr("not fitted to this video") else null
 
@@ -287,7 +287,7 @@ class AloneStream(
 
         fun kept(prefs: SharedPreferences, id: String): Double = nudge(prefs, id)
 
-        fun fileKey(id: String) = "alone_file_" + io.github.pedrubik2000.kumapie.data.Addons.titleOf(id.removePrefix("alone:"))
+        fun fileKey(id: String) = "alone_file_" + io.github.pedrubik2000.kumapie.data.Addons.titleOf(io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id))
 
         fun prefetch(context: android.content.Context, prefs: SharedPreferences, going: List<Pair<io.github.pedrubik2000.kumapie.data.Show, io.github.pedrubik2000.kumapie.data.Episode>>, max: Int = 5) {
             val key = prefs.getString("jimaku_key", "").orEmpty()
@@ -322,7 +322,7 @@ class AloneStream(
 
         fun startOffset(all: Map<String, *>, id: String, file: String): Double {
             ownOffset(all, id, file)?.let { return it }
-            val bare = id.removePrefix("alone:")
+            val bare = io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id)
             if (bare.count { it == ':' } < 2 || file.isEmpty()) return 0.0
             val episode = episodeNumber(bare) ?: return 0.0
             val show = bare.substringBeforeLast(':')

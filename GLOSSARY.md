@@ -22,3 +22,9 @@ _Avoid_: upload, sync pass
 A **Device**'s saved record of what the **Hub** already holds from it, so the next **Exchange** sends only
 what is new.
 _Avoid_: since, upto, cursor
+
+## Watching
+
+**Streamed episode**:
+An episode played from an addon's link on the **Device** itself, without the PC.
+_Avoid_: alone stream, no-PC episode

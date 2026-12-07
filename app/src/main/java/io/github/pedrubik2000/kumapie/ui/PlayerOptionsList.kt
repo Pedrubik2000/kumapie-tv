@@ -82,7 +82,7 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
                 })
                 OptionRow(tr("Subtitle style"), ctl.settings.subtitleStyle.summary(JapaneseFonts.label(ctl.settings.japaneseFont)), { fromStyle = true; page = true }, null,
                     Modifier.focusRequester(styleRow), pushes = true)
-                if (ctl.episode.id.startsWith("alone:")) SyncNudge(ctl, tail) else {
+                if (io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(ctl.episode.id)) SyncNudge(ctl, tail) else {
                     OptionsDivider()
                     tail()
                 }

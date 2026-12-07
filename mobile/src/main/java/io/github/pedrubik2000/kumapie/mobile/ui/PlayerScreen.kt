@@ -353,7 +353,7 @@ internal fun ScenePlayer(
         }
     }
 
-    val shiftsHere = onShift == null && episode.id.startsWith("alone:")
+    val shiftsHere = onShift == null && io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(episode.id)
     var shiftedHere by remember { androidx.compose.runtime.mutableDoubleStateOf(if (shiftsHere) io.github.pedrubik2000.kumapie.lang.AloneStream.nudge(settings.prefs, episode.id) else 0.0) }
     var reporting by remember { mutableStateOf(false) }
     if (options) {

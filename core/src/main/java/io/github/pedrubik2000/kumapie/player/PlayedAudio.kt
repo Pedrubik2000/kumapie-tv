@@ -90,6 +90,7 @@ class PlayedTap(private val played: PlayedAudio = PlayedAudio.now) : BaseAudioPr
     private var acc = 0L
     private var accN = 0
     private var out = ShortArray(0)
+    private var raw = ShortArray(0)
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = inputAudioFormat
 
@@ -113,10 +114,14 @@ class PlayedTap(private val played: PlayedAudio = PlayedAudio.now) : BaseAudioPr
 
     private fun record(b: ByteBuffer) {
         val frames = b.remaining() / (2 * channels)
+        val count = frames * channels
+        if (raw.size < count) raw = ShortArray(count)
+        b.asShortBuffer().get(raw, 0, count)
         if (out.size < frames) out = ShortArray(frames)
         var n = 0
+        var k = 0
         repeat(frames) {
-            repeat(channels) { acc += b.short }
+            repeat(channels) { acc += raw[k++] }
             if (++accN == step) {
                 out[n++] = (acc / (step * channels)).toInt().toShort()
                 acc = 0

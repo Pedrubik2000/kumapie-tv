@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +39,15 @@ internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> U
         if (onUpright != null) OptionRow(tr("Upright: line by line, swipe left"), uprightNow, onUpright)
         Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(tr("Back / forward buttons"), color = Colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            listOf(5, 10, 30).forEach { s ->
+            io.github.pedrubik2000.kumapie.player.STEP_SECONDS.forEach { s ->
                 GlassChip("$s S", seekStep == s) { onSeekStep(s) }
+            }
+        }
+        var skipSongs by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(ctl.settings.skipSongs) }
+        Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(tr("Skip songs by themselves"), color = Colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            io.github.pedrubik2000.kumapie.player.SKIP_MODES.forEach { m ->
+                GlassChip(io.github.pedrubik2000.kumapie.player.skipLabel(m), skipSongs == m) { skipSongs = m; ctl.settings.skipSongs = m }
             }
         }
         if (onShift != null) {
@@ -64,7 +73,7 @@ internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> U
         SubtitleStyleLink(ctl)
         Text(
             tr("Tap the line number at the top: all lines, to jump to one · tap the video: play / pause · swipe ← →: next / previous line · double-tap: replay the line" +
-                " · ⟲ ⟳ in the middle: back / forward (seconds set here) · Skip intro / ending: shown in a long part without lines · tap the subtitles: play / pause (the mode is set here; blurred ones are readable while paused) · " +
+                " · ⟲ ⟳ in the middle: the line before / after if it's that close, else back / forward (seconds set here) · Skip intro / ending: shown in a song's first seconds · tap the subtitles: play / pause (the mode is set here; blurred ones are readable while paused) · " +
                 "tap a word: its meaning, then tap the words of the German definition too · " +
                 "paused, long-press a subtitle and drag over a word: add it to your personal dictionary."),
             color = Colors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp),

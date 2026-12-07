@@ -108,6 +108,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     val scope = rememberCoroutineScope()
     remember { onPlayer(player) }
     val ctl = remember { SceneController(episode, player, settings, api) }
+    LaunchedEffect(ctl) { io.github.pedrubik2000.kumapie.lang.findSongs(ctl, player, settings.prefs) }
     remember(ctl) { onController(ctl) }
     remember(ctl) { tvLanguages(context, settings).of(ctl.lang).known.listen(ctl, settings) }
     val rating = remember { TvRating() }
@@ -158,8 +159,8 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             }
             when (action) {
                 Action.PLAY_PAUSE -> ctl.togglePlay()
-                Action.NEXT_SCENE -> when { opensCard(action, ctl.index, ctl.scenes.lastIndex, ctl.skipTarget() != null, jump) != null -> openCard(1); ctl.skipTarget() == null -> ctl.nextScene(); ctl.skipIsEnding() -> ctl.seekTo(Double.MAX_VALUE); else -> ctl.skip() }
-                Action.PREVIOUS_SCENE -> if (opensCard(action, ctl.index, ctl.scenes.lastIndex, false, jump) != null) openCard(-1) else ctl.previousScene()
+                Action.NEXT_SCENE -> when { ctl.skipTarget() != null -> ctl.skip(); opensCard(action, ctl.index, ctl.scenes.lastIndex, false, jump) != null && ctl.stepEnds() -> openCard(1); else -> ctl.step(true) }
+                Action.PREVIOUS_SCENE -> if (opensCard(action, ctl.index, ctl.scenes.lastIndex, false, jump) != null && ctl.position < 1) openCard(-1) else ctl.step(false)
                 Action.REPLAY_LINE -> ctl.replayLine()
                 Action.REPLAY_SCENE -> ctl.replayScene()
                 Action.CYCLE_SUBTITLES -> ctl.cycleSubtitles()
@@ -305,11 +306,12 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
         if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
             onHelp = { options = false; help = true; focus.requestFocus() })
         if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.TopCenter).padding(top = 80.dp))
-        val skipping by remember(ctl) { derivedStateOf { ctl.skipTarget() != null } }
+        val notAtEnd by remember(ctl) { derivedStateOf { ctl.skipTarget() != null || !ctl.stepEnds() } }
+        val atStart by remember(ctl) { derivedStateOf { ctl.position < 1 } }
         if ((settings.showHelp || rating.open) && !options && !help && edge == null)
             PlayerHints(ctl, picker, rating, card, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart),
-                nextEnds = opensCard(Action.NEXT_SCENE, ctl.index, ctl.scenes.lastIndex, skipping, jump) != null,
-                previousEnds = opensCard(Action.PREVIOUS_SCENE, ctl.index, ctl.scenes.lastIndex, false, jump) != null)
+                nextEnds = opensCard(Action.NEXT_SCENE, ctl.index, ctl.scenes.lastIndex, notAtEnd, jump) != null,
+                previousEnds = atStart && opensCard(Action.PREVIOUS_SCENE, ctl.index, ctl.scenes.lastIndex, false, jump) != null)
         if (!picker.isOpen && !options && !help && edge == null) SkipPill(ctl)
         if (help) HelpOverlay(settings, ctl.lang)
         MinedNote()

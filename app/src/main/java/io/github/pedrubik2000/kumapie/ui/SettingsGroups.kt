@@ -28,6 +28,9 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.player.SKIP_MODES
+import io.github.pedrubik2000.kumapie.player.STEP_SECONDS
+import io.github.pedrubik2000.kumapie.player.skipLabel
 import io.github.pedrubik2000.kumapie.update.Updater
 import kotlinx.coroutines.launch
 
@@ -45,6 +48,11 @@ internal fun SubtitlesGroup(settings: Settings, first: FocusRequester, style: Fo
     }
     var songs by remember { mutableStateOf(settings.songLyrics) }
     ToggleRow(tr("Song lyrics"), tr("Openings and endings, from the subtitles"), songs) { songs = !songs; settings.songLyrics = songs }
+    var skip by remember { mutableStateOf(settings.skipSongs) }
+    StepperRow(tr("Skip songs"), tr("Off, or which songs skip by themselves"), skipLabel(skip)) { by ->
+        skip = SKIP_MODES[(SKIP_MODES.indexOf(skip) + by).mod(SKIP_MODES.size)]
+        settings.skipSongs = skip
+    }
     if (settings.server.isEmpty()) JimakuRows(settings)
 }
 
@@ -174,6 +182,11 @@ private fun DictMenu(title: String, at: Int, count: Int, onClose: () -> Unit, on
 internal fun RemoteGroup(settings: Settings, first: FocusRequester, buttons: FocusRequester, help: MutableState<Boolean>, onButtons: () -> Unit) {
     SetRow(tr("Change buttons"), tr("Choose what each button does"), Modifier.focusRequester(first).focusRequester(buttons), RowHint.OPEN, onOk = onButtons) {
         SetPill(tr("Open"), it)
+    }
+    var step by remember { mutableStateOf(settings.seekStep) }
+    StepperRow(tr("← → on the remote"), tr("The line before / after if it's this close, else this far"), "$step s") { by ->
+        step = STEP_SECONDS[(STEP_SECONDS.indexOf(step).coerceAtLeast(0) + by).mod(STEP_SECONDS.size)]
+        settings.seekStep = step
     }
     ToggleRow(tr("Help screen and key hints"), tr("Shown on every screen"), help.value) { help.value = !help.value; settings.showHelp = help.value }
 }

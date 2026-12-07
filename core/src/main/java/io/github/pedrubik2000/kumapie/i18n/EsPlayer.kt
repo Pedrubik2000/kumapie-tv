@@ -25,6 +25,13 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Forward %d s" to "Adelante %d s",
     "Back / forward buttons" to "Botones atrás / adelante",
     "Skip intro" to "Saltar intro",
+    "Opening" to "Opening",
+    "Opening + ending" to "Opening + ending",
+    "Skip songs by themselves" to "Saltar canciones solo",
+    "Skip songs" to "Saltar canciones",
+    "Off, or which songs skip by themselves" to "No, o qué canciones se saltan solas",
+    "← → on the remote" to "← → en el mando",
+    "The line before / after if it's this close, else this far" to "La línea anterior / siguiente si está así de cerca, si no esta distancia",
     "Skip ending" to "Saltar final",
     "opening song · %s left" to "canción de inicio · quedan %s",
     "ending song · %s left" to "canción final · quedan %s",
@@ -70,12 +77,12 @@ internal val esPlayer: Map<String, String> = mapOf(
         "− muestra los subtítulos antes, + después. Se mueven todas las líneas del episodio.",
     "Subtitles" to "Subtítulos",
     "Tap the line number at the top: all lines, to jump to one · tap the video: play / pause · swipe ← →: next / previous line · double-tap: replay the line" +
-        " · ⟲ ⟳ in the middle: back / forward (seconds set here) · Skip intro / ending: shown in a long part without lines · tap the subtitles: play / pause (the mode is set here; blurred ones are readable while paused) · " +
+        " · ⟲ ⟳ in the middle: the line before / after if it's that close, else back / forward (seconds set here) · Skip intro / ending: shown in a song's first seconds · tap the subtitles: play / pause (the mode is set here; blurred ones are readable while paused) · " +
         "tap a word: its meaning, then tap the words of the German definition too · " +
         "paused, long-press a subtitle and drag over a word: add it to your personal dictionary." to
         "Toca el número de línea arriba: todas las líneas, para saltar a una · toca el video: reproducir / pausa · " +
         "desliza ← →: línea siguiente / anterior · doble toque: repetir la línea · " +
-        "⟲ ⟳ en el centro: atrás / adelante (los segundos se eligen aquí) · Saltar intro / final: aparece en una parte larga sin diálogo · " +
+        "⟲ ⟳ en el centro: la línea anterior / siguiente si está así de cerca, si no atrás / adelante (los segundos se eligen aquí) · Saltar intro / final: aparece en los primeros segundos de una canción · " +
         "toca los subtítulos: reproducir / pausa (el modo se elige aquí; los borrosos se leen en pausa) · " +
         "toca una palabra: su significado, y luego toca también las palabras de la definición en alemán.",
     "  · fits this line" to "  · encaja en esta línea",

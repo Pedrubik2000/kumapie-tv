@@ -8,11 +8,13 @@ import java.net.URL
 object MkvIndex {
     class Track(val number: Long, val type: Long, val codec: String, val name: String, val language: String, val forced: Boolean, val frameNs: Long = 0)
 
+    class Chapter(val start: Double, val end: Double?, val names: List<String>)
+
     class Index(val starts: List<Long>, val frameRate: Float?, val ahead: Ahead? = null)
 
     class Ahead(val track: Long, val scale: Long, val from: Long, val exact: Boolean)
 
-    class Head(val cues: Long?, val tracksAt: Long?, val scale: Long, val tracks: List<Track>?, val firstCluster: Long? = null, val next: Long? = null)
+    class Head(val cues: Long?, val tracksAt: Long?, val scale: Long, val tracks: List<Track>?, val firstCluster: Long? = null, val next: Long? = null, val chapters: Long? = null)
 
     private class El(val id: Long, val from: Int, val to: Int, val whole: Boolean, val start: Int = 0)
 
@@ -56,18 +58,19 @@ object MkvIndex {
         var tracks: List<Track>? = null
         var cluster: Long? = null
         var next: Long? = null
+        var chapters: Long? = null
         for (e in elements(b, segment.from, b.size)) when (e.id) {
             SEEK_HEAD -> if (e.whole) for (seek in elements(b, e.from, e.to).filter { it.id == SEEK }) {
                 val parts = elements(b, seek.from, seek.to)
                 val at = parts.firstOrNull { it.id == SEEK_POSITION }?.let { segment.from + number(b, it) } ?: continue
-                when (parts.firstOrNull { it.id == SEEK_ID }?.let { number(b, it) }) { CUES -> cues = at; TRACKS -> tracksAt = at; CLUSTER -> cluster = at }
+                when (parts.firstOrNull { it.id == SEEK_ID }?.let { number(b, it) }) { CUES -> cues = at; TRACKS -> tracksAt = at; CLUSTER -> cluster = at; CHAPTERS -> chapters = at }
             }
             INFO -> if (e.whole) elements(b, e.from, e.to).firstOrNull { it.id == TIMESTAMP_SCALE }?.let { scale = number(b, it) }
             TRACKS -> if (e.whole) tracks = tracks(b, e.from, e.to)
             CLUSTER -> { cluster = e.start.toLong(); break }
             else -> if (!e.whole) next = e.start.toLong()
         }
-        return Head(cues, tracksAt, scale, tracks, cluster, next)
+        return Head(cues, tracksAt, scale, tracks, cluster, next, chapters)
     }
 
     fun tracks(b: ByteArray, from: Int = 0, to: Int = b.size): List<Track> = elements(b, from, to).filter { it.id == TRACK_ENTRY && it.whole }.map { t ->
@@ -76,6 +79,21 @@ object MkvIndex {
         Track(one(TRACK_NUMBER)?.let { number(b, it) } ?: 0, one(TRACK_TYPE)?.let { number(b, it) } ?: 0, one(CODEC)?.let { text(b, it) }.orEmpty(),
             one(NAME)?.let { text(b, it) }.orEmpty(), (one(LANGUAGE_BCP47) ?: one(LANGUAGE))?.let { text(b, it) } ?: "eng", one(FORCED)?.let { number(b, it) } == 1L, one(FRAME_DURATION)?.let { number(b, it) } ?: 0)
     }
+
+    fun chapters(b: ByteArray, from: Int = 0, to: Int = b.size): List<Chapter> = elements(b, from, to).filter { it.id == EDITION && it.whole }.flatMap { ed ->
+        elements(b, ed.from, ed.to).filter { it.id == CHAPTER_ATOM && it.whole }.mapNotNull { a ->
+            val parts = elements(b, a.from, a.to)
+            val start = parts.firstOrNull { it.id == CHAPTER_START }?.let { number(b, it) } ?: return@mapNotNull null
+            val names = parts.filter { it.id == CHAPTER_DISPLAY && it.whole }.mapNotNull { d -> elements(b, d.from, d.to).firstOrNull { it.id == CHAP_STRING }?.let { text(b, it) } }
+            Chapter(start / 1e9, parts.firstOrNull { it.id == CHAPTER_END }?.let { number(b, it) / 1e9 }, names)
+        }
+    }.sortedBy { it.start }
+
+    fun chapters(url: String): List<Chapter> = runCatching {
+        if (!url.startsWith("http")) return emptyList()
+        val at = head(read(url, 0, HEAD) ?: return emptyList())?.chapters ?: return emptyList()
+        element(url, at, MAX_CHAPTERS)?.let { chapters(it) }.orEmpty()
+    }.getOrDefault(emptyList())
 
     fun dialogue(tracks: List<Track>): Track? {
         val subs = tracks.filter { it.type == SUBTITLES }
@@ -171,6 +189,14 @@ object MkvIndex {
     private const val LANGUAGE_BCP47 = 0x22B59DL
     private const val FORCED = 0x55AAL
     internal const val CLUSTER = 0x1F43B675L
+    private const val CHAPTERS = 0x1043A770L
+    private const val EDITION = 0x45B9L
+    private const val CHAPTER_ATOM = 0xB6L
+    private const val CHAPTER_START = 0x91L
+    private const val CHAPTER_END = 0x92L
+    private const val CHAPTER_DISPLAY = 0x80L
+    private const val CHAP_STRING = 0x85L
+    private const val MAX_CHAPTERS = 64 * 1024
     private const val CUES = 0x1C53BB6BL
     private const val CUE_POINT = 0xBBL
     private const val CUE_TIME = 0xB3L

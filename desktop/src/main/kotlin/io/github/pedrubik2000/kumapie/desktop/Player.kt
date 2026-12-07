@@ -191,8 +191,8 @@ private fun ScenePlayer(api: Api, bridge: Bridge, settings: Settings, episode: E
             when (e.key) {
                 Key.Spacebar -> ctl.togglePlay()
                 Key.Enter, Key.NumPadEnter -> if (picker.isOpen && !picker.cardOpen) picker.hearAgain() else ctl.nextScene()
-                Key.DirectionRight -> ctl.nextScene()
-                Key.DirectionLeft -> if (e.isShiftPressed) ctl.replayScene() else ctl.previousScene()
+                Key.DirectionRight -> ctl.step(true)
+                Key.DirectionLeft -> if (e.isShiftPressed) ctl.replayScene() else ctl.step(false)
                 Key.R -> ctl.replayLine()
                 Key.S -> ctl.changeSubtitles(ctl.subtitles.next())
                 Key.Tab -> if (!picker.isOpen) picker.open() else if (e.isShiftPressed) picker.left() else picker.right()

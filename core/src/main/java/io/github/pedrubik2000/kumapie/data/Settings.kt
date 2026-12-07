@@ -124,6 +124,10 @@ class Settings(context: Context) {
         get() = prefs.getInt("seek_step", 10)
         set(value) = prefs.edit().putInt("seek_step", value).apply()
 
+    var skipSongs: String
+        get() = prefs.getString("skip_songs", SKIP_OFF) ?: SKIP_OFF
+        set(value) = prefs.edit().putString("skip_songs", value).apply()
+
     var subtitles: Subtitles
         get() = runCatching { Subtitles.valueOf(prefs.getString("subtitles", null)!!.replace("GERMAN", "TARGET")) }.getOrDefault(Subtitles.BOTH)
         set(value) = prefs.edit().putString("subtitles", value.name).apply()
@@ -213,3 +217,7 @@ enum class Subtitles {
         }
     }
 }
+
+const val SKIP_OFF = "off"
+const val SKIP_OPENING = "opening"
+const val SKIP_BOTH = "both"

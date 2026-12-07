@@ -190,6 +190,7 @@ internal fun ScenePlayer(
         }
     }
     val ctl = remember { SceneController(episode, player, settings, backend) }
+    LaunchedEffect(ctl) { io.github.pedrubik2000.kumapie.lang.findSongs(ctl, player, settings.prefs) }
     remember(ctl) { onController(ctl) }
     remember(ctl) { library.languages.of(ctl.lang).known.listen(ctl, library.settings) }
     ColoursBackOn(library, ctl)
@@ -318,13 +319,13 @@ internal fun ScenePlayer(
                     30 -> Icons.Default.Replay30 to Icons.Default.Forward30
                     else -> Icons.Default.Replay10 to Icons.Default.Forward10
                 }
-                IconButton(onClick = { ctl.seekBy(-seekStep.toDouble()) }, Modifier.size(64.dp).then(OverVideo)) {
+                IconButton(onClick = { ctl.step(false) }, Modifier.size(64.dp).then(OverVideo)) {
                     Icon(back, tr("Back %d s").format(seekStep), tint = Colors.text, modifier = Modifier.size(32.dp))
                 }
                 Box(Modifier.size(80.dp).then(if (ctl.playing) Modifier else OverVideo), contentAlignment = Alignment.Center) {
                     if (!ctl.playing) Icon(Icons.Default.PlayArrow, null, tint = Colors.text, modifier = Modifier.size(48.dp))
                 }
-                IconButton(onClick = { ctl.seekBy(seekStep.toDouble()) }, Modifier.size(64.dp).then(OverVideo)) {
+                IconButton(onClick = { ctl.step(true) }, Modifier.size(64.dp).then(OverVideo)) {
                     Icon(forward, tr("Forward %d s").format(seekStep), tint = Colors.text, modifier = Modifier.size(32.dp))
                 }
             }
@@ -391,7 +392,7 @@ private fun SkipButton(ctl: SceneController, modifier: Modifier, onEnding: () ->
     val target by remember { androidx.compose.runtime.derivedStateOf { ctl.skipTarget() } }
     val ending by remember { androidx.compose.runtime.derivedStateOf { ctl.skipIsEnding() } }
     if (target == null) return
-    Pill(if (ending) tr("Skip ending") else tr("Skip intro"), { if (ending) { ctl.seekTo(Double.MAX_VALUE); onEnding() } else ctl.skip() }, modifier, primary = true)
+    Pill(if (ending) tr("Skip ending") else tr("Skip intro"), { ctl.skip(); if (ctl.nearEnd()) onEnding() }, modifier, primary = true)
 }
 
 private val OverVideo = Modifier.background(Color(0xB3000000))

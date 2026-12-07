@@ -1,6 +1,7 @@
 package io.github.pedrubik2000.kumapie.player
 
 import android.os.SystemClock
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,6 +15,8 @@ import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Scene
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.data.SKIP_BOTH
+import io.github.pedrubik2000.kumapie.data.SKIP_OFF
 import io.github.pedrubik2000.kumapie.data.Subtitles
 import io.github.pedrubik2000.kumapie.data.Word
 import androidx.compose.runtime.mutableStateMapOf
@@ -103,24 +106,27 @@ class SceneController(
         if (player is androidx.media3.exoplayer.ExoPlayer) player.addListener(AudioAwake())
     }
 
-    private fun startIndex(): Int {
-        val resume = episode.resume ?: return 0
-        val i = scenes.indexOfLast { it.start <= resume + 0.05 }
-        if (i < 0) return 0
-        return if (resume >= scenes[i].end - 0.2 && i + 1 < scenes.size) i + 1 else i
-    }
+    private fun startIndex(): Int = episode.resume?.let { r -> scenes.indexOfLast { it.start <= r + 0.05 } }?.coerceAtLeast(0) ?: 0
 
+    private var beforeFirst = false
 
     fun begin(paused: Boolean = false) {
         if (scenes.isEmpty()) return
-        if (!paused && !pausesAtStart(scene)) return playScene(index)
         atSceneEnd = false
-        seek(scene.start)
+        val at = episode.resume ?: 0.0
+        beforeFirst = at < scene.start
+        seek(at)
+        if (!paused) {
+            if (!beforeFirst && position < scene.end) stopAtSceneEnd() else stopAt = null
+            player.play()
+            playing = true
+        }
         showBanner()
     }
 
     fun playScene(i: Int) {
         if (scenes.isEmpty()) return
+        beforeFirst = false
         val other = i.coerceIn(0, scenes.lastIndex) != index
         index = i.coerceIn(0, scenes.lastIndex)
         atSceneEnd = false
@@ -160,6 +166,7 @@ class SceneController(
     fun seekTo(seconds: Double) {
         if (scenes.isEmpty()) return
         val to = seconds.coerceIn(0.0, (duration() - 0.5).coerceAtLeast(0.0))
+        beforeFirst = to < scenes[0].start
         index = scenes.indexOfLast { it.start <= to }.coerceAtLeast(0)
         atSceneEnd = false
         seek(to)
@@ -167,22 +174,38 @@ class SceneController(
         showBanner()
     }
 
-    fun skipTarget(): Double? {
-        if (scenes.isEmpty()) return null
-        val pos = position
-        val from = scenes.lastOrNull { it.spoken && it.start <= pos }?.end ?: 0.0
-        if (pos < from) return null
-        val to = scenes.firstOrNull { it.spoken && it.start > pos }?.start ?: duration()
-        return to.takeIf { it - from >= SKIP_GAP && it - pos > 2 && songGap(scenes, from, to, pos) }
+    private var found by mutableStateOf<List<Song>?>(null)
+    private val lyrics by derivedStateOf { lyricSongs(scenes) }
+    val songs: List<Song> get() = found ?: lyrics
+    private val autoSkipped = mutableSetOf<Double>()
+
+    fun useSongs(list: List<Song>) { if (list.isNotEmpty()) found = list }
+
+    fun skipTarget(): Double? = songAt(songs, position)?.takeIf { position - it.start <= SONG_PILL_S }?.end
+
+    fun skip() { songAt(songs, position)?.let { seekTo(it.end) } }
+
+    fun skipIsEnding(): Boolean = songAt(songs, position)?.ending == true
+
+    private fun stepLine(forward: Boolean): Int? = scenes.map { it.start }.let { s ->
+        if (forward) lineAfter(s, position, settings.seekStep.toDouble()) else lineBefore(s, if (beforeFirst) -1 else index, position, settings.seekStep.toDouble())
     }
 
-    fun skip() {
-        val to = skipTarget() ?: return
-        val i = scenes.indexOfFirst { it.spoken && it.start >= to - 0.01 }
-        if (i >= 0) playScene(i) else seekTo(to)
+    fun step(forward: Boolean) {
+        val i = stepLine(forward)
+        if (i != null) playScene(i) else seekTo(if (forward) position + settings.seekStep else (position - settings.seekStep).coerceAtLeast(0.0))
     }
 
-    fun skipIsEnding(): Boolean = scenes.none { it.spoken && it.start > position }
+    fun nearEnd(): Boolean = position >= duration() - 1
+
+    fun stepEnds(): Boolean = scenes.isNotEmpty() && index >= scenes.lastIndex && stepLine(true) == null && position + settings.seekStep >= duration() - 1
+
+    private fun autoSkip() {
+        val s = songAt(songs, position) ?: return
+        val mode = settings.skipSongs
+        if (mode == SKIP_OFF || (s.ending && mode != SKIP_BOTH) || !autoSkipped.add(s.start)) return
+        seekTo(s.end)
+    }
 
     private fun duration() = player.duration.takeIf { it > 0 }?.let { it / 1000.0 } ?: (scenes.lastOrNull()?.end ?: 0.0)
 
@@ -284,7 +307,6 @@ class SceneController(
 
     fun showBanner(ms: Long = 3_000) { bannerUntil = SystemClock.uptimeMillis() + ms }
 
-
     fun tick() {
         val now = SystemClock.uptimeMillis()
         position = player.currentPosition / 1000.0
@@ -295,6 +317,11 @@ class SceneController(
         val ms = player.currentPosition
         if (playing && rangeFrom >= 0 && ms >= rangeTo && ms - rangeTo <= dt * speed + 300) rangeTo = ms else closeRange(if (playing) ms else -1)
         if (scenes.isEmpty()) return
+        if (playing) autoSkip()
+        if (beforeFirst && position >= scene.start) {
+            beforeFirst = false
+            if (playing && pausesAtStart(scene)) { player.pause(); playing = false; seek(scene.start) } else stopAtSceneEnd()
+        }
 
         if (playing && position >= scene.end) seen(scene)
         stopAt?.let { stop ->
@@ -346,7 +373,6 @@ class SceneController(
         io.github.pedrubik2000.kumapie.data.Pending.track(AppScope.launch { runCatching { api.progress(episode.id, pos, watched, ranges, done) } })
     }
 
-
     private fun seek(seconds: Double) {
         if (kotlin.math.abs(player.currentPosition - (seconds * 1000).toLong()) >= 200) player.seekTo((seconds * 1000).toLong())
         position = seconds
@@ -356,10 +382,6 @@ class SceneController(
     private fun pausesAtEnd(s: Scene) = pauseAtSceneEnd && !known(s)
     private fun known(s: Scene) = playThroughKnown && levelOf(s) == 0 &&
         s.cues.none { c -> c.segments.any { seg -> seg.word?.let { words[it]?.shownFor(seg.text) } == "d" } }
-
-    companion object {
-        const val SKIP_GAP = 45.0
-    }
 
     private fun stopAtSceneEnd() {
         if (pausesAtEnd(scene)) {

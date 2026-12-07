@@ -247,7 +247,7 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
     if (waiting > 0 && library.settings.server.isNotEmpty()) LookButton(onClick = {
         scope.launch { library.pending.flush(library.api, force = true); refresh++ }
     }) { CapsText(tr("Send now")) }
-    LookGap(Modifier.padding(vertical = 8.dp))
+    CardStorageSection(library); LookGap(Modifier.padding(vertical = 8.dp))
     LookButton(onClick = {
         message = tr("Looking for updates…")
         scope.launch {

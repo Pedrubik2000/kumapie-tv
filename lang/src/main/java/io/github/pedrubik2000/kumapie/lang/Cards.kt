@@ -80,7 +80,7 @@ class SrsCards(private val context: Context) : Cards {
         else settings.owner.ifEmpty { settings.prefs.getString("profile", "").orEmpty() }
 
     fun store(lang: Lang): Srs? = person().takeIf { it.isNotEmpty() }?.let { p ->
-        synchronized(stores) { stores.getOrPut("$p/${lang.code}") { openSrs(context, p) } }
+        synchronized(stores) { stores.getOrPut("$p/${lang.code}") { openSrs(context, p).also { background.launch { runCatching { CardStorage.sweepDaily(context) } } } } }
     }
 
     fun active(lang: Lang): Boolean = store(lang)?.let { settings.server.isEmpty() || it.meta("sync_seq") != null } == true
@@ -180,6 +180,11 @@ class SrsCards(private val context: Context) : Cards {
         val s = requireNotNull(store(lang)) { "no person on this device" }
         check(existing(lang, f) == null) { io.github.pedrubik2000.kumapie.i18n.tr("Already in your reviews") }
         WordSync.refusal(lang.code, DeviceFile.wordKey(lang.code, text(f["Word"]), rest(f)))?.let { error(it) }
+        CardStorage.revive(s, text(f["Word"]))?.let { c ->
+            s.db.exec("UPDATE cards SET show = ?, episode = ?, scene = ? WHERE id = ?", arrayOf(ctx?.groupValues?.get(1)?.unescape(), ctx?.groupValues?.get(2)?.unescape(), ctx?.let(::place), c.id))
+            s.updateCard(c.id, text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), rest(f), (c.tags.split(' ') - CardStorage.REMOVED - Srs.DELETED + tags.split(' ')).filter { it.isNotEmpty() }.distinct().joinToString(" "))
+            return c.id.also { syncSoon(lang) }
+        }
         return s.addCard(text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), ctx?.groupValues?.get(1)?.unescape(),
             ctx?.groupValues?.get(2)?.unescape(), ctx?.let(::place), rest(f), tags).id.also { syncSoon(lang) }
     }
@@ -193,7 +198,11 @@ class SrsCards(private val context: Context) : Cards {
         for ((_, s) in stores()) {
             val c = s.cards().firstOrNull { it.note == nid } ?: continue
             val f = note(c).fields + fields
-            s.updateCard(c.id, text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), rest(f), tags ?: c.tags)
+            val newFields = rest(f)
+            val newTags = tags ?: c.tags
+            s.updateCard(c.id, text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), newFields, newTags)
+            val gone = CardStorage.names(c.fields) - if (Srs.DELETED in newTags.split(' ')) emptySet() else CardStorage.names(newFields)
+            if (gone.isNotEmpty()) background.launch { runCatching { CardStorage.drop(context, gone) } }
             syncSoon(Lang.JAPANESE)
             return true
         }

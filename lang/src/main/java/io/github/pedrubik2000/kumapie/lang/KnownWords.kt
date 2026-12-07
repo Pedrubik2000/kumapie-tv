@@ -153,7 +153,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         return cardIndex.known(snapshot?.words?.keys.orEmpty() + imported + ankiKnown.words, marked, { it in imported }, ::status)
     }
 
-    val cardIndex = CardIndex(language.lang.code)
+    val cardIndex = CardIndex(language.lang.code, File(dir, "removed.txt"))
     @Volatile var dueAt = 0L; private set
 
     suspend fun reloadCards() = withContext(Dispatchers.IO) {

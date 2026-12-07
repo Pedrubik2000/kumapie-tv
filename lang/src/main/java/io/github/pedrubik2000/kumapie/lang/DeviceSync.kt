@@ -282,6 +282,8 @@ object DeviceSync {
     }
 
     suspend fun share(context: Context) = withContext(Dispatchers.IO) { lock.withLock { runCatching { files(context).share() } } }
+    fun lastOk(context: Context): Long = Settings(context).prefs.getLong(OK, 0)
+
     suspend fun syncNow(context: Context): String = withContext(Dispatchers.IO) {
         val settings = Settings(context)
         if (settings.server.isNotEmpty() || EMULATOR) return@withContext ""

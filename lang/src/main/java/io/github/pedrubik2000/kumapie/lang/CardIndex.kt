@@ -1,6 +1,14 @@
 package io.github.pedrubik2000.kumapie.lang
 
-class CardIndex(private val lang: String = "") {
+class CardIndex(private val lang: String = "", private val removedFile: java.io.File? = null) {
+    @Volatile private var removed: Map<String, String> = removedFile?.takeIf { it.exists() }?.readLines().orEmpty()
+        .filter { '\t' in it }.associate { it.substringBeforeLast('\t') to it.substringAfterLast('\t') }
+
+    @Synchronized fun remember(states: Map<String, String>) {
+        removed = removed + states
+        removedFile?.writeText(removed.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+    }
+
     @Volatile private var byForm: Map<String, List<AnkiCards.Card>> = emptyMap()
     @Volatile private var manualForms: Set<String> = emptySet()
     @Volatile private var manualNotes: Set<Long> = emptySet()
@@ -41,7 +49,7 @@ class CardIndex(private val lang: String = "") {
     fun state(form: String, nowSecs: Long = System.currentTimeMillis() / 1000): String? {
         val due = due ?: return null
         val there = WordSync.state(lang, form.lowercase())
-        val own = byForm[form.lowercase()] ?: return there ?: "u"
+        val own = byForm[form.lowercase()] ?: return WordSync.max(there, removed[form.lowercase()]) ?: "u"
         return WordSync.max(there, when {
             own.any { due[it.id] == "review" || due[it.id] == "learn" && (it.due < 1_000_000_000 || it.due <= nowSecs) } -> "d"
             own.all { it.type == 0 } -> if (form.lowercase() in manualForms) "k" else "b"

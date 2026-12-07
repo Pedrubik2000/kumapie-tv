@@ -93,4 +93,5 @@ internal fun DataRows(settings: Settings) {
     if (!usbHere) SetStatus(tr("Card pictures and audio: kept on this TV (no USB drive plugged in)"))
     else StepperRow(tr("Card pictures and audio"), tr("Kept on"), if (onUsb) tr("USB drive") else tr("This TV")) { onUsb = !onUsb }
     if (usbHere) Debounced(onUsb) { on -> kotlin.concurrent.thread { CardMedia.setUsb(context, on) } }
+    CardStorageRows(settings)
 }

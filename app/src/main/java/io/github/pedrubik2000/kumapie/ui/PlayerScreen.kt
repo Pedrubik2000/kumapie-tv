@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -304,7 +305,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
         if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
             onHelp = { options = false; help = true; focus.requestFocus() })
         if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.TopCenter).padding(top = 80.dp))
-        val skipping = ctl.skipTarget() != null
+        val skipping by remember(ctl) { derivedStateOf { ctl.skipTarget() != null } }
         if ((settings.showHelp || rating.open) && !options && !help && edge == null)
             PlayerHints(ctl, picker, rating, card, watchBindings, pickerBindings, Modifier.align(Alignment.BottomStart),
                 nextEnds = opensCard(Action.NEXT_SCENE, ctl.index, ctl.scenes.lastIndex, skipping, jump) != null,

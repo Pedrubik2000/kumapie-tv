@@ -91,7 +91,7 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
                onPlay: (Show, Episode) -> Unit, onSettings: () -> Unit, onStats: () -> Unit,
                onReview: (String) -> Unit = {}, onDiscover: () -> Unit = {}, onDiscovered: (Found) -> Unit = {}, onLibrary: () -> Unit = {},
                jiten: JitenQueue? = null, lists: suspend (Settings) -> List<Mine>? = ::liveLists, memory: HomeMemory = remember { HomeMemory() },
-               reviewFirst: ((Show, Episode) -> Unit)? = null) {
+               reviewFirst: ((Show, Episode) -> Unit)? = null, onPlayNow: (Show, Episode) -> Unit = onPlay) {
     var attempt by remember { mutableIntStateOf(0) }
     val (shows, error) = loadShows(api, attempt)
     val langs = Lang.SHOWN.map { it.code }
@@ -134,7 +134,7 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
                 shows == null || streams == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = RAIL, top = 100.dp))
                 empty -> EmptyState(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("No shows on the server yet."), modifier = Modifier.padding(start = RAIL, top = 100.dp))
                 data != null && (reviewFirst == null || due != null) -> androidx.compose.runtime.CompositionLocalProvider(LocalReviewFirst provides rf) { LaunchedEffect(Unit) { startMark("home body") }; HomeBody(data, focus, api, rememberLevels(rememberQueue(jiten)), first, railFocus, onShow, onPlay, onDiscovered, onSettings, onDiscover,
-                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, profile, s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, profile, it.id) }) { contentFocused || railFocused } }
+                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, profile, s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, profile, it.id) }, onPlayNow = onPlayNow) { contentFocused || railFocused } }
             }
         }
         RailBackdrop()

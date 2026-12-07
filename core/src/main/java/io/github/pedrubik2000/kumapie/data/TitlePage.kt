@@ -84,6 +84,14 @@ class TitlePage(
             .onFailure { error = it.message ?: it.toString() }
     }
 
+    suspend fun best(id: String, name: String): Map<String, String>? {
+        picking = id to name
+        loadFiles()
+        val f = files?.firstOrNull { missing(it).isEmpty() }
+        picking = null
+        return f?.let { pick(id to name, it) }
+    }
+
     suspend fun pick(at: Pair<String, String>, f: JSONObject): Map<String, String> {
         val (query, list) = StreamStart.picked(d, title, at.first, at.second, f, kept)
         list?.let { l -> kept = l.any { it.id == title.id } }

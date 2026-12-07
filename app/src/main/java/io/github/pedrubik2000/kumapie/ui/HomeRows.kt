@@ -99,7 +99,7 @@ internal class RowCtx(
 @Composable
 internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Levels?, first: FocusRequester, railFocus: Map<String, FocusRequester>,
                       onShow: (Show) -> Unit, onPlay: (Show, Episode) -> Unit, onDiscovered: (Found) -> Unit, onLogin: () -> Unit, onDiscover: () -> Unit,
-                      onHide: (Show, Episode) -> Unit = { _, _ -> }, onUnhide: (Show) -> Unit = {}, held: () -> Boolean) {
+                      onHide: (Show, Episode) -> Unit = { _, _ -> }, onUnhide: (Show) -> Unit = {}, onPlayNow: (Show, Episode) -> Unit = onPlay, held: () -> Boolean) {
     val list = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = 200.dp, behind = 200.dp))
     val scope = rememberCoroutineScope()
     val below = remember { FocusRequester() }
@@ -128,7 +128,7 @@ internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Lev
             pendingUp[0] = true; removed = null; onUnhide(r.show); scope.launch { focus.bring(0, r.index, r.show.id) }; true
         } else false
     }) {
-        HomeHero(focus, d.warm, api, levels, first, below, d.names.isEmpty(), !d.loggedIn || d.library.any { it.second.isNotEmpty() }, onPlay, onShow, onDiscover)
+        HomeHero(focus, d.warm, api, levels, first, below, d.names.isEmpty(), !d.loggedIn || d.library.any { it.second.isNotEmpty() }, onPlayNow, onShow, onDiscover)
         CompositionLocalProvider(LocalBringIntoViewSpec provides HeadingFirst) {
             LazyColumn(Modifier.fillMaxSize().rowsBelowHero(focus).backToTop(ctx, list, toTop), state = list, contentPadding = PaddingValues(bottom = 240.dp)) { homeRows(ctx) }
         }

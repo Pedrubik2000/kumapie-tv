@@ -165,4 +165,5 @@ internal val esHome: Map<String, String> = mapOf(
     "Episode %1\$d starts in %2\$d" to "El episodio %1\$d empieza en %2\$d",
     "Starts in %1\$d" to "Empieza en %1\$d",
     "Back to Home" to "Volver al inicio",
+    "Looking for a file…" to "Buscando un archivo…",
 )

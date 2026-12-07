@@ -136,4 +136,13 @@ class TitlePageTest {
         q.play(null); q.closeFiles()
         assertNull(q.picking); assertNull(q.error)
     }
+
+    @Test fun bestPlaysTheFirstFileThisDeviceCanPlayOrNothing() = runBlocking {
+        val d = Fake(JSONArray(listOf(file("[A] Frieren - 02 HEVC 10bit.mkv", "https://a"), file("[B] Frieren - 02 x264.mkv", "https://b"))))
+        val q = page(d).best("kitsu:46474:2", "Sousou no Frieren 2")
+        assertEquals("https://b", q?.get("url"))
+        assertEquals("kitsu:46474:2", q?.get("id"))
+        val none = page(Fake(JSONArray(listOf(file("[A] Frieren - 02 HEVC 10bit.mkv", "https://a"))))).apply { assertNull(best("kitsu:46474:2", "x")) }
+        assertNull(none.picking)
+    }
 }

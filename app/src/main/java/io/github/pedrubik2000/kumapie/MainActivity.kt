@@ -170,6 +170,7 @@ fun App(settings: Settings) {
 private fun AloneScreens(settings: Settings, stack: androidx.compose.runtime.snapshots.SnapshotStateList<Screen>, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val homeMemory = remember { io.github.pedrubik2000.kumapie.ui.HomeMemory() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val aloneApi = remember(settings.addons) { io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs) }
     LaunchedEffect(Unit) { io.github.pedrubik2000.kumapie.ui.moveAloneLang(settings); Tr.use(settings.menuLanguage) }
     StackEntry(stack.last()) { when (stack.last()) {
@@ -190,6 +191,7 @@ private fun AloneScreens(settings: Settings, stack: androidx.compose.runtime.sna
         else -> HomeScreen(aloneApi, settings, "",
             onShow = { s -> stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, s.episodes.first()))) },
             onPlay = { s, e -> playOrOpen(context, settings.prefs, e) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } },
+            onPlayNow = { s, e -> playOrPick(context, settings.prefs, aloneApi, s, e, scope) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } },
             onSettings = { stack.goTop(Screen.Settings) }, onStats = { stack.goTop(Screen.Stats) }, onReview = { stack.goTop(Screen.Review(it)) },
             onDiscover = { stack.goTop(Screen.Discover()) }, onDiscovered = { stack.add(Screen.Discover(it)) }, onLibrary = { stack.goTop(Screen.Library) }, memory = homeMemory, reviewFirst = { s, e -> stack.goTop(Screen.Review("ja", s to e)) })
     } }

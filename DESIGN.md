@@ -214,8 +214,11 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
 - **Player.** White outlined subtitle text, NO underlines; the picked word sits on a light box with its small
   state tag above it. Phone and tablet word card: a true-black panel, definitions on 6 % blocks, the current
   dictionary tab accent, rating cells in the rating colours.
-- **Review.** The word in the sentence sits on the same light box (front and back); rating cells in the rating
-  colours on phone and tablet. (Today's code marks the word with the accent: change it with the restyle.)
+- **Review** (his pick 2026-12-07, D · Word panel, plans/mockups/kumapie-review-card): picture and sentence on the
+  left never move; a 3 dp accent line; a true-black word panel on the right (word big; on the back the kana reading
+  with its pitch line, up to 2 patterns, the sentence's meaning, then the numbered senses dim). The target word in
+  the sentence is bold in the accent colour, the rest normal weight: the one place the accent touches a subtitle
+  word (his words). Ratings stacked in the rating colours, on the TV too. Narrow phones stack it in one column.
 
 ## TV
 
@@ -285,6 +288,4 @@ see-through panels over the video; the accent on or near subtitle words; a secon
 - Contrast of the 5-16 % blocks was never seen on a real OLED or on the bedroom TV's LCD.
 - "Fix match" as a third button on every title page (also for a Discover title) is Pía's reading of "no
   difference"; so is dropping the phone's season chips and "Listen condensed" button from the page itself.
-- TV Review shows the rating buttons as neutral blocks with the focused one accent; phone and tablet use the
-  rating colours. Decide when Review is restyled.
 - Setup step counts differ (phone and tablet "of 5", TV "of 6": the TV counts Language).

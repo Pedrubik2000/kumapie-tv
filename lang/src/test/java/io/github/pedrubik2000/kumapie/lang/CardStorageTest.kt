@@ -14,9 +14,10 @@ class CardStorageTest {
         val f = java.io.File.createTempFile("removed", ".txt").apply { delete() }
         CardIndex("ja", f).apply { build(emptyList(), emptyList(), emptyMap()) }.remember(mapOf("師匠" to "k", "言葉" to "b"))
         val again = CardIndex("ja", f).apply { build(emptyList(), emptyList(), emptyMap()) }
-        assertEquals("k", again.state("師匠"))
-        assertEquals("b", again.state("言葉"))
-        assertEquals("u", again.state("ほか"))
+        assertEquals("k", again.colour("師匠"))
+        assertEquals("b", again.colour("言葉"))
+        assertEquals("u", again.colour("ほか"))
+        assertEquals("u", again.state("師匠"))
         f.delete()
     }
 }

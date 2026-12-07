@@ -99,7 +99,7 @@ class Miner(
         val slug = slug(r.episode.show)
         val tags = mutableListOf(slug, "kumapie", ja.tag(if (r.word != null) "word" else "sentence"))
         val fields = HashMap<String, String>()
-        val w = r.word
+        val w = r.word?.also { x -> x.key?.let(r.scene.meanings::get)?.substringAfter(" = ")?.trim()?.takeIf { it.isNotEmpty() }?.let { fields[SrsCards.SENSE] = it } }
         val reading = w?.let { japaneseWord(fields, it, japanese, pkg) }?.let { (expression, reading) -> reading?.takeIf { w.surface == expression } }
         val tWord = android.os.SystemClock.elapsedRealtime()
         val done = tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")

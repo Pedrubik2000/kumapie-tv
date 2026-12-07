@@ -131,7 +131,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     fun hasPermission(pkg: String) = anki.hasPermission(pkg)
 
     fun status(inflection: String): String? {
-        if (inflection in marked || noise(inflection)) return "k"
+        if (inflection in marked || noise(inflection) || cardIndex.removedKnown(inflection)) return "k"
         val f = snapshot?.words?.get(inflection) ?: return if (extraKnown(inflection)) "k" else null
         return if (f.manual || f.reviewed) "k" else null
     }
@@ -140,7 +140,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     fun statusByCard(word: String): String? = cardIndex.byCard(word, marked, ::extraKnown, ::status)
 
-    fun shown(word: String): String = if (word in marked) "k" else when (val c = cardIndex.state(word)) {
+    fun shown(word: String): String = if (word in marked) "k" else when (val c = cardIndex.colour(word)) {
         null -> status(word) ?: "u"
         "u" -> if (extraKnown(word)) "k" else "u"
         else -> c

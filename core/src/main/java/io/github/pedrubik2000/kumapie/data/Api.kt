@@ -348,7 +348,7 @@ private const val CHUNK = 8 shl 20
 data class SrsDue(val due: Int, val new: Int, val today: Int, val cards: List<SrsCard>)
 
 data class SrsCard(val word: String, val sentence: String, val translation: String, val meaning: String, val state: String, val audio: String, val id: Long = 0,
-                   val image: String = "")
+                   val image: String = "", val reading: String = "", val pitches: List<Int> = emptyList(), val sense: String = "", val senses: List<String> = emptyList())
 
 data class Found(
     val id: String, val type: String, val name: String, val poster: String, val year: String,

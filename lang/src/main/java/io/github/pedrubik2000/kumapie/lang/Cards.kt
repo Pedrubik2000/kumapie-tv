@@ -225,6 +225,7 @@ class SrsCards(private val context: Context) : Cards {
         const val PKG = "kumapie"
         const val LOCAL = "me"
         private val MEDIA = Regex("""<img[^>]*>|\[(?:sound|audio):[^\]]*\]""", RegexOption.IGNORE_CASE)
+        const val SENSE = "Sentence Meaning"
         val MEDIA_FIELDS = setOf("Sentence Audio", "Video", "Image")
         private val CONTEXT = Regex("""(?:Mined|Rated) in kumapie: (.*?) · (.*), (?:scene (\d+)|at (\d+):(\d\d))\.""")
 
@@ -238,6 +239,6 @@ class SrsCards(private val context: Context) : Cards {
 
         private const val JAPANESE_ID = 1L
         private fun fields() =
-            listOf("Sentence", "Sentence Audio", "Word", "Word Audio", KnownWords.DEF_BI, KnownWords.DEF_MONO, "Definition Audio", "am-study-morphs", "Image", "Notes", "Context")
+            listOf("Sentence", "Sentence Audio", "Word", "Word Audio", KnownWords.DEF_BI, SENSE, KnownWords.DEF_MONO, "Definition Audio", "am-study-morphs", "Image", "Notes", "Context")
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -24,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -79,6 +82,8 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
         audio.play()
     }
     LaunchedEffect(card) { play() }
+    var full by remember(card) { mutableStateOf<SrsCard?>(null) }
+    LaunchedEffect(card) { full = card?.let { source.details(it) } }
     fun rate(r: Int) {
         val c = card ?: return
         if (busy) return
@@ -100,7 +105,7 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
                 card == null -> if (then != null) StartsIn(then, home) else { val ok = remember { FocusRequester() }
                     LookEmpty(androidx.compose.material.icons.Icons.Default.Style, tr("All done for now"), tr("Hold ↑ on a word while watching to add it here."), tr("Open Continue watching"), home, Modifier.focusRequester(ok))
                     LaunchedEffect(Unit) { ok.focusSoon() } }
-                else -> Front(card, shown, onShow = { shown = true }, onListen = ::play, onRate = ::rate)
+                else -> Front(full ?: card, shown, onShow = { shown = true }, onListen = ::play, onRate = ::rate)
             }
         }
     }
@@ -112,36 +117,57 @@ private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: (
     val context = LocalContext.current
     val subtitles = remember { JapaneseFonts.family(Settings(context).japaneseFont) }
     val face = lookFace(card.sentence)
-    Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        CardPicture(card.image, Modifier.weight(1f, fill = false).padding(bottom = 20.dp).heightIn(max = 300.dp))
-        Text(marked(card.sentence, card.word), fontSize = 34.sp, lineHeight = 46.sp, color = Colors.text, textAlign = TextAlign.Center,
-            fontFamily = subtitles?.takeIf { face == LookFonts.jpBig } ?: face, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (shown) {
-            Column(Modifier.padding(top = 28.dp).background(block(6)).padding(horizontal = 32.dp, vertical = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(card.word, fontSize = 30.sp, color = Colors.text, fontFamily = lookFace(card.word), fontWeight = FontWeight.Bold)
-                if (card.meaning.isNotBlank()) Text(card.meaning, fontSize = 24.sp, color = Colors.text, textAlign = TextAlign.Center, fontFamily = lookFace(card.meaning),
-                    maxLines = 4, overflow = TextOverflow.Ellipsis)
-                if (card.translation.isNotBlank()) Text(card.translation, fontSize = 20.sp, color = Colors.dim, textAlign = TextAlign.Center,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-            }
+    Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+            CardPicture(card.image, Modifier.fillMaxWidth().weight(1f, fill = false).padding(bottom = 28.dp))
+            Text(marked(card.sentence, card.word), fontSize = 34.sp, lineHeight = 46.sp, color = Colors.text,
+                fontFamily = subtitles?.takeIf { face == LookFonts.jpBig } ?: face, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        if (shown) RateKeys(first, card.audio.isNotEmpty(), onListen, onRate)
-        else Row(Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = onShow, modifier = Modifier.focusRequester(first)) { Caps(tr("Show")) }
-            if (card.audio.isNotEmpty()) Button(onClick = onListen) { Caps(tr("Listen")) }
+        Box(Modifier.fillMaxHeight().width(3.dp).background(Colors.accent))
+        Column(Modifier.width(440.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+            WordBlock(card, shown, subtitles, Modifier.weight(1f, fill = false).clipToBounds())
+            if (shown) RateKeys(first, card.audio.isNotEmpty(), onListen, onRate)
+            else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onShow, modifier = Modifier.fillMaxWidth().focusRequester(first)) { Caps(tr("Show")) }
+                if (card.audio.isNotEmpty()) Button(onClick = onListen, modifier = Modifier.fillMaxWidth()) { Caps(tr("Listen")) }
+            }
         }
     }
     LaunchedEffect(card.word, shown) { first.focusSoon() }
 }
 
+@Composable
+private fun WordBlock(card: SrsCard, shown: Boolean, font: androidx.compose.ui.text.font.FontFamily?, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(card.word, fontSize = 48.sp, lineHeight = 56.sp, color = Colors.text, fontFamily = font ?: lookFace(card.word), fontWeight = FontWeight.Bold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (!shown) return@Column
+        if (card.reading.isNotEmpty() && (card.reading != card.word || card.pitches.isNotEmpty())) (card.pitches.ifEmpty { listOf(null) }).forEach { p ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PitchReading(card.reading, p, font, Modifier, 26.sp)
+                if (p != null) Text("[$p]", color = Colors.dim, fontSize = 16.sp, fontFamily = LookFonts.mono)
+            }
+        }
+        val all = card.senses.ifEmpty { listOfNotNull(card.meaning.takeIf { it.isNotBlank() && card.sense.isBlank() }) }
+        val list = all.take(SENSES)
+        if (card.sense.isNotBlank()) Text(card.sense, fontSize = 26.sp, color = Colors.text, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp))
+        list.forEach { s ->
+            Text(s, fontSize = if (card.sense.isBlank()) 22.sp else 18.sp, color = if (card.sense.isBlank()) Colors.text else Colors.dim,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (all.size > SENSES) Text(tr("+%d more", all.size - SENSES), color = Colors.dim, fontSize = 14.sp, fontFamily = LookFonts.mono)
+    }
+}
+
+private const val SENSES = 3
 private val RATE_KEYS = listOf(Key.DirectionLeft, Key.DirectionDown, Key.DirectionRight, Key.DirectionUp)
 private val RATE_ARROWS = listOf("←", "↓", "→", "↑")
 
 @Composable
 private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Unit, onRate: (Int) -> Unit) {
     val colors = listOf(Colors.unknown, Colors.ratingHard, Colors.due, Colors.mined)
-    Row(Modifier.padding(top = 36.dp).focusRequester(first).onPreviewKeyEvent { e ->
+    Column(Modifier.fillMaxWidth().focusRequester(first).onPreviewKeyEvent { e ->
         val n = RATE_KEYS.indexOf(e.key)
         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter
         when {
@@ -150,16 +176,16 @@ private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Uni
             ok -> { if (listen) onListen(); true }
             else -> false
         }
-    }.focusable(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    }.focusable(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         colors.forEachIndexed { i, color ->
-            Row(Modifier.background(color).padding(horizontal = 18.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Row(Modifier.fillMaxWidth().background(color).padding(horizontal = 18.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(RATE_ARROWS[i], color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(Color.Black.copy(alpha = 0.15f)).padding(horizontal = 7.dp))
                 Caps(tr(RATINGS[i]), color = Color.Black)
             }
         }
-        if (listen) Row(Modifier.padding(start = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (listen) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("OK", color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.mono,
                 modifier = Modifier.background(block(14)).padding(horizontal = 8.dp, vertical = 3.dp))
             Caps(tr("Listen"), color = Colors.dim)
@@ -171,7 +197,7 @@ private fun marked(sentence: String, word: String) = buildAnnotatedString {
     var at = 0
     for (r in wordRanges(sentence, word)) {
         append(sentence.substring(at, r.first))
-        withStyle(SpanStyle(color = Color.Black, background = Colors.text)) { append(sentence.substring(r)) }
+        withStyle(SpanStyle(color = Colors.accent, fontWeight = FontWeight.Bold)) { append(sentence.substring(r)) }
         at = r.last + 1
     }
     append(sentence.substring(at))

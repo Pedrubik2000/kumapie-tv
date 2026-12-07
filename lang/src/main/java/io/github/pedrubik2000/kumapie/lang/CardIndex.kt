@@ -49,7 +49,7 @@ class CardIndex(private val lang: String = "", private val removedFile: java.io.
     fun state(form: String, nowSecs: Long = System.currentTimeMillis() / 1000): String? {
         val due = due ?: return null
         val there = WordSync.state(lang, form.lowercase())
-        val own = byForm[form.lowercase()] ?: return WordSync.max(there, removed[form.lowercase()]) ?: "u"
+        val own = byForm[form.lowercase()] ?: return there ?: "u"
         return WordSync.max(there, when {
             own.any { due[it.id] == "review" || due[it.id] == "learn" && (it.due < 1_000_000_000 || it.due <= nowSecs) } -> "d"
             own.all { it.type == 0 } -> if (form.lowercase() in manualForms) "k" else "b"
@@ -57,12 +57,16 @@ class CardIndex(private val lang: String = "", private val removedFile: java.io.
         })
     }
 
+    fun removedKnown(form: String) = removed[form.lowercase()] == "k"
+
+    fun colour(form: String): String? = state(form).let { s -> if (s == null || s == "u") removed[form.lowercase()] ?: s else s }
+
     fun rateable(form: String): String? = form.lowercase().let { f -> if (f !in byForm && WordSync.words[lang]?.get(f)?.shared == true) null else state(form) }
 
     fun forms(): Set<String> = byForm.keys
 
     fun byCard(word: String, marked: Set<String>, extra: (String) -> Boolean, status: (String) -> String?): String? =
-        if (word in marked) "k" else when (state(word)) {
+        if (word in marked) "k" else when (colour(word)) {
             null -> status(word)
             "k", "d" -> "k"
             "u" -> if (extra(word)) "k" else null

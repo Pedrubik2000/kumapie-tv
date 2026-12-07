@@ -6,7 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
-class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsCard, Int) -> Unit, val audioUrl: (String) -> String = { it })
+class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsCard, Int) -> Unit, val audioUrl: (String) -> String = { it },
+                   val details: suspend (SrsCard) -> SrsCard = { it })
 
 fun ownReview(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): ReviewSource {
     val srs by lazy { Cards.get(context).srs.store(Lang.of(lang)) }
@@ -18,13 +19,16 @@ fun ownReview(context: android.content.Context, lang: String, reviewedOnly: Bool
                     .sortedWith(compareBy({ it.due == null }, { it.due ?: it.created }))
                     .mapNotNull { c ->
                         val (audio, image) = media(context, c.fields) ?: return@mapNotNull null
-                        val reading = FURIGANA.find(c.word)?.groupValues?.get(2).orEmpty()
-                        SrsCard(plain(c.word), plain(c.sentence), "", listOf(reading, plain(c.meaning)).filter { it.isNotBlank() }.joinToString(" · "),
-                            if (c.due == null) "new" else "review", audio, c.id, image)
+                        val word = plain(c.word)
+                        val reading = FURIGANA.find(c.word)?.groupValues?.get(2).orEmpty().ifEmpty { word.takeIf(JapaneseLookup::kana).orEmpty() }
+                        SrsCard(word, plain(c.sentence), "", plain(c.meaning),
+                            if (c.due == null) "new" else "review", audio, c.id, image, reading, listOfNotNull(SAVED_PITCH.find(c.word)?.groupValues?.get(1)?.toIntOrNull()),
+                            runCatching { org.json.JSONObject(c.fields).optString(SrsCards.SENSE) }.getOrDefault(""), senses(c.meaning))
                     }
             }
         },
         rate = { c, r -> withContext(Dispatchers.IO) { requireNotNull(srs).rate(c.id, r) } },
+        details = { c -> withContext(Dispatchers.IO) { pitches(YomitanDictionaries.get(context), c.word, c.reading).takeIf { it.isNotEmpty() }?.let { c.copy(pitches = it) } ?: c } },
     )
 }
 
@@ -46,6 +50,22 @@ suspend fun ownDueCount(context: android.content.Context, lang: String, reviewed
 
 private val dueInFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<kumahub.srs.DueCounts>>()
 
+fun pitches(y: YomitanDictionaries, word: String, reading: String): List<Int> = runCatching {
+    y.query(Lang.JAPANESE, word).filter { it.expression == word && (reading.isEmpty() || JapaneseLookup.hiragana(it.reading.ifEmpty { it.expression }) == JapaneseLookup.hiragana(reading)) }
+        .flatMap { t -> t.pitches.flatMap { it.second } }.distinct().take(2)
+}.getOrDefault(emptyList())
+
+fun senses(html: String): List<String> = html.replace(STYLE, "").replace(RUBY_TEXT, "").replace(CELL_END, " ").replace(LINE_END, "\n").replace(TAG, "")
+    .replace(NUMERIC) { m -> runCatching { String(Character.toChars(m.groupValues[2].toInt(if (m.groupValues[1].isEmpty()) 10 else 16))) }.getOrDefault(m.value) }
+    .replace("&nbsp;", " ").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    .lines().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+private val SAVED_PITCH = Regex(""":(\d+)-$""")
+private val STYLE = Regex("(?is)<style.*?</style>")
+private val LINE_END = Regex("""(?i)<br\b[^>]*>|</?li[^>]*>|</div>|</p>|</?ol[^>]*>|</?ul[^>]*>|</?tr[^>]*>""")
+private val CELL_END = Regex("""(?i)</t[dh]>""")
+private val RUBY_TEXT = Regex("""(?is)<rt\b[^>]*>.*?</rt>|<rp\b[^>]*>.*?</rp>""")
+private val NUMERIC = Regex("""&#([xX]?)([0-9a-fA-F]+);""")
 private val FURIGANA = Regex(""" ?(\S+?)\[([^\]]*)\]""")
 private val BREAK = Regex("""<br\s*/?>""")
 private val TAG = Regex("<[^>]+>")

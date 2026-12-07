@@ -266,15 +266,5 @@ internal fun TvCardState.press(action: Action, shown: Boolean, line: () -> Unit)
 }
 
 @Composable
-internal fun PitchReading(kana: String, downstep: Int?, font: FontFamily?, modifier: Modifier, size: TextUnit = 16.sp, ink: Color = Colors.text) {
-    Row(modifier) {
-        JapaneseLookup.morae(kana).forEachIndexed { i, m ->
-            val up = downstep != null && JapaneseLookup.high(i, downstep)
-            val drop = downstep != null && downstep > 0 && i == downstep - 1
-            Text(m, color = ink, fontSize = size, fontWeight = FontWeight.Medium, fontFamily = font, modifier = Modifier.drawBehind {
-                if (up) drawLine(ink, Offset(0f, 0f), Offset(this.size.width, 0f), 3f)
-                if (drop) drawLine(ink, Offset(this.size.width, 0f), Offset(this.size.width, this.size.height * 0.45f), 3f)
-            })
-        }
-    }
-}
+internal fun PitchReading(kana: String, downstep: Int?, font: FontFamily?, modifier: Modifier, size: TextUnit = 16.sp, ink: Color = Colors.text) =
+    PitchMorae(JapaneseLookup.morae(kana), downstep, font, modifier, size, ink)

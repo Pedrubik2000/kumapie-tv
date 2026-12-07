@@ -61,6 +61,8 @@ fun ReviewScreen(source: ReviewSource) {
         audio.play()
     }
     LaunchedEffect(card?.id) { card?.audio?.takeIf { it.isNotEmpty() }?.let(::play) }
+    var full by remember(card) { mutableStateOf<SrsCard?>(null) }
+    LaunchedEffect(card) { full = card?.let { source.details(it) } }
     fun rate(r: Int) {
         val c = card ?: return
         if (busy) return
@@ -83,33 +85,7 @@ fun ReviewScreen(source: ReviewSource) {
                     CapsLabel(tr("All done for now"), color = Colors.text)
                     Text(tr("Add words while watching: tap one, then Mine."), color = Colors.dim, fontSize = 14.sp)
                 }
-                else -> Column(Modifier.widthIn(max = 700.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    io.github.pedrubik2000.kumapie.ui.CardPicture(card.image, Modifier.weight(1f, fill = false).fillMaxWidth())
-                    Text(buildAnnotatedString {
-                        var at = 0
-                        for (r in wordRanges(card.sentence, card.word)) {
-                            append(card.sentence.substring(at, r.first))
-                            withStyle(SpanStyle(color = Color.Black, background = Colors.text)) { append(card.sentence.substring(r)) }
-                            at = r.last + 1
-                        }
-                        append(card.sentence.substring(at))
-                    }, fontSize = 34.sp, lineHeight = 46.sp, textAlign = TextAlign.Center)
-                    if (shown) Column(Modifier.fillMaxWidth().background(io.github.pedrubik2000.kumapie.ui.block(6)).padding(horizontal = 24.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(card.word, fontSize = 30.sp, color = Colors.text, fontWeight = FontWeight.SemiBold)
-                        if (card.meaning.isNotBlank()) Text(card.meaning, fontSize = 24.sp, textAlign = TextAlign.Center)
-                    }
-                    if (shown) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        listOf("Again" to Colors.unknown, "Hard" to Colors.ratingHard, "Good" to Colors.due, "Easy" to Colors.mined).forEachIndexed { n, (label, color) ->
-                            RateButton(tr(label), color, Modifier.weight(1f)) { rate(n + 1) }
-                        }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (!shown) Pill(tr("Show"), { shown = true }, primary = true)
-                        if (card.audio.isNotEmpty()) Pill(tr("Listen"), { play(card.audio) })
-                    }
-                }
+                else -> ReviewCard(full ?: card, shown, { shown = true }, { play(card.audio) }, ::rate)
             }
         }
     }

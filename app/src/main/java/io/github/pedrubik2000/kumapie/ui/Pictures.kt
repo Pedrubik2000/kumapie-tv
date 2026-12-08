@@ -1,0 +1,73 @@
+package io.github.pedrubik2000.kumapie.ui
+
+import android.content.Context
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.intercept.Interceptor
+import coil3.memory.MemoryCache
+import coil3.request.ImageRequest
+import coil3.request.ErrorResult
+import coil3.request.ImageResult
+import coil3.size.Precision
+import coil3.size.Scale
+import coil3.size.pxOrElse
+import io.github.pedrubik2000.kumapie.data.Backdrops
+import kotlin.math.roundToInt
+
+private class Tier(val name: String, val w: Int, val h: Int)
+
+private const val ANY = Int.MAX_VALUE / 10
+
+private class Sizes(val pattern: Regex, val tiers: List<Tier>)
+
+private val SIZES = listOf(
+    Sizes(Regex("(/media/anime/cover/)(small|medium|large)(/)"), listOf(Tier("small", 100, 142), Tier("medium", 230, 327), Tier("large", 460, 654))),
+    Sizes(Regex("(/poster_images/\\d+/)(tiny|small|medium|large|original)(\\.)"),
+        listOf(Tier("tiny", 110, 156), Tier("small", 284, 402), Tier("medium", 390, 554), Tier("large", 550, 780), Tier("original", ANY, ANY))),
+    Sizes(Regex("(/cover_images/\\d+/)(tiny|small|large|original)(\\.)"), listOf(Tier("tiny", 840, 200), Tier("small", 1680, 400), Tier("large", 3360, 800), Tier("original", ANY, ANY))),
+    Sizes(Regex("(image\\.tmdb\\.org/t/p/)(original|w\\d+)(/)"),
+        listOf(185, 300, 342, 500, 780, 1280).map { Tier("w$it", it, ANY) } + Tier("original", ANY, ANY)),
+)
+
+fun fitPicture(url: String, w: Int, h: Int): String {
+    if (w <= 0) return url
+    for (s in SIZES) {
+        val at = s.pattern.find(url)?.groups?.get(2) ?: continue
+        val now = s.tiers.indexOfFirst { it.name == at.value }
+        val name = s.tiers.take(now + 1).firstOrNull { it.w * 10 >= w * 9 && it.h * 10 >= h * 9 }?.name ?: return url
+        return url.replaceRange(at.range, name)
+    }
+    return url
+}
+
+private object FitSize : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val url = chain.request.data as? String ?: return chain.proceed()
+        val fitted = fitPicture(url, chain.size.width.pxOrElse { 0 }, chain.size.height.pxOrElse { 0 })
+        if (fitted == url) return chain.proceed()
+        val small = chain.withRequest(chain.request.newBuilder().data(fitted).build()).proceed()
+        return if (small is ErrorResult) chain.proceed() else small
+    }
+}
+
+private const val PICTURE_CACHE_BYTES = 64L * 1024 * 1024
+
+fun installPictures() = SingletonImageLoader.setSafe { context ->
+    ImageLoader.Builder(context).components { add(FitSize) }
+        .memoryCache { MemoryCache.Builder().maxSizeBytes(PICTURE_CACHE_BYTES).build() }.build()
+}
+
+internal suspend fun prepareHome(context: Context, d: HomeData) {
+    val px = context.resources.displayMetrics.density
+    fun box(dpW: Int, ratio: Float) = (dpW * px).roundToInt().let { it to (it / ratio).roundToInt() }
+    val card = box(220, 16f / 9f)
+    val poster = box(110, 2f / 3f)
+    val jobs = d.going.map { (s, _) -> (Backdrops.saved(context, s.id) ?: s.poster) to card } +
+        (d.watching + d.planning).map { it.cover to poster } +
+        d.library.flatMap { it.second }.map { it.poster to poster }
+    val loader = SingletonImageLoader.get(context)
+    for ((url, size) in jobs.filter { it.first.startsWith("http") }.distinctBy { it.first }) {
+        loader.execute(ImageRequest.Builder(context).data(url).size(size.first, size.second)
+            .scale(Scale.FILL).precision(Precision.INEXACT).build())
+    }
+}

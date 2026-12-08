@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        io.github.pedrubik2000.kumapie.ui.installPictures()
         io.github.pedrubik2000.kumapie.torrent.TorrentEngine.sweep(this)
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) {
             val fonts = androidx.compose.ui.text.font.createFontFamilyResolver(applicationContext)

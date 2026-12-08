@@ -75,7 +75,7 @@ class StreamActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); io.github.pedrubik2000.kumapie.ui.installPictures()
         val settings = Settings(this)
         if (savedInstanceState?.getBoolean(LEAVING) == true) return restart(settings)
         if (intent.hasExtra(RESTART)) return if (intent.getStringExtra(RESTART) == token && Restart.wanted(settings)) restart(settings) else finish()

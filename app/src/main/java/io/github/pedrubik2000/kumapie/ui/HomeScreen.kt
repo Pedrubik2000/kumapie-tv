@@ -255,7 +255,10 @@ private fun loadShows(api: Discovery, attempt: Int): Pair<List<Show>?, String?> 
 private fun loadStreams(api: Discovery, lang: String?, shows: List<Show>?): List<Pair<Show, Episode>>? {
     var streams by remember { mutableStateOf(if (api is Api) null else runCatching { api.goingNow() }.getOrNull()) }
     var streamsLang by remember { mutableStateOf(if (streams != null) "ja" else null) }
-    LaunchedEffect(lang, shows == null) {
+    var resumes by remember { mutableStateOf(0) }
+    var opened by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { if (opened) resumes++ else opened = true }
+    LaunchedEffect(lang, shows == null, resumes) {
         if (shows == null) return@LaunchedEffect
         if (streamsLang != lang) streams = null
         val fresh = if (lang == "ja") runCatching { api.going() }.getOrDefault(emptyList()) else emptyList()

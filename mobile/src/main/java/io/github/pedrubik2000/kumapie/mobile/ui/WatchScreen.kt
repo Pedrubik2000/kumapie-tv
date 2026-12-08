@@ -76,6 +76,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     var media by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(query["id"]) {
         last = (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.isLast(query["type"] ?: "series", query["id"].orEmpty()) == true
+        if (last) (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.lastOfSeries(query["id"].orEmpty())
         media = io.github.pedrubik2000.kumapie.data.mediaOfTitle(io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(query["id"].orEmpty()).orEmpty(), library.settings.prefs)
     }
     var file by remember { mutableStateOf(query["file"].orEmpty()) }
@@ -106,7 +107,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) loaded = true
                 if (state != Player.STATE_ENDED) return
-                if (last) { s?.leave(); finished = true; return }
+                if (last) { s?.leave(); (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.finished(query["id"].orEmpty(), query["type"] ?: "series"); finished = true; return }
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
                 if (alone == null) { nextQuery(query, next)?.let(onNext); return }
                 val addons = library.discovery as? io.github.pedrubik2000.kumapie.data.Addons ?: return

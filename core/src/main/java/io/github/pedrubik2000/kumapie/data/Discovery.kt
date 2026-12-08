@@ -43,7 +43,15 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
     fun done(id: String, type: String) {
         store.edit().putStringSet(SEEN, store.getStringSet(SEEN, emptySet()).orEmpty() + id).apply()
         SeenMarks.set(store, id, true)
+        if (store.getString("alone_lastep_${titleOf(id)}", null) == id) store.edit().putString("alone_final_${titleOf(id)}", id).apply()
         sync.episodeDone(id, type)
+    }
+
+    fun lastOfSeries(id: String) = store.edit().putString("alone_lastep_${titleOf(id)}", id).apply()
+
+    fun finished(id: String, type: String) {
+        store.edit().putString("alone_final_${titleOf(id)}", id).apply()
+        done(id, type)
     }
 
     fun left(id: String, type: String, positionMs: Long, durationMs: Long) {
@@ -204,8 +212,10 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
                 ?: seen.filter { it.startsWith("${t.id}:") }.maxByOrNull(::n)
                 ?: return@mapNotNull null
             val pos = if (store.contains("alone_pos_$id")) store.getFloat("alone_pos_$id", 0f).toDouble() else null
-            var resume = pos?.takeIf { it > RESUME_AFTER_S }
-            if (id in seen || pos == 0.0) {
+            var resume = pos?.takeIf { it > RESUME_AFTER_S && !nearEnd(it, store.getFloat("alone_len_$id", 0f).toDouble()) }
+            val final = store.getString("alone_final_${t.id}", null) == id
+            if ((id in seen || pos == 0.0) && !(final && resume != null)) {
+                if (final) return@mapNotNull null
                 id = nextId(t.type, id)?.takeIf { it !in seen } ?: return@mapNotNull null
                 resume = null
             }

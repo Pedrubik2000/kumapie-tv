@@ -54,8 +54,10 @@ class FinaleState(val titleId: String, val show: String, val type: String, val l
 fun FinaleHost(settings: Settings, episodeId: String, show: String, type: String, leave: () -> Unit, content: @Composable (FinaleState) -> Unit) {
     val addons = remember { Addons(settings.addons, settings.prefs) }
     val state = remember(episodeId) { FinaleState(AniListSync.titleOf(episodeId).orEmpty(), show, type, leave) }
+    LaunchedEffect(state.shown) { if (state.shown) addons.finished(episodeId, type) }
     LaunchedEffect(episodeId) {
         state.on = addons.isLast(type, episodeId)
+        if (state.on) addons.lastOfSeries(episodeId)
         state.media = mediaOfTitle(state.titleId, settings.prefs)
     }
     Box(Modifier.fillMaxSize()) {

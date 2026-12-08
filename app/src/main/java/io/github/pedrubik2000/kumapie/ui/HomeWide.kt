@@ -53,7 +53,7 @@ internal fun HomeCard(poster: String, banner: @Composable (Boolean) -> String, t
             modifier = modifier.hint(hint).onFocusChanged { focused = it.isFocused }.fillMaxWidth().height(CARD_H)) {
             Box(Modifier.fillMaxSize().clipToBounds()) {
                 Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(if (wide) WIDE_W else POSTER_W, CARD_H)) {
-                    if (wide) Cover(banner(focused), title, Modifier.fillMaxSize(), showTitle = false, alignment = Alignment.TopCenter, description = title)
+                    if (wide) Cover(banner(focused), title, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, description = title)
                     else Cover(poster, title.replace('.', ' ').replace('_', ' '), Modifier.fillMaxSize(), fontSize = 13.sp, description = title)
                 }
                 progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }

@@ -58,7 +58,7 @@ object WordCard {
 
     suspend fun japaneseHeadwords(japanese: Japanese, text: String, offset: Int, written: String, word: String, reading: String, face: Boolean = false): List<Headword> {
         val name = if (!face) null else listOf(written, word).filter { it == written || (written.length > it.length && written.startsWith(it)) }
-            .firstNotNullOfOrNull { w -> japanese.yomitan.characterTerms(Lang.JAPANESE, w).takeIf { it.isNotEmpty() }?.let { w to it } }
+            .firstNotNullOfOrNull { w -> japanese.yomitan.characterTerms(Lang.JAPANESE, w, japanese.series).takeIf { it.isNotEmpty() }?.let { w to it } }
         if (name != null) {
             val (w, chars) = name
             val terms = japanese.yomitan.query(Lang.JAPANESE, w).filter { it.expression == w } + chars

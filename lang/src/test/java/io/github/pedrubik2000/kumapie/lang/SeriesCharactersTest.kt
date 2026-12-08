@@ -26,5 +26,7 @@ class SeriesCharactersTest {
     @Test fun idFromTitle() {
         assertEquals(21709, SeriesCharacters.idOf(SeriesCharacters.title(21709, "ベイビー ステップ")))
         assertEquals(null, SeriesCharacters.idOf("Bee's Characters"))
+        assertEquals(null, SeriesCharacters.idOf("12345 Characters"))
+        assertEquals(21709, SeriesCharacters.idOf("kumapie series characters · al:21709"))
     }
 }

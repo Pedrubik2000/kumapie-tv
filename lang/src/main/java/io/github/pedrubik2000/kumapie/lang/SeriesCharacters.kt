@@ -8,7 +8,17 @@ object SeriesCharacters {
     private val GONE = setOf("COMPLETED", "DROPPED")
 
     fun title(anilistId: Int, name: String) = "$TITLE$anilistId $name"
-    fun idOf(title: String) = title.removePrefix(TITLE).substringBefore(' ').toIntOrNull()
+    fun idOf(title: String) = title.takeIf { it.startsWith(TITLE) }?.removePrefix(TITLE)?.substringBefore(' ')?.toIntOrNull()
+
+    const val ANY = 0
+    const val NONE = -1
+
+    fun playing(s: Settings, episodeId: String): Int {
+        if (!s.seriesCharacters) return ANY
+        val kitsu = io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(episodeId)) ?: return NONE
+        return io.github.pedrubik2000.kumapie.data.AniListLists.cached(s.prefs, s.anilist).firstOrNull { "kitsu:" + it.kitsuId == kitsu }?.anilistId
+            ?: runCatching { kotlinx.coroutines.runBlocking { io.github.pedrubik2000.kumapie.data.AniList.idOfKitsu(kitsu, s.prefs) } }.getOrNull() ?: NONE
+    }
 
     fun stale(titles: List<String>, on: Boolean, mine: List<Mine>): List<String> {
         if (!on) return titles

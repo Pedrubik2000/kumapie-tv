@@ -51,7 +51,7 @@ data class Headword(val expression: String, val reading: String, val terms: List
     val pitches get() = terms.flatMap { it.pitches }.distinctBy { it.first }
 }
 
-class Japanese(context: Context, settings: Settings, val yomitan: YomitanDictionaries, private val scope: CoroutineScope) : Language {
+class Japanese(context: Context, private val settings: Settings, val yomitan: YomitanDictionaries, private val scope: CoroutineScope) : Language {
     private val appContext = context.applicationContext
     override val lang: Lang = Lang.JAPANESE
     override val model = JapaneseModel(appContext)
@@ -81,6 +81,7 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
     }
 
     private val auto = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    @Volatile var series = SeriesCharacters.ANY
     @Volatile private var dictsSeen = -1
 
     private fun fresh() {
@@ -93,17 +94,19 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
     override fun autoKnown(word: String): Boolean {
         if (!model.isReady) return false
         fresh()
-        return auto.getOrPut(word) {
-            yomitan.characterName(lang, word) != null || runCatching { model.parse(listOf(word)).first() }.getOrNull()?.singleOrNull()
+        val at = series
+        return auto.getOrPut("$at|$word") {
+            yomitan.characterName(lang, word, at) != null || runCatching { model.parse(listOf(word)).first() }.getOrNull()?.singleOrNull()
                 ?.let { it.pos == "感動詞" || it.sub == "固有名詞" } ?: false
         }
     }
 
     override fun joinNames(episode: EpisodeDetail): EpisodeDetail {
         fresh()
+        val at = SeriesCharacters.playing(settings, episode.id).also { series = it }
         val started = System.currentTimeMillis()
         val scenes = episode.scenes.map { s -> s.copy(cues = s.cues.map { c ->
-            c.copy(segments = JapaneseLookup.joinNames(c.segments) { yomitan.characterName(lang, it) })
+            c.copy(segments = JapaneseLookup.joinNames(c.segments) { yomitan.characterName(lang, it, at) })
         }) }
         val names = scenes.flatMap { s -> s.cues.flatMap { c -> c.segments.mapNotNull { it.word } } }.toSet() - episode.words.keys
         val faceStart = System.currentTimeMillis()
@@ -114,10 +117,10 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         var chars = 0
         fun <T> timed(add: (Long) -> Unit, f: () -> T): T { val t = System.currentTimeMillis(); return f().also { add(System.currentTimeMillis() - t) } }
         val portraits = keys.mapNotNull { k ->
-            if (!timed({ charMs += it }) { yomitan.isCharacter(lang, k) }) return@mapNotNull null
+            if (!timed({ charMs += it }) { yomitan.isCharacter(lang, k, at) }) return@mapNotNull null
             chars++
-            if (!timed({ autoMs += it }) { if (model.isReady) autoKnown(k) else yomitan.characterName(lang, k) != null }) null
-            else timed({ faceMs += it }) { face(k, episode.work) }?.let { k to it }
+            if (!timed({ autoMs += it }) { if (model.isReady) autoKnown(k) else yomitan.characterName(lang, k, at) != null }) null
+            else timed({ faceMs += it }) { face(k, episode.work, at) }?.let { k to it }
         }.toMap()
         val pictureStart = System.currentTimeMillis()
         val unknown = (keys - portraits.keys - names).filter { episode.words[it]?.let { w -> w.status == "k" || w.marked } != true && known.status(it) != "k" }
@@ -139,7 +142,7 @@ class Japanese(context: Context, settings: Settings, val yomitan: YomitanDiction
         return bitmap
     }
 
-    private fun face(word: String, work: String?) = cached("${work.orEmpty()}|$word") { yomitan.characterPortrait(lang, word, work) }
+    private fun face(word: String, work: String?, at: Int) = cached("$at|${work.orEmpty()}|$word") { yomitan.characterPortrait(lang, word, work, at) }
     private fun picture(word: String) = cached("|pic|$word") { yomitan.wordPicture(lang, word) }
 
     private fun small(bytes: ByteArray): android.graphics.Bitmap? {

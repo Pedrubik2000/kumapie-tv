@@ -209,17 +209,18 @@ class YomitanDictionaries private constructor(private val context: Context) {
         return listOfNotNull(own) + imported(lang, e.target).ifEmpty { if (own == null) listOf(personalTerm(e)) else emptyList() }
     }
 
-    fun characterName(lang: Lang, word: String): String? = synchronized(this) {
-        if (!isCharacter(lang, word)) return null
+    fun characterName(lang: Lang, word: String, series: Int = SeriesCharacters.ANY): String? = synchronized(this) {
+        if (!isCharacter(lang, word, series)) return null
         val glossaries = if (personal.entry(lang.code, word) != null) query(lang, word).flatMap { it.glossaries }
             else if (has(group("others:", lang) { !isChar(it) }, word)) return null
-            else parseTerms(JSONArray(Hoshidicts.nativeQuery(handles.getValue("names:" + lang.code), word))).flatMap { it.glossaries }
+            else parseTerms(JSONArray(Hoshidicts.nativeQuery(names(lang, series) ?: return null, word))).flatMap { it.glossaries }
         val found = glossaries.map { character(it.raw) ?: return null }
         word.removeSuffix(found.firstNotNullOfOrNull { it.second }.orEmpty()).takeIf { found.isNotEmpty() }
     }
 
-    fun isCharacter(lang: Lang, word: String): Boolean = synchronized(this) { has(group("names:", lang, ::isChar), word) }
+    fun isCharacter(lang: Lang, word: String, series: Int = SeriesCharacters.ANY): Boolean = synchronized(this) { has(names(lang, series), word) }
     private fun isChar(d: Dict) = d.title.contains("character", ignoreCase = true)
+    private fun names(lang: Lang, series: Int) = group("names:$series:", lang) { isChar(it) && (series == SeriesCharacters.ANY || SeriesCharacters.idOf(it.title) == series) }
     private fun has(h: Long?, word: String) = h != null && Hoshidicts.nativeQuery(h, word).length > 2
      private fun group(key: String, lang: Lang, pick: (Dict) -> Boolean): Long? = handles.getOrPut(key + lang.code) {
         val dicts = _all.value.filter { it.lang == lang.code && it.enabled && it.terms > 0 && pick(it) }
@@ -227,15 +228,13 @@ class YomitanDictionaries private constructor(private val context: Context) {
         Hoshidicts.nativeOpen().also { h -> dicts.forEach { Hoshidicts.nativeAdd(h, File(base, it.folder).path, 0) } }
     }
 
-    fun characterTerms(lang: Lang, word: String): List<Term> = synchronized(this) {
-        if (!isCharacter(lang, word)) return emptyList()
-        val h = handles["names:" + lang.code] ?: return emptyList()
+    fun characterTerms(lang: Lang, word: String, series: Int = SeriesCharacters.ANY): List<Term> = synchronized(this) {
+        val h = names(lang, series)?.takeIf { has(it, word) } ?: return emptyList()
         parseTerms(JSONArray(Hoshidicts.nativeQuery(h, word)))
     }
 
-    fun characterPortrait(lang: Lang, word: String, work: String? = null): ByteArray? = synchronized(this) {
-        if (!isCharacter(lang, word)) return null
-        val h = handles["names:" + lang.code] ?: return null
+    fun characterPortrait(lang: Lang, word: String, work: String? = null, series: Int = SeriesCharacters.ANY): ByteArray? = synchronized(this) {
+        val h = names(lang, series)?.takeIf { has(it, word) } ?: return null
         parseTerms(JSONArray(Hoshidicts.nativeQuery(h, word))).flatMap { it.glossaries }
             .filter { work.isNullOrBlank() || fromWork(it.raw, work) }
             .firstNotNullOfOrNull { g -> portraitPath(g.raw)?.let { Hoshidicts.nativeMedia(h, g.dict, it) } }

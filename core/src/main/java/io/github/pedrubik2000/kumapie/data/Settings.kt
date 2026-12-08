@@ -163,6 +163,10 @@ class Settings(context: Context) {
         japaneseFont = ""
     }
 
+    var homeClassic: Boolean
+        get() = prefs.getString("home_style", "netflix") == "classic"
+        set(value) = prefs.edit().putString("home_style", if (value) "classic" else "netflix").apply()
+
     var frequencyStyle: String
         get() = prefs.getString("frequency_style", "bar")?.takeIf { it == "lists" } ?: "bar"
         set(value) = prefs.edit().putString("frequency_style", value).apply()

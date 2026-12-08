@@ -10,17 +10,6 @@ class HomeLogicTest {
     private fun mine(id: Int, status: String, score: Double = 0.0, average: Int = 0, genres: List<String> = emptyList()) =
         Mine(id, "k$id", "名$id", "n$id", "", "", "TV", 12, status, 0, score, average, genres, 2020)
 
-    @Test fun theStripHasThePreviousTheCurrentAndTheNextThree() {
-        val chips = episodeStrip(7, "20 min left", null)
-        assertEquals(listOf("Ep 6 · watched", "Ep 7 · 20 min left", "Ep 8", "Ep 9", "Ep 10"), chips.map { it.text })
-        assertEquals(listOf(false, true, false, false, false), chips.map { it.current })
-    }
-
-    @Test fun theStripStopsAtTheLastEpisodeAndHasNoPreviousForTheFirst() {
-        assertEquals(listOf("Ep 1 · Next episode", "Ep 2", "Ep 3"), episodeStrip(1, "Next episode", 3).map { it.text })
-        assertEquals(emptyList<StripChip>(), episodeStrip(null, "x", 12))
-    }
-
     @Test fun theRowLabelNamesTheRowsAboveAndBelow() {
         val names = listOf("Continue watching", "Watching on AniList", "Planning on AniList")
         rowNav(names, 1)!!.let {
@@ -61,10 +50,6 @@ class HomeLogicTest {
         val m = mine(1, "CURRENT").copy(progress = 11, episodes = 28, average = 90)
         assertEquals("Ep 11/28", m.progressLine())
         assertEquals("Ep 3", m.copy(progress = 3, episodes = null).progressLine())
-        assertEquals("Watching", m.statusName())
-        assertEquals("Planning", m.copy(status = "PLANNING").statusName())
-        assertEquals(listOf("On AniList: Watching", "Ep 11/28", "AniList 90"), ListTarget(m).chips())
-        assertEquals(listOf("AniList 90"), ListTarget(m.copy(status = "PLANNING")).chips())
     }
 
     @Test fun planningFollowsBestForYouAndLeavesTheRestOut() {

@@ -1,10 +1,12 @@
 package io.github.pedrubik2000.kumapie.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,6 +16,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,12 +75,48 @@ class HomeMemory {
 }
 
 @Stable
-class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory()) {
+class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory(), folded0: Boolean = false, val classic: Boolean = false) {
     private val cards = HashMap<String, FocusRequester>()
     val rows = HashMap<Int, LazyListState>()
     var target by mutableStateOf(first)
     var row by mutableIntStateOf(0)
-    val tall: Boolean get() = target.let { it == null || it is ResumeTarget }
+    var folded by mutableStateOf(folded0)
+    var col = 0
+    var removed: String? = null
+    var rowAt = 0
+    val rowKeys = HashMap<Int, List<Any>>()
+    private val unit = HashMap<Int, Float>()
+    var scope: kotlinx.coroutines.CoroutineScope? = null
+
+    fun register(at: Int, keys: List<Any>, cardPx: Float) {
+        rowKeys[at] = keys
+        unit[at] = cardPx
+    }
+
+    private fun loops(at: Int): Boolean {
+        val i = rows[at]?.layoutInfo ?: return false
+        val n = rowKeys[at]?.size ?: return false
+        return n * (unit[at] ?: 0f) + (n - 1) * i.mainAxisItemSpacing + i.beforeContentPadding > i.viewportEndOffset
+    }
+
+    private suspend fun wrap(at: Int, to: Int) {
+        val key = rowKeys[at]?.getOrNull(to) ?: return
+        repeat(RESTORE_FRAMES) {
+            runCatching { rows[at]?.scrollToItem(to) }
+            withFrameNanos { }
+            if (refocus(at, key)) return
+        }
+    }
+
+    private fun wrapTo(at: Int, e: androidx.compose.ui.input.key.KeyEvent): Int {
+        val n = rowKeys[at]?.size ?: return -1
+        if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || rowAt != at || n < 2 || !loops(at)) return -1
+        return when {
+            e.key == androidx.compose.ui.input.key.Key.DirectionRight && col == n - 1 -> 0
+            else -> -1
+        }
+    }
+    val tall: Boolean get() = if (classic) target.let { it == null || it is ResumeTarget } else !folded
     var back: FocusRequester? = null
     private val starts = HashMap<Any, FocusRequester>()
 
@@ -86,7 +128,7 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory()) {
     fun card(at: Int, key: Any): Modifier {
         val id = "$at:$key"
         return Modifier.focusRequester(cards.getOrPut(id) { FocusRequester() })
-            .onFocusChanged { if (it.isFocused && memory.last?.let { m -> "${m.at}:${m.key}" } != id) memory.last = null }
+            .onFocusChanged { if (it.isFocused && id != removed && memory.last?.let { m -> "${m.at}:${m.key}" } != id) memory.last = null }
     }
 
     fun spot(at: Int, index: Int, key: Any): Spot = rows[at].let { Spot(at, index, key, it?.firstVisibleItemIndex ?: index, it?.firstVisibleItemScrollOffset ?: 0) }
@@ -126,7 +168,24 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory()) {
         return false
     }
 
-    fun settled(): Modifier = Modifier.onFocusChanged { if (it.isFocused) memory.last = null }
+    fun settled(): Modifier = Modifier.onFocusChanged { if (it.isFocused) { memory.last = null; folded = false } }
+
+    fun reached(at: Int, index: Int) {
+        folded = true
+        rowAt = at
+        col = index
+    }
+
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    fun straight(at: Int): Modifier = Modifier.onPreviewKeyEvent { e -> wrapTo(at, e).let { to -> (to >= 0).also { if (it) scope?.launch { wrap(at, to) } } } }.focusProperties {
+        enter = { d ->
+            val info = rows[at]?.layoutInfo
+            val keys = rowKeys[at]
+            val x = rows[rowAt]?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.index == col }?.offset
+            val near = if (x != null && (d == FocusDirection.Up || d == FocusDirection.Down)) info?.visibleItemsInfo?.minByOrNull { kotlin.math.abs(it.offset - x) } else null
+            near?.let { cards["$at:${keys?.getOrNull(it.index)}"] } ?: FocusRequester.Default
+        }
+    }.focusGroup()
 
     fun forget(): Modifier = Modifier.onFocusChanged { if (it.isFocused) back = null }
 
@@ -145,12 +204,12 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory()) {
 private const val RESTORE_FRAMES = 30
 internal const val LOGIN_START = "login"
 
-private val HERO_HEIGHT = 390.dp
-private const val PICTURE_DEBOUNCE_MS = 500L
+internal val HERO_HEIGHT = 390.dp
+internal const val PICTURE_DEBOUNCE_MS = 500L
 private const val LOGO_WAIT_MS = 3000L
 private const val SHADE_SCALE = 4f
 internal fun eased(vararg alphas: Pair<Float, Float>) = alphas.map { (at, a) -> at to Arcade.background.copy(alpha = a) }.toTypedArray()
-private val FADE_TALL = Brush.verticalGradient(*eased(0.4f to 0f, 0.55f to 0.12f, 0.7f to 0.42f, 0.85f to 0.82f, 1f to 1f))
+internal val FADE_TALL = Brush.verticalGradient(*eased(0.4f to 0f, 0.55f to 0.12f, 0.7f to 0.42f, 0.85f to 0.82f, 1f to 1f))
 internal val HOME_FADE_SHORT = Brush.verticalGradient(*eased(0.3f to 0f, 0.45f to 0.12f, 0.6f to 0.42f, 0.75f to 0.82f, 0.9f to 1f))
 internal val HOME_LEFT = Brush.horizontalGradient(*eased(0f to 1f, 0.2f to 0.94f, 0.4f to 0.78f, 0.6f to 0.48f, 0.8f to 0.2f, 1f to 0.08f))
 internal val HOME_BOTTOM = Brush.verticalGradient(*eased(0.35f to 0f, 0.55f to 0.2f, 0.75f to 0.62f, 0.92f to 0.96f, 1f to 1f))
@@ -159,32 +218,6 @@ internal val SCRIM_LEFT = Brush.horizontalGradient(0f to Arcade.background, 0.24
     0.8f to Arcade.background.copy(alpha = 0.22f), 1f to Arcade.background.copy(alpha = 0.1f))
 internal val SCRIM_BOTTOM = Brush.verticalGradient(0.45f to Color.Transparent, 0.75f to Arcade.background.copy(alpha = 0.6f), 1f to Arcade.background)
 internal val SCRIM_TOP = Brush.verticalGradient(0f to Arcade.background.copy(alpha = 0.85f), 0.22f to Color.Transparent)
-
-@Composable
-internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discovery, levels: Levels?, first: FocusRequester, below: FocusRequester,
-                      emptyHome: Boolean, hasBelow: Boolean, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, onDiscover: () -> Unit) {
-    val picture = heroPicture(focus.target, api)
-    val logo = heroLogo(focus.target, api)
-    Box(Modifier.fillMaxWidth().height(HERO_HEIGHT)) {
-        GlyphWarm(warm.first, warm.second, Modifier.matchParentSize())
-        HeroBackdrop(picture, { if (focus.tall) FADE_TALL else HOME_FADE_SHORT }, Modifier.matchParentSize(), HOME_LEFT, HOME_BOTTOM, HOME_TOP)
-        when (val t = focus.target) {
-            is ResumeTarget -> ResumeText(t, focus, first, below, onPlay, onShow, logo)
-            is ContinueTarget -> {
-                val now = System.currentTimeMillis() / 1000
-                InfoText(t, t.facts(), listOfNotNull(t.airsAt(now)?.let { soonPill(t.episode, it, now) }), levels, logo)
-            }
-            is ListTarget -> InfoText(t, t.facts(), t.chips(), levels, logo)
-            is FoundTarget -> Unit
-            null -> Column(Modifier.padding(start = RAIL, top = 72.dp, end = 32.dp).width(640.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                HeroLabel("AniList")
-                Text(tr("Find something to watch in Discover: what you play shows up here."), color = Colors.text, fontSize = 20.sp)
-                Button(onClick = onDiscover, modifier = (if (emptyHome) Modifier.focusRequester(first) else Modifier).then(focus.forget()).then(focus.settled())
-                    .focusProperties { if (emptyHome) down = if (hasBelow) below else FocusRequester.Cancel }) { Text(tr("Find something to watch").uppercase(), style = Arcade.caps) }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun HeroBackdrop(picture: String, fade: () -> Brush, modifier: Modifier, left: Brush = SCRIM_LEFT, bottom: Brush = SCRIM_BOTTOM, top: Brush = SCRIM_TOP) {
@@ -235,7 +268,7 @@ internal fun HeroLabel(text: String) =
 private fun heroStyle(text: String, px: Int) = TextStyle(fontFamily = lookFace(text), fontWeight = FontWeight.Bold, fontSize = px.sp, lineHeight = (px * 9 / 8).sp)
 
 @Composable
-private fun HeroTitle(text: String, size: Int, logo: String?) = LogoTitle(logo) { HeroText(text, size) }
+internal fun HeroTitle(text: String, size: Int, logo: String?) = LogoTitle(logo) { HeroText(text, size) }
 
 @Composable
 internal fun heroLogo(target: HeroTarget?, api: Discovery): String? {
@@ -268,11 +301,11 @@ private fun HeroText(text: String, size: Int) {
 }
 
 @Composable
-private fun MetaLine(text: String) =
-    Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+internal fun MetaLine(text: String, size: androidx.compose.ui.unit.TextUnit = 16.sp) =
+    Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
 
 @Composable
-private fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, logo: String?) {
+internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, logo: String?) {
     val e = t.episode
     val now = System.currentTimeMillis() / 1000
     val soon = t.airsAt(now)
@@ -291,38 +324,25 @@ private fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester,
                 Button(onClick = { if (rf != null) rf.start(t.show, e) else onPlay(t.show, e) }, modifier = main) {
                     Text(if (rf != null) tr("Review %1\$d, then play", rf.due).uppercase() + "  ▶" else "▶  " + tr("Resume").uppercase(), style = Arcade.caps)
                 }
-                if (rf != null) Button(onClick = { onPlay(t.show, e) }, modifier = Modifier.hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Play now").uppercase(), style = Arcade.caps) }
+                if (rf != null) Button(onClick = { onPlay(t.show, e) }, modifier = Modifier.hint(HintKind.HERO).then(focus.settled()).focusProperties { down = below }) { Text(tr("Play now").uppercase(), style = Arcade.caps) }
             } else Text(soonPill(e, soon, now), color = Colors.dim, maxLines = 1, modifier = Modifier.background(block(10)).padding(horizontal = 20.dp, vertical = 12.dp))
-            Button(onClick = { TitleEntry.episodes = true; onShow(t.show) }, modifier = (if (soon == null) Modifier else Modifier.focusRequester(first).then(focus.settled())).hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Episodes").uppercase(), style = Arcade.caps) }
+            Button(onClick = { TitleEntry.episodes = true; onShow(t.show) }, modifier = (if (soon == null) Modifier else Modifier.focusRequester(first)).then(focus.settled()).hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Episodes").uppercase(), style = Arcade.caps) }
         }
     }
 }
 
 @Composable
-internal fun InfoText(t: HeroTarget, facts: String, chips: List<String>, levels: Levels?, logo: String? = "") {
-    Column(Modifier.padding(start = RAIL, top = 56.dp, end = 24.dp).width(900.dp)) {
-        HeroLabel(t.eyebrow())
-        HeroTitle(t.title(), 44, logo)
-        MetaLine(facts)
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (t is ContinueTarget) episodeStrip(t.episode.number, leftText(t.episode), t.mine?.episodes ?: t.show.episodes.size.takeIf { it > 1 })
-                .forEach { Chip(it.text, it.current) }
-            chips.forEach { Chip(it, false) }
-        }
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            levels?.of(t.kitsu())?.let { DifficultyLine(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                KeyCap("OK")
-                Text(tr("Open the title page"), color = Colors.dim, fontSize = 16.sp)
+internal fun InfoText(title: String, facts: String, d: io.github.pedrubik2000.kumapie.lang.TitleDifficulty?, logo: String? = "") {
+    Column(Modifier.fillMaxWidth()) {
+        LogoTitle(logo) {
+            Box(Modifier.height(32.dp), contentAlignment = Alignment.CenterStart) {
+                Text(title, color = Colors.text, fontFamily = lookFace(title), fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        MetaLine(facts, 14.sp)
+        d?.let { Box(Modifier.padding(top = 6.dp)) { DifficultyLine(it) } }
     }
 }
-
-@Composable
-private fun Chip(text: String, current: Boolean) =
-    Text(text, color = if (current) Arcade.accent else Colors.text, fontSize = 14.sp, fontFamily = LookFonts.mono, maxLines = 1,
-        modifier = Modifier.background(block(10)).padding(horizontal = 12.dp, vertical = 6.dp))
 
 @Composable
 internal fun DifficultyLine(d: io.github.pedrubik2000.kumapie.lang.TitleDifficulty) =

@@ -25,6 +25,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,12 +56,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.data.ContinueHidden
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Show
-import io.github.pedrubik2000.kumapie.data.levelLine
 import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.data.streamFound
@@ -65,10 +68,10 @@ import kotlinx.coroutines.launch
 
 private const val SETTLE_FRAMES = 2
 private val ROWS_TOP_TALL = 290.dp
-private val ROWS_TOP_SHORT = 250.dp
+private val ROWS_TOP_SHORT = 24.dp
 
 internal fun rowsTop(tall: Boolean) = if (tall) ROWS_TOP_TALL else ROWS_TOP_SHORT
-private val ROW_PADDING = PaddingValues(start = RAIL, end = 32.dp, top = 12.dp, bottom = 24.dp)
+private val ROW_PADDING = PaddingValues(start = RAIL, end = PIN_END, top = 12.dp, bottom = 24.dp)
 
 @Stable
 internal class RowCtx(
@@ -84,7 +87,7 @@ internal class RowCtx(
     }
 
     fun card(row: Int, index: Int, key: Any, target: () -> HeroTarget?): Modifier {
-        var m: Modifier = Modifier.onFocusChanged { if (it.isFocused) { target()?.let { t -> focus.target = t }; val moved = focus.row != row; focus.row = row; if (moved) scrollTo(row) } }
+        var m: Modifier = Modifier.onFocusChanged { if (it.isFocused) { target()?.let { t -> focus.target = t }; val moved = focus.row != row; focus.row = row; focus.reached(row, index); if (moved) scrollTo(row) } }
         m = m.then(focus.card(row, key))
         if (index == 0 && row == 0) m = m.focusRequester(if (d.going.isEmpty()) first else below)
         if (index == 0) m = m.then(focus.start(d.names.getOrNull(row) ?: row))
@@ -97,19 +100,21 @@ internal class RowCtx(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Levels?, first: FocusRequester, railFocus: Map<String, FocusRequester>,
+internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Levels?, first: FocusRequester, railFocus: Map<String, FocusRequester>,
                       onShow: (Show) -> Unit, onPlay: (Show, Episode) -> Unit, onDiscovered: (Found) -> Unit, onLogin: () -> Unit, onDiscover: () -> Unit,
                       onHide: (Show, Episode) -> Unit = { _, _ -> }, onUnhide: (Show) -> Unit = {}, onPlayNow: (Show, Episode) -> Unit = onPlay, held: () -> Boolean) {
     val list = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = 200.dp, behind = 200.dp))
     val scope = rememberCoroutineScope()
+    val rowsAt = animateDpAsState(rowsTop(focus.tall), tween(GROW_MS, easing = FastOutSlowInEasing), label = "rows")
     val below = remember { FocusRequester() }
     val toTop = {
         focus.target = d.resume
+        focus.folded = d.going.isEmpty() && d.names.isNotEmpty()
         focus.memory.last = null
         scope.launch { runCatching { list.scrollToItem(0) }; first.focusSoon(); runCatching { list.scrollToItem(0) } }
         Unit
     }
-    SideEffect { focus.toTop = toTop }
+    SideEffect { focus.toTop = toTop; focus.scope = scope }
     var menu by remember { mutableStateOf<ContinueMenu?>(null) }
     var removed by remember { mutableStateOf<Removed?>(null) }
     var picture by remember { mutableStateOf<PictureAsk?>(null) }
@@ -127,17 +132,17 @@ internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Lev
         if (!undoKey(e)) false
         else if (pendingUp[0]) { if (e.type == KeyEventType.KeyUp) pendingUp[0] = false; true }
         else if (r != null && e.type == KeyEventType.KeyDown) {
-            pendingUp[0] = true; removed = null; onUnhide(r.show); scope.launch { focus.bring(0, r.index, r.show.id) }; true
+            pendingUp[0] = true; removed = null; focus.removed = null; focus.memory.last = null; onUnhide(r.show); scope.launch { focus.bring(0, r.index, r.show.id) }; true
         } else false
     }) {
-        HomeHero(focus, d.warm, api, levels, first, below, d.names.isEmpty(), !d.loggedIn || d.library.any { it.second.isNotEmpty() }, onPlayNow, onShow, onDiscover)
+        HomeHero(focus, d.warm, api, first, below, d.names.isEmpty(), !d.loggedIn || d.library.any { it.second.isNotEmpty() }, onPlayNow, onShow, onDiscover)
         CompositionLocalProvider(LocalBringIntoViewSpec provides HeadingFirst) {
-            LazyColumn(Modifier.fillMaxSize().rowsBelowHero(focus).backToTop(ctx, list, toTop), state = list, contentPadding = PaddingValues(bottom = 240.dp)) { homeRows(ctx) }
+            LazyColumn(Modifier.fillMaxSize().rowsBelowHero(rowsAt).backToTop(ctx, list, toTop), state = list, contentPadding = PaddingValues(bottom = 240.dp)) { homeRows(ctx) }
         }
         menu?.let { m ->
             ContinueMenuView(m, onRemove = {
                 val next = if (m.index + 1 < d.going.size) m.index + 1 else m.index - 1
-                focus.memory.last = d.going.getOrNull(next)?.let { focus.spot(0, next.coerceAtMost(m.index), it.first.id) }
+                focus.removed = "0:${m.show.id}"; focus.memory.last = d.going.getOrNull(next)?.let { focus.spot(0, next.coerceAtMost(m.index), it.first.id) }
                 menu = null
                 removed = Removed(m.show, m.episode, m.index)
                 onHide(m.show, m.episode)
@@ -158,8 +163,8 @@ internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Lev
     }
 }
 
-private fun Modifier.rowsBelowHero(focus: HomeFocus): Modifier = layout { m, c ->
-    val top = (if (focus.tall) ROWS_TOP_TALL else ROWS_TOP_SHORT).roundToPx().coerceAtMost(c.maxHeight)
+private fun Modifier.rowsBelowHero(rowsAt: State<Dp>): Modifier = layout { m, c ->
+    val top = rowsAt.value.roundToPx().coerceAtMost(c.maxHeight)
     val p = m.measure(c.copy(minHeight = 0, maxHeight = c.maxHeight - top))
     layout(p.width, c.maxHeight) { p.place(0, top) }
 }
@@ -202,18 +207,17 @@ private fun RowHead(label: String, nav: RowNav?, focus: HomeFocus, first: Boolea
 
 private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going") {
     val going = c.d.going
-    val dim = remember { RowDim() }
     WithTvScroll { Column {
         RowHead(tr("Continue watching"), nav, c.focus, true)
-        LazyRow(state = remember(going) { LazyListState().also { c.focus.rows[0] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
+        c.focus.register(0, going.map { it.first.id }, with(LocalDensity.current) { WIDE_W.toPx() })
+        LazyRow(c.focus.straight(0), state = remember(going) { LazyListState().also { c.focus.rows[0] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
             itemsIndexed(going, key = { _, p -> p.second.id }) { i, (s, e) ->
                 val target = { ContinueTarget(s, e, i, going.size, c.d.mineFor(s, e)) }
-                val at = c.d.soon[s.id]
                 val hold = rememberOpenOnRelease { c.onMenu(ContinueMenu(s, e, i)) }
                 val card = @Composable {
-                    ResumeCard(s, e, i, dim, c.card(0, i, s.id, target).then(hold.key), width = 220.dp, picture = titlePicture(s, e, c.api),
-                        airs = at?.let { ContinueHidden.airsText(it, c.d.now) },
-                        onLongClick = hold::arm) { c.open(s, e, i) }
+                    HomeCard(s.poster, { f -> cardBanner(s.id, s.poster, if (e.id == s.id) "movie" else "series", c.api, f && s.kitsuId() != null) }, shortTitle(s.shown),
+                        e.duration.takeIf { it > 0 }?.let { ((e.resume ?: 0.0) / it).toFloat() }, HintKind.CONTINUE, c.card(0, i, s.id, target).then(hold.key),
+                        { TargetInfo(remember { target() }, c.levels, c.api) }, alwaysWide = true, onLongClick = hold::arm) { c.open(s, e, i) }
                 }
                 if (i == c.d.soonFrom) SoonDivider(card) else card()
             }
@@ -229,14 +233,15 @@ private fun SoonDivider(card: @Composable () -> Unit) = Box {
 }
 
 private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: Int, mines: List<io.github.pedrubik2000.kumapie.data.Mine>, watching: Boolean) = item(key = key) {
-    val dim = remember { RowDim() }
     WithTvScroll { Column {
         RowHead(label, rowNav(c.d.names, row), c.focus, row == 0)
-        LazyRow(state = remember(mines) { LazyListState().also { c.focus.rows[row] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
+        c.focus.register(row, mines.map { it.anilistId }, with(LocalDensity.current) { POSTER_W.toPx() })
+        LazyRow(c.focus.straight(row), state = remember(mines) { LazyListState().also { c.focus.rows[row] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
             itemsIndexed(mines, key = { _, m -> m.anilistId }) { i, m ->
-                val progress = m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }
-                Poster(m.cover, m.shown(), if (watching) m.progressLine() else "", progress, c.card(row, i, m.anilistId) { ListTarget(m) },
-                    dim = dim) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
+                val target = { ListTarget(m) }
+                HomeCard(m.cover, { f -> cardBanner("kitsu:${m.kitsuId}", m.banner.ifEmpty { m.cover }, "series", c.api, f) }, m.shown(),
+                    m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }, HintKind.COVER, c.card(row, i, m.anilistId, target),
+                    { TargetInfo(remember { target() }, c.levels, c.api) }) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
             }
         }
     } }
@@ -244,7 +249,7 @@ private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: I
 
 private fun LazyListScope.loginRow(c: RowCtx) = item(key = "login") {
     LoginLine(Modifier.padding(start = RAIL, top = 16.dp, bottom = 16.dp),
-        (if (c.d.names.isEmpty()) Modifier.focusRequester(c.below) else Modifier).onFocusChanged { if (it.isFocused) { c.focus.row = c.d.names.size; c.scrollTo(c.d.names.size) } }
+        (if (c.d.names.isEmpty()) Modifier.focusRequester(c.below) else Modifier).onFocusChanged { if (it.isFocused) { c.focus.row = c.d.names.size; c.focus.folded = true; c.focus.rowAt = -1; c.scrollTo(c.d.names.size) } }
             .then(c.focus.start(LOGIN_START)), c.onLogin)
 }
 
@@ -262,13 +267,14 @@ private fun LazyListScope.libraryRows(c: RowCtx) {
             val row = c.d.names.size + r
             val at = row + if (c.d.loggedIn) 0 else 1
             val state = remember(list) { LazyListState().also { c.focus.rows[at] = it } }
-            val dim = remember { RowDim() }
-            WithTvScroll { Shelf(label, inset = RAIL, state = state) {
+            c.focus.register(at, list.map { it.id }, with(LocalDensity.current) { POSTER_W.toPx() })
+            WithTvScroll { Shelf(label, inset = RAIL, state = state, modifier = c.focus.straight(at)) {
                 itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
                     val start = c.d.names.isEmpty() && c.d.loggedIn && r == 0 && i == 0
-                    Poster(s.poster, shortTitle(s.shown), levelLine(s), null,
-                        (if (start) Modifier.focusRequester(c.below) else Modifier).onFocusChanged { if (it.isFocused) { c.focus.row = row; c.scrollTo(at) } }
-                            .then(c.focus.card(at, s.id)).then(if (i == 0) c.focus.start(label) else Modifier), dim = dim) { c.focus.leaving(at, i, s.id); c.onShow(s) }
+                    HomeCard(s.poster, { f -> cardBanner(s.id, s.poster, if (s.episodes.singleOrNull()?.id == s.id) "movie" else "series", c.api, f && s.kitsuId() != null) }, shortTitle(s.shown), null, HintKind.COVER,
+                        (if (start) Modifier.focusRequester(c.below) else Modifier).onFocusChanged { if (it.isFocused) { c.focus.row = row; c.focus.reached(at, i); c.scrollTo(at) } }
+                            .then(c.focus.card(at, s.id)).then(if (i == 0) c.focus.start(label) else Modifier),
+                        { InfoText(shortTitle(s.shown), factLine(episodesText(s.episodes.size), s.year?.toString()), c.levels?.of(s.kitsuId()), "") }) { c.focus.leaving(at, i, s.id); c.onShow(s) }
                 }
             } }
         }
@@ -282,7 +288,16 @@ private val HeadingFirst = object : BringIntoViewSpec {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WithTvScroll(content: @Composable () -> Unit) = CompositionLocalProvider(LocalBringIntoViewSpec provides TvScroll, content = content)
+private fun WithTvScroll(content: @Composable () -> Unit) {
+    val start = with(LocalDensity.current) { RAIL.toPx() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(start) { PinScroll(start) }, content = content)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private class PinScroll(private val start: Float) : BringIntoViewSpec {
+    override val scrollAnimationSpec = TvScroll.scrollAnimationSpec
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - start
+}
 
 private fun Modifier.dropIfTooWide(): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints(maxHeight = constraints.maxHeight))

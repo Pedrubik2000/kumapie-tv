@@ -10,12 +10,12 @@ forbid core/src/main/java/io/github/pedrubik2000/kumapie/player/LiveLines.kt 1
 forbid core/src/main/java/io/github/pedrubik2000/kumapie/ui/Subtitles.kt 1
 lines app/src/test/java/io/github/pedrubik2000/kumapie/AniListSyncTest.kt 559
 lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvDiscoverFocusTest.kt 768
-lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvHomeFocusTest.kt 748
+lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvHomeFocusTest.kt 415
 lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvLibraryFocusTest.kt 526
 lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvTitleFocusTest.kt 447
 lines core/src/main/java/io/github/pedrubik2000/kumapie/data/Api.kt 527
 lines desktop/src/main/kotlin/io/github/pedrubik2000/kumapie/desktop/Player.kt 424
-lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Hoshidicts.kt 520
+lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Hoshidicts.kt 519
 lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/KnownWords.kt 545
 lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Miner.kt 428
 lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/local/ProcessWorker.kt 584

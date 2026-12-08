@@ -41,7 +41,7 @@ class ReviewFirstTest {
         val api = Addons(emptyList(), RuntimeEnvironment.getApplication().getSharedPreferences("hero", 0))
         rule.setContent {
             CompositionLocalProvider(LocalReviewFirst provides due.value) {
-                HomeHero(focus, "" to "", api, null, first, FocusRequester(), false, true, { _, _ -> played += "play" }, { }, { })
+                HomeHero(focus, "" to "", api, first, FocusRequester(), false, true, { _, _ -> played += "play" }, { }, { })
             }
             LaunchedEffect(Unit) { first.focusSoon() }
         }

@@ -13,15 +13,6 @@ import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-data class StripChip(val text: String, val current: Boolean)
-
-fun episodeStrip(number: Int?, left: String, total: Int?): List<StripChip> {
-    val n = number ?: return emptyList()
-    val before = if (n > 1) listOf(StripChip(tr("Ep %d · watched", n - 1), false)) else emptyList()
-    val after = (n + 1..n + 3).filter { total == null || it <= total }.map { StripChip(tr("Ep %d", it), false) }
-    return before + StripChip(tr("Ep %d", n) + " · " + left, true) + after
-}
-
 class RowNav(val position: String, val up: String?, val down: String?)
 
 fun rowNav(names: List<String>, at: Int): RowNav? =
@@ -41,12 +32,6 @@ fun episodesText(total: Int?): String? = total?.takeIf { it > 1 }?.let { tr("%d 
 fun leftText(e: Episode): String = resumeLine(e).substringBefore(" · ")
 
 fun Mine.progressLine(): String = episodes?.let { tr("Ep %1\$d/%2\$d", progress, it) } ?: tr("Ep %d", progress)
-
-fun Mine.statusName(): String = when (status) {
-    "REPEATING" -> tr("Rewatching")
-    "PLANNING" -> tr("Planning")
-    else -> tr("Watching")
-}
 
 fun Show.kitsuId(): String? = id.takeIf { it.startsWith("kitsu:") }?.removePrefix("kitsu:")?.takeIf { it.isNotEmpty() }
 
@@ -86,28 +71,22 @@ fun HeroTarget.kitsu(): String? = when (this) {
     is FoundTarget -> kitsuOf(found)
 }
 
-fun ContinueTarget.facts(): String = factLine(
+private fun ContinueTarget.base(): String = factLine(
     episodesText(mine?.episodes ?: show.episodes.size), (mine?.year?.takeIf { it > 0 } ?: show.year)?.toString(),
     mine?.genres?.takeIf { it.isNotEmpty() }?.take(GENRES_SHOWN)?.joinToString(", "),
-    if (show.lang == "ja" && (episode.scenes > 0 || episode.ready)) "✓ " + tr("Japanese subtitles") else null,
 )
+
+private fun ContinueTarget.subsMark(): String? = if (show.lang == "ja" && (episode.scenes > 0 || episode.ready)) "✓ " + tr("Japanese subtitles") else null
+
+fun ContinueTarget.facts(): String = factLine(base(), subsMark())
+
+fun ContinueTarget.infoLine(now: Long): String = factLine(subsMark(), upNext(now), base())
 
 fun ListTarget.facts(): String = factLine(
     episodesText(mine.episodes), mine.year.takeIf { it > 0 }?.toString(), mine.genres.takeIf { it.isNotEmpty() }?.take(GENRES_SHOWN)?.joinToString(", "),
 )
 
-fun ListTarget.chips(): List<String> = listOfNotNull(
-    if (mine.watching) tr("On AniList: %s", mine.statusName()) else null,
-    if (mine.watching) mine.progressLine() else null,
-    mine.average.takeIf { it > 0 }?.let { tr("AniList %d", it) },
-)
-
-fun HeroTarget.eyebrow(): String = when (this) {
-    is ResumeTarget -> tr("Continue watching")
-    is ContinueTarget -> tr("Continue watching") + " · " + tr("%1\$d of %2\$d", index + 1, of)
-    is ListTarget -> if (mine.watching) tr("Watching on AniList") else tr("Planning on AniList") + " · " + tr("Not started")
-    is FoundTarget -> ""
-}.uppercase()
+fun ResumeTarget.eyebrow(): String = tr("Continue watching").uppercase()
 
 fun HeroTarget.title(): String = when (this) {
     is ResumeTarget -> shortTitle(show.shown)
@@ -130,3 +109,5 @@ fun HeroTarget.type(): String = when {
     this is FoundTarget -> found.type
     else -> "series"
 }
+
+fun ContinueTarget.upNext(now: Long): String = factLine(episode.title, airsAt(now)?.let { ContinueHidden.airsText(it, now) } ?: resumeLine(episode))

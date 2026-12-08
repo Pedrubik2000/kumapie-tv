@@ -115,7 +115,7 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
     var hidden by remember(settings, profile) { mutableStateOf(ContinueHidden.read(settings.prefs, profile)) }
     val data = rememberHomeData(settings, lists, shows, lang, streams, hidden)
     val empty = lang == null || (data != null && api is Api && shows.orEmpty().none { it.lang == lang } && data.names.isEmpty() && data.loggedIn)
-    val focus = remember(data != null) { HomeFocus(data?.resume, memory) }
+    val focus = remember(data != null) { HomeFocus(data?.resume, memory, data != null && !settings.homeClassic && data.going.isEmpty() && data.names.isNotEmpty(), settings.homeClassic) }
     val railFocus = remember { mutableMapOf<String, FocusRequester>() }
     val first = remember { FocusRequester() }
     val rail = RailNav({}, onLibrary, onDiscover, { lang?.let(onReview) }, onStats, onSettings)
@@ -143,7 +143,7 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
             }
         }
         RailBackdrop()
-        HomeHeader(totals, langs, lang) { next -> picked = next; settings.prefs.edit().putString("home_lang_$profile", next).apply() }
+        HomeHeader(totals.takeIf { focus.classic || focus.tall }, langs.takeIf { focus.classic || focus.tall }.orEmpty(), lang) { next -> picked = next; settings.prefs.edit().putString("home_lang_$profile", next).apply() }
         MainRail(api, lang, RailAt.HOME, rail, railFocus, first.takeIf { data != null && !empty }, settle) { railFocused = it }
         HomeHintBar(focus, rest)
     }
@@ -205,7 +205,7 @@ internal fun takeRailLast(): String? = railLast.also { railLast = null }
 
 @Composable
 private fun BoxScope.HomeHintBar(focus: HomeFocus, rest: HintRest) {
-    if (rest.resting || Hints.shown?.isRail == true) HintBar(top = rowsTop(focus.tall) + 4.dp)
+    if (rest.resting || Hints.shown?.isRail == true) HintBar(top = (if (focus.classic) classicRowsTop(focus.tall) else rowsTop(focus.tall)) + 4.dp)
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)

@@ -59,14 +59,17 @@ fun installPictures() = SingletonImageLoader.setSafe { context ->
         .memoryCache { MemoryCache.Builder().maxSizeBytes(PICTURE_CACHE_BYTES).build() }.build()
 }
 
-internal suspend fun prepareHome(context: Context, d: HomeData, api: Discovery) {
+private fun classicJobs(context: Context, d: HomeData, card: Pair<Int, Int>, poster: Pair<Int, Int>) =
+    d.going.map { (s, _) -> (Backdrops.saved(context, s.id) ?: s.poster) to card } + (d.watching + d.planning).map { it.cover to poster } +
+        d.library.flatMap { it.second }.map { it.poster to poster }
+
+internal suspend fun prepareHome(context: Context, d: HomeData, api: Discovery, classic: Boolean = false) {
     val px = context.resources.displayMetrics.density
     fun box(dpW: Int, ratio: Float) = (dpW * px).roundToInt().let { it to (it / ratio).roundToInt() }
-    val card = box(220, 16f / 9f)
-    val poster = box(110, 2f / 3f)
-    val jobs = d.going.map { (s, _) -> (Backdrops.saved(context, s.id) ?: s.poster) to card } +
-        (d.watching + d.planning).map { it.cover to poster } +
-        d.library.flatMap { it.second }.map { it.poster to poster }
+    val poster = box(POSTER_W.value.roundToInt(), 2f / 3f)
+    val wide = box(WIDE_W.value.roundToInt(), 16f / 9f)
+    val banners = d.going.map { (Backdrops.saved(context, it.first.id) ?: it.first.poster) to wide }
+    val jobs = if (classic) classicJobs(context, d, box(220, 16f / 9f), box(110, 2f / 3f)) else banners + ((d.watching + d.planning).map { it.cover } + d.library.flatMap { it.second }.map { it.poster }).map { it to poster }
     val loader = SingletonImageLoader.get(context)
     for ((url, size) in jobs.filter { it.first.startsWith("http") }.distinctBy { it.first }) {
         loader.execute(ImageRequest.Builder(context).data(url).size(size.first, size.second)

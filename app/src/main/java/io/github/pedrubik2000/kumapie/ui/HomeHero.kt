@@ -53,11 +53,13 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.Backdrops
 import io.github.pedrubik2000.kumapie.data.ContinueHidden
 import io.github.pedrubik2000.kumapie.data.Discovery
+import io.github.pedrubik2000.kumapie.data.Logos
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.resumeLine
 import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 class Spot(val at: Int, val index: Int, val key: Any, val first: Int = index, val offset: Int = 0)
 
@@ -145,6 +147,7 @@ internal const val LOGIN_START = "login"
 
 private val HERO_HEIGHT = 390.dp
 private const val PICTURE_DEBOUNCE_MS = 500L
+private const val LOGO_WAIT_MS = 3000L
 private const val SHADE_SCALE = 4f
 internal fun eased(vararg alphas: Pair<Float, Float>) = alphas.map { (at, a) -> at to Arcade.background.copy(alpha = a) }.toTypedArray()
 private val FADE_TALL = Brush.verticalGradient(*eased(0.4f to 0f, 0.55f to 0.12f, 0.7f to 0.42f, 0.85f to 0.82f, 1f to 1f))
@@ -161,16 +164,17 @@ internal val SCRIM_TOP = Brush.verticalGradient(0f to Arcade.background.copy(alp
 internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discovery, levels: Levels?, first: FocusRequester, below: FocusRequester,
                       emptyHome: Boolean, hasBelow: Boolean, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, onDiscover: () -> Unit) {
     val picture = heroPicture(focus.target, api)
+    val logo = heroLogo(focus.target, api)
     Box(Modifier.fillMaxWidth().height(HERO_HEIGHT)) {
         GlyphWarm(warm.first, warm.second, Modifier.matchParentSize())
         HeroBackdrop(picture, { if (focus.tall) FADE_TALL else HOME_FADE_SHORT }, Modifier.matchParentSize(), HOME_LEFT, HOME_BOTTOM, HOME_TOP)
         when (val t = focus.target) {
-            is ResumeTarget -> ResumeText(t, focus, first, below, onPlay, onShow)
+            is ResumeTarget -> ResumeText(t, focus, first, below, onPlay, onShow, logo)
             is ContinueTarget -> {
                 val now = System.currentTimeMillis() / 1000
-                InfoText(t, t.facts(), listOfNotNull(t.airsAt(now)?.let { soonPill(t.episode, it, now) }), levels)
+                InfoText(t, t.facts(), listOfNotNull(t.airsAt(now)?.let { soonPill(t.episode, it, now) }), levels, logo)
             }
-            is ListTarget -> InfoText(t, t.facts(), t.chips(), levels)
+            is ListTarget -> InfoText(t, t.facts(), t.chips(), levels, logo)
             is FoundTarget -> Unit
             null -> Column(Modifier.padding(start = RAIL, top = 72.dp, end = 32.dp).width(640.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 HeroLabel("AniList")
@@ -231,7 +235,25 @@ internal fun HeroLabel(text: String) =
 private fun heroStyle(text: String, px: Int) = TextStyle(fontFamily = lookFace(text), fontWeight = FontWeight.Bold, fontSize = px.sp, lineHeight = (px * 9 / 8).sp)
 
 @Composable
-private fun HeroTitle(text: String, size: Int) {
+private fun HeroTitle(text: String, size: Int, logo: String?) = LogoTitle(logo) { HeroText(text, size) }
+
+@Composable
+internal fun heroLogo(target: HeroTarget?, api: Discovery): String? {
+    val context = LocalContext.current
+    val key = target?.takeIf { it.kitsu() != null }?.key
+    var logo by remember(key) { mutableStateOf(if (key == null) "" else Logos.saved(context, key)) }
+    LaunchedEffect(key) {
+        val t = target ?: return@LaunchedEffect
+        key ?: return@LaunchedEffect
+        if (logo != null) return@LaunchedEffect
+        delay(PICTURE_DEBOUNCE_MS)
+        logo = withTimeoutOrNull(LOGO_WAIT_MS) { Logos.get(context, key) { api.discoverMeta(t.type(), key).optString("logo") } }.orEmpty()
+    }
+    return logo
+}
+
+@Composable
+private fun HeroText(text: String, size: Int) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val width = constraints.maxWidth
@@ -250,14 +272,14 @@ private fun MetaLine(text: String) =
     Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
 
 @Composable
-private fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit) {
+private fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, logo: String?) {
     val e = t.episode
     val now = System.currentTimeMillis() / 1000
     val soon = t.airsAt(now)
     val rf = LocalReviewFirst.current.takeIf { soon == null }
     Column(Modifier.padding(start = RAIL, top = 72.dp, end = 24.dp).width(if (rf != null) 760.dp else 600.dp)) {
         HeroLabel(t.eyebrow())
-        HeroTitle(t.title(), 52)
+        HeroTitle(t.title(), 52, logo)
         val lead = factLine(e.title, soon?.let { ContinueHidden.airsText(it, now) } ?: resumeLine(e), if (rf != null) null else episodesText(t.mine?.episodes ?: t.show.episodes.size))
         if (rf != null) Text(buildAnnotatedString { withStyle(SpanStyle(color = Arcade.accent)) { append(dueText(rf.due)) }; append(" · " + lead) },
             color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
@@ -277,10 +299,10 @@ private fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester,
 }
 
 @Composable
-internal fun InfoText(t: HeroTarget, facts: String, chips: List<String>, levels: Levels?) {
+internal fun InfoText(t: HeroTarget, facts: String, chips: List<String>, levels: Levels?, logo: String? = "") {
     Column(Modifier.padding(start = RAIL, top = 56.dp, end = 24.dp).width(900.dp)) {
         HeroLabel(t.eyebrow())
-        HeroTitle(t.title(), 44)
+        HeroTitle(t.title(), 44, logo)
         MetaLine(facts)
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (t is ContinueTarget) episodeStrip(t.episode.number, leftText(t.episode), t.mine?.episodes ?: t.show.episodes.size.takeIf { it > 1 })

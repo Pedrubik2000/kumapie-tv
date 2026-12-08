@@ -35,6 +35,8 @@ import io.github.pedrubik2000.kumapie.data.mediaOfTitle
 import io.github.pedrubik2000.kumapie.data.AniListNext
 import io.github.pedrubik2000.kumapie.data.AniListSync
 import io.github.pedrubik2000.kumapie.data.Found
+import io.github.pedrubik2000.kumapie.data.Discovery
+import io.github.pedrubik2000.kumapie.data.Logos
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.rememberRelated
 import io.github.pedrubik2000.kumapie.i18n.tr
@@ -62,13 +64,14 @@ fun FinaleHost(settings: Settings, episodeId: String, show: String, type: String
     }
     Box(Modifier.fillMaxSize()) {
         content(state)
-        if (state.shown) FinishScreen(settings, state)
+        if (state.shown) FinishScreen(settings, state, addons)
     }
 }
 
 @Composable
-internal fun FinishScreen(settings: Settings, finale: FinaleState) {
+internal fun FinishScreen(settings: Settings, finale: FinaleState, api: Discovery) {
     val media = finale.media
+    val logo = finaleLogo(finale, api)
     val head by produceState<AniListNext.Head?>(null, media) { value = media?.let { AniListNext.head(it, settings.prefs) } }
     val related = rememberRelated(settings, finale.titleId.takeIf { media != null })
     val writer = remember { AniListSync(settings.prefs) }
@@ -95,7 +98,7 @@ internal fun FinishScreen(settings: Settings, finale: FinaleState) {
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Hero(head, finale, seen, score, scoreFocus, settings.anilistFormat)
+            Hero(head, finale, seen, score, scoreFocus, settings.anilistFormat, logo)
             RelatedRows(related, HintKind.FINISH, firstPoster, Modifier.padding(start = 48.dp, bottom = 40.dp)) { leave(it, false) }
         }
         HintBar()
@@ -103,12 +106,12 @@ internal fun FinishScreen(settings: Settings, finale: FinaleState) {
 }
 
 @Composable
-private fun Hero(head: AniListNext.Head?, finale: FinaleState, seen: AniListSync.Seen?, score: Stepper<Double>, focus: FocusRequester, savedFormat: String) {
+private fun Hero(head: AniListNext.Head?, finale: FinaleState, seen: AniListSync.Seen?, score: Stepper<Double>, focus: FocusRequester, savedFormat: String, logo: String?) {
     Box(Modifier.fillMaxWidth().height(250.dp)) {
         head?.banner?.takeIf { it.isNotEmpty() }?.let { HeroBackdrop(it, { HOME_FADE_SHORT }, Modifier.fillMaxSize(), HOME_LEFT, HOME_BOTTOM, HOME_TOP) }
         Column(Modifier.padding(start = 48.dp, top = 32.dp)) {
             HeroLabel(tr("Finished"))
-            FitTitle(head?.native?.ifEmpty { null } ?: finale.show, 42, 1, Modifier.padding(top = 4.dp), Colors.text, look = true, tight = true)
+            LogoTitle(logo) { FitTitle(head?.native?.ifEmpty { null } ?: finale.show, 42, 1, Modifier.padding(top = 4.dp), Colors.text, look = true, tight = true) }
             head?.romaji?.takeIf { it.isNotEmpty() && it != head.native }?.let { Text(it, color = Colors.text, fontSize = 13.sp, fontFamily = LookFonts.ui) }
             head?.let { Text(heroMeta(it, seen), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 10.sp, modifier = Modifier.padding(top = 5.dp)) }
             if (seen != null) Row(Modifier.padding(top = 14.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -126,3 +129,15 @@ private fun heroMeta(head: AniListNext.Head, seen: AniListSync.Seen?): String = 
     head.episodes?.let { total -> tr("%1\$d of %2\$d episodes", seen?.entry?.progress?.takeIf { it > 0 } ?: total, total) },
     head.year.takeIf { it.isNotEmpty() },
 ).joinToString(" · ")
+
+@Composable
+private fun finaleLogo(finale: FinaleState, api: Discovery): String? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val id = finale.titleId
+    var logo by remember(id) { mutableStateOf(if (id.isEmpty()) "" else Logos.saved(context, id)) }
+    LaunchedEffect(id) {
+        if (logo != null) return@LaunchedEffect
+        logo = kotlinx.coroutines.withTimeoutOrNull(3000L) { Logos.get(context, id) { api.discoverMeta(finale.type, id).optString("logo") } }.orEmpty()
+    }
+    return logo
+}

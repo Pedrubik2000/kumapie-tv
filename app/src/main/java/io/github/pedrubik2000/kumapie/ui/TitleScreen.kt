@@ -48,6 +48,7 @@ import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.AniListLists
 import io.github.pedrubik2000.kumapie.data.AniListSync
 import io.github.pedrubik2000.kumapie.data.Backdrops
+import io.github.pedrubik2000.kumapie.data.Logos
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Mine
@@ -208,12 +209,16 @@ private fun TitleInfo(page: TitlePage, mine: Mine?, levels: Levels?, kitsu: Stri
                       focus: TitleFocus, onPlay: (JSONObject?) -> Unit, canAdd: Boolean, onAdd: () -> Unit) {
     val t = page.shown.let { if (it.nameJa.isEmpty() && mine != null && mine.native.isNotEmpty()) it.copy(nameJa = mine.native) else it }
     val next = page.next
+    val context = LocalContext.current
+    val logoKey = kitsu?.let { "kitsu:$it" } ?: t.id
+    LaunchedEffect(logoKey, t.logo) { Logos.put(context, logoKey, t.logo) }
+    val logo = t.logo.ifEmpty { Logos.saved(context, logoKey).orEmpty() }
     LaunchedEffect(levels, kitsu) { if (kitsu != null) withContext(Dispatchers.Default) { levels?.ask(listOf(kitsu), true) } }
     val below = if (side) FocusRequester.Default else if (toCard) focus.status else focus.row
     Column(Modifier.fillMaxWidth(HERO_WIDTH)) {
         HeroLabel(factLine(kindText(mine), (mine?.year?.takeIf { it > 0 }?.toString() ?: t.year).ifEmpty { null },
             episodesText(mine?.episodes ?: page.episodes.size)))
-        FitTitle(t.shownName, 44, 2, Modifier.padding(top = 2.dp), Colors.text, look = true, tight = true, wrapSize = WRAP_SIZE)
+        LogoTitle(logo) { FitTitle(t.shownName, 44, 2, Modifier.padding(top = 2.dp), Colors.text, look = true, tight = true, wrapSize = WRAP_SIZE) }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (page.meta != null) Button(onClick = { onPlay(next) }, modifier = Modifier.focusRequester(focus.main)
                 .focusProperties { down = below }) { Caps("▶ " + playLabel(page, next, finished)) }

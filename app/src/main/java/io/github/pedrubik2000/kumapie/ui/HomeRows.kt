@@ -117,7 +117,7 @@ internal fun HomeBody(d: HomeData, focus: HomeFocus, api: Discovery, levels: Lev
     val ctx = remember(d, levels) { RowCtx(d, focus, api, levels, first, below, toTop, { i -> scope.launch { runCatching { list.animateScrollToItem(i) } }; Unit }, onShow, onPlay, onDiscovered, onLogin) { menu = it } }
     LaunchedEffect(d.resume) { if (focus.target == null || focus.target is ResumeTarget) focus.target = d.resume }
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(d) { prepareHome(context, d) }
+    LaunchedEffect(d) { prepareHome(context, d, api) }
     KnowIds(levels, d.all)
     AskLevels(levels, d.askRows, focus)
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->

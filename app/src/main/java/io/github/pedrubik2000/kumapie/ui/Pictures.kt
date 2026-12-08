@@ -12,6 +12,8 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.pxOrElse
 import io.github.pedrubik2000.kumapie.data.Backdrops
+import io.github.pedrubik2000.kumapie.data.Discovery
+import io.github.pedrubik2000.kumapie.data.Logos
 import kotlin.math.roundToInt
 
 private class Tier(val name: String, val w: Int, val h: Int)
@@ -57,7 +59,7 @@ fun installPictures() = SingletonImageLoader.setSafe { context ->
         .memoryCache { MemoryCache.Builder().maxSizeBytes(PICTURE_CACHE_BYTES).build() }.build()
 }
 
-internal suspend fun prepareHome(context: Context, d: HomeData) {
+internal suspend fun prepareHome(context: Context, d: HomeData, api: Discovery) {
     val px = context.resources.displayMetrics.density
     fun box(dpW: Int, ratio: Float) = (dpW * px).roundToInt().let { it to (it / ratio).roundToInt() }
     val card = box(220, 16f / 9f)
@@ -69,5 +71,19 @@ internal suspend fun prepareHome(context: Context, d: HomeData) {
     for ((url, size) in jobs.filter { it.first.startsWith("http") }.distinctBy { it.first }) {
         loader.execute(ImageRequest.Builder(context).data(url).size(size.first, size.second)
             .scale(Scale.FILL).precision(Precision.INEXACT).build())
+    }
+    prepareLogos(context, d, api)
+}
+
+private const val LOGOS_AHEAD = 40
+private const val LOGOS_DECODED = 12
+
+private suspend fun prepareLogos(context: Context, d: HomeData, api: Discovery) {
+    val asks = d.going.map { (s, e) -> s.id to if (e.id == s.id) "movie" else "series" } +
+        (d.watching + d.planning).map { "kitsu:${it.kitsuId}" to "series" } + d.library.flatMap { it.second }.map { it.id to "series" }
+    var decoded = 0
+    for ((key, type) in asks.filter { it.first.startsWith("kitsu:") && it.first.length > "kitsu:".length }.distinctBy { it.first }.take(LOGOS_AHEAD)) {
+        val url = Logos.get(context, key) { api.discoverMeta(type, key).optString("logo") } ?: continue
+        if (decoded < LOGOS_DECODED) { logoPic(context, url); decoded++ }
     }
 }

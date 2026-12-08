@@ -93,7 +93,7 @@ fun Modifier.arcadeCard(): Modifier = background(Arcade.band).padding(start = 16
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 val TvScroll = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
     override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
-        androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        androidx.compose.animation.core.tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val pivot = containerSize * 0.3f

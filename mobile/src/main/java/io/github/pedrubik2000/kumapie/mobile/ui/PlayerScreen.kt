@@ -228,6 +228,7 @@ internal fun ScenePlayer(
             ctl.report()
             picker.release()
             if (ownsPlayer) player.release()
+            io.github.pedrubik2000.kumapie.player.AudioAwake.stop()
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { rateFlow.leave(); io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(context) }
         }
     }

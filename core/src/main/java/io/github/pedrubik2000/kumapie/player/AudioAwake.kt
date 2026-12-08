@@ -7,7 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.Player
 
-class AudioAwake : Player.Listener {
+object AudioAwake : Player.Listener {
     private var track: AudioTrack? = null
     private val handler = Handler(Looper.getMainLooper())
     private val off = Runnable { stop() }

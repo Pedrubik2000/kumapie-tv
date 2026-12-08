@@ -97,7 +97,7 @@ fun rememberPlayer(video: String, resume: Double?, lang: String? = null): ExoPla
             prepare()
         }
     }
-    DisposableEffect(Unit) { io.github.pedrubik2000.kumapie.data.Playing.on = true; onDispose { io.github.pedrubik2000.kumapie.data.Playing.on = false; player.release(); io.github.pedrubik2000.kumapie.torrent.TorrentEngine.release(player); io.github.pedrubik2000.kumapie.Restart.playerDisposed() } }
+    DisposableEffect(Unit) { io.github.pedrubik2000.kumapie.data.Playing.on = true; onDispose { io.github.pedrubik2000.kumapie.data.Playing.on = false; player.release(); io.github.pedrubik2000.kumapie.player.AudioAwake.stop(); io.github.pedrubik2000.kumapie.torrent.TorrentEngine.release(player); io.github.pedrubik2000.kumapie.Restart.playerDisposed() } }
     return player
 }
 

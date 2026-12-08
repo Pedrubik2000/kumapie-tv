@@ -105,7 +105,7 @@ class SceneController(
 
     init {
         player.setPlaybackSpeed(if (slow) 0.75f else 1f)
-        if (player is androidx.media3.exoplayer.ExoPlayer) player.addListener(AudioAwake())
+        if (player is androidx.media3.exoplayer.ExoPlayer) player.addListener(AudioAwake)
     }
 
     private fun startIndex(): Int = episode.resume?.let { r -> scenes.indexOfLast { it.start <= r + 0.05 } }?.coerceAtLeast(0) ?: 0

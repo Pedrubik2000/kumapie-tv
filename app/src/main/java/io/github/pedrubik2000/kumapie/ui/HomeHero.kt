@@ -22,7 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -30,8 +36,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -141,6 +145,7 @@ internal const val LOGIN_START = "login"
 
 private val HERO_HEIGHT = 390.dp
 private const val PICTURE_DEBOUNCE_MS = 500L
+private const val SHADE_SCALE = 4f
 internal fun eased(vararg alphas: Pair<Float, Float>) = alphas.map { (at, a) -> at to Arcade.background.copy(alpha = a) }.toTypedArray()
 private val FADE_TALL = Brush.verticalGradient(*eased(0.4f to 0f, 0.55f to 0.12f, 0.7f to 0.42f, 0.85f to 0.82f, 1f to 1f))
 internal val HOME_FADE_SHORT = Brush.verticalGradient(*eased(0.3f to 0f, 0.45f to 0.12f, 0.6f to 0.42f, 0.75f to 0.82f, 0.9f to 1f))
@@ -180,14 +185,26 @@ internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discove
 @Composable
 internal fun HeroBackdrop(picture: String, fade: () -> Brush, modifier: Modifier, left: Brush = SCRIM_LEFT, bottom: Brush = SCRIM_BOTTOM, top: Brush = SCRIM_TOP) {
     DisposableEffect(Unit) { glowCovered.value = true; onDispose { glowCovered.value = false } }
-    Box(modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-        drawContent()
+    val shaded = remember(left, bottom, top) { Modifier.shade(fade, left, bottom, top) }
+    Box(modifier.then(shaded)) {
+        Cover(picture, "", Modifier.matchParentSize(), showTitle = false, alignment = Alignment.TopCenter, description = null, hero = true)
+    }
+}
+
+private fun Modifier.shade(fade: () -> Brush, left: Brush, bottom: Brush, top: Brush): Modifier = drawWithCache {
+    val w = (size.width / SHADE_SCALE).toInt().coerceAtLeast(1)
+    val h = (size.height / SHADE_SCALE).toInt().coerceAtLeast(1)
+    val shade = ImageBitmap(w, h)
+    val f = fade()
+    CanvasDrawScope().draw(this, layoutDirection, Canvas(shade), Size(w.toFloat(), h.toFloat())) {
         drawRect(left)
         drawRect(bottom)
         drawRect(top)
-        drawRect(fade())
-    }) {
-        Cover(picture, "", Modifier.matchParentSize(), showTitle = false, alignment = Alignment.TopCenter, description = null, hero = true)
+        drawRect(f)
+    }
+    onDrawWithContent {
+        drawContent()
+        drawImage(shade, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low)
     }
 }
 

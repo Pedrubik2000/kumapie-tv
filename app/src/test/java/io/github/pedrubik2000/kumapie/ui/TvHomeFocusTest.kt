@@ -317,16 +317,16 @@ class TvHomeFocusTest {
         rule.onNodeWithText("PLANNING ON ANILIST · NOT STARTED").assertExists()
     }
 
-    @Test fun aCardWithADifficultyShowsItsPercentAndOneWithoutShowsNone() {
+    @Test fun homePostersShowNoPercentAndTheHeroShowsTheFocusedOnesDifficulty() {
         logIn(mine("1", "Frieren", "CURRENT", progress = 11, episodes = 28, average = 90), mine("2", "Dandadan", "CURRENT", progress = 3, episodes = 12))
         openHome(queueWith("1" to TitleDifficulty(2.7, 9, null, null)))
         waitForCard("Frieren")
         press(DOWN, DOWN)
-        rule.onAllNodesWithText("54%").fetchSemanticsNodes().let { assertEquals(1, it.size) }
         val tags = rule.onAllNodes(SemanticsMatcher("a percent tag") { n ->
             n.config.getOrNull(SemanticsProperties.Text)?.any { Regex("""\d+%""").matches(it.text) } == true
         }).fetchSemanticsNodes()
-        assertEquals(1, tags.size)
+        assertEquals(0, tags.size)
+        rule.onAllNodesWithText("54%", substring = true).fetchSemanticsNodes().let { assertEquals(1, it.size) }
     }
 
     @Test fun theFocusedRowsHeadingSitsBelowTheHero() {

@@ -236,7 +236,7 @@ private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: I
             itemsIndexed(mines, key = { _, m -> m.anilistId }) { i, m ->
                 val progress = m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }
                 Poster(m.cover, m.shown(), if (watching) m.progressLine() else "", progress, c.card(row, i, m.anilistId) { ListTarget(m) },
-                    level = c.levels?.of(m.kitsuId), dim = dim) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
+                    dim = dim) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
             }
         }
     } }

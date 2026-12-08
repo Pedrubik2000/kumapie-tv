@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -74,6 +75,7 @@ import io.github.pedrubik2000.kumapie.data.libraryRows
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.JitenQueue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 suspend fun FocusRequester.focusSoon() {
@@ -120,7 +122,10 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
     val settle = remember(data) { { if (focus.back == null) focus.target = data?.resume; Unit } }
     var contentFocused by remember { mutableStateOf(false) }
     var railFocused by remember { mutableStateOf(false) }
+    val rest = remember { HintRest() }
+    val restScope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize().railGate().onPreviewKeyEvent { e ->
+        if (e.type == KeyEventType.KeyDown && e.key in MOVE_KEYS) rest.moved(restScope)
         if (e.type != KeyEventType.KeyDown) false
         else when (e.key) {
             Key.DirectionLeft -> { if (contentFocused && Hints.shown == HintKind.HERO) focus.back = null; false }
@@ -140,7 +145,21 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
         RailBackdrop()
         HomeHeader(totals, langs, lang) { next -> picked = next; settings.prefs.edit().putString("home_lang_$profile", next).apply() }
         MainRail(api, lang, RailAt.HOME, rail, railFocus, first.takeIf { data != null && !empty }, settle) { railFocused = it }
-        HomeHintBar(focus)
+        HomeHintBar(focus, rest)
+    }
+}
+
+private const val HINT_REST_MS = 600L
+private val MOVE_KEYS = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+
+private class HintRest {
+    var resting by mutableStateOf(true)
+    private var wait: kotlinx.coroutines.Job? = null
+
+    fun moved(scope: kotlinx.coroutines.CoroutineScope) {
+        wait?.cancel()
+        resting = false
+        wait = scope.launch { kotlinx.coroutines.delay(HINT_REST_MS); resting = true }
     }
 }
 
@@ -185,7 +204,9 @@ private var railLast: String? = null
 internal fun takeRailLast(): String? = railLast.also { railLast = null }
 
 @Composable
-private fun BoxScope.HomeHintBar(focus: HomeFocus) = HintBar(top = rowsTop(focus.tall) + 4.dp)
+private fun BoxScope.HomeHintBar(focus: HomeFocus, rest: HintRest) {
+    if (rest.resting || Hints.shown?.isRail == true) HintBar(top = rowsTop(focus.tall) + 4.dp)
+}
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable

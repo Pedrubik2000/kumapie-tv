@@ -155,9 +155,9 @@ private fun stepKey(e: KeyEvent, onStep: (Int) -> Unit): Boolean {
 }
 
 @Composable
-internal fun StepRow(label: String, value: String, modifier: Modifier, onStep: (Int) -> Unit, onLeave: () -> Unit, valueMax: Dp = 136.dp, wrap: Boolean = false, minHeight: Dp = 44.dp) {
+internal fun StepRow(label: String, value: String, modifier: Modifier, onStep: (Int) -> Unit, onLeave: () -> Unit, valueMax: Dp = 136.dp, wrap: Boolean = false, minHeight: Dp = 44.dp, hint: HintKind = HintKind.VALUE) {
     var focused by remember { mutableStateOf(false) }
-    RowFace(label, value, focused, valueMax = valueMax, wrap = wrap, minHeight = minHeight, modifier = modifier.hint(HintKind.VALUE)
+    RowFace(label, value, focused, valueMax = valueMax, wrap = wrap, minHeight = minHeight, modifier = modifier.hint(hint)
         .onFocusChanged { if (focused && !it.isFocused) onLeave(); focused = it.isFocused }
         .onKeyEvent { stepKey(it, onStep) }
         .semantics(mergeDescendants = true) {}

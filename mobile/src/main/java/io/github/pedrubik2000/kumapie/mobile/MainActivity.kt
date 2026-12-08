@@ -216,10 +216,11 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
                 ShowScreen(library, show, onPlay = { stack += Screen.Player(show, it) }, onBack = { stack.removeAt(stack.lastIndex) })
             }
             is Screen.Player -> PlayerScreen(library, screen.show, screen.episode, screen.startAt, onBack = { stack.removeAt(stack.lastIndex) })
-            is Screen.Discover -> DiscoverScreen(library, onWatch = { stack += Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, start = screen.open,
+            is Screen.Discover -> DiscoverScreen(library, onWatch = { stack += Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, onTitle = { stack += Screen.Discover(it) }, start = screen.open,
                 keep = screen.keep ?: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep(library.settings, screen.open).also { screen.keep = it })
             is Screen.Watch -> androidx.compose.runtime.key(screen.query) {
-                WatchScreen(library, screen.query, onNext = { stack[stack.lastIndex] = Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) })
+                WatchScreen(library, screen.query, onNext = { stack[stack.lastIndex] = Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, onOpen = { stack[stack.lastIndex] = Screen.Discover(it) },
+                    onSeries = { f -> if (stack.getOrNull(stack.lastIndex - 1) is Screen.Discover) stack.removeAt(stack.lastIndex) else stack[stack.lastIndex] = Screen.Discover(f) })
             }
             is Screen.Prepare -> PrepareScreen(library, screen.query, onPlay = { s, e -> stack[stack.lastIndex] = Screen.Player(s, e) }, onBack = { stack.removeAt(stack.lastIndex) })
             is Screen.Settings -> SettingsScreen(library, onSaved = { server = settings.server },

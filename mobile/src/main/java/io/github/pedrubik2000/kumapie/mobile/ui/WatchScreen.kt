@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import io.github.pedrubik2000.kumapie.data.isLast
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -59,7 +60,7 @@ private const val WAIT_AFTER_MS = 1500L
 private const val HOLD_MAX_MS = 25_000L
 
 @Composable
-fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<String, String>) -> Unit, onBack: () -> Unit) {
+fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<String, String>) -> Unit, onBack: () -> Unit, onOpen: (io.github.pedrubik2000.kumapie.data.Found) -> Unit, onSeries: (io.github.pedrubik2000.kumapie.data.Found) -> Unit) {
     val context = LocalContext.current
     var step by remember { mutableStateOf(tr("Asking the PC…")) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -70,6 +71,13 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     var videoFailed by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<EpisodeDetail?>(null) }
     var next by remember { mutableStateOf("") }
+    var last by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
+    var media by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(query["id"]) {
+        last = (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.isLast(query["type"] ?: "series", query["id"].orEmpty()) == true
+        media = io.github.pedrubik2000.kumapie.data.mediaOfTitle(io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(query["id"].orEmpty()).orEmpty(), library.settings.prefs)
+    }
     var file by remember { mutableStateOf(query["file"].orEmpty()) }
     var ctl by remember { mutableStateOf<io.github.pedrubik2000.kumapie.player.SceneController?>(null) }
     val player = remember {
@@ -98,6 +106,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) loaded = true
                 if (state != Player.STATE_ENDED) return
+                if (last) { s?.leave(); finished = true; return }
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
                 if (alone == null) { nextQuery(query, next)?.let(onNext); return }
                 val addons = library.discovery as? io.github.pedrubik2000.kumapie.data.Addons ?: return
@@ -183,6 +192,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         if (library.settings.upright) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
     Box(Modifier.fillMaxSize()) {
         Stage(library, player, live, d, playing, error, step, onBack) { ctl = it }
+        if (finished) FinishPhone(library.settings, media, io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(query["id"].orEmpty()).orEmpty(), query["show"].orEmpty(), query["type"] ?: "series", onOpen, onSeries, onBack)
         if (!ready && (d == null || alone != null && !loaded) && (slow || stuck)) {
             val shown = if (s == null) step else when {
                 !loaded -> tr("Opening the video…")

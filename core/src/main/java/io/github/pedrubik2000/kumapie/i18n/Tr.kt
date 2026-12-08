@@ -18,7 +18,7 @@ object Tr {
 
     private val es: Map<String, String> by lazy {
         esCore + esHome + esPlayer + esSettings + esAdd + esOther + esTv + esNav + esColour + esOnboarding +
-            esOnbPhone + esOnbTv + esAllow + esCrash + esTorrent + esSettingsRows + esLibrary + esWords
+            esOnbPhone + esOnbTv + esAllow + esCrash + esTorrent + esSettingsRows + esLibrary + esWords + esFinish
     }
 
     fun of(english: String): String = if (spanish) es[english] ?: english else english

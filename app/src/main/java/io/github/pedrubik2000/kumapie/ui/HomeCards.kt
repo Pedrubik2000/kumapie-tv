@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -92,7 +93,7 @@ internal fun Shelf(title: String, inset: Dp = 16.dp, state: LazyListState = reme
 
 @Composable
 internal fun Poster(image: String, title: String, line: String, progress: Float?, modifier: Modifier, level: TitleDifficulty? = null, width: Dp = 110.dp,
-                    dim: RowDim? = null, titleLines: Int = 1, hint: HintKind = HintKind.COVER, onClick: () -> Unit) {
+                    dim: RowDim? = null, titleLines: Int = 1, hint: HintKind = HintKind.COVER, tag: (@Composable BoxScope.() -> Unit)? = null, onClick: () -> Unit) {
     val lift = dim?.let { remember(it) { FocusLift(it, 1.06f, POSTER_ORIGIN) } }
     lift?.let { l -> DisposableEffect(l) { onDispose { l.release() } } }
     Column(Modifier.width(width).then(lift?.lift() ?: Modifier)) {
@@ -101,6 +102,7 @@ internal fun Poster(image: String, title: String, line: String, progress: Float?
             Box(Modifier.fillMaxSize()) {
                 Cover(image, title.replace('.', ' ').replace('_', ' '), Modifier.fillMaxSize(), fontSize = 13.sp, description = title)
                 level?.let { DifficultyTag(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
+                tag?.invoke(this)
             }
         }
         val on = lift?.onState()?.value == true

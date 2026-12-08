@@ -55,7 +55,7 @@ import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onBack: () -> Unit, start: Found? = null, keep: DiscoverKeep = remember { DiscoverKeep(library.settings, start) }) {
+fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onBack: () -> Unit, onTitle: (Found) -> Unit, start: Found? = null, keep: DiscoverKeep = remember { DiscoverKeep(library.settings, start) }) {
     var query by rememberSaveable { mutableStateOf("") }
     var searched by rememberSaveable { mutableStateOf("") }
     var found by remember { mutableStateOf<List<Found>?>(null) }
@@ -80,7 +80,7 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
     open?.let { title ->
         val back = { if (start != null) onBack() else open = null }
         BackHandler(onBack = back)
-        return TitleScreen(library, title, onWatch, onBack = back)
+        return TitleScreen(library, title, onWatch, onTitle, onBack = back)
     }
     BackHandler { if (mode == DiscoverMode.BROWSE && searched.isNotEmpty()) { searched = ""; query = "" } else onBack() }
     val switch = { to: DiscoverMode -> pick.modeChanged(mode, to); if (to != DiscoverMode.BROWSE) { searched = ""; query = "" }; mode = to; library.settings.saveDiscoverMode(to) }
@@ -125,7 +125,7 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, String>) -> Unit, onBack: () -> Unit) {
+private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, String>) -> Unit, onTitle: (Found) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current; val page = remember(title.id) { io.github.pedrubik2000.kumapie.data.TitlePage(library.discovery, title, fresh = io.github.pedrubik2000.kumapie.data.SavedMeta.saver(context, title.id)) }
     var more by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -137,6 +137,11 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         if (library.settings.anilistToken.isNotEmpty() && title.id.startsWith("kitsu:"))
             media = runCatching { io.github.pedrubik2000.kumapie.data.AniList.idOfKitsu(title.id, library.settings.prefs) }.getOrNull()
     }
+    var completed by remember { mutableStateOf(false) }
+    LaunchedEffect(media) {
+        completed = media != null && runCatching { library.settings.withAniList { io.github.pedrubik2000.kumapie.data.AniListSync(library.settings.prefs).read(it, title.id).entry.status } }.getOrNull() == "COMPLETED"
+    }
+    val related = io.github.pedrubik2000.kumapie.data.rememberRelated(library.settings, title.id.takeIf { completed })
     fun play(e: JSONObject?) { page.play(e)?.let(onWatch) }
     Box(Modifier.fillMaxSize().background(Colors.background)) {
         val m = page.meta
@@ -196,6 +201,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                         Box(Modifier.padding(horizontal = 16.dp)) { TitleLogo(t) }
                         Text(t.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                         info()
+                        RelatedPhone(related, onTitle)
                     }
                     shelf()
                 }
@@ -212,6 +218,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 info()
             }
             item(key = "episodes") { shelf() }
+            item(key = "related") { RelatedPhone(related, onTitle) }
         }
         SquareBack(onBack, Modifier.padding(8.dp).statusBarsPadding())
     }

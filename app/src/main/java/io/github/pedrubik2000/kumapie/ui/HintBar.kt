@@ -26,7 +26,7 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-internal enum class HintKind { PLAY, EPISODE, EPISODE_FILES, VALUE, ROW, CHECK, COVER, DUEL, PICK, CHOOSE, NEXT, HERO, SELECT, RAIL, RAIL_HERE, TICK, CONTINUE, WORDS, SEARCH }
+internal enum class HintKind { PLAY, EPISODE, EPISODE_FILES, VALUE, ROW, CHECK, COVER, DUEL, PICK, CHOOSE, NEXT, HERO, SELECT, RAIL, RAIL_HERE, TICK, CONTINUE, WORDS, SEARCH, FINISH }
 
 internal val HintKind.isRail: Boolean get() = this == HintKind.RAIL || this == HintKind.RAIL_HERE
 
@@ -48,6 +48,7 @@ internal fun hintOf(kind: HintKind): List<Pair<String, String>> = when (kind) {
     HintKind.WORDS -> listOf("▲▼" to tr("Word"), "OK" to tr("Replay the line"), "▲" to tr("Sort"))
     HintKind.SEARCH -> listOf("OK" to tr("Open"), "▲" to tr("Type again"), "Back" to tr("Leave search"))
     HintKind.TICK -> listOf("OK" to tr("Tick"), "▲▼" to tr("Move"))
+    HintKind.FINISH -> listOf("◀▶" to tr("Score"), "OK" to tr("Open"), "Back" to tr("Title page"))
     HintKind.RAIL, HintKind.RAIL_HERE -> emptyList()
 }
 

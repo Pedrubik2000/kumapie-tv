@@ -2,6 +2,9 @@ package io.github.pedrubik2000.kumapie.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -180,6 +183,8 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
     }
     val play: (JSONObject?) -> Unit = { e -> page.play(e)?.let { context.startActivity(StreamActivity.intent(context, it)) } }
     Box(Modifier.fillMaxSize().recoverFocus(canAdd, focus.main).onPreviewKeyEvent { touched = true; if (it.type == KeyEventType.KeyDown && it.key != androidx.compose.ui.input.key.Key.DirectionCenter) focus.retried = false; false }.onBackKey(page.picking != null) { page.closeFiles() }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp)) {
         TitleBackdrop(api, title)
         Column(Modifier.fillMaxSize().padding(start = RAIL, top = 12.dp, end = 32.dp, bottom = 24.dp + if (side && settings.showHelp) HINT_ROOM else 0.dp)) {
             TitleInfo(page, ani.mine, rememberLevels(rememberQueue(jiten)), kitsu, finished, side, cardOn && (ani.phase == AniPhase.READY || ani.phase == AniPhase.FAILED), focus, play, canAdd) {
@@ -190,6 +195,9 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
         }
         if (page.meta != null && !side) EpisodeRow(page, settings.blurUnwatched, focus, play, { e -> scope.launch { page.mark(e); io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(context.applicationContext) } },
             Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp + if (settings.showHelp) HINT_ROOM else 0.dp))
+        }
+        if (!side) CompletedRows(settings, title, ani.data?.status == "COMPLETED", Modifier.padding(start = RAIL, bottom = 40.dp))
+        }
         rail()
         HintBar()
     }

@@ -85,7 +85,8 @@ class StreamActivity : ComponentActivity() {
         val start = video?.let(Uri::parse)?.takeIf { it.scheme == "kumapie" && it.host in setOf("play", "watch") }?.let { streamStart(query(it), settings.prefs, if (intent.hasExtra(AT)) intent.getDoubleExtra(AT, 0.0) else null) }
         if (start is StreamStart.Alone) {
             Tr.use(if (settings.server.isEmpty()) settings.menuLanguage else settings.speaks)
-            return setContent { KumapieTheme { Alone(settings, Uri.parse(video), start) } }
+            val link = Uri.parse(video)
+            return setContent { KumapieTheme { io.github.pedrubik2000.kumapie.ui.FinaleHost(settings, link.getQueryParameter("id").orEmpty(), link.getQueryParameter("show").orEmpty(), link.getQueryParameter("type") ?: "series", ::finish) { Alone(settings, link, start, it) } } }
         }
         if (video == null || settings.server.isEmpty()) {
             Toast.makeText(this, tr("Open kumapie once and set the PC's address first"), Toast.LENGTH_LONG).show()
@@ -214,7 +215,7 @@ class StreamActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Alone(settings: Settings, link: Uri, start: StreamStart.Alone) {
+    private fun Alone(settings: Settings, link: Uri, start: StreamStart.Alone, finale: io.github.pedrubik2000.kumapie.ui.FinaleState) {
         val id = link.getQueryParameter("id").orEmpty()
         val show = link.getQueryParameter("show").orEmpty()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -248,7 +249,7 @@ class StreamActivity : ComponentActivity() {
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY || state == Player.STATE_ENDED) reconnecting = false
                     if (state == Player.STATE_READY && s.keepsPlace && !notAnEpisode(p.duration) && s.firstFile()) settings.prefs.rememberFile(query(link))
-                    if (state == Player.STATE_ENDED && s.keepsPlace) scope.launch { playNext(settings, query(link), p.duration) { note = it } }
+                    if (state == Player.STATE_ENDED && s.keepsPlace) if (finale.on) { s.leave(); finale.shown = true } else scope.launch { playNext(settings, query(link), p.duration) { note = it } }
                 }
             }
             p.addListener(listener)
@@ -262,8 +263,7 @@ class StreamActivity : ComponentActivity() {
         LaunchedEffect(s) { s.warm(io.github.pedrubik2000.kumapie.ui.TvMining.languages(applicationContext, settings), { io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(settings.japaneseFont)?.let { androidx.compose.ui.text.font.createFontFamilyResolver(applicationContext).preload(it) } }); s.keepPlace() }
         LaunchedEffect(live) { live.run() }
         LaunchedEffect(live.noLines) { if (live.noLines && note == null) note = tr("No Japanese subtitles: none in this file, none on Jimaku") }
-        val label = shownLabel(live)
-        val context = androidx.compose.ui.platform.LocalContext.current
+        val label = shownLabel(live); val context = androidx.compose.ui.platform.LocalContext.current
         LaunchedEffect(live.lines) {
             if (live.lines.isEmpty()) return@LaunchedEffect
             shown = runCatching {
@@ -282,7 +282,7 @@ class StreamActivity : ComponentActivity() {
             if (ready != null && view != null) {
                 remember(ready) { alone = null; note = null }
                 val backend = remember { io.github.pedrubik2000.kumapie.ui.TvMining.backend(context, settings, ready.lang) }
-                androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view, jump = io.github.pedrubik2000.kumapie.ui.episodeJump(id, link.getQueryParameter("type") ?: "series") { step, say, failed -> scope.launch { playNext(settings, query(link), p.duration, step, false, failed, say) } }.takeIf { s.keepsPlace }) }
+                androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view, jump = io.github.pedrubik2000.kumapie.ui.episodeJump(id, link.getQueryParameter("type") ?: "series") { step, say, failed -> scope.launch { playNext(settings, query(link), p.duration, step, false, failed, say) } }.takeIf { s.keepsPlace }, finale = finale) }
                 TopNote(note?.takeIf { it == notReady() })
             } else io.github.pedrubik2000.kumapie.ui.AlonePlain(live.line, if (reconnecting) tr("Reconnecting…") else note ?: label, buffering, io.github.pedrubik2000.kumapie.ui.rememberSubtitleGap(p), settings.japaneseFont)
             io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live, switch.hz, s.step.value) { buffering = it }

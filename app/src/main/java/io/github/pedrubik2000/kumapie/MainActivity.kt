@@ -150,6 +150,11 @@ fun App(settings: Settings) {
         update = io.github.pedrubik2000.kumapie.data.Startup.update(BuildConfig.DEBUG)
     }
     BackHandler(enabled = stack.size > 1) { stack.pop() }
+    LaunchedEffect(io.github.pedrubik2000.kumapie.ui.OpenTitle.found) {
+        io.github.pedrubik2000.kumapie.ui.OpenTitle.found?.let { if (!(io.github.pedrubik2000.kumapie.ui.OpenTitle.back && stack.last() is Screen.Discover)) stack.add(Screen.Discover(it)) }
+        io.github.pedrubik2000.kumapie.ui.OpenTitle.found = null
+        io.github.pedrubik2000.kumapie.ui.OpenTitle.back = false
+    }
     val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(server, onboarded)
     io.github.pedrubik2000.kumapie.ui.ExitOnSecondBack(enabled = stack.size == 1 && gate == Gate.APP)
 

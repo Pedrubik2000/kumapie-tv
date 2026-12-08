@@ -104,7 +104,7 @@ fun rememberPlayer(video: String, resume: Double?, lang: String? = null): ExoPla
 @Composable
 fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, episode: EpisodeDetail, onClose: () -> Unit, onPlayer: (ExoPlayer) -> Unit = {},
                 player: ExoPlayer = rememberPlayer(episode.video, episode.resume, episode.lang),
-                onController: (SceneController) -> Unit = {}, video: PlayerView? = null, jump: EpisodeJump? = null) {
+                onController: (SceneController) -> Unit = {}, video: PlayerView? = null, jump: EpisodeJump? = null, finale: FinaleState? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     remember { onPlayer(player) }
@@ -123,7 +123,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     var edge by remember { mutableStateOf<Int?>(null) }
     var going by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf<Int?>(null) }
-    fun openCard(step: Int) { ctl.pause(); going = false; failed = null; edge = step }
+    fun openCard(step: Int) { ctl.pause(); if (step > 0 && finale?.on == true) { finale.shown = true; return }; going = false; failed = null; edge = step }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val focus = remember { FocusRequester() }
@@ -265,6 +265,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             .onPreviewKeyEvent {
                 val k = it.nativeKeyEvent
                 when {
+                    finale?.shown == true -> false
                     help -> {
                         if (k.action == android.view.KeyEvent.ACTION_DOWN) { help = false; helpKey = k.keyCode }
                         true

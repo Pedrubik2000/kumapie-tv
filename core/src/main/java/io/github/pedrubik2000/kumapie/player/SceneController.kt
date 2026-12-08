@@ -74,6 +74,8 @@ class SceneController(
 
     private var stopAt: Double? = null
     private var stopIsSceneEnd = false
+    var heldEnd = -1.0
+        private set
     private val seenHere = mutableSetOf<String>()
 
     fun wasSeen(s: Scene) = s.seen || s.id in seenHere
@@ -239,6 +241,7 @@ class SceneController(
                 english = s.english.map { it.copy(start = t(it.start), end = t(it.end)) })
         }.sortedBy { it.start }
         stopAt = stopAt?.let { if (it < from) it else t(it) }
+        if (heldEnd >= from) heldEnd = t(heldEnd)
         need = need(scenes)
     }
 
@@ -323,12 +326,14 @@ class SceneController(
             if (playing && pausesAtStart(scene)) { player.pause(); playing = false; seek(scene.start) } else stopAtSceneEnd()
         }
 
+        if (playing) heldEnd = -1.0
         if (playing && position >= scene.end) seen(scene)
         stopAt?.let { stop ->
             if (playing && position >= stop) {
                 player.pause()
                 playing = false
                 atSceneEnd = stopIsSceneEnd
+                heldEnd = if (stopIsSceneEnd) scene.cues.maxOfOrNull { it.end }?.coerceAtMost(scene.end) ?: scene.end else stop - 0.25
                 stopAt = null
                 if (atSceneEnd) seen(scene)
             }
@@ -354,7 +359,7 @@ class SceneController(
     fun currentCue(): Cue? {
         val cues = scene.cues
         if (cues.isEmpty()) return null
-        return cues.lastOrNull { it.start <= position + 0.05 } ?: cues.first()
+        return cuesNow().lastOrNull { it in cues } ?: cues.lastOrNull { it.start <= position + 0.05 }
     }
 
     fun report() {
@@ -376,6 +381,7 @@ class SceneController(
     private fun seek(seconds: Double) {
         if (kotlin.math.abs(player.currentPosition - (seconds * 1000).toLong()) >= 200) player.seekTo((seconds * 1000).toLong())
         position = seconds
+        heldEnd = -1.0
     }
 
     private fun pausesAtStart(s: Scene) = pauseAtSceneStart && !known(s)

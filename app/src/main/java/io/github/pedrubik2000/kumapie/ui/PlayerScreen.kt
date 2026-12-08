@@ -57,6 +57,7 @@ import io.github.pedrubik2000.kumapie.player.KeyContext
 import io.github.pedrubik2000.kumapie.player.keyMapOf
 import io.github.pedrubik2000.kumapie.player.ratingOf
 import io.github.pedrubik2000.kumapie.player.SceneController
+import io.github.pedrubik2000.kumapie.player.cuesNow
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -127,7 +128,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val focus = remember { FocusRequester() }
     fun openPicker() {
-        if (!picker.open()) Toast.makeText(context, tr("No words in this line"), Toast.LENGTH_SHORT).show()
+        if (!picker.open() && ctl.cuesNow().isNotEmpty()) Toast.makeText(context, tr("No words in this line"), Toast.LENGTH_SHORT).show()
     }
     val seenKey = "help_seen_${settings.profile}"
     var help by remember { mutableStateOf(settings.showHelp && !settings.prefs.getBoolean(seenKey, false)) }

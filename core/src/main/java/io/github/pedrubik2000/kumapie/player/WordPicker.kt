@@ -44,7 +44,7 @@ class WordPicker(
 
     fun open(): Boolean {
         val spots = spots()
-        if (spots.isEmpty()) return false
+        if (spots.isEmpty() || ctl.cuesNow().isEmpty()) return false
         ctl.pause()
         isOpen = true
         landFirst(spots)

@@ -64,6 +64,8 @@ import io.github.pedrubik2000.kumapie.data.Segment
 import io.github.pedrubik2000.kumapie.data.SubtitleStyle
 import io.github.pedrubik2000.kumapie.data.Word
 import io.github.pedrubik2000.kumapie.player.SceneController
+import io.github.pedrubik2000.kumapie.player.cuesNow
+import io.github.pedrubik2000.kumapie.player.englishNow
 import io.github.pedrubik2000.kumapie.player.WordPicker
 
 private val SIZES = listOf(34, 31, 28, 25, 22, 20, 18)
@@ -104,10 +106,10 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
             var at = start
             cue.segments.forEachIndexed { s, seg ->
                 if (seg.word in faces) at++
-                if (seg.word != null) wordRanges += (at until at + seg.text.length) to SubtitleTap.Word(lineIndex, s)
+                if (seg.word != null && lineIndex >= 0) wordRanges += (at until at + seg.text.length) to SubtitleTap.Word(lineIndex, s)
                 at += seg.text.length
             }
-            append(colored(cue, ctl.words, dim = paused && cue != current, selected = selectedSeg, faces = faces.keys, plain = ctl.plainWords, bare = bare, plainColor = plainColor(style.color)))
+            append(colored(cue, ctl.words, dim = picking && cue != current, selected = selectedSeg, faces = faces.keys, plain = ctl.plainWords, bare = bare, plainColor = plainColor(style.color)))
             if (selectedSeg >= 0) {
                 if (bare && !ctl.plainWords) pickTag = tagOf(bareState(cue.segments[selectedSeg], ctl.words))
                 val before = cue.segments.take(selectedSeg).sumOf { it.text.length } + cue.segments.take(selectedSeg + 1).count { it.word in faces }
@@ -119,7 +121,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
             selectionOf(toAnnotatedString().text, a, b)?.let { addStyle(SpanStyle(color = Color.Black, background = Colors.text), it.first, it.last + 1) }
         }
     }
-    val englishText = english.joinToString(" ") { it.text }
+    val englishText = english.joinToString("\n") { it.text }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -265,20 +267,16 @@ private fun lines(ctl: SceneController, picker: WordPicker): Shown? {
     if (!picking && !ctl.showTarget && !ctl.showEnglish) return null
     val scene = ctl.scene
     val current = if (picking) scene.cues.getOrNull(picker.line) else ctl.currentCue()
-    val pos = ctl.position
-    val paused = !ctl.playing || picking
-    if (ctl.onlyPaused && !paused) return null
+    if (ctl.onlyPaused && ctl.playing && !picking) return null
     val german: List<Cue> = when {
         picking -> scene.cues
         !ctl.showTarget -> emptyList()
-        paused -> scene.cues
-        current != null && pos <= current.end + 0.6 -> listOf(current)
-        else -> emptyList()
+        else -> ctl.cuesNow()
     }
     val english = when {
         !ctl.showEnglish -> emptyList()
-        paused -> scene.english
-        else -> scene.english.filter { it.start - 0.1 <= pos && pos <= it.end + 0.6 }.takeLast(1)
+        picking -> scene.english
+        else -> ctl.englishNow()
     }
     return if (german.isEmpty() && english.isEmpty()) null else Shown(german, english, current)
 }

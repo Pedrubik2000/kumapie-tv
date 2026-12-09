@@ -171,6 +171,10 @@ class Settings(context: Context) {
         get() = prefs.getString("home_style", "netflix") == "classic"
         set(value) = prefs.edit().putString("home_style", if (value) "classic" else "netflix").apply()
 
+    var homeFade: Boolean
+        get() = prefs.getBoolean("home_fade", true)
+        set(value) = prefs.edit().putBoolean("home_fade", value).apply()
+
     var frequencyStyle: String
         get() = prefs.getString("frequency_style", "bar")?.takeIf { it == "lists" } ?: "bar"
         set(value) = prefs.edit().putString("frequency_style", value).apply()

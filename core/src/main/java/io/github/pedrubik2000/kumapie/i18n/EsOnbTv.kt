@@ -17,6 +17,8 @@ internal val esOnbTv: Map<String, String> = mapOf(
     "Bar" to "Barra",
     "Home style" to "Estilo de Inicio",
     "How the Home screen looks" to "Cómo se ve la pantalla de Inicio",
+    "Fade pictures on Home" to "Fundir las imágenes en Inicio",
+    "Smoother, but heavier on a slow TV" to "Más suave, pero más pesado en una TV lenta",
     "Classic" to "Clásico",
     "Netflix" to "Netflix",
     "By list" to "Por lista",

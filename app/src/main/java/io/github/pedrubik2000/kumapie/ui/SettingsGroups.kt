@@ -79,6 +79,8 @@ internal fun ShowsGroup(settings: Settings, first: FocusRequester) {
     TvAniList(settings, Modifier.focusRequester(first))
     var classic by remember { mutableStateOf(settings.homeClassic) }
     StepperRow(tr("Home style"), tr("How the Home screen looks"), if (classic) tr("Classic") else tr("Netflix")) { classic = !classic; settings.homeClassic = classic }
+    var fade by remember { mutableStateOf(settings.homeFade) }
+    ToggleRow(tr("Fade pictures on Home"), tr("Smoother, but heavier on a slow TV"), fade) { fade = !fade; settings.homeFade = fade }
     TmdbRows(settings)
     var blur by remember { mutableStateOf(settings.blurUnwatched) }
     ToggleRow(tr("Blur episodes I haven't watched"), tr("No spoilers"), blur) { blur = !blur; settings.blurUnwatched = blur }

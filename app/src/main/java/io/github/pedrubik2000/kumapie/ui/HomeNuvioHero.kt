@@ -1,5 +1,20 @@
 package io.github.pedrubik2000.kumapie.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import io.github.pedrubik2000.kumapie.data.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,11 +56,26 @@ internal val TOP_LOGO_W = 420.dp
 @Composable
 internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, fresh: Set<String>, api: Discovery, first: FocusRequester, below: FocusRequester,
                       emptyHome: Boolean, hasBelow: Boolean, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, onDiscover: () -> Unit, onDiscovered: (Found) -> Unit = {}) {
+    val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         GlyphWarm(warm.first, warm.second, Modifier.matchParentSize())
         if (focus.tall) {
-            HeroPicture(focus.target, api, (focus.target as? ResumeTarget)?.show?.id in fresh)
-            Box(Modifier.onFocusChanged { focus.topHasFocus = it.hasFocus }) { HeroTop(focus, first, below, api, emptyHome, hasBelow, onPlay, onShow, onDiscover, onDiscovered) }
+            val fade = remember { Settings(context).homeFade }
+            val key = focus.target?.key
+            var picKey by remember { mutableStateOf(key) }
+            HeroPicture(focus.target, api, (focus.target as? ResumeTarget)?.show?.id in fresh, fade) { picKey = it }
+            val shownAlpha = remember { Animatable(1f) }
+            var faded by remember { mutableStateOf(key) }
+            LaunchedEffect(key) {
+                if (!fade || faded == key) { faded = key; shownAlpha.snapTo(1f); return@LaunchedEffect }
+                withTimeoutOrNull(SWAP_CAP_MS) { snapshotFlow { picKey }.first { it == key } }
+                shownAlpha.snapTo(0f)
+                faded = key
+                shownAlpha.animateTo(1f, tween(FADE_MS, easing = LinearEasing))
+            }
+            Box(Modifier.onFocusChanged { focus.topHasFocus = it.hasFocus }.graphicsLayer { alpha = if (fade && faded != key) 0f else shownAlpha.value }) {
+                HeroTop(focus, first, below, api, emptyHome, hasBelow, onPlay, onShow, onDiscover, onDiscovered)
+            }
         }
     }
 }
@@ -54,14 +84,14 @@ private val TopCard = Modifier.padding(start = RAIL, top = TOP_CARD_TOP, end = 2
 internal val TopInside = Modifier.padding(start = 28.dp, bottom = 24.dp, end = 24.dp)
 
 @Composable
-private fun HeroPicture(shown: HeroTarget?, api: Discovery, new: Boolean) {
+private fun HeroPicture(shown: HeroTarget?, api: Discovery, new: Boolean, fade: Boolean, onShown: (String?) -> Unit) {
     val asked = shown?.let { cardBanner(it.key, it.fallback(), it.type(), api, it.kitsu() != null) }.orEmpty()
     var picture by remember { mutableStateOf("") }
     if (asked != PENDING) picture = asked.replace("/t/p/w780/", "/t/p/w1280/")
     val context = LocalContext.current
     LaunchedEffect(picture) { if (shown is ResumeTarget && picture.isNotEmpty()) Backdrops.putHero(context, picture) }
     Box(TopCard.clip(PosterSlab)) {
-        Cover(picture, "", Modifier.fillMaxSize(), showTitle = false, alignment = Alignment.Center, description = null, hero = true)
+        FadePicture(picture, shown?.key, fade, Modifier.fillMaxSize(), onShown)
         if (new) Text(tr("New episode").uppercase(), color = Color.Black, style = Arcade.caps, fontSize = 14.sp,
             modifier = Modifier.align(Alignment.TopStart).padding(16.dp).background(Arcade.accent).padding(horizontal = 12.dp, vertical = 6.dp))
     }
@@ -88,4 +118,23 @@ private fun HeroTop(focus: HomeFocus, first: FocusRequester, below: FocusRequest
         }
         else -> Unit
     }
+}
+
+@Composable
+private fun FadePicture(url: String, key: String?, fade: Boolean, modifier: Modifier, onShown: (String?) -> Unit) = Box(modifier) {
+    val pics = remember { mutableStateMapOf<String, Painter>() }
+    val owners = remember { HashMap<String, String?>() }
+    owners[url] = key
+    var shown by remember { mutableStateOf(url) }
+    val order = remember { ArrayDeque<String>() }
+    fun keep(u: String) {
+        order.remove(u)
+        order.addLast(u)
+        while (order.size > FACES_KEPT) pics.remove(order.removeFirst())
+    }
+    AsyncImage(url, null, Modifier.fillMaxSize().alpha(if (pics[shown] == null) 1f else 0f), contentScale = ContentScale.Crop,
+        onSuccess = { keep(url); pics[url] = it.painter; shown = url; onShown(owners[url]) },
+        onError = { keep(url); pics.remove(url); shown = url; onShown(owners[url]) })
+    val draw: @Composable (String) -> Unit = { u -> pics[u]?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+    if (fade) Crossfade(shown, Modifier.fillMaxSize(), tween(FADE_MS, easing = LinearEasing), "billboard", draw) else draw(shown)
 }

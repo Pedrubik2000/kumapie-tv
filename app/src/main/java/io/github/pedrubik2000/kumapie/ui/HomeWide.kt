@@ -40,6 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
+import androidx.compose.runtime.mutableStateMapOf
+import io.github.pedrubik2000.kumapie.data.Settings
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
@@ -91,37 +96,63 @@ internal fun SlotRow(slot: Slot, keep: () -> Boolean, row: @Composable () -> Uni
 }
 
 private const val LEAVE_FRAMES = 2
-private const val SWAP_CAP_MS = 300L
+internal const val SWAP_CAP_MS = 300L
+internal const val FACES_KEPT = 4
+internal const val FADE_MS = 125
 
 @Composable
 private fun SlotView(c: SlotCard) = Column(Modifier.padding(start = RAIL, top = 12.dp).width(WIDE_W)) {
-    var last by remember { mutableStateOf<Painter?>(null) }
+    val context = LocalContext.current
+    val fade = remember { Settings(context).homeFade }
+    val pics = remember { mutableStateMapOf<String, Painter>() }
     var shown by remember { mutableStateOf("") }
     var shownFor by remember { mutableStateOf(c) }
     var loaded by remember { mutableStateOf("") }
     var onScreen by remember { mutableStateOf(c) }
+    val cards = remember { mutableStateMapOf<String, SlotCard>() }
+    val order = remember { ArrayDeque<String>() }
+    fun swap(to: SlotCard, picture: Painter?) {
+        cards[onScreen.key] = onScreen
+        cards[to.key] = to
+        if (picture != null) pics[to.key] = picture else pics.remove(to.key)
+        order.remove(to.key)
+        order.addLast(to.key)
+        while (order.size > FACES_KEPT) order.removeFirst().let { cards.remove(it); pics.remove(it) }
+        onScreen = to
+    }
     val px = with(LocalDensity.current) { WIDE_W.roundToPx() to CARD_H.roundToPx() }
     val asked = PicturePreview.of(c.key) ?: c.banner
     if (asked != PENDING && (asked != shown || shownFor.key != c.key)) {
         shown = asked
         shownFor = c
-        if (loaded == asked) onScreen = c
+        if (loaded == asked) swap(c, pics[onScreen.key])
     } else if (shownFor.key == c.key && shownFor !== c) shownFor = c
     if (onScreen.key == c.key && onScreen !== c) onScreen = c
     LaunchedEffect(c.key) {
         delay(SWAP_CAP_MS)
-        if (onScreen.key != c.key) { last = null; onScreen = c }
+        if (onScreen.key != c.key) swap(c, null)
     }
+    fun cardOf(k: String) = if (k == onScreen.key) onScreen else cards[k]
+    val face: @Composable (String) -> Unit = { k ->
+        cardOf(k)?.let { s ->
+            Box(Modifier.fillMaxSize()) {
+                pics[k]?.let { Image(it, s.title, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop) }
+                Box(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).width(LOGO_BOX_W)) { LogoTitle(s.logo) { CardName(s.title) } }
+                s.progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
+            }
+        }
+    }
+    val info: @Composable (String) -> Unit = { k -> cardOf(k)?.let { s -> key(k) { s.info() } } }
     Box(Modifier.size(WIDE_W, CARD_H).clip(PosterSlab).border(3.dp, Colors.accent, PosterSlab)) {
-        last?.let { Image(it, onScreen.title, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop) }
-        AsyncImage(ImageRequest.Builder(LocalContext.current).data(shown).size(px.first, px.second).scale(Scale.FILL).precision(Precision.INEXACT).build(), null,
-            Modifier.fillMaxSize().alpha(if (last == null && shownFor.key == onScreen.key) 1f else 0f), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop,
-            onSuccess = { if (onScreen.key != c.key || shownFor.key == c.key) { last = it.painter; loaded = shown; onScreen = shownFor } },
-            onError = { if (onScreen.key != c.key || shownFor.key == c.key) { last = null; onScreen = shownFor } })
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).width(LOGO_BOX_W)) { LogoTitle(onScreen.logo) { CardName(onScreen.title) } }
-        onScreen.progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
+        AsyncImage(ImageRequest.Builder(context).data(shown).size(px.first, px.second).scale(Scale.FILL).precision(Precision.INEXACT).build(), null,
+            Modifier.fillMaxSize().alpha(if (pics[onScreen.key] == null && shownFor.key == onScreen.key) 1f else 0f), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop,
+            onSuccess = { if (onScreen.key != c.key || shownFor.key == c.key) { loaded = shown; swap(shownFor, it.painter) } },
+            onError = { if (onScreen.key != c.key || shownFor.key == c.key) swap(shownFor, null) })
+        if (fade) Crossfade(onScreen.key, Modifier.fillMaxSize(), tween(FADE_MS, easing = LinearEasing), "box", face) else face(onScreen.key)
     }
-    Box(Modifier.fillMaxWidth().height(INFO_H).padding(top = 12.dp)) { key(onScreen.key) { onScreen.info() } }
+    Box(Modifier.fillMaxWidth().height(INFO_H).padding(top = 12.dp)) {
+        if (fade) Crossfade(onScreen.key, Modifier.fillMaxSize(), tween(FADE_MS, easing = LinearEasing), "info", info) else info(onScreen.key)
+    }
 }
 
 @Composable

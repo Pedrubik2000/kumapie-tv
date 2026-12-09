@@ -217,7 +217,7 @@ private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going"
                 val card = @Composable {
                     HomeCard(s.poster, { f -> cardBanner(s.id, s.poster, if (e.id == s.id) "movie" else "series", c.api, f && s.kitsuId() != null) }, shortTitle(s.shown),
                         e.duration.takeIf { it > 0 }?.let { ((e.resume ?: 0.0) / it).toFloat() }, HintKind.CONTINUE, c.card(0, i, s.id, target).then(hold.key),
-                        { TargetInfo(remember { target() }, c.levels, c.api) }, alwaysWide = true, onLongClick = hold::arm) { c.open(s, e, i) }
+                        { TargetInfo(remember { target() }, c.levels) }, { heroLogo(remember { target() }, c.api) }, alwaysWide = true, onLongClick = hold::arm) { c.open(s, e, i) }
                 }
                 if (i == c.d.soonFrom) SoonDivider(card) else card()
             }
@@ -241,7 +241,7 @@ private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: I
                 val target = { ListTarget(m) }
                 HomeCard(m.cover, { f -> cardBanner("kitsu:${m.kitsuId}", m.banner.ifEmpty { m.cover }, "series", c.api, f) }, m.shown(),
                     m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }, HintKind.COVER, c.card(row, i, m.anilistId, target),
-                    { TargetInfo(remember { target() }, c.levels, c.api) }) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
+                    { TargetInfo(remember { target() }, c.levels) }, { heroLogo(remember { target() }, c.api) }) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
             }
         }
     } }
@@ -274,7 +274,7 @@ private fun LazyListScope.libraryRows(c: RowCtx) {
                     HomeCard(s.poster, { f -> cardBanner(s.id, s.poster, if (s.episodes.singleOrNull()?.id == s.id) "movie" else "series", c.api, f && s.kitsuId() != null) }, shortTitle(s.shown), null, HintKind.COVER,
                         (if (start) Modifier.focusRequester(c.below) else Modifier).onFocusChanged { if (it.isFocused) { c.focus.row = row; c.focus.reached(at, i); c.scrollTo(at) } }
                             .then(c.focus.card(at, s.id)).then(if (i == 0) c.focus.start(label) else Modifier),
-                        { InfoText(shortTitle(s.shown), factLine(episodesText(s.episodes.size), s.year?.toString()), c.levels?.of(s.kitsuId()), "") }) { c.focus.leaving(at, i, s.id); c.onShow(s) }
+                        { InfoText(factLine(episodesText(s.episodes.size), s.year?.toString()), c.levels?.of(s.kitsuId())) }) { c.focus.leaving(at, i, s.id); c.onShow(s) }
                 }
             } }
         }

@@ -332,13 +332,8 @@ internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester
 }
 
 @Composable
-internal fun InfoText(title: String, facts: String, d: io.github.pedrubik2000.kumapie.lang.TitleDifficulty?, logo: String? = "") {
+internal fun InfoText(facts: String, d: io.github.pedrubik2000.kumapie.lang.TitleDifficulty?) {
     Column(Modifier.fillMaxWidth()) {
-        LogoTitle(logo) {
-            Box(Modifier.height(32.dp), contentAlignment = Alignment.CenterStart) {
-                Text(title, color = Colors.text, fontFamily = lookFace(title), fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
         MetaLine(facts, 14.sp)
         d?.let { Box(Modifier.padding(top = 6.dp)) { DifficultyLine(it) } }
     }

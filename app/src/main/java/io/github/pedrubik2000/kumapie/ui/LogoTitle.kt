@@ -64,6 +64,7 @@ private const val CACHE_SIZE = 12
 private const val ALPHA_SHIFT = 24
 
 private val pics = LruCache<String, LogoPic>(CACHE_SIZE)
+private val unusable = java.util.Collections.synchronizedSet(HashSet<String>())
 
 private fun Int.channel(shift: Int) = this shr shift and 0xFF
 
@@ -156,8 +157,8 @@ internal fun LogoTitle(url: String?, grow: Float = 1f, fallback: @Composable () 
     if (url?.isEmpty() == true) return fallback()
     val context = LocalContext.current
     var pic by remember(url) { mutableStateOf(url?.let(::cachedLogo)) }
-    var failed by remember(url) { mutableStateOf(false) }
-    LaunchedEffect(url) { if (url != null && pic == null) logoPic(context, url)?.let { pic = it } ?: run { failed = true } }
+    var failed by remember(url) { mutableStateOf(url in unusable) }
+    LaunchedEffect(url) { if (url != null && pic == null && !failed) logoPic(context, url)?.let { pic = it } ?: run { unusable.add(url); failed = true } }
     Box(Modifier.fillMaxWidth()) {
         Box(if (failed) Modifier else Modifier.drawWithContent {}.clearAndSetSemantics {}) { fallback() }
         pic?.takeUnless { failed }?.let { p ->

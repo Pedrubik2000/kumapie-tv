@@ -51,7 +51,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -213,8 +212,6 @@ private fun RowHead(label: String, nav: RowNav?, focus: HomeFocus, first: Boolea
         nav?.let { n ->
             Row(Modifier.weight(1f, fill = false).alignByBaseline()) {
                 Text(n.position, color = Arcade.accent, fontSize = 16.sp, fontFamily = LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline())
-                n.up?.let { Text("▲ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline().dropIfTooWide().padding(start = 16.dp)) }
-                n.down?.let { Text("▼ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline().dropIfTooWide().padding(start = 16.dp)) }
             }
         }
     }
@@ -344,9 +341,4 @@ private fun WithTvScroll(content: @Composable () -> Unit) {
 private class PinScroll(private val start: Float) : BringIntoViewSpec {
     override val scrollAnimationSpec = TvScroll.scrollAnimationSpec
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - start
-}
-
-private fun Modifier.dropIfTooWide(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(Constraints(maxHeight = constraints.maxHeight))
-    if (placeable.width > constraints.maxWidth) layout(0, 0) {} else layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.pedrubik2000.kumapie.data.Backdrops
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Episode
+import io.github.pedrubik2000.kumapie.data.Logos
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.i18n.tr
 
@@ -62,7 +63,8 @@ fun rememberPicturePick(show: Show, episode: Episode, api: Discovery): PicturePi
     val context = LocalContext.current
     val pick = remember(show.id) { PicturePick(show, Backdrops.chosen(context, show.id)) }
     LaunchedEffect(show.id) {
-        pick.loaded(runCatching { Backdrops.choices(context, api, if (episode.id == show.id) "movie" else "series", show.id) }.getOrDefault(emptyList()))
+        val tmdb = Logos.backdrop(context, show.id)?.let { listOf(Backdrops.Choice("backdrop", it)) }.orEmpty()
+        pick.loaded((tmdb + runCatching { Backdrops.choices(context, api, if (episode.id == show.id) "movie" else "series", show.id) }.getOrDefault(emptyList())).distinctBy { it.url })
     }
     val current = pick.current
     LaunchedEffect(current) { PicturePreview.shown = current?.url?.takeIf { it.isNotEmpty() }?.let { show.id to it } }

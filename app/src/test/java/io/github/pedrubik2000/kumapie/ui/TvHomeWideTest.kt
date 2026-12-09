@@ -62,7 +62,7 @@ class TvHomeWideTest : TvHomeFixture() {
         openReturning()
         press(DOWN, RIGHT, RIGHT)
         assertEquals("Gamma", focused())
-        assertEquals(rule.density.run { RAIL.toPx() }, settledLeft(), 2f)
+        assertEquals(rule.density.run { (RAIL + SLOT_PIN).toPx() }, settledLeft(), 2f)
     }
 
     @Test fun rightOnTheLastCardOfALongRowFocusesTheFirstAndLeftOnTheFirstGoesToTheRail() {

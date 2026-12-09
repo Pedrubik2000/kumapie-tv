@@ -16,10 +16,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,21 +81,9 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory(), folde
     var removed: String? = null
     var rowAt = 0
     val rowKeys = HashMap<Int, List<Any>>()
-    private val unit = HashMap<Int, Float>()
     var scope: kotlinx.coroutines.CoroutineScope? = null
 
-    fun register(at: Int, keys: List<Any>, cardPx: Float) {
-        rowKeys[at] = keys
-        unit[at] = cardPx
-    }
-
-    private fun loops(at: Int): Boolean {
-        val i = rows[at]?.layoutInfo ?: return false
-        val n = rowKeys[at]?.size ?: return false
-        return n * (unit[at] ?: 0f) + (n - 1) * i.mainAxisItemSpacing + i.beforeContentPadding > i.viewportEndOffset
-    }
-
-    private suspend fun wrap(at: Int, to: Int) {
+    suspend fun wrap(at: Int, to: Int) {
         val key = rowKeys[at]?.getOrNull(to) ?: return
         repeat(RESTORE_FRAMES) {
             runCatching { rows[at]?.scrollToItem(to) }
@@ -108,14 +92,6 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory(), folde
         }
     }
 
-    private fun wrapTo(at: Int, e: androidx.compose.ui.input.key.KeyEvent): Int {
-        val n = rowKeys[at]?.size ?: return -1
-        if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || rowAt != at || n < 2 || !loops(at)) return -1
-        return when {
-            e.key == androidx.compose.ui.input.key.Key.DirectionRight && col == n - 1 -> 0
-            else -> -1
-        }
-    }
     val tall: Boolean get() = if (classic) target.let { it == null || it is ResumeTarget } else !folded
     var back: FocusRequester? = null
     private val starts = HashMap<Any, FocusRequester>()
@@ -177,13 +153,13 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory(), folde
     }
 
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    fun straight(at: Int): Modifier = Modifier.onPreviewKeyEvent { e -> wrapTo(at, e).let { to -> (to >= 0).also { if (it) scope?.launch { wrap(at, to) } } } }.focusProperties {
+    fun straight(at: Int): Modifier = Modifier.focusProperties {
         enter = { d ->
             val info = rows[at]?.layoutInfo
             val keys = rowKeys[at]
             val x = rows[rowAt]?.layoutInfo?.visibleItemsInfo?.firstOrNull { it.index == col }?.offset
             val near = if (x != null && (d == FocusDirection.Up || d == FocusDirection.Down)) info?.visibleItemsInfo?.minByOrNull { kotlin.math.abs(it.offset - x) } else null
-            near?.let { cards["$at:${keys?.getOrNull(it.index)}"] } ?: FocusRequester.Default
+            near?.let { cards["$at:${keys?.getOrNull(it.index) ?: "loop${it.index}"}"] } ?: FocusRequester.Default
         }
     }.focusGroup()
 

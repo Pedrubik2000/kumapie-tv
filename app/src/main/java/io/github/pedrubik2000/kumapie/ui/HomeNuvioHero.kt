@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -45,7 +49,9 @@ internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discove
 
 @Composable
 private fun HeroPicture(shown: HeroTarget?, api: Discovery) {
-    val picture = shown?.let { cardBanner(it.key, it.fallback(), it.type(), api, it.kitsu() != null) }.orEmpty()
+    val asked = shown?.let { cardBanner(it.key, it.fallback(), it.type(), api, it.kitsu() != null) }.orEmpty()
+    var picture by remember { mutableStateOf("") }
+    if (asked != PENDING) picture = asked
     val context = LocalContext.current
     LaunchedEffect(picture) { if (shown is ResumeTarget && picture.isNotEmpty()) Backdrops.putHero(context, picture) }
     Box(Modifier.fillMaxSize()) {

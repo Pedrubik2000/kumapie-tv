@@ -68,25 +68,30 @@ internal suspend fun prepareHome(context: Context, d: HomeData, api: Discovery, 
     fun box(dpW: Int, ratio: Float) = (dpW * px).roundToInt().let { it to (it / ratio).roundToInt() }
     val poster = box(POSTER_W.value.roundToInt(), 2f / 3f)
     val wide = box(WIDE_W.value.roundToInt(), 16f / 9f)
-    val banners = d.going.map { (Backdrops.saved(context, it.first.id) ?: it.first.poster) to wide }
+    val banners = d.going.map { it.first.poster to poster }
     val jobs = if (classic) classicJobs(context, d, box(220, 16f / 9f), box(110, 2f / 3f)) else banners + ((d.watching + d.planning).map { it.cover } + d.library.flatMap { it.second }.map { it.poster }).map { it to poster }
     val loader = SingletonImageLoader.get(context)
     for ((url, size) in jobs.filter { it.first.startsWith("http") }.distinctBy { it.first }) {
         loader.execute(ImageRequest.Builder(context).data(url).size(size.first, size.second)
             .scale(Scale.FILL).precision(Precision.INEXACT).build())
     }
-    prepareLogos(context, d, api)
+    prepareLogos(context, d, api) { url ->
+        loader.execute(ImageRequest.Builder(context).data(url).size(wide.first, wide.second).scale(Scale.FILL).precision(Precision.INEXACT).build())
+    }
 }
 
 private const val LOGOS_AHEAD = 40
 private const val LOGOS_DECODED = 12
 
-private suspend fun prepareLogos(context: Context, d: HomeData, api: Discovery) {
+private suspend fun prepareLogos(context: Context, d: HomeData, api: Discovery, wide: suspend (String) -> Unit) {
     val asks = d.going.map { (s, e) -> s.id to if (e.id == s.id) "movie" else "series" } +
         (d.watching + d.planning).map { "kitsu:${it.kitsuId}" to "series" } + d.library.flatMap { it.second }.map { it.id to "series" }
     var decoded = 0
     for ((key, type) in asks.filter { it.first.startsWith("kitsu:") && it.first.length > "kitsu:".length }.distinctBy { it.first }.take(LOGOS_AHEAD)) {
-        val url = Logos.lookup(context, key) { api.discoverMeta(type, key) } ?: continue
-        if (decoded < LOGOS_DECODED) { logoPic(context, url); decoded++ }
+        val url = Logos.lookup(context, key) { api.discoverMeta(type, key) }
+        if (decoded >= LOGOS_DECODED) continue
+        decoded++
+        url?.let { logoPic(context, it) }
+        Logos.backdrop(context, key)?.let { wide(it) }
     }
 }

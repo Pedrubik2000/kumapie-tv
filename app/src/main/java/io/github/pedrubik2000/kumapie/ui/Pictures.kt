@@ -84,8 +84,9 @@ private const val LOGOS_AHEAD = 40
 private const val LOGOS_DECODED = 12
 
 private suspend fun prepareLogos(context: Context, d: HomeData, api: Discovery, wide: suspend (String) -> Unit) {
-    val asks = listOfNotNull(d.pick?.let { it.key to "series" }) + d.going.map { (s, e) -> s.id to if (e.id == s.id) "movie" else "series" } +
-        (d.watching + d.planning).map { "kitsu:${it.kitsuId}" to "series" } + d.library.flatMap { it.second }.map { it.id to "series" }
+    val rows = listOf(d.going.map { (s, e) -> s.id to if (e.id == s.id) "movie" else "series" }, d.watching.map { "kitsu:${it.kitsuId}" to "series" },
+        d.planning.map { "kitsu:${it.kitsuId}" to "series" }) + d.library.map { (_, shows) -> shows.map { it.id to "series" } }
+    val asks = listOfNotNull(d.pick?.let { it.key to "series" }) + (0 until (rows.maxOfOrNull { it.size } ?: 0)).flatMap { i -> rows.mapNotNull { it.getOrNull(i) } }
     var decoded = 0
     for ((key, type) in asks.filter { it.first.startsWith("kitsu:") && it.first.length > "kitsu:".length }.distinctBy { it.first }.take(LOGOS_AHEAD)) {
         val url = Logos.lookup(context, key) { api.discoverMeta(type, key) }

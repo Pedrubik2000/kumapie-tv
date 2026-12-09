@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AppAnkiConnectTest {
+    private val defBi = io.github.pedrubik2000.kumapie.lang.KnownWords.DEF_BI
     private val ctx = RuntimeEnvironment.getApplication()
     private val ac = AppAnkiConnect(ctx)
     private fun call(action: String, params: JSONObject = JSONObject()) = ac.answer(JSONObject().put("action", action).put("params", params))
@@ -55,7 +56,24 @@ class AppAnkiConnectTest {
         assertEquals(6, multi.getJSONObject(0).getInt("result"))
         assertTrue(multi.getJSONObject(1).getString("error").startsWith("unsupported action"))
 
-        val stored = call("storeMediaFile", JSONObject().put("filename", "w.png").put("data", Base64.encodeToString(byteArrayOf(1, 2, 3), Base64.NO_WRAP)))
-        assertTrue(stored.toString(), stored.getString("result").isNotEmpty())
+        val stored = call("storeMediaFile", JSONObject().put("filename", "hachidori_ab12.png").put("data", Base64.encodeToString(byteArrayOf(1, 2, 3), Base64.NO_WRAP)))
+        assertEquals(stored.toString(), "hachidori_ab12.png", stored.getString("result"))
+        assertEquals(listOf("hachidori_ab12.png"), call("getMediaFilesNames", JSONObject().put("pattern", "hachidori_ab*")).getJSONArray("result").let { a -> (0 until a.length()).map { a.getString(it) } })
+
+        fun ids(q: String) = call("findNotes", JSONObject().put("query", q)).getJSONArray("result").let { a -> (0 until a.length()).map { a.getLong(it) } }
+        val model = Lang.JAPANESE.noteTypes.first()
+        assertEquals("a lookup of several words finds each", listOf(id), ids("""("note:$model" ("Word:蛸" or "Word:鯨"))"""))
+        assertEquals("dupe search", listOf(id), ids(""""dupe:1,鯨""""))
+        assertEquals("a new card is not mature", emptyList<Long>(), ids("""("note:$model" "Word:鯨") is:review -is:learn prop:ivl>=21"""))
+        assertTrue(call("addNote", JSONObject().put("note", note(""))).getString("error").contains("empty"))
+        assertEquals("cannot create note because it is a duplicate", call("addNote", JSONObject().put("note", note("鯨"))).getString("error"))
+
+        val withAudio = note("海老").put("audio", JSONArray().put(JSONObject().put("filename", "hachidori_cd34.mp3")
+            .put("data", Base64.encodeToString(byteArrayOf(4, 5), Base64.NO_WRAP)).put("fields", JSONArray().put("Sentence Audio"))))
+        withAudio.getJSONObject("fields").put("Sentence Audio", "").put(defBi, "<img src=\"g.png\">shrimp")
+        val shrimp = call("addNote", JSONObject().put("note", withAudio)).getLong("result")
+        val f = call("notesInfo", JSONObject().put("notes", JSONArray().put(shrimp))).getJSONArray("result").getJSONObject(0).getJSONObject("fields")
+        assertEquals("[audio:hachidori_cd34.mp3]", f.getJSONObject("Sentence Audio").getString("value"))
+        assertEquals("shrimp", f.getJSONObject(defBi).getString("value"))
     }
 }

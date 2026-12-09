@@ -3,9 +3,13 @@ package io.github.pedrubik2000.kumapie.mobile
 import android.app.Activity
 import android.content.Context
 import android.view.ViewGroup
+import io.github.pedrubik2000.hachidori.AnkiTarget
 import io.github.pedrubik2000.hachidori.Hachidori
 import io.github.pedrubik2000.hachidori.HachidoriStoreProvider
 import io.github.pedrubik2000.hachidori.LocalBackend
+import io.github.pedrubik2000.kumapie.data.Lang
+import io.github.pedrubik2000.kumapie.lang.AppAnkiConnect
+import io.github.pedrubik2000.kumapie.lang.KnownWords
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +24,15 @@ object HachidoriMode {
     fun of(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = LocalBackend.get(context, YomitanDictionaries.get(context).base)
     }
+
+    fun mineTo(activity: Activity, app: Boolean): Boolean {
+        val h = of(activity)
+        if (app && !(attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET))) return false
+        h.ankiTarget = if (app) AnkiTarget.APP else AnkiTarget.ANKICONNECT
+        return true
+    }
+
+    private val PRESET = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", KnownWords.DEF_BI to "{main-definition}")
 
     fun on(context: Context): Boolean = Hachidori.get(context).let { it.enabled && it.extensions.current() != null }
 
@@ -43,6 +56,10 @@ object HachidoriMode {
 }
 
 class HachidoriStore : HachidoriStoreProvider() {
-    init { YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock }
+    override fun onCreate(): Boolean {
+        YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
+        context?.applicationContext?.let { Hachidori.get(it).appAnki = AppAnkiConnect(it)::answer }
+        return super.onCreate()
+    }
     override val allowedCertificates = setOf("1ab292450fd9b9d6788c4315ff84f6ab6e17725dac069b06ebcd10f616d937c7")
 }

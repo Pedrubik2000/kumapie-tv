@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.hachidori.AnkiTarget
 import io.github.pedrubik2000.hachidori.Hachidori
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.HachidoriMode
@@ -24,6 +25,16 @@ import kotlinx.coroutines.launch
 private class HachidoriSwitch(private val activity: Activity?, private val context: android.content.Context, private val scope: CoroutineScope) {
     var on by mutableStateOf(Hachidori.get(context).enabled)
     var status by mutableStateOf<String?>(null)
+    var toApp by mutableStateOf(Hachidori.get(context).ankiTarget == AnkiTarget.APP)
+    var targetNote by mutableStateOf<String?>(null)
+
+    fun mineTo(app: Boolean) {
+        val a = activity ?: return
+        if (app == toApp) return
+        val ok = HachidoriMode.mineTo(a, app)
+        if (ok) toApp = app
+        targetNote = if (ok) null else tr("Couldn't set Hachidori's Anki fields: open Hachidori settings › Anki.")
+    }
 
     fun turn(want: Boolean) {
         on = want
@@ -59,6 +70,14 @@ internal fun HachidoriSection() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SwitchRow(tr("Hachidori popup when I tap a word"), { h.on }, h::turn)
         h.Details()
+        if (h.on && h.status == null) {
+            Text(tr("Cards you mine in Hachidori go to"), fontSize = 13.sp, color = Colors.dim)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LookChip(h.toApp, { h.mineTo(true) }, { Text("kumapie") })
+                LookChip(!h.toApp, { h.mineTo(false) }, { Text(tr("kuma3 or AnkiDroid")) })
+            }
+            Text(h.targetNote ?: tr("With a computer linked in Hachidori settings, they go to Anki on the PC."), fontSize = 13.sp, color = Colors.dim)
+        }
     }
 }
 

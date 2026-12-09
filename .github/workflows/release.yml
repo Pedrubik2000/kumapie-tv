@@ -19,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: true
           fetch-depth: 0 # the tag's message, for the release notes
       - uses: actions/setup-java@v6
         with:

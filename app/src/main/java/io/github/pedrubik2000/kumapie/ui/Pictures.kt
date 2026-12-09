@@ -14,6 +14,7 @@ import coil3.size.pxOrElse
 import io.github.pedrubik2000.kumapie.data.Backdrops
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Logos
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private class Tier(val name: String, val w: Int, val h: Int)
@@ -82,13 +83,19 @@ internal suspend fun prepareHome(context: Context, d: HomeData, api: Discovery, 
 
 private const val LOGOS_AHEAD = 40
 private const val LOGOS_DECODED = 12
+private const val HOME_SETTLE_MS = 2000L
 
 private suspend fun prepareLogos(context: Context, d: HomeData, api: Discovery, wide: suspend (String) -> Unit) {
-    val rows = listOf(d.going.map { (s, e) -> s.id to if (e.id == s.id) "movie" else "series" }, d.watching.map { "kitsu:${it.kitsuId}" to "series" },
-        d.planning.map { "kitsu:${it.kitsuId}" to "series" }) + d.library.map { (_, shows) -> shows.map { it.id to "series" } }
-    val asks = listOfNotNull(d.pick?.let { it.key to "series" }) + (0 until (rows.maxOfOrNull { it.size } ?: 0)).flatMap { i -> rows.mapNotNull { it.getOrNull(i) } }
+    val first = listOfNotNull(d.pick?.let { it.key to "series" }) + d.going.map { (s, e) -> s.id to if (e.id == s.id) "movie" else "series" }
+    val rows = listOf(d.watching.map { "kitsu:${it.kitsuId}" to "series" }, d.planning.map { "kitsu:${it.kitsuId}" to "series" }) +
+        d.library.map { (_, shows) -> shows.map { it.id to "series" } }
+    val later = (0 until (rows.maxOfOrNull { it.size } ?: 0)).flatMap { i -> rows.mapNotNull { it.getOrNull(i) } }
+    val asks = (first + later).filter { it.first.startsWith("kitsu:") && it.first.length > "kitsu:".length }.distinctBy { it.first }.take(LOGOS_AHEAD)
+    val settleAt = asks.indexOfFirst { it !in first }
     var decoded = 0
-    for ((key, type) in asks.filter { it.first.startsWith("kitsu:") && it.first.length > "kitsu:".length }.distinctBy { it.first }.take(LOGOS_AHEAD)) {
+    for ((i, ask) in asks.withIndex()) {
+        val (key, type) = ask
+        if (i == settleAt) delay(HOME_SETTLE_MS)
         val url = Logos.lookup(context, key) { api.discoverMeta(type, key) }
         if (decoded >= LOGOS_DECODED) continue
         decoded++

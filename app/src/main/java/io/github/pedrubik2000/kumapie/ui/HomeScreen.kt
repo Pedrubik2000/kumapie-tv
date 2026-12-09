@@ -172,9 +172,9 @@ internal fun rememberQueue(given: JitenQueue?): JitenQueue? {
 
 @Composable
 private fun HomeHeader(totals: LangTotal?, langs: List<String>, lang: String?, onLang: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 32.dp, top = 20.dp)) {
+    Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 24.dp, top = 20.dp)) {
         Image(painterResource(R.drawable.bear), "kumapie", Modifier.align(Alignment.TopStart).size(64.dp))
-        Row(Modifier.align(Alignment.TopEnd).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             totals?.let { Text(remember(it) { statsText(statsLine(it)) }, fontFamily = LookFonts.mono, fontSize = 14.sp) }
             if (langs.size > 1) Button(padding = TAB, onClick = { onLang(langs[(langs.indexOf(lang) + 1) % langs.size]) }) {
                 Text((lang?.let { Lang.of(it).displayName } ?: "") + "  ▾")

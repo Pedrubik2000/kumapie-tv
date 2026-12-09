@@ -77,6 +77,7 @@ private val ROWS_TOP_SHORT = 24.dp
 internal fun rowsTop(tall: Boolean) = if (tall) ROWS_TOP_TALL else ROWS_TOP_SHORT
 private val ROW_PADDING = PaddingValues(start = RAIL, end = PIN_END, top = 12.dp, bottom = 24.dp)
 private val SLOT_PADDING = PaddingValues(start = RAIL + SLOT_PIN, end = PIN_END, top = 12.dp, bottom = 24.dp)
+private val ROW_GAP = 6.dp
 
 @Stable
 internal class RowCtx(
@@ -211,12 +212,12 @@ private fun RowHead(label: String, nav: RowNav?, focus: HomeFocus, first: Boolea
     val reserve = if ((rememberHintRoom() > 0.dp || railNamed) && inBand) HINT_PILL_WIDTH else 0.dp
     Row(Modifier.onGloballyPositioned { (it.positionInRoot().y < pillLine).let { b -> if (b != inBand) inBand = b } }.padding(start = RAIL, top = 8.dp, end = reserve),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-        HeadingCaps(label)
+        HeadingCaps(label, Modifier.alignByBaseline())
         nav?.let { n ->
-            Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Bottom) {
-                Text(n.position, color = Arcade.accent, fontSize = 16.sp, fontFamily = LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                n.up?.let { Text("▲ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.dropIfTooWide().padding(start = 16.dp)) }
-                n.down?.let { Text("▼ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.dropIfTooWide().padding(start = 16.dp)) }
+            Row(Modifier.weight(1f, fill = false).alignByBaseline()) {
+                Text(n.position, color = Arcade.accent, fontSize = 16.sp, fontFamily = LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alignByBaseline())
+                n.up?.let { Text("▲ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline().dropIfTooWide().padding(start = 16.dp)) }
+                n.down?.let { Text("▼ $it", color = Colors.dim, fontSize = 16.sp, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline().dropIfTooWide().padding(start = 16.dp)) }
             }
         }
     }
@@ -249,7 +250,7 @@ private fun BoxedRow(c: RowCtx, at: Int, keys: List<Any>, itemKey: (Int) -> Any,
     val slot = remember { Slot() }
     SlotRow(slot, c.keep) {
         LazyRow(c.focus.straight(at).drawWithContent { clipRect(left = RAIL.toPx()) { this@drawWithContent.drawContent() } }, state = state,
-            horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = if (slot.shown(c.keep) != null) SLOT_PADDING else ROW_PADDING) {
+            horizontalArrangement = Arrangement.spacedBy(ROW_GAP), contentPadding = if (slot.shown(c.keep) != null) SLOT_PADDING else ROW_PADDING) {
             items(total, key = { i -> if (i < n) itemKey(i) else "loop$i" }) { i ->
                 val home = i % n
                 val copy = if (i == 0) Modifier.focusProperties { c.rail.values.firstOrNull()?.let { left = it } } else if (i < n) Modifier else Modifier.onFocusChanged { if (it.isFocused) c.focus.scope?.launch { withFrameNanos { }; while (state.isScrollInProgress) withFrameNanos { }; c.focus.wrap(at, home) } }
@@ -283,7 +284,7 @@ private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: I
 @Composable
 private fun loopsSeamless(n: Int): Boolean {
     val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
-    return n > 1 && RAIL + WIDE_W + (POSTER_W + 24.dp) * (n - 1) > screen
+    return n > 1 && RAIL + WIDE_W + (POSTER_W + ROW_GAP) * (n - 1) > screen
 }
 
 private const val LOOP_TAIL = 8

@@ -48,13 +48,13 @@ import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Logos
 
 internal const val GROW_MS = 180
-internal val POSTER_W = 120.dp
-internal val WIDE_W = 320.dp
+internal val POSTER_W = 150.dp
+internal val WIDE_W = 400.dp
 internal val SLOT_PIN = WIDE_W - POSTER_W
-private val CARD_H = 180.dp
-private val INFO_H = 112.dp
-private val LOGO_H = 42.dp
-private val LOGO_BOX_W = 140.dp
+private val CARD_H = 225.dp
+private val INFO_H = 80.dp
+private val LOGO_H = 52.dp
+private val LOGO_BOX_W = 176.dp
 private const val FADE_MS = 150
 internal const val PENDING = "pending"
 

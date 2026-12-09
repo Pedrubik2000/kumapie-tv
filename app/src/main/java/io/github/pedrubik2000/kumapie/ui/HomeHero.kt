@@ -79,6 +79,7 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory(), folde
     var row by mutableIntStateOf(0)
     var folded by mutableStateOf(folded0)
     var rotate by mutableStateOf(true)
+    var lastTop: HeroTarget? = null
     var topHasFocus = false
     var col = 0
     var removed: String? = null

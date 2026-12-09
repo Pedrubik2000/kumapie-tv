@@ -59,21 +59,26 @@ internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, fresh: Set<S
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         GlyphWarm(warm.first, warm.second, Modifier.matchParentSize())
+        val fade = remember { Settings(context).homeFade }
+        var picKey by remember { mutableStateOf<String?>(null) }
+        if (focus.tall) focus.lastTop = focus.target
+        val pictured = focus.lastTop
+        Box(Modifier.graphicsLayer { alpha = if (focus.tall) 1f else 0f }) {
+            HeroPicture(pictured, api, (pictured as? ResumeTarget)?.show?.id in fresh, fade) { picKey = it }
+        }
         if (focus.tall) {
-            val fade = remember { Settings(context).homeFade }
             val key = focus.target?.key
-            var picKey by remember { mutableStateOf(key) }
-            HeroPicture(focus.target, api, (focus.target as? ResumeTarget)?.show?.id in fresh, fade) { picKey = it }
             val shownAlpha = remember { Animatable(1f) }
-            var faded by remember { mutableStateOf(key) }
+            var faded by remember { mutableStateOf(key.takeIf { it == picKey }) }
             LaunchedEffect(key) {
-                if (!fade || faded == key) { faded = key; shownAlpha.snapTo(1f); return@LaunchedEffect }
+                if (faded == key) { shownAlpha.snapTo(1f); return@LaunchedEffect }
                 withTimeoutOrNull(SWAP_CAP_MS) { snapshotFlow { picKey }.first { it == key } }
+                if (!fade) { faded = key; shownAlpha.snapTo(1f); return@LaunchedEffect }
                 shownAlpha.snapTo(0f)
                 faded = key
                 shownAlpha.animateTo(1f, tween(FADE_MS, easing = LinearEasing))
             }
-            Box(Modifier.onFocusChanged { focus.topHasFocus = it.hasFocus }.graphicsLayer { alpha = if (fade && faded != key) 0f else shownAlpha.value }) {
+            Box(Modifier.onFocusChanged { focus.topHasFocus = it.hasFocus }.graphicsLayer { alpha = if (faded != key) 0f else shownAlpha.value }) {
                 HeroTop(focus, first, below, api, emptyHome, hasBelow, onPlay, onShow, onDiscover, onDiscovered)
             }
         }

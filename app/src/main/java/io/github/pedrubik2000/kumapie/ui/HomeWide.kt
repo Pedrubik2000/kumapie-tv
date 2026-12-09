@@ -60,7 +60,6 @@ import io.github.pedrubik2000.kumapie.data.Backdrops
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Logos
 
-internal const val GROW_MS = 180
 internal val POSTER_W = 150.dp
 internal val WIDE_W = 400.dp
 internal val SLOT_PIN = WIDE_W - POSTER_W
@@ -88,7 +87,7 @@ internal fun SlotRow(slot: Slot, keep: () -> Boolean, row: @Composable () -> Uni
     Box(Modifier.onFocusChanged {
         leaving?.cancel()
         if (it.hasFocus) slot.focused = true
-        else leaving = scope.launch { repeat(LEAVE_FRAMES) { withFrameNanos { } }; slot.focused = false; if (!keep()) slot.card = null }
+        else leaving = scope.launch { repeat(LEAVE_FRAMES) { withFrameNanos { } }; slot.focused = false }
     }) {
         CompositionLocalProvider(LocalSlot provides slot, content = row)
         slot.shown(keep)?.let { SlotView(it) }
@@ -160,9 +159,9 @@ internal fun HomeCard(poster: String, pictureKey: String, banner: @Composable (B
                       info: @Composable () -> Unit, logo: @Composable () -> String? = { "" }, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val slot = LocalSlot.current
     var focused by remember { mutableStateOf(false) }
-    if (slot != null && focused) {
+    if (slot != null && (focused || slot.card == null)) {
         val card = SlotCard(pictureKey, banner(true), title, logo(), progress, info)
-        SideEffect { slot.card = card }
+        SideEffect { if (focused || slot.card == null) slot.card = card }
     }
     Column(Modifier.width(POSTER_W)) {
         Card(scale = noGrow(), onClick = onClick, onLongClick = onLongClick, shape = arcadeCardShape(PosterSlab), border = NO_BORDER, colors = arcadeCardColors(),

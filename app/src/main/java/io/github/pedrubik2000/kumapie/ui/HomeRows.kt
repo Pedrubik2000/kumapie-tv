@@ -25,9 +25,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -111,10 +108,10 @@ internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, leve
                       onHide: (Show, Episode) -> Unit = { _, _ -> }, onUnhide: (Show) -> Unit = {}, onPlayNow: (Show, Episode) -> Unit = onPlay, held: () -> Boolean) {
     val list = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = 200.dp, behind = 200.dp))
     val scope = rememberCoroutineScope()
-    val rowsAt = animateDpAsState(rowsTop(focus.tall), tween(GROW_MS, easing = FastOutSlowInEasing), label = "rows")
+    val rowsAt = remember(focus) { androidx.compose.runtime.derivedStateOf { rowsTop(focus.tall) } }
     val below = remember { FocusRequester() }
     val toTop = {
-        focus.target = d.top
+        focus.target = d.rotation.firstOrNull { it.key == focus.lastTop?.key } ?: d.top
         focus.folded = d.going.isEmpty() && d.names.isNotEmpty()
         focus.memory.last = null
         scope.launch { runCatching { list.scrollToItem(0) }; first.focusSoon(); runCatching { list.scrollToItem(0) } }
@@ -125,7 +122,7 @@ internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, leve
     var removed by remember { mutableStateOf<Removed?>(null) }
     var picture by remember { mutableStateOf<PictureAsk?>(null) }
     val pendingUp = remember { BooleanArray(1) }
-    val ctx = remember(d, levels) { RowCtx(d, focus, api, levels, first, below, toTop, { i -> scope.launch { runCatching { list.animateScrollToItem(i) } }; Unit }, onShow, onPlay, onDiscovered, onLogin, railFocus, { menu != null || picture != null }) { menu = it } }
+    val ctx = remember(d, levels) { RowCtx(d, focus, api, levels, first, below, toTop, { i -> scope.launch { runCatching { list.scrollToItem(i) } }; Unit }, onShow, onPlay, onDiscovered, onLogin, railFocus, { menu != null || picture != null }) { menu = it } }
     KnowIds(levels, d.all)
     AskLevels(levels, d.askRows, focus)
     topEffects(d, focus, api, first)

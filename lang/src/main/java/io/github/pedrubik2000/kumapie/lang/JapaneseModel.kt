@@ -188,6 +188,8 @@ class JapaneseModel(private val context: Context) : Model {
     }
 }
 
+private const val SPLITTER_CHECK_MS = 24 * 60 * 60 * 1000L
+
 class JapaneseModelWorker(context: Context, params: WorkerParameters) : AssetWorker(context, params) {
     private val model = JapaneseModel(context)
     override val what = tr("the Japanese dictionary")
@@ -221,6 +223,8 @@ class JapaneseModelWorker(context: Context, params: WorkerParameters) : AssetWor
     private suspend fun splitterFromRelease() {
         val dir = model.dic.parentFile!!
         val stamp = File(dir, "jiten-splitter.version")
+        val now = System.currentTimeMillis()
+        if (stamp.exists() && model.splitterFiles.all { it.exists() } && now - stamp.lastModified() in 0 until SPLITTER_CHECK_MS) return
         val json = File(dir, SplitterManifest.NAME + ".part").apply { delete() }
         val manifest = try {
             fetch(SplitterManifest.BASE + SplitterManifest.NAME, json, quiet = true)
@@ -232,7 +236,7 @@ class JapaneseModelWorker(context: Context, params: WorkerParameters) : AssetWor
             keepFilesOr(IOException(tr("the download is damaged, trying again")))
             return
         } finally { json.delete() }
-        if (stamp.exists() && stamp.readText() == manifest.version && model.splitterFiles.all { it.exists() }) return
+        if (stamp.exists() && stamp.readText() == manifest.version && model.splitterFiles.all { it.exists() }) { stamp.writeText(manifest.version); return }
         val fetched = ArrayList<Pair<File, File>>()
         for (entry in manifest.files) {
             val f = File(dir, entry.name)

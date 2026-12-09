@@ -274,13 +274,13 @@ internal fun HeroTitle(text: String, size: Int, logo: String?) = LogoTitle(logo)
 internal fun heroLogo(target: HeroTarget?, api: Discovery): String? {
     val context = LocalContext.current
     val key = target?.takeIf { it.kitsu() != null }?.key
-    var logo by remember(key) { mutableStateOf(if (key == null) "" else Logos.saved(context, key)) }
+    var logo by remember(key) { mutableStateOf(if (key == null) "" else Logos.tmdbSaved(context, key) ?: Logos.saved(context, key)) }
     LaunchedEffect(key) {
         val t = target ?: return@LaunchedEffect
         key ?: return@LaunchedEffect
-        if (logo != null) return@LaunchedEffect
+        if (logo != null && Logos.settled(context, key)) return@LaunchedEffect
         delay(PICTURE_DEBOUNCE_MS)
-        logo = withTimeoutOrNull(LOGO_WAIT_MS) { Logos.get(context, key) { api.discoverMeta(t.type(), key).optString("logo") } }.orEmpty()
+        logo = withTimeoutOrNull(LOGO_WAIT_MS) { Logos.lookup(context, key) { api.discoverMeta(t.type(), key) } }.orEmpty()
     }
     return logo
 }

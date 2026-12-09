@@ -86,7 +86,7 @@ private suspend fun prepareLogos(context: Context, d: HomeData, api: Discovery) 
         (d.watching + d.planning).map { "kitsu:${it.kitsuId}" to "series" } + d.library.flatMap { it.second }.map { it.id to "series" }
     var decoded = 0
     for ((key, type) in asks.filter { it.first.startsWith("kitsu:") && it.first.length > "kitsu:".length }.distinctBy { it.first }.take(LOGOS_AHEAD)) {
-        val url = Logos.get(context, key) { api.discoverMeta(type, key).optString("logo") } ?: continue
+        val url = Logos.lookup(context, key) { api.discoverMeta(type, key) } ?: continue
         if (decoded < LOGOS_DECODED) { logoPic(context, url); decoded++ }
     }
 }

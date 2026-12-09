@@ -46,4 +46,15 @@ class LogoTitleTest {
         assertNull(Logos.saved(context, "kitsu:3"))
         assertEquals(3, asked)
     }
+
+    @Test
+    fun tmdbLogoPrefersJapaneseThenEnglishThenNothing() {
+        fun logos(vararg l: Triple<String, String, Double>) = org.json.JSONObject().put("logos", org.json.JSONArray(l.map { (lang, path, votes) ->
+            org.json.JSONObject().put("iso_639_1", lang).put("file_path", path).put("vote_average", votes) })).toString()
+        val tmdb = "https://image.tmdb.org/t/p/original"
+        assertEquals("$tmdb/ja2.png", Logos.pickLogo(logos(Triple("en", "/en.png", 9.0), Triple("ja", "/ja1.png", 1.0), Triple("ja", "/ja2.png", 5.0))))
+        assertEquals("$tmdb/en.png", Logos.pickLogo(logos(Triple("ko", "/ko.png", 9.0), Triple("en", "/en.png", 0.0))))
+        assertEquals("", Logos.pickLogo(logos(Triple("ko", "/ko.png", 9.0))))
+        assertEquals("", Logos.pickLogo("{}"))
+    }
 }

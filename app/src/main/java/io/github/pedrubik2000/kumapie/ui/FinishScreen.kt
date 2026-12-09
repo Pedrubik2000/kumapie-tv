@@ -134,10 +134,10 @@ private fun heroMeta(head: AniListNext.Head, seen: AniListSync.Seen?): String = 
 private fun finaleLogo(finale: FinaleState, api: Discovery): String? {
     val context = androidx.compose.ui.platform.LocalContext.current
     val id = finale.titleId
-    var logo by remember(id) { mutableStateOf(if (id.isEmpty()) "" else Logos.saved(context, id)) }
+    var logo by remember(id) { mutableStateOf(if (id.isEmpty()) "" else Logos.tmdbSaved(context, id) ?: Logos.saved(context, id)) }
     LaunchedEffect(id) {
-        if (logo != null) return@LaunchedEffect
-        logo = kotlinx.coroutines.withTimeoutOrNull(3000L) { Logos.get(context, id) { api.discoverMeta(finale.type, id).optString("logo") } }.orEmpty()
+        if (logo != null && Logos.settled(context, id)) return@LaunchedEffect
+        logo = kotlinx.coroutines.withTimeoutOrNull(3000L) { Logos.lookup(context, id) { api.discoverMeta(finale.type, id) } }.orEmpty()
     }
     return logo
 }

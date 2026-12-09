@@ -55,3 +55,18 @@ internal fun JimakuRows(settings: Settings) {
         runCatching { jimaku.requestFocus() }
     }
 }
+
+@Composable
+internal fun TmdbRows(settings: Settings) {
+    var key by remember { mutableStateOf("") }
+    var saved by remember { mutableStateOf(settings.tmdbKey) }
+    val tmdb = remember { FocusRequester() }
+    TextRow(tr("TMDB key"), maskKey(saved).ifEmpty { tr("Not set: your free key from themoviedb.org, for show logos") }, key, { key = it }, tr("Save"),
+        Modifier.focusRequester(tmdb)) {
+        if (key.isNotBlank()) { settings.tmdbKey = key.trim(); saved = settings.tmdbKey; key = "" }
+    }
+    if (saved.isNotEmpty()) ConfirmRow(tr("Forget the TMDB key"), tr("Logos come from the addons again"), tr("Remove key"), tr("Remove the TMDB key?"), tr("Yes, remove")) {
+        settings.tmdbKey = ""; saved = ""
+        runCatching { tmdb.requestFocus() }
+    }
+}

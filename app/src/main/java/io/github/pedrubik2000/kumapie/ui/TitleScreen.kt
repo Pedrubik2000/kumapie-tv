@@ -212,7 +212,7 @@ private fun TitleInfo(page: TitlePage, mine: Mine?, levels: Levels?, kitsu: Stri
     val context = LocalContext.current
     val logoKey = kitsu?.let { "kitsu:$it" } ?: t.id
     LaunchedEffect(logoKey, t.logo) { Logos.put(context, logoKey, t.logo) }
-    val logo = t.logo.ifEmpty { Logos.saved(context, logoKey).orEmpty() }
+    val logo = Logos.tmdbSaved(context, logoKey) ?: t.logo.ifEmpty { Logos.saved(context, logoKey).orEmpty() }
     LaunchedEffect(levels, kitsu) { if (kitsu != null) withContext(Dispatchers.Default) { levels?.ask(listOf(kitsu), true) } }
     val below = if (side) FocusRequester.Default else if (toCard) focus.status else focus.row
     Column(Modifier.fillMaxWidth(HERO_WIDTH)) {

@@ -42,6 +42,10 @@ class Settings(context: Context) {
         get() = prefs.getString("jimaku_key", "").orEmpty()
         set(value) = prefs.edit().putString("jimaku_key", value.trim()).apply()
 
+    var tmdbKey: String
+        get() = prefs.getString("tmdb_key", "").orEmpty()
+        set(value) = prefs.edit().putString("tmdb_key", value.filterNot(Char::isWhitespace)).apply()
+
     var rdToken: String
         get() = prefs.getString("rd_token", "").orEmpty()
         set(value) = prefs.edit().putString("rd_token", value.trim()).apply()

@@ -69,7 +69,7 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.launch
 
 private const val SETTLE_FRAMES = 2
-private val ROWS_TOP_TALL = 452.dp
+private val ROWS_TOP_TALL = 466.dp
 private val ROWS_TOP_SHORT = 24.dp
 
 internal fun rowsTop(tall: Boolean) = if (tall) ROWS_TOP_TALL else ROWS_TOP_SHORT

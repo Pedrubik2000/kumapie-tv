@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -16,11 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,9 +30,9 @@ import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-private val PANEL_TOP = 56.dp
-private val PANEL_HEIGHT = 380.dp
-private val PANEL_FADE = Brush.horizontalGradient(*eased(0f to 0.95f, 0.32f to 0.88f, 0.54f to 0.5f, 0.72f to 0f))
+internal val TOP_CARD_TOP = 56.dp
+internal val TOP_CARD_H = 280.dp
+private val TOP_LOGO_W = 220.dp
 
 @Composable
 internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discovery, first: FocusRequester, below: FocusRequester,
@@ -51,21 +50,23 @@ internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discove
 private fun HeroPicture(shown: HeroTarget?, api: Discovery) {
     val asked = shown?.let { cardBanner(it.key, it.fallback(), it.type(), api, it.kitsu() != null) }.orEmpty()
     var picture by remember { mutableStateOf("") }
-    if (asked != PENDING) picture = asked
+    if (asked != PENDING) picture = asked.replace("/t/p/w780/", "/t/p/w1280/")
     val context = LocalContext.current
     LaunchedEffect(picture) { if (shown is ResumeTarget && picture.isNotEmpty()) Backdrops.putHero(context, picture) }
-    Box(Modifier.fillMaxSize()) {
-        Cover(picture, "", Modifier.padding(start = RAIL, top = PANEL_TOP, end = 24.dp).fillMaxWidth().height(PANEL_HEIGHT)
-            .drawWithContent { drawContent(); drawRect(PANEL_FADE) }, showTitle = false, alignment = Alignment.Center, description = null, hero = true)
+    val logo = heroLogo(shown, api)
+    Box(Modifier.padding(start = RAIL, top = TOP_CARD_TOP, end = 24.dp).fillMaxWidth().height(TOP_CARD_H).clip(PosterSlab)) {
+        Cover(picture, "", Modifier.fillMaxSize(), showTitle = false, alignment = Alignment.Center, description = null, hero = true)
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 18.dp).width(TOP_LOGO_W)) {
+            HeroTitle((shown as? ResumeTarget)?.title().orEmpty(), 30, logo)
+        }
     }
 }
 
 @Composable
 private fun HeroTop(focus: HomeFocus, first: FocusRequester, below: FocusRequester, api: Discovery, emptyHome: Boolean, hasBelow: Boolean,
                     onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, onDiscover: () -> Unit) {
-    val logo = heroLogo(focus.target, api)
     when (val t = focus.target) {
-        is ResumeTarget -> ResumeText(t, focus, first, below, onPlay, onShow, logo)
+        is ResumeTarget -> ResumeText(t, focus, first, below, onPlay, onShow)
         null -> Column(Modifier.padding(start = RAIL, top = 72.dp, end = 32.dp).width(640.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             HeroLabel("AniList")
             Text(tr("Find something to watch in Discover: what you play shows up here."), color = Colors.text, fontSize = 20.sp)

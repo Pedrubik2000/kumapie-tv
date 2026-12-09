@@ -86,7 +86,6 @@ fun ListTarget.facts(): String = factLine(
     episodesText(mine.episodes), mine.year.takeIf { it > 0 }?.toString(), mine.genres.takeIf { it.isNotEmpty() }?.take(GENRES_SHOWN)?.joinToString(", "),
 )
 
-fun ResumeTarget.eyebrow(): String = tr("Continue watching").uppercase()
 
 fun HeroTarget.title(): String = when (this) {
     is ResumeTarget -> shortTitle(show.shown)

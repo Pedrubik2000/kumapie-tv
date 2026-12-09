@@ -101,7 +101,6 @@ class TvHomeWideTest : TvHomeFixture() {
         press(DOWN, RIGHT, UP)
         assertEquals(RESUME, focused())
         rule.onNodeWithText("EPISODES").assertExists()
-        assertEquals(2, rule.onAllNodesWithText("CONTINUE WATCHING").fetchSemanticsNodes().size)
         press(DOWN)
         assertEquals(1, rule.onAllNodesWithText("CONTINUE WATCHING").fetchSemanticsNodes().size)
         press(UP)

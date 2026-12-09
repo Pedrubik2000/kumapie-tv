@@ -241,7 +241,8 @@ internal fun heroPicture(target: HeroTarget?, api: Discovery): String {
 internal fun HeroLabel(text: String) =
     Text(text.uppercase(), color = Arcade.accent, fontFamily = LookFonts.caps, fontSize = 14.sp, letterSpacing = 0.14.em)
 
-private fun heroStyle(text: String, px: Int) = TextStyle(fontFamily = lookFace(text), fontWeight = FontWeight.Bold, fontSize = px.sp, lineHeight = (px * 9 / 8).sp)
+private fun heroStyle(text: String, px: Int) = TextStyle(fontFamily = lookFace(text), fontWeight = FontWeight.Bold, fontSize = px.sp, lineHeight = (px * 9 / 8).sp,
+    shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, blurRadius = 12f))
 
 @Composable
 internal fun HeroTitle(text: String, size: Int, logo: String?) = LogoTitle(logo) { HeroText(text, size) }
@@ -281,14 +282,12 @@ internal fun MetaLine(text: String, size: androidx.compose.ui.unit.TextUnit = 16
     Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
 
 @Composable
-internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, logo: String?) {
+internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit) {
     val e = t.episode
     val now = System.currentTimeMillis() / 1000
     val soon = t.airsAt(now)
     val rf = LocalReviewFirst.current.takeIf { soon == null }
-    Column(Modifier.padding(start = RAIL + 32.dp, top = 128.dp, end = 24.dp).width(if (rf != null) 760.dp else 600.dp)) {
-        HeroLabel(t.eyebrow())
-        HeroTitle(t.title(), 52, logo)
+    Column(Modifier.padding(start = RAIL, top = TOP_CARD_TOP + TOP_CARD_H + 14.dp, end = 24.dp).width(if (rf != null) 760.dp else 600.dp)) {
         val lead = factLine(e.title, soon?.let { ContinueHidden.airsText(it, now) } ?: resumeLine(e), if (rf != null) null else episodesText(t.mine?.episodes ?: t.show.episodes.size))
         if (rf != null) Text(buildAnnotatedString { withStyle(SpanStyle(color = Arcade.accent)) { append(dueText(rf.due)) }; append(" · " + lead) },
             color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))

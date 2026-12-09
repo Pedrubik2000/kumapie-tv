@@ -27,9 +27,11 @@ object HachidoriMode {
 
     fun mineTo(activity: Activity, app: Boolean): Boolean {
         val h = of(activity)
-        if (app && !(attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET))) return false
+        val before = h.ankiTarget
         h.ankiTarget = if (app) AnkiTarget.APP else AnkiTarget.ANKICONNECT
-        return true
+        if (!app || (attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET))) return true
+        h.ankiTarget = before
+        return false
     }
 
     private val PRESET = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", KnownWords.DEF_BI to "{main-definition}")

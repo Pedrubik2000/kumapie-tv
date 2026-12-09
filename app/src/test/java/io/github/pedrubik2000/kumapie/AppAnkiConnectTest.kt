@@ -31,7 +31,7 @@ class AppAnkiConnectTest {
 
     private fun mineAndCheck() {
         assertEquals(6, call("version").getInt("result"))
-        assertEquals(SrsCards.fieldNames().size, call("modelFieldNames", JSONObject().put("modelName", Lang.JAPANESE.noteTypes.first())).getJSONArray("result").length())
+        call("modelFieldNames", JSONObject().put("modelName", Lang.JAPANESE.noteTypes.first())).getJSONArray("result").let { assertEquals(SrsCards.fieldNames().size, it.length()); assertEquals("Word", it.getString(0)) }
         assertEquals(true, call("canAddNotes", JSONObject().put("notes", JSONArray().put(note("鯨")))).getJSONArray("result").getBoolean(0))
 
         val id = call("addNote", JSONObject().put("note", note("鯨"))).getLong("result")

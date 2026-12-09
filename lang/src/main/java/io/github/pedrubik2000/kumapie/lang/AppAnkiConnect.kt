@@ -22,7 +22,7 @@ class AppAnkiConnect(private val context: Context) {
         "deckNamesAndIds" -> JSONObject().put(lang.deck, ID)
         "modelNames" -> JSONArray(listOf(model))
         "modelNamesAndIds" -> JSONObject().put(model, ID)
-        "modelFieldNames" -> JSONArray(SrsCards.fieldNames()).also { require(p.getString("modelName") == model) { "model was not found: ${p.getString("modelName")}" } }
+        "modelFieldNames" -> JSONArray(FIELDS).also { require(p.getString("modelName") == model) { "model was not found: ${p.getString("modelName")}" } }
         "findNotes" -> JSONArray(find(p.getString("query")).map { it.id })
         "findCards" -> JSONArray(cardsOf(find(p.getString("query")).map { it.id }).map { it.id })
         "notesInfo" -> JSONArray(notes(ids(p, "notes")).map(::info))
@@ -41,7 +41,7 @@ class AppAnkiConnect(private val context: Context) {
 
     private fun find(query: String): List<AnkiCards.Note> {
         val terms = Regex(""""([^"]*)"|(\S+)""").findAll(query).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList()
-        val wanted = terms.mapNotNull { t -> t.split(':', limit = 2).takeIf { it.size == 2 && it[0] in SrsCards.fieldNames() }?.let { it[0] to it[1] } }
+        val wanted = terms.mapNotNull { t -> t.split(':', limit = 2).takeIf { it.size == 2 && it[0] in FIELDS }?.let { it[0] to it[1] } }
         val nids = terms.firstOrNull { it.startsWith("nid:") }
         val all = srs.notes(SrsCards.PKG, nids ?: "deck:${lang.deck}")
         return all.filter { n -> wanted.all { (k, v) -> strip(n.fields[k]) == strip(v) } }
@@ -63,7 +63,7 @@ class AppAnkiConnect(private val context: Context) {
         .put("fields", notes(listOf(c.noteId)).firstOrNull()?.let(::fieldsJson) ?: JSONObject())
 
     private fun fieldsJson(n: AnkiCards.Note) = JSONObject().apply {
-        SrsCards.fieldNames().forEachIndexed { i, k -> put(k, JSONObject().put("value", n.fields[k].orEmpty()).put("order", i)) }
+        FIELDS.forEachIndexed { i, k -> put(k, JSONObject().put("value", n.fields[k].orEmpty()).put("order", i)) }
     }
 
     private fun duplicate(n: JSONObject): String? = when {
@@ -100,5 +100,6 @@ class AppAnkiConnect(private val context: Context) {
     private companion object {
         const val VERSION = 6
         const val ID = 1L
+        val FIELDS = listOf("Word") + (SrsCards.fieldNames() - "Word")
     }
 }

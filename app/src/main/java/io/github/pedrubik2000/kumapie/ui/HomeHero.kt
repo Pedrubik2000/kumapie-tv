@@ -281,16 +281,16 @@ private fun HeroText(text: String, size: Int) {
 
 @Composable
 internal fun MetaLine(text: String, size: androidx.compose.ui.unit.TextUnit = 16.sp) =
-    Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp), style = SoftShadow)
+    Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
 
-internal val OnPicture = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f)
+internal val OnPicture = androidx.compose.ui.graphics.Color.Black
 
 @Composable
 internal fun onPictureButton() = androidx.tv.material3.ButtonDefaults.colors(containerColor = OnPicture, contentColor = Colors.text,
     focusedContainerColor = Arcade.accent, focusedContentColor = androidx.compose.ui.graphics.Color.Black,
     pressedContainerColor = Arcade.accent, pressedContentColor = androidx.compose.ui.graphics.Color.Black)
 
-internal val SoftShadow = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, blurRadius = 10f))
+
 
 @Composable
 internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, logo: String?) {
@@ -302,7 +302,7 @@ internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester
         Box(Modifier.width(TOP_LOGO_W)) { HeroTitle(t.title(), 60, logo, 2f) }
         val lead = factLine(e.title, soon?.let { ContinueHidden.airsText(it, now) } ?: resumeLine(e), if (rf != null) null else episodesText(t.mine?.episodes ?: t.show.episodes.size))
         if (rf != null) Text(buildAnnotatedString { withStyle(SpanStyle(color = Arcade.accent)) { append(dueText(rf.due)) }; append(" · " + lead) },
-            color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).background(OnPicture).padding(horizontal = 10.dp, vertical = 4.dp), style = SoftShadow)
+            color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).background(OnPicture).padding(horizontal = 10.dp, vertical = 4.dp))
         else Box(Modifier.padding(top = 8.dp).background(OnPicture).padding(horizontal = 10.dp, vertical = 4.dp)) { MetaLine(lead) }
         if (e.duration > 0) ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.width(380.dp).padding(top = 12.dp))
         Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

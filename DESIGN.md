@@ -204,6 +204,11 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   title, mono meta line, progress line, RESUME + EPISODES, one-line stats, then the numbered list.
 - **Home (tablet, TV).** Full-width hero art fading left and down, the same hero block, then the row of wide
   cards with index tags; left rail (the tablet's rail has no "+": Add an episode is in More).
+- **Home (TV, Netflix style, Pedro 2026-12-08/09).** Top = one full-width picture card (380 dp, no frame, NO shade:
+  a full shade cost ~10 ms a frame on the Chromecast). Inside it at the bottom-left: the show's logo (up to 2x,
+  soft dark glow) or its title, the facts line on a solid black strip, then the buttons (primary accent; secondary
+  solid black, because a 14 % block vanishes on bright art). No eyebrow label. It rotates every 8 s until the first
+  key press. Rows: one-size posters and a fixed wide box at the row's left (picture, logo bottom-left, info under it).
 - **Title page: ONE page** for a show, whether opened from Home, Library or Discover: art, title, facts line
   (year · score · minutes · genres · difficulty), the play button for the next episode, the AniList entry,
   Fix match, the description, then the episodes as a row of pictures (watched = check tab, next = accent play

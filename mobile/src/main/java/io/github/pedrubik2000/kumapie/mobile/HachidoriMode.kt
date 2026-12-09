@@ -28,8 +28,7 @@ object HachidoriMode {
         val sentence = segments.joinToString("")
         val offset = segments.take(seg).sumOf { it.length }
         if (offset !in sentence.indices || !attach(activity)) return false
-        of(activity).showPopup(sentence, offset, android.graphics.Rect(word.left.toInt(), word.top.toInt(), word.right.toInt(), word.bottom.toInt()), true)
-        return true
+        return of(activity).showPopup(sentence, offset, android.graphics.Rect(word.left.toInt(), word.top.toInt(), word.right.toInt(), word.bottom.toInt()), true)
     }
 
     fun attach(activity: Activity): Boolean =
@@ -37,5 +36,6 @@ object HachidoriMode {
 }
 
 class HachidoriStore : HachidoriStoreProvider() {
+    init { YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock }
     override val allowedCertificates = setOf("1ab292450fd9b9d6788c4315ff84f6ab6e17725dac069b06ebcd10f616d937c7")
 }

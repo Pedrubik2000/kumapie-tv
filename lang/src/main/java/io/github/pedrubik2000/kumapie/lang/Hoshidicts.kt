@@ -55,7 +55,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     private fun reload() { synchronized(this) {
         if (!stamp.changed(force = true)) return
-        closeAll(); stamp.mark(); load().let { _all.value = it; _shown.value = it.filterNot { d -> d.hidden }; version++ }
+        closeAll(); synchronized(listLock) { stamp.mark(); load() }.let { _all.value = it; _shown.value = it.filterNot { d -> d.hidden }; version++ }
     } }
 
     suspend fun importSeries(zip: File) = work.withLock { withContext(Dispatchers.IO) { importFile(zip, Lang.JAPANESE, null) } }
@@ -105,9 +105,8 @@ class YomitanDictionaries private constructor(private val context: Context) {
                     r.optString("downloadUrl").takeIf { it.isNotBlank() && it != "null" }, grp)
                 File(base, folder).deleteRecursively()
                 if (!File(tmp, folder).renameTo(File(base, folder))) throw IOException(tr("couldn't move %s into place", folder))
-                reload()
-                val (next, gone) = withImported(_all.value, d, replacing?.folder)
-                save(next)
+                var gone = emptyList<Dict>()
+                edit { l -> withImported(l, d, replacing?.folder).let { gone = it.second; it.first } }
                 gone.filter { it.folder != folder }.forEach { removeFolder(base, it.folder) }
             }
             return tr("%1\$s %2\$s: imported (%3\$s)", r.getString("title"), r.optString("revision"), listOf(r.optLong("terms") to tr("words"),
@@ -172,9 +171,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     }
 
     @Synchronized fun delete(folder: String) {
-        reload()
-        closeAll()
-        save(_all.value.filter { it.folder != folder })
+        edit { l -> l.filter { it.folder != folder } }
         removeFolder(base, folder)
     }
 
@@ -285,9 +282,11 @@ class YomitanDictionaries private constructor(private val context: Context) {
     }
 
     private fun edit(change: (List<Dict>) -> List<Dict>) {
-        reload()
         closeAll()
-        save(change(_all.value))
+        synchronized(listLock) {
+            if (stamp.changed(force = true)) { stamp.mark(); _all.value = load() }
+            save(change(_all.value))
+        }
     }
 
     private fun save(list: List<Dict>) {
@@ -319,6 +318,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
                 ?.let { if (it[1] == it[2]) "Monolingual" else "Bilingual" }.orEmpty()
 
         @Volatile private var instance: YomitanDictionaries? = null
+        @Volatile var listLock: Any = Any()
 
         fun toJson(d: Dict): JSONObject = JSONObject().put("folder", d.folder).put("title", d.title).put("lang", d.lang)
             .put("revision", d.revision).put("terms", d.terms).put("freq", d.freq).put("pitch", d.pitch).put("kanji", d.kanji)

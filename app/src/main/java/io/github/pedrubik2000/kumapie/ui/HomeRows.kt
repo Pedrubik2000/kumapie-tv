@@ -167,9 +167,8 @@ internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, leve
 }
 
 private fun Modifier.rowsBelowHero(rowsAt: State<Dp>): Modifier = layout { m, c ->
-    val top = rowsAt.value.roundToPx().coerceAtMost(c.maxHeight)
-    val p = m.measure(c.copy(minHeight = 0, maxHeight = c.maxHeight - top))
-    layout(p.width, c.maxHeight) { p.place(0, top) }
+    val p = m.measure(c.copy(minHeight = 0, maxHeight = (c.maxHeight - ROWS_TOP_SHORT.roundToPx()).coerceAtLeast(0)))
+    layout(p.width, c.maxHeight) { p.place(0, rowsAt.value.roundToPx().coerceAtMost(c.maxHeight)) }
 }
 
 private fun Modifier.backToTop(ctx: RowCtx, list: LazyListState, toTop: () -> Unit): Modifier = onKeyEvent {

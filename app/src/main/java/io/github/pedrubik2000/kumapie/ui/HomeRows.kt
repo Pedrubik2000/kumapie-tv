@@ -228,7 +228,7 @@ private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going"
     WithTvScroll { Column {
         RowHead(tr("Continue watching"), nav, c.focus, true)
         val state = remember(going) { LazyListState().also { c.focus.rows[0] = it } }
-        BoxedRow(c, 0, going.map { it.first.id }, { going[it].second.id }, state) { i, home, key, copy ->
+        BoxedRow(c, 0, going.map { it.first.id }, { going[it].second.id }, { going[it].first.id }, state) { i, home, key, copy ->
             val (s, e) = going[home]
             val target = { ContinueTarget(s, e, home, going.size, c.d.mineFor(s, e)) }
             val hold = rememberOpenOnRelease { c.onMenu(ContinueMenu(s, e, home)) }
@@ -243,18 +243,20 @@ private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going"
 }
 
 @Composable
-private fun BoxedRow(c: RowCtx, at: Int, keys: List<Any>, itemKey: (Int) -> Any, state: LazyListState, item: @Composable (i: Int, home: Int, key: Any, copy: Modifier) -> Unit) {
+private fun BoxedRow(c: RowCtx, at: Int, keys: List<Any>, itemKey: (Int) -> Any, boxKey: (Int) -> String, state: LazyListState, item: @Composable (i: Int, home: Int, key: Any, copy: Modifier) -> Unit) {
     c.focus.rowKeys[at] = keys
     val n = keys.size
     val total = if (loopsSeamless(n)) n + minOf(LOOP_TAIL, n) else n
     val slot = remember { Slot() }
+    val context = androidx.compose.ui.platform.LocalContext.current
     SlotRow(slot, c.keep) {
         LazyRow(c.focus.straight(at).drawWithContent { clipRect(left = (if (slot.shown(c.keep) != null) RAIL + WIDE_W else RAIL).toPx()) { this@drawWithContent.drawContent() } }, state = state,
             horizontalArrangement = Arrangement.spacedBy(ROW_GAP), contentPadding = if (slot.shown(c.keep) != null) SLOT_PADDING else ROW_PADDING) {
             items(total, key = { i -> if (i < n) itemKey(i) else "loop$i" }) { i ->
                 val home = i % n
                 val copy = if (i == 0) Modifier.focusProperties { c.rail.values.firstOrNull()?.let { left = it } } else if (i < n) Modifier else Modifier.onFocusChanged { if (it.isFocused) c.focus.scope?.launch { withFrameNanos { }; while (state.isScrollInProgress) withFrameNanos { }; c.focus.wrap(at, home) } }
-                item(i, home, if (i < n) keys[i] else "loop$i", copy)
+                val ahead = Modifier.onFocusChanged { if (it.isFocused) for (d in BOX_AHEAD) prefetchBox(context, boxKey((home + d).mod(n))) }
+                item(i, home, if (i < n) keys[i] else "loop$i", copy.then(ahead))
             }
         }
     }
@@ -271,7 +273,7 @@ private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: I
     WithTvScroll { Column {
         RowHead(label, rowNav(c.d.names, row), c.focus, row == 0)
         val state = remember(mines) { LazyListState().also { c.focus.rows[row] = it } }
-        BoxedRow(c, row, mines.map { it.anilistId }, { mines[it].anilistId }, state) { i, home, key, copy ->
+        BoxedRow(c, row, mines.map { it.anilistId }, { mines[it].anilistId }, { "kitsu:${mines[it].kitsuId}" }, state) { i, home, key, copy ->
             val m = mines[home]
             val target = { ListTarget(m) }
             HomeCard(m.cover, "kitsu:${m.kitsuId}", { f -> cardBanner("kitsu:${m.kitsuId}", m.banner.ifEmpty { m.cover }, "series", c.api, f) }, m.shown(),
@@ -288,6 +290,7 @@ private fun loopsSeamless(n: Int): Boolean {
 }
 
 private const val LOOP_TAIL = 8
+private val BOX_AHEAD = listOf(-1, 1, 2)
 
 private fun LazyListScope.loginRow(c: RowCtx) = item(key = "login") {
     LoginLine(Modifier.padding(start = RAIL, top = 16.dp, bottom = 16.dp),
@@ -311,7 +314,7 @@ private fun LazyListScope.libraryRows(c: RowCtx) {
             val state = remember(list) { LazyListState().also { c.focus.rows[at] = it } }
             WithTvScroll { Column {
                 HeadingCaps(label, Modifier.padding(start = RAIL))
-                BoxedRow(c, at, list.map { it.id }, { list[it].id }, state) { i, home, key, copy ->
+                BoxedRow(c, at, list.map { it.id }, { list[it].id }, { list[it].id }, state) { i, home, key, copy ->
                     val s = list[home]
                     val start = c.d.names.isEmpty() && c.d.loggedIn && r == 0 && i == 0
                     HomeCard(s.poster, s.id, { f -> cardBanner(s.id, s.poster, if (s.episodes.singleOrNull()?.id == s.id) "movie" else "series", c.api, f && s.kitsuId() != null) }, shortTitle(s.shown), null, HintKind.COVER,

@@ -153,6 +153,16 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory(), folde
         folded = true
         rowAt = at
         col = index
+        lastCol[at] = index to rows[at]
+    }
+
+    private val lastCol = HashMap<Int, Pair<Int, LazyListState?>>()
+
+    fun down(at: Int, fallback: FocusRequester): FocusRequester {
+        val (i, state) = lastCol[at] ?: return fallback
+        if (state !== rows[at]) return fallback
+        if (rows[at]?.layoutInfo?.visibleItemsInfo?.any { it.index == i } != true) return fallback
+        return cards["$at:${rowKeys[at]?.getOrNull(i) ?: "loop$i"}"] ?: fallback
     }
 
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -311,14 +321,14 @@ internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester
             if (e.duration > 0) ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.fillMaxWidth())
         }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val main = Modifier.hint(HintKind.HERO).focusRequester(first).then(focus.settled()).focusProperties { down = below }
+            val main = Modifier.hint(HintKind.HERO).focusRequester(first).then(focus.settled()).focusProperties { down = focus.down(0, below) }
             if (soon == null) {
                 Button(onClick = { if (rf != null) rf.start(t.show, e) else onPlay(t.show, e) }, modifier = main, colors = onPictureButton(), scale = FLAT) {
                     Text(if (rf != null) tr("Review %1\$d, then play", rf.due).uppercase() + "  ▶" else "▶  " + tr("Resume").uppercase(), style = Arcade.caps)
                 }
-                if (rf != null) Button(onClick = { onPlay(t.show, e) }, colors = onPictureButton(), scale = FLAT, modifier = Modifier.hint(HintKind.HERO).then(focus.settled()).focusProperties { down = below }) { Text(tr("Play now").uppercase(), style = Arcade.caps) }
+                if (rf != null) Button(onClick = { onPlay(t.show, e) }, colors = onPictureButton(), scale = FLAT, modifier = Modifier.hint(HintKind.HERO).then(focus.settled()).focusProperties { down = focus.down(0, below) }) { Text(tr("Play now").uppercase(), style = Arcade.caps) }
             } else Text(soonPill(e, soon, now), color = Colors.dim, maxLines = 1, modifier = Modifier.background(block(10)).padding(horizontal = 20.dp, vertical = 12.dp))
-            Button(onClick = { TitleEntry.episodes = true; onShow(t.show) }, colors = onPictureButton(), scale = FLAT, modifier = (if (soon == null) Modifier else Modifier.focusRequester(first)).then(focus.settled()).hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Episodes").uppercase(), style = Arcade.caps) }
+            Button(onClick = { TitleEntry.episodes = true; onShow(t.show) }, colors = onPictureButton(), scale = FLAT, modifier = (if (soon == null) Modifier else Modifier.focusRequester(first)).then(focus.settled()).hint(HintKind.HERO).focusProperties { down = focus.down(0, below) }) { Text(tr("Episodes").uppercase(), style = Arcade.caps) }
         }
     }
 }

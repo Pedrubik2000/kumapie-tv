@@ -81,6 +81,13 @@ internal suspend fun prepareHome(context: Context, d: HomeData, api: Discovery, 
     }
 }
 
+internal fun prefetchBox(context: Context, key: String) {
+    val url = Backdrops.chosen(context, key) ?: Logos.backdrop(context, key) ?: Backdrops.saved(context, key) ?: return
+    val w = (WIDE_W.value * context.resources.displayMetrics.density).roundToInt()
+    SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(url).size(w, (w * 9f / 16f).roundToInt())
+        .scale(Scale.FILL).precision(Precision.INEXACT).build())
+}
+
 private const val LOGOS_AHEAD = 40
 private const val LOGOS_DECODED = 12
 private const val HOME_SETTLE_MS = 2000L
@@ -100,6 +107,6 @@ private suspend fun prepareLogos(context: Context, d: HomeData, api: Discovery, 
         if (decoded >= LOGOS_DECODED) continue
         decoded++
         url?.let { logoPic(context, it) }
-        Logos.backdrop(context, key)?.let { wide(it) }
+        (Backdrops.chosen(context, key) ?: Logos.backdrop(context, key) ?: Backdrops.saved(context, key))?.let { wide(it) }
     }
 }

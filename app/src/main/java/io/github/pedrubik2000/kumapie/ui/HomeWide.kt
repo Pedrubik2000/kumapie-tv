@@ -8,7 +8,9 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
+import coil3.size.Precision
+import coil3.size.Scale
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.tv.material3.Text
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Card
@@ -69,24 +77,51 @@ internal class SlotCard(val key: String, val banner: String, val title: String, 
 internal val LocalSlot = staticCompositionLocalOf<Slot?> { null }
 
 @Composable
-internal fun SlotRow(slot: Slot, keep: () -> Boolean, row: @Composable () -> Unit) = Box(Modifier.onFocusChanged { slot.focused = it.hasFocus; if (!it.hasFocus && !keep()) slot.card = null }) {
-    CompositionLocalProvider(LocalSlot provides slot, content = row)
-    slot.shown(keep)?.let { SlotView(it) }
+internal fun SlotRow(slot: Slot, keep: () -> Boolean, row: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var leaving by remember { mutableStateOf<Job?>(null) }
+    Box(Modifier.onFocusChanged {
+        leaving?.cancel()
+        if (it.hasFocus) slot.focused = true
+        else leaving = scope.launch { repeat(LEAVE_FRAMES) { withFrameNanos { } }; slot.focused = false; if (!keep()) slot.card = null }
+    }) {
+        CompositionLocalProvider(LocalSlot provides slot, content = row)
+        slot.shown(keep)?.let { SlotView(it) }
+    }
 }
+
+private const val LEAVE_FRAMES = 2
+private const val SWAP_CAP_MS = 300L
 
 @Composable
 private fun SlotView(c: SlotCard) = Column(Modifier.padding(start = RAIL, top = 12.dp).width(WIDE_W)) {
-    Box(Modifier.size(WIDE_W, CARD_H).clip(PosterSlab).border(3.dp, Colors.accent, PosterSlab)) {
-        var last by remember { mutableStateOf<Painter?>(null) }
-        var shown by remember { mutableStateOf("") }
-        val asked = PicturePreview.of(c.key) ?: c.banner
-        if (asked != PENDING) shown = asked
-        AsyncImage(ImageRequest.Builder(LocalContext.current).data(shown).build(), c.title, Modifier.fillMaxSize(),
-            placeholder = last, alignment = Alignment.TopCenter, contentScale = ContentScale.Crop, onSuccess = { last = it.painter })
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).width(LOGO_BOX_W)) { LogoTitle(c.logo) { CardName(c.title) } }
-        c.progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
+    var last by remember { mutableStateOf<Painter?>(null) }
+    var shown by remember { mutableStateOf("") }
+    var shownFor by remember { mutableStateOf(c) }
+    var loaded by remember { mutableStateOf("") }
+    var onScreen by remember { mutableStateOf(c) }
+    val px = with(LocalDensity.current) { WIDE_W.roundToPx() to CARD_H.roundToPx() }
+    val asked = PicturePreview.of(c.key) ?: c.banner
+    if (asked != PENDING && (asked != shown || shownFor.key != c.key)) {
+        shown = asked
+        shownFor = c
+        if (loaded == asked) onScreen = c
+    } else if (shownFor.key == c.key && shownFor !== c) shownFor = c
+    if (onScreen.key == c.key && onScreen !== c) onScreen = c
+    LaunchedEffect(c.key) {
+        delay(SWAP_CAP_MS)
+        if (onScreen.key != c.key) { last = null; onScreen = c }
     }
-    Box(Modifier.fillMaxWidth().height(INFO_H).padding(top = 12.dp)) { key(c.key) { c.info() } }
+    Box(Modifier.size(WIDE_W, CARD_H).clip(PosterSlab).border(3.dp, Colors.accent, PosterSlab)) {
+        last?.let { Image(it, onScreen.title, Modifier.fillMaxSize(), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop) }
+        AsyncImage(ImageRequest.Builder(LocalContext.current).data(shown).size(px.first, px.second).scale(Scale.FILL).precision(Precision.INEXACT).build(), null,
+            Modifier.fillMaxSize().alpha(if (last == null && shownFor.key == onScreen.key) 1f else 0f), alignment = Alignment.TopCenter, contentScale = ContentScale.Crop,
+            onSuccess = { if (onScreen.key != c.key || shownFor.key == c.key) { last = it.painter; loaded = shown; onScreen = shownFor } },
+            onError = { if (onScreen.key != c.key || shownFor.key == c.key) { last = null; onScreen = shownFor } })
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).width(LOGO_BOX_W)) { LogoTitle(onScreen.logo) { CardName(onScreen.title) } }
+        onScreen.progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
+    }
+    Box(Modifier.fillMaxWidth().height(INFO_H).padding(top = 12.dp)) { key(onScreen.key) { onScreen.info() } }
 }
 
 @Composable

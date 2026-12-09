@@ -76,7 +76,7 @@ private fun HeroTop(focus: HomeFocus, first: FocusRequester, below: FocusRequest
         is ListTarget -> Box(TopCard, contentAlignment = Alignment.BottomStart) { Column(TopInside.width(600.dp)) {
             Box(Modifier.width(TOP_LOGO_W)) { HeroTitle(t.title(), 60, logo, 2f) }
             Box(Modifier.padding(top = 8.dp).background(OnPicture).padding(horizontal = 10.dp).padding(bottom = 6.dp)) { MetaLine(tr("From your Planning list") + " · " + t.facts()) }
-            Button(onClick = { onDiscovered(t.mine.found()) }, colors = onPictureButton(), scale = FLAT, modifier = Modifier.padding(top = 16.dp).hint(HintKind.HERO).focusRequester(first).then(focus.settled()).focusProperties { down = below }) {
+            Button(onClick = { onDiscovered(t.mine.found()) }, colors = onPictureButton(), scale = FLAT, modifier = Modifier.padding(top = 16.dp).hint(HintKind.HERO).focusRequester(first).then(focus.settled()).focusProperties { down = focus.down(0, below) }) {
                 Text(tr("Open").uppercase(), style = Arcade.caps)
             }
         } }

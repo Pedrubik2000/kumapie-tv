@@ -158,4 +158,15 @@ class TvHomeWideTest : TvHomeFixture() {
         assertEquals("LOG IN", focused())
         rule.onNodeWithText("Log in with AniList to see your lists here").fetchSemanticsNode().boundsInRoot.let { assert(it.top >= rule.density.run { rowsTop(false).toPx() }) { "line at ${it.top}" } }
     }
+
+    @Test fun downFromTheHeroReturnsToTheCardLeftInTheRowNotItsFirstCard() {
+        openHome()
+        press(DOWN)
+        press(RIGHT)
+        assertEquals("Beta", focused())
+        press(UP)
+        rule.waitUntil(5_000) { focused() != "Beta" }
+        press(DOWN)
+        assertEquals("Beta", focused())
+    }
 }

@@ -255,7 +255,11 @@ private fun BoxedRow(c: RowCtx, at: Int, keys: List<Any>, itemKey: (Int) -> Any,
             items(total, key = { i -> if (i < n) itemKey(i) else "loop$i" }) { i ->
                 val home = i % n
                 val copy = if (i == 0) Modifier.focusProperties { c.rail.values.firstOrNull()?.let { left = it } } else if (i < n) Modifier else Modifier.onFocusChanged { if (it.isFocused) c.focus.scope?.launch { withFrameNanos { }; while (state.isScrollInProgress) withFrameNanos { }; c.focus.wrap(at, home) } }
-                val ahead = Modifier.onFocusChanged { if (it.isFocused) for (d in BOX_AHEAD) prefetchBox(context, boxKey((home + d).mod(n))) }
+                val ahead = Modifier.onFocusChanged {
+                    if (!it.isFocused) return@onFocusChanged
+                    if (slot.shown(c.keep) != null) c.focus.scope?.launch { runCatching { state.scrollToItem(i) } }
+                    for (d in BOX_AHEAD) prefetchBox(context, boxKey((home + d).mod(n)))
+                }
                 item(i, home, if (i < n) keys[i] else "loop$i", copy.then(ahead))
             }
         }

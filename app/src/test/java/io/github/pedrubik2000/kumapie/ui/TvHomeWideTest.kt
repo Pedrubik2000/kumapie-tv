@@ -9,6 +9,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import io.github.pedrubik2000.kumapie.lang.TitleDifficulty
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -63,6 +66,18 @@ class TvHomeWideTest : TvHomeFixture() {
         press(DOWN, RIGHT, RIGHT)
         assertEquals("Gamma", focused())
         assertEquals(rule.density.run { (RAIL + SLOT_PIN).toPx() }, settledLeft(), 2f)
+    }
+
+    @Test fun rightMovesTheRowAtOnceWithoutAGlide() {
+        fiveShows()
+        openReturning()
+        press(DOWN, RIGHT)
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performKeyInput { pressKey(Key(RIGHT)) }
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("Gamma", focused())
+        assertEquals(rule.density.run { (RAIL + SLOT_PIN).toPx() }, focusedLeft(), 2f)
+        rule.mainClock.autoAdvance = true
     }
 
     @Test fun rightOnTheLastCardOfALongRowFocusesTheFirstAndLeftOnTheFirstGoesToTheRail() {

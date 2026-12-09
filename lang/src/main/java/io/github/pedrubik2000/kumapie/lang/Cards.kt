@@ -162,16 +162,16 @@ class SrsCards(private val context: Context) : Cards {
 
 
     override fun noteType(pkg: String, names: List<String>): Pair<Long, List<String>>? =
-        if (names.any { it in Lang.JAPANESE.noteTypes }) JAPANESE_ID to fields() else null
+        if (names.any { it in Lang.JAPANESE.noteTypes }) JAPANESE_ID to fieldNames() else null
 
-    override fun addBundledNoteType(pkg: String, lang: Lang) = JAPANESE_ID to fields()
+    override fun addBundledNoteType(pkg: String, lang: Lang) = JAPANESE_ID to fieldNames()
 
     override fun deck(pkg: String, name: String): Long = JAPANESE_ID.also { require(name == Lang.JAPANESE.deck) { "no deck $name" } }
 
     override fun addMedia(pkg: String, file: File, preferredName: String) = CardMedia.put(context, file, preferredName)
 
     override fun addNote(pkg: String, mid: Long, fields: List<String>, tags: List<String>, deck: Long): Long =
-        mine(Lang.JAPANESE, fields().zip(fields).toMap(), tags.joinToString(" "))
+        mine(Lang.JAPANESE, fieldNames().zip(fields).toMap(), tags.joinToString(" "))
 
     fun existing(lang: Lang, f: Map<String, String>): Long? = store(lang)?.cardId(text(f["Word"]))
 
@@ -238,7 +238,7 @@ class SrsCards(private val context: Context) : Cards {
         private fun String.unescape() = replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
         private const val JAPANESE_ID = 1L
-        private fun fields() =
+        fun fieldNames() =
             listOf("Sentence", "Sentence Audio", "Word", "Word Audio", KnownWords.DEF_BI, SENSE, KnownWords.DEF_MONO, "Definition Audio", "am-study-morphs", "Image", "Notes", "Context")
     }
 }

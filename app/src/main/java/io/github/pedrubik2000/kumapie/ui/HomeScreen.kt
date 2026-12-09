@@ -115,11 +115,11 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
     var hidden by remember(settings, profile) { mutableStateOf(ContinueHidden.read(settings.prefs, profile)) }
     val data = rememberHomeData(settings, lists, shows, lang, streams, hidden)
     val empty = lang == null || (data != null && api is Api && shows.orEmpty().none { it.lang == lang } && data.names.isEmpty() && data.loggedIn)
-    val focus = remember(data != null) { HomeFocus(data?.resume, memory, data != null && !settings.homeClassic && data.going.isEmpty() && data.names.isNotEmpty(), settings.homeClassic) }
+    val focus = remember(data != null) { HomeFocus(if (settings.homeClassic) data?.resume else data?.top, memory, data != null && !settings.homeClassic && data.going.isEmpty() && data.names.isNotEmpty(), settings.homeClassic) }
     val railFocus = remember { mutableMapOf<String, FocusRequester>() }
     val first = remember { FocusRequester() }
     val rail = RailNav({}, onLibrary, onDiscover, { lang?.let(onReview) }, onStats, onSettings)
-    val settle = remember(data) { { if (focus.back == null) focus.target = data?.resume; Unit } }
+    val settle = remember(data) { { if (focus.back == null) focus.target = if (settings.homeClassic) data?.resume else data?.top; Unit } }
     var contentFocused by remember { mutableStateOf(false) }
     var railFocused by remember { mutableStateOf(false) }
     val rest = remember { HintRest() }

@@ -77,6 +77,8 @@ class HomeFocus(first: HeroTarget?, val memory: HomeMemory = HomeMemory(), folde
     var target by mutableStateOf(first)
     var row by mutableIntStateOf(0)
     var folded by mutableStateOf(folded0)
+    var rotate by mutableStateOf(true)
+    var topHasFocus = false
     var col = 0
     var removed: String? = null
     var rowAt = 0
@@ -245,7 +247,7 @@ private fun heroStyle(text: String, px: Int) = TextStyle(fontFamily = lookFace(t
     shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, blurRadius = 12f))
 
 @Composable
-internal fun HeroTitle(text: String, size: Int, logo: String?) = LogoTitle(logo) { HeroText(text, size) }
+internal fun HeroTitle(text: String, size: Int, logo: String?, grow: Float = 1f) = LogoTitle(logo, grow) { HeroText(text, size) }
 
 @Composable
 internal fun heroLogo(target: HeroTarget?, api: Discovery): String? {
@@ -279,29 +281,39 @@ private fun HeroText(text: String, size: Int) {
 
 @Composable
 internal fun MetaLine(text: String, size: androidx.compose.ui.unit.TextUnit = 16.sp) =
-    Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+    Text(text, color = Colors.text, fontFamily = LookFonts.mono, fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp), style = SoftShadow)
+
+internal val OnPicture = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f)
 
 @Composable
-internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit) {
+internal fun onPictureButton() = androidx.tv.material3.ButtonDefaults.colors(containerColor = OnPicture, contentColor = Colors.text,
+    focusedContainerColor = Arcade.accent, focusedContentColor = androidx.compose.ui.graphics.Color.Black,
+    pressedContainerColor = Arcade.accent, pressedContentColor = androidx.compose.ui.graphics.Color.Black)
+
+internal val SoftShadow = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black, blurRadius = 10f))
+
+@Composable
+internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester, below: FocusRequester, onPlay: (Show, Episode) -> Unit, onShow: (Show) -> Unit, logo: String?) {
     val e = t.episode
     val now = System.currentTimeMillis() / 1000
     val soon = t.airsAt(now)
     val rf = LocalReviewFirst.current.takeIf { soon == null }
-    Column(Modifier.padding(start = RAIL, top = TOP_CARD_TOP + TOP_CARD_H + 14.dp, end = 24.dp).width(if (rf != null) 760.dp else 600.dp)) {
+    Column(TopInside.width(if (rf != null) 760.dp else 600.dp)) {
+        Box(Modifier.width(TOP_LOGO_W)) { HeroTitle(t.title(), 60, logo, 2f) }
         val lead = factLine(e.title, soon?.let { ContinueHidden.airsText(it, now) } ?: resumeLine(e), if (rf != null) null else episodesText(t.mine?.episodes ?: t.show.episodes.size))
         if (rf != null) Text(buildAnnotatedString { withStyle(SpanStyle(color = Arcade.accent)) { append(dueText(rf.due)) }; append(" · " + lead) },
-            color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-        else MetaLine(lead)
+            color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).background(OnPicture).padding(horizontal = 10.dp, vertical = 4.dp), style = SoftShadow)
+        else Box(Modifier.padding(top = 8.dp).background(OnPicture).padding(horizontal = 10.dp, vertical = 4.dp)) { MetaLine(lead) }
         if (e.duration > 0) ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.width(380.dp).padding(top = 12.dp))
         Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val main = Modifier.hint(HintKind.HERO).focusRequester(first).then(focus.settled()).focusProperties { down = below }
             if (soon == null) {
-                Button(onClick = { if (rf != null) rf.start(t.show, e) else onPlay(t.show, e) }, modifier = main) {
+                Button(onClick = { if (rf != null) rf.start(t.show, e) else onPlay(t.show, e) }, modifier = main, colors = onPictureButton()) {
                     Text(if (rf != null) tr("Review %1\$d, then play", rf.due).uppercase() + "  ▶" else "▶  " + tr("Resume").uppercase(), style = Arcade.caps)
                 }
-                if (rf != null) Button(onClick = { onPlay(t.show, e) }, modifier = Modifier.hint(HintKind.HERO).then(focus.settled()).focusProperties { down = below }) { Text(tr("Play now").uppercase(), style = Arcade.caps) }
+                if (rf != null) Button(onClick = { onPlay(t.show, e) }, colors = onPictureButton(), modifier = Modifier.hint(HintKind.HERO).then(focus.settled()).focusProperties { down = below }) { Text(tr("Play now").uppercase(), style = Arcade.caps) }
             } else Text(soonPill(e, soon, now), color = Colors.dim, maxLines = 1, modifier = Modifier.background(block(10)).padding(horizontal = 20.dp, vertical = 12.dp))
-            Button(onClick = { TitleEntry.episodes = true; onShow(t.show) }, modifier = (if (soon == null) Modifier else Modifier.focusRequester(first)).then(focus.settled()).hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Episodes").uppercase(), style = Arcade.caps) }
+            Button(onClick = { TitleEntry.episodes = true; onShow(t.show) }, colors = onPictureButton(), modifier = (if (soon == null) Modifier else Modifier.focusRequester(first)).then(focus.settled()).hint(HintKind.HERO).focusProperties { down = below }) { Text(tr("Episodes").uppercase(), style = Arcade.caps) }
         }
     }
 }

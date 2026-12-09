@@ -152,7 +152,7 @@ internal suspend fun logoPic(context: Context, url: String): LogoPic? {
 }
 
 @Composable
-internal fun LogoTitle(url: String?, fallback: @Composable () -> Unit) {
+internal fun LogoTitle(url: String?, grow: Float = 1f, fallback: @Composable () -> Unit) {
     if (url?.isEmpty() == true) return fallback()
     val context = LocalContext.current
     var pic by remember(url) { mutableStateOf(url?.let(::cachedLogo)) }
@@ -161,17 +161,17 @@ internal fun LogoTitle(url: String?, fallback: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth()) {
         Box(if (failed) Modifier else Modifier.drawWithContent {}.clearAndSetSemantics {}) { fallback() }
         pic?.takeUnless { failed }?.let { p ->
-            BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.BottomStart) { LogoImage(p, maxWidth, maxHeight) }
+            BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.BottomStart) { LogoImage(p, maxWidth, maxHeight, grow) }
         }
     }
 }
 
 @Composable
-private fun LogoImage(pic: LogoPic, maxW: Dp, maxH: Dp) {
+private fun LogoImage(pic: LogoPic, maxW: Dp, maxH: Dp, grow: Float) {
     val density = LocalDensity.current.density
     val w = pic.image.width / density
     val h = pic.image.height / density
-    val s = min(1f, min(min(maxW.value, LOGO_W.toFloat()) / w, maxH.value / h))
+    val s = min(grow, min(min(maxW.value, LOGO_W.toFloat()) / w, maxH.value / h))
     val glowSize = IntSize((pic.glow.width * GLOW_STEP * s).roundToInt(), (pic.glow.height * GLOW_STEP * s).roundToInt())
     val pad = (GLOW_PAD * GLOW_STEP * s).roundToInt()
     Image(pic.image, null, Modifier.size((w * s).dp, (h * s).dp).drawBehind { drawImage(pic.glow, dstOffset = IntOffset(-pad, -pad), dstSize = glowSize) },

@@ -66,10 +66,12 @@ import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.data.streamFound
 import io.github.pedrubik2000.kumapie.i18n.tr
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val SETTLE_FRAMES = 2
-private val ROWS_TOP_TALL = 466.dp
+private const val ROTATE_MS = 8_000L
+private val ROWS_TOP_TALL = 452.dp
 private val ROWS_TOP_SHORT = 24.dp
 
 internal fun rowsTop(tall: Boolean) = if (tall) ROWS_TOP_TALL else ROWS_TOP_SHORT
@@ -111,7 +113,7 @@ internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, leve
     val rowsAt = animateDpAsState(rowsTop(focus.tall), tween(GROW_MS, easing = FastOutSlowInEasing), label = "rows")
     val below = remember { FocusRequester() }
     val toTop = {
-        focus.target = d.resume
+        focus.target = d.top
         focus.folded = d.going.isEmpty() && d.names.isNotEmpty()
         focus.memory.last = null
         scope.launch { runCatching { list.scrollToItem(0) }; first.focusSoon(); runCatching { list.scrollToItem(0) } }
@@ -123,12 +125,11 @@ internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, leve
     var picture by remember { mutableStateOf<PictureAsk?>(null) }
     val pendingUp = remember { BooleanArray(1) }
     val ctx = remember(d, levels) { RowCtx(d, focus, api, levels, first, below, toTop, { i -> scope.launch { runCatching { list.animateScrollToItem(i) } }; Unit }, onShow, onPlay, onDiscovered, onLogin, railFocus, { menu != null || picture != null }) { menu = it } }
-    LaunchedEffect(d.resume) { if (focus.target == null || focus.target is ResumeTarget) focus.target = d.resume }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(d) { prepareHome(context, d, api) }
     KnowIds(levels, d.all)
     AskLevels(levels, d.askRows, focus)
+    topEffects(d, focus, api, first)
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+        if (e.type == KeyEventType.KeyDown) focus.rotate = false
         val r = removed
         val fresh = e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0
         if (undoKey(e) && fresh) pendingUp[0] = false
@@ -138,7 +139,7 @@ internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, leve
             pendingUp[0] = true; removed = null; focus.removed = null; focus.memory.last = null; onUnhide(r.show); scope.launch { focus.bring(0, r.index, r.show.id) }; true
         } else false
     }) {
-        HomeHero(focus, d.warm, api, first, below, d.names.isEmpty(), !d.loggedIn || d.library.any { it.second.isNotEmpty() }, onPlayNow, onShow, onDiscover)
+        HomeHero(focus, d.warm, d.fresh, api, first, below, d.names.isEmpty(), !d.loggedIn || d.library.any { it.second.isNotEmpty() }, onPlayNow, onShow, onDiscover, onDiscovered)
         CompositionLocalProvider(LocalBringIntoViewSpec provides HeadingFirst) {
             LazyColumn(Modifier.fillMaxSize().rowsBelowHero(rowsAt).backToTop(ctx, list, toTop), state = list, contentPadding = PaddingValues(bottom = 240.dp)) { homeRows(ctx) }
         }
@@ -163,6 +164,20 @@ internal fun NetflixHomeBody(d: HomeData, focus: HomeFocus, api: Discovery, leve
             repeat(SETTLE_FRAMES) { withFrameNanos { } }
             if (!held()) toTop()
         }
+    }
+}
+
+@Composable
+private fun topEffects(d: HomeData, focus: HomeFocus, api: Discovery, first: FocusRequester) {
+    LaunchedEffect(d.top) { focus.target.let { t -> if (t == null || t is ResumeTarget || (t is ListTarget && t != d.pick)) focus.target = d.top } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(d) { prepareHome(context, d, api) }
+    LaunchedEffect(focus.rotate, focus.tall, focus.target, d) {
+        val at = d.rotation.indexOfFirst { it.key == focus.target?.key }
+        if (!focus.rotate || !focus.tall || at < 0 || d.rotation.size < 2) return@LaunchedEffect
+        delay(ROTATE_MS)
+        if (focus.topHasFocus) focus.scope?.launch { first.focusSoon() }
+        focus.target = d.rotation[(at + 1) % d.rotation.size]
     }
 }
 

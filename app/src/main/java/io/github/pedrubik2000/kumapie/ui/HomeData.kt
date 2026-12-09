@@ -11,6 +11,8 @@ import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.i18n.tr
 
+private const val WEEK_S = 7 * 24 * 3600L
+
 @Stable
 class HomeData(
     val going: List<Pair<Show, Episode>>, val all: List<Mine>, val loggedIn: Boolean,
@@ -26,12 +28,20 @@ class HomeData(
     val soonFrom: Int = going.indexOfFirst { it.first.id in soon }
     val watching: List<Mine> = if (loggedIn) all.filter { it.watching } else emptyList()
     val planning: List<Mine> = if (loggedIn) planningOrder(all) else emptyList()
+    val fresh: Set<String> = going.mapNotNull { (s, e) ->
+        ContinueHidden.mineOf(byKitsu, s)?.takeIf { m -> m.nextEp > 1 && (e.number ?: 0) == m.nextEp - 1 && m.nextAt - now in 0..WEEK_S }?.let { s.id }
+    }.toSet()
+    val tops: List<ResumeTarget> = going.filter { it.first.id !in soon }.sortedBy { it.first.id !in fresh }.map { (s, e) -> ResumeTarget(s, e, mineFor(s, e)) }
+    val pick: ListTarget? = planning.filter { it.year in 1..java.time.Year.now().value && it.nextEp != 1 }.sortedBy { it.kitsuId }
+        .let { c -> c.getOrNull(java.time.LocalDate.now().dayOfYear % c.size.coerceAtLeast(1)) }?.let(::ListTarget)
+    val rotation: List<HeroTarget> = tops.take(2) + listOfNotNull(pick.takeIf { tops.isNotEmpty() }) + tops.drop(2)
     val names: List<String> = listOfNotNull(
         tr("Continue watching").takeIf { going.isNotEmpty() },
         tr("Watching on AniList").takeIf { watching.isNotEmpty() },
         tr("Planning on AniList").takeIf { planning.isNotEmpty() },
     )
     val resume: ResumeTarget? = going.firstOrNull()?.let { (s, e) -> ResumeTarget(s, e, mineFor(s, e)) }
+    val top: ResumeTarget? = tops.firstOrNull() ?: resume
 
     val askRows: List<List<String>> = listOf(
         going.mapNotNull { it.first.kitsuId() }.takeIf { going.isNotEmpty() },

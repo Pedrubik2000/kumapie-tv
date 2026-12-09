@@ -62,13 +62,13 @@ object CardStorage {
         return cards.filter { c -> forms[c.note].orEmpty().ifEmpty { listOf(CardIndex.form(c.word)) }.any { it in marked } }
     }
 
-    suspend fun remove(context: Context, known: KnownWords, onlyKnown: Boolean): Result<Int> {
+    suspend fun remove(context: Context, known: KnownWords, onlyKnown: Boolean, only: (Srs.Card) -> Boolean = { true }): Result<Int> {
         val since = System.currentTimeMillis()
         val line = DeviceSync.syncNow(context)
         if (line.isNotEmpty() && DeviceSync.lastOk(context) < since) return Result.failure(IllegalStateException(line))
         val s = Cards.get(context).srs.store(Lang.JAPANESE) ?: return Result.success(0)
         val n = runCatching { withContext(Dispatchers.IO) {
-            val cards = s.cards().let { if (onlyKnown) knownCards(it, known) else it }
+            val cards = s.cards().let { if (onlyKnown) knownCards(it, known) else it }.filter(only)
             val forms = known.cardIndex.snapshot().first
             known.cardIndex.remember(cards.flatMap { c ->
                 forms[c.note].orEmpty().ifEmpty { listOf(CardIndex.form(c.word)) }.map { f -> f.lowercase() to if (c.stability == null) "b" else "k" }
@@ -80,6 +80,10 @@ object CardStorage {
         known.reloadCards()
         return Result.success(n)
     }
+
+    fun lineless(c: Srs.Card) = "hachidori" in c.tags.split(' ') && ("[audio:" !in c.fields || "<img" !in c.fields)
+
+    fun linelessCount(context: Context): Int = Cards.get(context).srs.store(Lang.JAPANESE)?.cards()?.count(::lineless) ?: 0
 
     fun revive(s: Srs, word: String): Srs.Card? =
         s.db.query("SELECT id FROM cards WHERE word = ? AND (' ' || tags || ' ') LIKE '% $REMOVED %' ORDER BY id LIMIT 1", arrayOf(word)) { it.long(0) }

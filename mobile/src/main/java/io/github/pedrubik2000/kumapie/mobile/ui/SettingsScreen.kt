@@ -183,7 +183,7 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
             LookGap(Modifier.padding(vertical = 8.dp)); DeviceFileSection(library); LookGap(Modifier.padding(vertical = 8.dp)); SyncSection(settings); LookGap(Modifier.padding(vertical = 8.dp))
             CheckSetupSection(settings)
         }
-        "storage" -> StorageSection(library, onUpdate); "hachidori" -> HachidoriSection()
+        "storage" -> StorageSection(library, onUpdate); "hachidori" -> HachidoriSection(library)
     }
 }
 

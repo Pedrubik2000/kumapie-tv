@@ -99,6 +99,8 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "Adding the line's audio and picture…" to "Añadiendo el audio y la imagen de la línea…",
     "This card has no line audio or picture, so it won't come up in Review." to "Esta tarjeta no tiene el audio ni la imagen de la línea, así que no saldrá en Repasar.",
     "%s has no line audio or picture, so it won't come up in Review." to "%s no tiene el audio ni la imagen de la línea, así que no saldrá en Repasar.",
+    "%s from Hachidori have no line audio or picture, so they won't come up in Review." to "%s de Hachidori no tienen el audio ni la imagen de la línea, así que no saldrán en Repasar.",
+    "Remove them" to "Quitarlas",
     "Cards you mine in Hachidori go to" to "Las tarjetas que creas en Hachidori van a",
     "kuma3 or AnkiDroid" to "kuma3 o AnkiDroid",
     "With a computer linked in Hachidori settings, they go to Anki on the PC." to "Con una computadora enlazada en los ajustes de Hachidori, van a Anki en el PC.",

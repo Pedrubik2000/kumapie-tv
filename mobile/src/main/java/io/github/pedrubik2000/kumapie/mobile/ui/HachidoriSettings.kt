@@ -65,7 +65,7 @@ private fun rememberHachidoriSwitch(): HachidoriSwitch {
 }
 
 @Composable
-internal fun HachidoriSection() {
+internal fun HachidoriSection(library: io.github.pedrubik2000.kumapie.mobile.offline.Library) {
     val h = rememberHachidoriSwitch()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SwitchRow(tr("Hachidori popup when I tap a word"), { h.on }, h::turn)
@@ -78,6 +78,7 @@ internal fun HachidoriSection() {
             }
             Text(h.targetNote ?: tr("With a computer linked in Hachidori settings, they go to Anki on the PC."), fontSize = 13.sp, color = Colors.dim)
         }
+        LinelessCards(library)
     }
 }
 

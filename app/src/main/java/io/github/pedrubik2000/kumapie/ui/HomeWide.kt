@@ -55,7 +55,6 @@ private val CARD_H = 225.dp
 private val INFO_H = 80.dp
 private val LOGO_H = 52.dp
 private val LOGO_BOX_W = 176.dp
-private const val FADE_MS = 150
 internal const val PENDING = "pending"
 
 @Stable
@@ -77,12 +76,12 @@ internal fun SlotRow(slot: Slot, keep: () -> Boolean, row: @Composable () -> Uni
 
 @Composable
 private fun SlotView(c: SlotCard) = Column(Modifier.padding(start = RAIL, top = 12.dp).width(WIDE_W)) {
-    Box(Modifier.size(WIDE_W, CARD_H).clip(PosterSlab).background(Color.Black).border(3.dp, Colors.accent, PosterSlab)) {
+    Box(Modifier.size(WIDE_W, CARD_H).clip(PosterSlab).border(3.dp, Colors.accent, PosterSlab)) {
         var last by remember { mutableStateOf<Painter?>(null) }
         var shown by remember { mutableStateOf("") }
         val asked = PicturePreview.of(c.key) ?: c.banner
         if (asked != PENDING) shown = asked
-        AsyncImage(ImageRequest.Builder(LocalContext.current).data(shown).crossfade(FADE_MS).build(), c.title, Modifier.fillMaxSize(),
+        AsyncImage(ImageRequest.Builder(LocalContext.current).data(shown).build(), c.title, Modifier.fillMaxSize(),
             placeholder = last, alignment = Alignment.TopCenter, contentScale = ContentScale.Crop, onSuccess = { last = it.painter })
         Box(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp).width(LOGO_BOX_W)) { LogoTitle(c.logo) { CardName(c.title) } }
         c.progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }

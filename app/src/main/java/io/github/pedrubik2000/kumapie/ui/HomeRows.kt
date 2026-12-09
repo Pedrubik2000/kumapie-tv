@@ -249,7 +249,7 @@ private fun BoxedRow(c: RowCtx, at: Int, keys: List<Any>, itemKey: (Int) -> Any,
     val total = if (loopsSeamless(n)) n + minOf(LOOP_TAIL, n) else n
     val slot = remember { Slot() }
     SlotRow(slot, c.keep) {
-        LazyRow(c.focus.straight(at).drawWithContent { clipRect(left = RAIL.toPx()) { this@drawWithContent.drawContent() } }, state = state,
+        LazyRow(c.focus.straight(at).drawWithContent { clipRect(left = (if (slot.shown(c.keep) != null) RAIL + WIDE_W else RAIL).toPx()) { this@drawWithContent.drawContent() } }, state = state,
             horizontalArrangement = Arrangement.spacedBy(ROW_GAP), contentPadding = if (slot.shown(c.keep) != null) SLOT_PADDING else ROW_PADDING) {
             items(total, key = { i -> if (i < n) itemKey(i) else "loop$i" }) { i ->
                 val home = i % n

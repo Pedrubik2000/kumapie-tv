@@ -127,6 +127,7 @@ dependencies {
     implementation("jakarta.validation:jakarta.validation-api:3.0.2")
     implementation(project(":core"))
     implementation(project(":lang"))
+    implementation(project(":hachidori-android"))
     implementation(files(sherpaAar))
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)

@@ -13,28 +13,29 @@ object Onboarding {
     const val ANILIST = "anilist"
     const val VIDEOS = "videos"
     const val COLOURING = "colouring"
+    const val POPUP = "popup"
     const val DOWNLOADS = "downloads"
-    val STEPS = listOf(LANGUAGE, MAIN, ANILIST, VIDEOS, COLOURING, DOWNLOADS)
+    val STEPS = listOf(LANGUAGE, MAIN, ANILIST, VIDEOS, COLOURING, POPUP, DOWNLOADS)
     val FROM_PC = setOf(ANILIST, VIDEOS, COLOURING, DOWNLOADS)
 
     enum class State { DONE, COPIED, NEEDED, OPTIONAL, PC }
 
     data class Item(val step: String, val label: String, val state: State, val sub: String)
 
-    private fun applies(step: String, learningJa: Boolean) = step != COLOURING || learningJa
+    private fun applies(step: String, learningJa: Boolean, phone: Boolean) = (step != COLOURING || learningJa) && (step != POPUP || phone)
 
-    fun next(done: Set<String>, copied: Set<String>, learningJa: Boolean): String? =
-        STEPS.firstOrNull { it !in done && it !in copied && applies(it, learningJa) }
+    fun next(done: Set<String>, copied: Set<String>, learningJa: Boolean, phone: Boolean = false): String? =
+        STEPS.firstOrNull { it !in done && it !in copied && applies(it, learningJa, phone) }
 
-    fun counted(learningJa: Boolean): List<String> = STEPS.filter { it != LANGUAGE && applies(it, learningJa) }
+    fun counted(learningJa: Boolean, phone: Boolean = false): List<String> = STEPS.filter { it != LANGUAGE && applies(it, learningJa, phone) }
 
-    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, pc: Boolean = false): List<Item> =
-        STEPS.filter { applies(it, learningJa) }.map { s ->
+    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, pc: Boolean = false, phone: Boolean = false): List<Item> =
+        STEPS.filter { applies(it, learningJa, phone) }.map { s ->
             val state = when {
                 pc && s in FROM_PC -> State.PC
                 s in copied -> State.COPIED
                 s in done -> State.DONE
-                s == MAIN || s == COLOURING || s == DOWNLOADS -> State.OPTIONAL
+                s == MAIN || s == COLOURING || s == POPUP || s == DOWNLOADS -> State.OPTIONAL
                 else -> State.NEEDED
             }
             val sub = if (s == current && s in detail) detail.getValue(s) else when (state) {
@@ -53,6 +54,7 @@ object Onboarding {
         ANILIST -> tr("AniList")
         VIDEOS -> tr("Videos")
         COLOURING -> tr("Word colouring")
+        POPUP -> tr("Popup")
         else -> tr("Downloads")
     }
 

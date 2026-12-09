@@ -94,4 +94,12 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "Remove all cards (%d)" to "Quitar todas las tarjetas (%d)",
     "Syncing first…" to "Sincronizando primero…",
     "Not removed: %s" to "No se quitaron: %s",
+    "Hachidori popup when I tap a word" to "Ventana de Hachidori al tocar una palabra",
+    "Open Hachidori settings" to "Abrir los ajustes de Hachidori",
+    "Downloading Hachidori…" to "Descargando Hachidori…",
+    "Couldn't download Hachidori: %s" to "No se pudo descargar Hachidori: %s",
+    "Popup" to "Ventana",
+    "kumapie's popup" to "Ventana de kumapie",
+    "What opens when you tap a word. Hachidori is Yomitan's popup and can link to Anki on your computer. You can change it later in Settings › Hachidori." to
+        "Lo que se abre al tocar una palabra. Hachidori es la ventana de Yomitan y puede conectarse a Anki en tu computadora. Puedes cambiarlo luego en Ajustes › Hachidori.",
 )

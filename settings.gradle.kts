@@ -13,4 +13,5 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "kumapie-tv"
-include(":core", ":app", ":mobile", ":lang", ":desktop", ":kumahub")
+include(":core", ":app", ":mobile", ":lang", ":desktop", ":kumahub", ":hachidori-android")
+project(":hachidori-android").projectDir = file("hachidori/android/lib")

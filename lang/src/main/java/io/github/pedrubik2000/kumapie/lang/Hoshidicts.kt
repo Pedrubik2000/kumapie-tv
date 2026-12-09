@@ -45,33 +45,22 @@ class YomitanDictionaries private constructor(private val context: Context) {
         val hidden get() = title.startsWith(SeriesCharacters.TITLE)
     }
 
+    private val stamp = FileStamp(listFile)
     private val _all = MutableStateFlow(load())
     private val _shown = MutableStateFlow(_all.value.filterNot { it.hidden })
     val all: StateFlow<List<Dict>> = _shown
     val series get() = _all.value.filter { it.hidden }
 
-    fun of(lang: Lang): List<Dict> = _shown.value.filter { it.lang == lang.code }
+    fun of(lang: Lang): List<Dict> { if (stamp.changed()) reload(); return _shown.value.filter { it.lang == lang.code } }
+
+    private fun reload() { synchronized(this) {
+        if (!stamp.changed(force = true)) return
+        closeAll(); stamp.mark(); load().let { _all.value = it; _shown.value = it.filterNot { d -> d.hidden }; version++ }
+    } }
 
     suspend fun importSeries(zip: File) = work.withLock { withContext(Dispatchers.IO) { importFile(zip, Lang.JAPANESE, null) } }
 
-    fun zipsIn(tree: Uri): List<Uri> {
-        val out = ArrayList<Pair<String, Uri>>()
-        fun walk(docId: String, path: String) {
-            val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
-            context.contentResolver.query(children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE),
-                null, null, null)?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getString(0)
-                    val name = c.getString(1)
-                    if (c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) walk(id, "$path$name/")
-                    else if (name.endsWith(".zip", true)) out += "$path$name" to android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                }
-            }
-        }
-        walk(android.provider.DocumentsContract.getTreeDocumentId(tree), "")
-        return out.sortedBy { it.first }.map { it.second }
-    }
+    fun zipsIn(tree: Uri): List<Uri> = zipsInTree(context, tree)
 
     fun pcJapanese(server: String): List<String> =
         JSONArray(java.net.URL("$server/api/models/ja-dicts").readText()).let { a -> (0 until a.length()).map(a::getString) }
@@ -108,18 +97,18 @@ class YomitanDictionaries private constructor(private val context: Context) {
             val folder = r.getString("folder")
             synchronized(this) {
                 closeAll()
-                replacing?.let { if (it.folder != folder) File(base, it.folder).deleteRecursively() }
-                File(base, folder).deleteRecursively()
-                if (!File(tmp, folder).renameTo(File(base, folder))) throw IOException(tr("couldn't move %s into place", folder))
                 val title = r.getString("title")
                 val grp = group.ifBlank { wtyGroup(title) }
                 val d = Dict(folder, title, lang.code, r.optString("revision"), r.optLong("terms"),
                     r.optLong("freq"), r.optLong("pitch"), r.optLong("kanji"), true, r.optBoolean("isUpdatable"),
                     r.optString("indexUrl").takeIf { it.isNotBlank() && it != "null" },
                     r.optString("downloadUrl").takeIf { it.isNotBlank() && it != "null" }, grp)
-                val old = _all.value.indexOfFirst { it.folder == folder || it.folder == replacing?.folder }
-                save(if (old >= 0) _all.value.toMutableList().also { it[old] = d.copy(enabled = it[old].enabled) }
-                     else _all.value + d)
+                File(base, folder).deleteRecursively()
+                if (!File(tmp, folder).renameTo(File(base, folder))) throw IOException(tr("couldn't move %s into place", folder))
+                reload()
+                val (next, gone) = withImported(_all.value, d, replacing?.folder)
+                save(next)
+                gone.filter { it.folder != folder }.forEach { removeFolder(base, it.folder) }
             }
             return tr("%1\$s %2\$s: imported (%3\$s)", r.getString("title"), r.optString("revision"), listOf(r.optLong("terms") to tr("words"),
                 r.optLong("freq") to tr("frequencies"), r.optLong("pitch") to tr("pronunciations")).filter { it.first > 0 }
@@ -183,9 +172,10 @@ class YomitanDictionaries private constructor(private val context: Context) {
     }
 
     @Synchronized fun delete(folder: String) {
+        reload()
         closeAll()
-        File(base, folder).deleteRecursively()
         save(_all.value.filter { it.folder != folder })
+        removeFolder(base, folder)
     }
 
     fun query(lang: Lang, word: String): List<Term> = synchronized(this) {
@@ -222,10 +212,13 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private fun isChar(d: Dict) = d.title.contains("character", ignoreCase = true)
     private fun names(lang: Lang, series: Int) = group("names:$series:", lang) { isChar(it) && (series == SeriesCharacters.ANY || SeriesCharacters.idOf(it.title) == series) }
     private fun has(h: Long?, word: String) = h != null && Hoshidicts.nativeQuery(h, word).length > 2
-     private fun group(key: String, lang: Lang, pick: (Dict) -> Boolean): Long? = handles.getOrPut(key + lang.code) {
-        val dicts = _all.value.filter { it.lang == lang.code && it.enabled && it.terms > 0 && pick(it) }
-        if (dicts.isEmpty()) return null
-        Hoshidicts.nativeOpen().also { h -> dicts.forEach { Hoshidicts.nativeAdd(h, File(base, it.folder).path, 0) } }
+    private fun group(key: String, lang: Lang, pick: (Dict) -> Boolean): Long? {
+        if (stamp.changed()) reload()
+        return handles.getOrPut(key + lang.code) {
+            val dicts = _all.value.filter { it.lang == lang.code && it.enabled && it.terms > 0 && pick(it) }
+            if (dicts.isEmpty()) return null
+            Hoshidicts.nativeOpen().also { h -> dicts.forEach { Hoshidicts.nativeAdd(h, File(base, it.folder).path, 0) } }
+        }
     }
 
     fun characterTerms(lang: Lang, word: String, series: Int = SeriesCharacters.ANY): List<Term> = synchronized(this) {
@@ -270,6 +263,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
             .ifBlank { wtyGroup(title) }
 
     private fun handle(lang: Lang): Long? {
+        if (stamp.changed()) reload()
         handles[lang.code]?.let { return it }
         val dicts = of(lang).filter { it.enabled }
         if (dicts.none { it.terms > 0 }) return null
@@ -291,13 +285,14 @@ class YomitanDictionaries private constructor(private val context: Context) {
     }
 
     private fun edit(change: (List<Dict>) -> List<Dict>) {
+        reload()
         closeAll()
         save(change(_all.value))
     }
 
     private fun save(list: List<Dict>) {
         _all.value = list; _shown.value = list.filterNot { it.hidden }; version++
-        listFile.writeText(JSONArray(list.map(::toJson)).toString())
+        stamp.write(JSONArray(list.map(::toJson)).toString())
     }
 
     fun addCopied(d: Dict) = synchronized(this) { if (_all.value.none { it.folder == d.folder }) edit { it + d } }

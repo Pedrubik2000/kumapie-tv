@@ -2,9 +2,9 @@
 # Builds hoshidicts (bee-san's fork, GPL-3.0) with kumapie's JNI layer for Android into
 # lang/src/main/jniLibs/<abi>/libhoshidicts_jni.so (Yomitan dictionaries: lang/.../Hoshidicts.kt); ABI=arm64-v8a (phones,
 # the default) or armeabi-v7a (32-bit TVs).
-# Needs the Android NDK and CMake >= 3.22 (run in WSL): ANDROID_NDK_HOME=/path/to/ndk [ABI=...] tools/hoshidicts/build.sh [commit]
+# Needs the Android NDK and CMake >= 3.31 (run in WSL): ANDROID_NDK_HOME=/path/to/ndk [ABI=...] tools/hoshidicts/build.sh [commit]
 set -euo pipefail
-COMMIT=${1:-7ae305f}
+COMMIT=${1:-2b6a697}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ABI=${ABI:-arm64-v8a}
 OUT=$HERE/../../lang/src/main/jniLibs/$ABI/libhoshidicts_jni.so

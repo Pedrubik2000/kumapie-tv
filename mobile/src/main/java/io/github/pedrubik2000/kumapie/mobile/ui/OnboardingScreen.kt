@@ -68,15 +68,15 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
     val ja = "ja" in settings.learning()
     val done = remember(rev) { Onboarding.done(prefs) }
     val copied = remember(rev) { Onboarding.copied(prefs) }
-    val current = opened ?: Onboarding.next(done, copied, ja) ?: Onboarding.DOWNLOADS
+    val current = opened ?: Onboarding.next(done, copied, ja, phone = true) ?: Onboarding.DOWNLOADS
     val hostScope = androidx.compose.runtime.rememberCoroutineScope()
     var stepNow by remember { mutableStateOf("") }
     val flow = remember { MainDeviceFlow(prefs, LivePairing(context.applicationContext)) }
     val phase by flow.phase.collectAsState()
     val pairing = ((phase as? MainDeviceFlow.Phase.Waiting)?.hub ?: (phase as? MainDeviceFlow.Phase.Ready)?.hub)?.let { it.name.ifEmpty { it.address } }.orEmpty()
     var pcSelected by remember { mutableStateOf(false) }
-    val items = remember(rev, current, pairing, pcSelected) { Onboarding.list(done, copied, ja, details(settings, pairing), current, pcSelected && current == Onboarding.MAIN) }
-    val counted = Onboarding.counted(ja)
+    val items = remember(rev, current, pairing, pcSelected) { Onboarding.list(done, copied, ja, details(settings, pairing), current, pcSelected && current == Onboarding.MAIN, phone = true) }
+    val counted = Onboarding.counted(ja, phone = true)
     SideEffect { stepNow = current }
     val caption = tr("Step %1\$d of %2\$d", counted.indexOf(current) + 1, counted.size) + " · " +
         if (current == Onboarding.MAIN) (if ((phase as? MainDeviceFlow.Phase.Pick)?.let { it.hubs.isNotEmpty() || it.pcs.isNotEmpty() } ?: (phase is MainDeviceFlow.Phase.Ready || phase is MainDeviceFlow.Phase.Waiting)) tr("Optional · saves %d steps", counted.count { it in SAVES }) else tr("Optional")) else if (current == Onboarding.DOWNLOADS) tr("Automatic") else if (items.first { it.step == current }.state == State.OPTIONAL) tr("Optional") else tr("Needed")
@@ -101,6 +101,7 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
                         Onboarding.LANGUAGE -> LanguagePage(settings) { complete(current) }
                         Onboarding.MAIN -> MainDeviceStep(flow, hostScope, caption, Onboarding.MAIN !in done, { pcSelected = it }, onDone) { if (stepNow == Onboarding.MAIN) go(null) else rev++ }
                         Onboarding.ANILIST -> AniListPage(settings, caption, from.takeIf { Onboarding.ANILIST in copied }) { complete(current) }
+                        Onboarding.POPUP -> PopupPage(caption) { complete(current) }
                         Onboarding.VIDEOS -> VideosPage(settings, caption, from.takeIf { Onboarding.VIDEOS in copied }) { complete(current) }
                         else -> DownloadsPage(library, caption) {
                             MainDeviceFlow.clear(prefs)

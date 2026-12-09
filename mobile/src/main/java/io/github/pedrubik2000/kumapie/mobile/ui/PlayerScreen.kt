@@ -199,6 +199,7 @@ internal fun ScenePlayer(
     var options by remember { mutableStateOf(false) }
     var sceneList by remember { mutableStateOf(false) }
     var resumeAfter by remember { mutableStateOf(false) }
+    val hachidoriTap = hachidoriTaps(ctl, { resumeAfter = true }) { if (resumeAfter) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
     val playerView = remember { arrayOfNulls<PlayerView>(1) }
     var seekStep by remember { mutableIntStateOf(settings.seekStep) }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -339,7 +340,7 @@ internal fun ScenePlayer(
 
         Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { tap ->
             when (tap) {
-                is SubtitleTap.Word -> { val was = ctl.playing; if (tapWord(ctl, picker, tap.line, tap.seg)) resumeAfter = was }
+                is SubtitleTap.Word -> if (hachidoriTap?.invoke(tap) != true) { val was = ctl.playing; if (tapWord(ctl, picker, tap.line, tap.seg)) resumeAfter = was }
                 SubtitleTap.Box -> videoTap()
             }
         }, onSelect = { selected = it }, lift = if (settings.subtitleStyleOpen) (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp else 0.dp,

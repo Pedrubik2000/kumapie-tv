@@ -61,7 +61,7 @@ import kotlinx.coroutines.withContext
 
 internal val SECTIONS = listOf(
     "anilist" to "AniList", "episodes" to "Making episodes", "words" to "Known words", "dicts" to "Dictionaries & word audio",
-    "watching" to "Watching", "device" to "You & this device", "storage" to "Storage & updates",
+    "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,7 +140,7 @@ private fun rememberSummaries(library: Library): Map<String, String> {
         "soniox" -> tr("Soniox translation"); "device" -> tr("Google translation"); else -> tr("no translation")
     }
     val learning = remember { settings.learning() }
-    return slow + mapOf("anilist" to aniListLogins.intValue.let { AniListAccount.summary(settings) },
+    return slow + mapOf("hachidori" to if (io.github.pedrubik2000.hachidori.Hachidori.get(context).enabled) tr("On") else tr("Off"), "anilist" to aniListLogins.intValue.let { AniListAccount.summary(settings) },
         "episodes" to listOfNotNull(if (settings.transcriber == "parakeet") "Parakeet" else "Soniox", english,
             followed.takeIf { it > 0 }?.let { tr("%d followed", it) }).joinToString(" · "),
         "dicts" to io.github.pedrubik2000.kumapie.data.Lang.ALL.filter { it.code in learning }
@@ -183,7 +183,7 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
             LookGap(Modifier.padding(vertical = 8.dp)); DeviceFileSection(library); LookGap(Modifier.padding(vertical = 8.dp)); SyncSection(settings); LookGap(Modifier.padding(vertical = 8.dp))
             CheckSetupSection(settings)
         }
-        "storage" -> StorageSection(library, onUpdate)
+        "storage" -> StorageSection(library, onUpdate); "hachidori" -> HachidoriSection()
     }
 }
 

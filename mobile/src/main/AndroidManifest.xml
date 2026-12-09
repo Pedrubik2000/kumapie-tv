@@ -45,6 +45,11 @@
         </activity>
 
         <provider
+            android:name=".HachidoriStore"
+            android:authorities="${applicationId}.hstore"
+            android:exported="true" />
+
+        <provider
             android:name=".WordColours"
             android:authorities="${applicationId}.words"
             android:exported="true"

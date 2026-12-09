@@ -3,5 +3,5 @@
 	url = https://github.com/Pedrubik2000/KumaHub
 [submodule "hachidori"]
 	path = hachidori
-	url = C:/dojo/hachidori
+	url = https://github.com/Pedrubik2000/hachidori.git
 	branch = android

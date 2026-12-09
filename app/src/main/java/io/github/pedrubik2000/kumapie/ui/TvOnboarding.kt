@@ -107,7 +107,7 @@ internal class StepNav(val settings: Settings, val step: () -> String, val set: 
         if (next == null || from == Onboarding.DOWNLOADS) { Startup.onboard(prefs); finish() } else set(next)
     }
 
-    fun back() { Onboarding.STEPS.getOrNull(Onboarding.STEPS.indexOf(step()) - 1)?.let(set) }
+    fun back() { (Onboarding.STEPS - Onboarding.POPUP).let { s -> s.getOrNull(s.indexOf(step()) - 1)?.let(set) } }
 
     fun viewOnly(): Set<String> = Onboarding.copied(prefs) + (if (Onboarding.MAIN in Onboarding.done(prefs)) setOf(Onboarding.MAIN) else emptySet())
 

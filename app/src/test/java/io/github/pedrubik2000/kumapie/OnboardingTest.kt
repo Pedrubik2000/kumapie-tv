@@ -54,7 +54,15 @@ class OnboardingTest {
         assertEquals(State.NEEDED to "Needed", l.getValue("videos").let { it.state to it.sub })
         assertEquals(State.OPTIONAL to "Optional", l.getValue("colouring").let { it.state to it.sub })
         assertEquals(State.OPTIONAL to "Automatic", l.getValue("downloads").let { it.state to it.sub })
-        assertEquals(Onboarding.STEPS, Onboarding.list(emptySet(), emptySet(), true).map { it.step })
+        assertEquals(Onboarding.STEPS - Onboarding.POPUP, Onboarding.list(emptySet(), emptySet(), true).map { it.step })
+        assertEquals(Onboarding.STEPS, Onboarding.list(emptySet(), emptySet(), true, phone = true).map { it.step })
+    }
+
+    @Test fun thePopupStepIsOptionalAndOnlyOnThePhone() {
+        val done = Onboarding.STEPS.toSet() - setOf("popup", "downloads")
+        assertEquals("downloads", Onboarding.next(done, emptySet(), true))
+        assertEquals("popup", Onboarding.next(done, emptySet(), true, phone = true))
+        assertEquals(State.OPTIONAL to "Optional", Onboarding.list(done, emptySet(), true, phone = true).first { it.step == "popup" }.let { it.state to it.sub })
     }
 
     @Test fun doneWithoutDetailSaysDoneAndCurrentShowsItsDetail() {

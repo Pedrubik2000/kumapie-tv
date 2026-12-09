@@ -96,6 +96,21 @@ class MainActivity : ComponentActivity() {
         setContent { MobileTheme { App(library, prepare = prepare) } }
     }
 
+    override fun onResume() {
+        super.onResume()
+        HachidoriMode.attach(this)
+    }
+
+    override fun onPause() {
+        if (HachidoriMode.on(this)) HachidoriMode.of(this).flush()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        io.github.pedrubik2000.hachidori.Hachidori.get(this).detach(this)
+        super.onDestroy()
+    }
+
     private fun aniListLogin(intent: android.content.Intent): Boolean {
         val data = intent.data?.takeIf { it.host == "anilist-auth" } ?: return false
         val token = io.github.pedrubik2000.kumapie.data.AniList.tokenOf(data.toString()) ?: return true

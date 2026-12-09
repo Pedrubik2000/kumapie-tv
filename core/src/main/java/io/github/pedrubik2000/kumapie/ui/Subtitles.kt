@@ -195,7 +195,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                         .onGloballyPositioned { coords = it; onAnchor(anchored(anchorOf(it, layout, range))) }
                         .then(if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
                             fun tap(p: Offset) {
-                                val word = if (blurred) null else layout?.let { wordAt(it, p, ranges) }
+                                val word = if (blurred) null else layout?.let { l -> wordAt(l, p, ranges)?.let { w -> w.copy(onScreen = onScreen(coords, l, ranges.first { it.second == w }.first)) } }
                                 tapHandler?.invoke(word ?: SubtitleTap.Box)
                             }
                             awaitEachGesture {
@@ -291,7 +291,7 @@ private fun shadowOnly(text: AnnotatedString, radius: Float): AnnotatedString = 
 }
 
 sealed interface SubtitleTap {
-    data class Word(val line: Int, val seg: Int) : SubtitleTap
+    data class Word(val line: Int, val seg: Int, val onScreen: Rect? = null) : SubtitleTap
     data object Box : SubtitleTap
 }
 
@@ -315,6 +315,13 @@ private fun wordAt(l: TextLayoutResult, p: Offset, ranges: List<Pair<IntRange, S
     return ranges.firstOrNull { (r, _) ->
         r.any { i -> l.getBoundingBox(i).inflate(slop).contains(p) }
     }?.second
+}
+
+private fun onScreen(c: LayoutCoordinates?, l: TextLayoutResult, r: IntRange): Rect? {
+    if (c == null || !c.isAttached) return null
+    val first = l.getBoundingBox(r.first)
+    val right = r.lastOrNull { l.getLineForOffset(it) == l.getLineForOffset(r.first) }?.let { l.getBoundingBox(it).right } ?: first.right
+    return Rect(c.localToScreen(Offset(first.left, first.top)), c.localToScreen(Offset(right, first.bottom)))
 }
 
 private fun anchorOf(c: LayoutCoordinates, l: TextLayoutResult?, range: IntRange?): Rect? {

@@ -17,19 +17,25 @@ fun ownReview(context: android.content.Context, lang: String, reviewedOnly: Bool
                 val now = System.currentTimeMillis()
                 srs?.cards().orEmpty().filter { (it.due ?: 0L) <= now && (!reviewedOnly || it.due != null) }
                     .sortedWith(compareBy({ it.due == null }, { it.due ?: it.created }))
-                    .mapNotNull { c ->
-                        val (audio, image) = media(context, c.fields) ?: return@mapNotNull null
-                        val word = plain(c.word)
-                        val reading = FURIGANA.find(c.word)?.groupValues?.get(2).orEmpty().ifEmpty { word.takeIf(JapaneseLookup::kana).orEmpty() }
-                        SrsCard(word, plain(c.sentence), "", plain(c.meaning),
-                            if (c.due == null) "new" else "review", audio, c.id, image, reading, listOfNotNull(SAVED_PITCH.find(c.word)?.groupValues?.get(1)?.toIntOrNull()),
-                            runCatching { org.json.JSONObject(c.fields).optString(SrsCards.SENSE) }.getOrDefault(""), senses(c.meaning))
-                    }
+                    .mapNotNull { reviewCard(context, it) }
             }
         },
         rate = { c, r -> withContext(Dispatchers.IO) { requireNotNull(srs).rate(c.id, r) } },
         details = { c -> withContext(Dispatchers.IO) { pitches(YomitanDictionaries.get(context), c.word, c.reading).takeIf { it.isNotEmpty() }?.let { c.copy(pitches = it) } ?: c } },
     )
+}
+
+fun reviewCard(context: android.content.Context, c: kumahub.srs.Srs.Card): SrsCard? {
+    val (audio, image) = media(context, c.fields) ?: return null
+    val word = plain(c.word)
+    val reading = FURIGANA.find(c.word)?.groupValues?.get(2).orEmpty().ifEmpty { word.takeIf(JapaneseLookup::kana).orEmpty() }
+    return SrsCard(word, plain(c.sentence), "", plain(c.meaning),
+        if (c.due == null) "new" else "review", audio, c.id, image, reading, listOfNotNull(SAVED_PITCH.find(c.word)?.groupValues?.get(1)?.toIntOrNull()),
+        runCatching { org.json.JSONObject(c.fields).optString(SrsCards.SENSE) }.getOrDefault(""), senses(c.meaning))
+}
+
+suspend fun noteCard(context: android.content.Context, note: Long): SrsCard? = withContext(Dispatchers.IO) {
+    Cards.get(context).srs.store(Lang.JAPANESE)?.cards(listOf(note))?.firstOrNull()?.let { reviewCard(context, it) }
 }
 
 private fun media(context: android.content.Context, fields: String): Pair<String, String>? {

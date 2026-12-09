@@ -31,7 +31,7 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.PitchMorae
 
 @Composable
-internal fun ReviewCard(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: () -> Unit, onRate: (Int) -> Unit) {
+internal fun ReviewCard(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: () -> Unit, onRate: ((Int) -> Unit)?) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 700.dp
         val sentence = @Composable {
@@ -40,7 +40,7 @@ internal fun ReviewCard(card: SrsCard, shown: Boolean, onShow: () -> Unit, onLis
         }
         val panel = @Composable {
             WordPanel(card, shown)
-            if (shown) Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (shown && onRate != null) Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("Again" to Colors.unknown, "Hard" to Colors.ratingHard, "Good" to Colors.due, "Easy" to Colors.mined).forEachIndexed { n, (label, color) ->
                     RateButton(tr(label), color, Modifier.fillMaxWidth()) { onRate(n + 1) }
                 }

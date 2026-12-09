@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class AppAnkiConnect(private val context: Context) {
+class AppAnkiConnect(private val context: Context, private val added: (Long, Map<String, String>) -> Unit = { _, _ -> }, private val browse: (Long) -> Unit = {}) {
     private val srs get() = Cards.get(context).srs
     private val lang = Lang.JAPANESE
     private val model = lang.noteTypes.first()
@@ -31,11 +31,11 @@ class AppAnkiConnect(private val context: Context) {
         "canAddNotesWithErrorDetail" -> JSONArray(list(p, "notes").map { n ->
             duplicate(n)?.let { JSONObject().put("canAdd", false).put("error", it) } ?: JSONObject().put("canAdd", true)
         })
-        "addNote" -> p.getJSONObject("note").let { n -> duplicate(n)?.let(::error); try { srs.mine(lang, withMedia(n), tags(n)) } catch (e: IllegalStateException) { if (srs.existing(lang, fields(n)) != null) error(DUPLICATE) else throw e } }
+        "addNote" -> p.getJSONObject("note").let { n -> duplicate(n)?.let(::error); try { withMedia(n).let { f -> srs.mine(lang, f, tags(n)).also { added(it, f) } } } catch (e: IllegalStateException) { if (srs.existing(lang, fields(n)) != null) error(DUPLICATE) else throw e } }
         "updateNoteFields" -> p.getJSONObject("note").let { n -> check(srs.update(n.getLong("id"), fields(n), null)) { "note was not found: ${n.getLong("id")}" }; JSONObject.NULL }
         "getMediaFilesNames" -> glob(p.optString("pattern", "*")).let { re -> JSONArray(CardMedia.dir(context).list().orEmpty().filter { re.matches(it) }) }
         "storeMediaFile" -> store(p)
-        "guiBrowse" -> JSONArray()
+        "guiBrowse" -> JSONArray(find(p.getString("query")).map { it.id }.also { it.firstOrNull()?.let(browse) })
         "multi" -> JSONArray(list(p, "actions").map { answer(it) })
         else -> error("unsupported action: $action")
     }
@@ -48,6 +48,7 @@ class AppAnkiConnect(private val context: Context) {
             when {
                 t.size == 2 && t[0] in FIELDS -> t[0] to t[1]
                 t.size == 2 && t[0] == "dupe" -> "Word" to t[1].substringAfter(',')
+                t.size == 1 && !t[0].startsWith("-") && t[0] !in setOf("is", "or", "and") -> "Word" to t[0]
                 else -> null
             }
         }

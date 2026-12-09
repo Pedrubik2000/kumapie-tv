@@ -199,7 +199,7 @@ internal fun ScenePlayer(
     var options by remember { mutableStateOf(false) }
     var sceneList by remember { mutableStateOf(false) }
     var resumeAfter by remember { mutableStateOf(false) }
-    val hachidoriTap = hachidoriTaps(ctl, { resumeAfter = true }) { if (resumeAfter) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
+    val hachidoriTap = hachidoriTaps(library, ctl, { resumeAfter = true }) { if (resumeAfter) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
     val playerView = remember { arrayOfNulls<PlayerView>(1) }
     var seekStep by remember { mutableIntStateOf(settings.seekStep) }
     var selected by remember { mutableStateOf<String?>(null) }

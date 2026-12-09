@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 parts.drop(1).forEachIndexed { i, t -> android.util.Log.i("kumapie", "say_to_file $i: ${l.voice.toFile(t, java.io.File(dir, "$i.wav"))}") }
             }
         }
-        setContent { MobileTheme { App(library, prepare = prepare) } }
+        setContent { MobileTheme { App(library, prepare = prepare); io.github.pedrubik2000.kumapie.mobile.ui.CardPeek() } }
         HachidoriMode.refresh(this)
     }
 

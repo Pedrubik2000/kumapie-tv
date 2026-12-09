@@ -8,6 +8,7 @@ import io.github.pedrubik2000.hachidori.Hachidori
 import io.github.pedrubik2000.hachidori.HachidoriStoreProvider
 import io.github.pedrubik2000.hachidori.LocalBackend
 import io.github.pedrubik2000.kumapie.data.Lang
+import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.AppAnkiConnect
 import io.github.pedrubik2000.kumapie.lang.KnownWords
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
@@ -23,6 +24,31 @@ object HachidoriMode {
 
     fun of(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = LocalBackend.get(context, YomitanDictionaries.get(context).base)
+    }
+
+    class Scene(val line: String, val surface: String, val cut: suspend (surface: String) -> Map<String, String>)
+
+    @Volatile var scene: Scene? = null
+    val browsed = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+
+    fun addScene(context: Context, id: Long, f: Map<String, String>) {
+        val word = f["Word"].orEmpty()
+        val s = scene
+        val sentence = f["Sentence"].orEmpty().filterNot(Char::isWhitespace)
+        if (s == null || sentence.isEmpty() || sentence !in s.line.filterNot(Char::isWhitespace)) return noLine(context, word, "no line")
+        val srs = io.github.pedrubik2000.kumapie.lang.Cards.get(context).srs
+        srs.background.launch {
+            runCatching { s.cut(s.surface.takeIf { it in f["Sentence"].orEmpty() } ?: word) }
+                .onSuccess { cut -> srs.update(id, cut.filterKeys { it != "Word" && it != KnownWords.DEF_BI }, null) }
+                .onFailure { noLine(context, word, it.toString()) }
+        }
+    }
+
+    private fun noLine(context: Context, word: String, why: String) {
+        android.util.Log.w("kumapie", "Hachidori card $word without its line: $why")
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(context, tr("%s has no line audio or picture, so it won't come up in Review.", word), android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     fun mineTo(activity: Activity, app: Boolean): Boolean {
@@ -60,7 +86,7 @@ object HachidoriMode {
 class HachidoriStore : HachidoriStoreProvider() {
     override fun onCreate(): Boolean {
         YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
-        context?.applicationContext?.let { Hachidori.get(it).appAnki = AppAnkiConnect(it)::answer }
+        context?.applicationContext?.let { Hachidori.get(it).appAnki = AppAnkiConnect(it, { id, f -> HachidoriMode.addScene(it, id, f) }) { n -> HachidoriMode.browsed.value = n }::answer }
         return super.onCreate()
     }
     override val allowedCertificates = setOf("1ab292450fd9b9d6788c4315ff84f6ab6e17725dac069b06ebcd10f616d937c7")

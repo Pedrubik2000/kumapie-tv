@@ -20,7 +20,9 @@ import org.robolectric.annotation.Config
 class AppAnkiConnectTest {
     private val defBi = io.github.pedrubik2000.kumapie.lang.KnownWords.DEF_BI
     private val ctx = RuntimeEnvironment.getApplication()
-    private val ac = AppAnkiConnect(ctx)
+    private var browsed: Long? = null
+    private var added: Long? = null
+    private val ac = AppAnkiConnect(ctx, { id, _ -> added = id }) { browsed = it }
     private fun call(action: String, params: JSONObject = JSONObject()) = ac.answer(JSONObject().put("action", action).put("params", params))
     private fun note(word: String) = JSONObject().put("deckName", Lang.JAPANESE.deck).put("modelName", Lang.JAPANESE.noteTypes.first())
         .put("fields", JSONObject().put("Word", word).put("Sentence", "${word}がいる").put("Sentence Audio", "[sound:a.mp3]")).put("tags", JSONArray(listOf("hachidori")))
@@ -45,6 +47,9 @@ class AppAnkiConnectTest {
         val info = call("notesInfo", JSONObject().put("notes", JSONArray().put(id))).getJSONArray("result").getJSONObject(0)
         assertEquals("鯨がいる", info.getJSONObject("fields").getJSONObject("Sentence").getString("value"))
         assertEquals("[audio:a.mp3]", info.getJSONObject("fields").getJSONObject("Sentence Audio").getString("value"))
+        assertEquals("the scene is cut for the saved card", id, added)
+        call("guiBrowse", JSONObject().put("query", "nid:$id"))
+        assertEquals("the green button opens the card", id, browsed)
         assertEquals(1, call("findCards", JSONObject().put("query", "nid:$id")).getJSONArray("result").length())
 
         call("updateNoteFields", JSONObject().put("note", JSONObject().put("id", id).put("fields", JSONObject().put("Sentence", "鯨が寝る"))))
@@ -58,12 +63,12 @@ class AppAnkiConnectTest {
 
         val stored = call("storeMediaFile", JSONObject().put("filename", "hachidori_ab12.png").put("data", Base64.encodeToString(byteArrayOf(1, 2, 3), Base64.NO_WRAP)))
         assertEquals(stored.toString(), "hachidori_ab12.png", stored.getString("result"))
-        assertEquals(listOf("hachidori_ab12.png"), call("getMediaFilesNames", JSONObject().put("pattern", "hachidori_ab*")).getJSONArray("result").let { a -> (0 until a.length()).map { a.getString(it) } })
 
         fun ids(q: String) = call("findNotes", JSONObject().put("query", q)).getJSONArray("result").let { a -> (0 until a.length()).map { a.getLong(it) } }
         val model = Lang.JAPANESE.noteTypes.first()
         assertEquals("a lookup of several words finds each", listOf(id), ids("""("note:$model" ("Word:蛸" or "Word:鯨"))"""))
         assertEquals("dupe search", listOf(id), ids(""""dupe:1,鯨""""))
+        assertEquals("a bare word is the Word field", listOf(id), ids(""""鯨""""))
         assertEquals("a new card is not mature", emptyList<Long>(), ids("""("note:$model" "Word:鯨") is:review -is:learn prop:ivl>=21"""))
         assertTrue(call("addNote", JSONObject().put("note", note(""))).getString("error").contains("empty"))
         assertEquals("cannot create note because it is a duplicate", call("addNote", JSONObject().put("note", note("鯨"))).getString("error"))

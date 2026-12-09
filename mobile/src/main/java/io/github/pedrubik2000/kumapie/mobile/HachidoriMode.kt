@@ -7,12 +7,15 @@ import io.github.pedrubik2000.hachidori.Hachidori
 import io.github.pedrubik2000.hachidori.HachidoriStoreProvider
 import io.github.pedrubik2000.hachidori.LocalBackend
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object HachidoriMode {
-    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.2/hachidori-android-0.5.2.zip"
-    private const val RELEASE_SHA = "feab1db1d566d6529967366f74c691f14f96cc7d1c73a27ab73c4123703eae4a"
+    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.3/hachidori-android-0.5.3.zip"
+    private const val RELEASE_SHA = "7d90e497f9eeba3434bcd0322af6e713d3b5c9dfb8a39efd9dac1981d2c2c238"
 
     fun of(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = LocalBackend.get(context, YomitanDictionaries.get(context).base)
@@ -21,7 +24,11 @@ object HachidoriMode {
     fun on(context: Context): Boolean = Hachidori.get(context).let { it.enabled && it.extensions.current() != null }
 
     suspend fun install(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching { of(context).extensions.let { if (it.current() == null) it.installFromUrl(RELEASE, RELEASE_SHA) }; Unit }
+        runCatching { of(context).extensions.let { if (it.version()?.endsWith(RELEASE_SHA.take(8)) != true) it.installFromUrl(RELEASE, RELEASE_SHA) }; Unit }
+    }
+
+    fun refresh(activity: ComponentActivity) {
+        if (Hachidori.get(activity).enabled) activity.lifecycleScope.launch { install(activity) }
     }
 
     fun show(activity: Activity, segments: List<String>, seg: Int, word: androidx.compose.ui.geometry.Rect): Boolean {

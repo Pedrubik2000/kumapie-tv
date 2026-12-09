@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent { MobileTheme { App(library, prepare = prepare) } }
+        HachidoriMode.refresh(this)
     }
 
     override fun onResume() {

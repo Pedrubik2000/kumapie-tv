@@ -310,7 +310,7 @@ internal fun ResumeText(t: ResumeTarget, focus: HomeFocus, first: FocusRequester
     val now = System.currentTimeMillis() / 1000
     val soon = t.airsAt(now)
     val rf = LocalReviewFirst.current.takeIf { soon == null }
-    Column(Modifier.padding(start = RAIL, top = 72.dp, end = 24.dp).width(if (rf != null) 760.dp else 600.dp)) {
+    Column(Modifier.padding(start = RAIL + 32.dp, top = 128.dp, end = 24.dp).width(if (rf != null) 760.dp else 600.dp)) {
         HeroLabel(t.eyebrow())
         HeroTitle(t.title(), 52, logo)
         val lead = factLine(e.title, soon?.let { ContinueHidden.airsText(it, now) } ?: resumeLine(e), if (rf != null) null else episodesText(t.mine?.episodes ?: t.show.episodes.size))

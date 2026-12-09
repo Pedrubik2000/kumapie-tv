@@ -3,7 +3,7 @@ package io.github.pedrubik2000.kumapie.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,11 +27,9 @@ import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.i18n.tr
 
-private const val HERO_WIDTH = 0.72f
-private const val HERO_HEIGHT_SHARE = 0.55f
-private val NUVIO_LEFT = Brush.horizontalGradient(*eased(0f to 1f, 0.3f to 0.85f, 0.6f to 0.4f, 0.85f to 0.1f, 1f to 0f))
-private val NUVIO_TOP = Brush.verticalGradient(*eased(0f to 0.85f, 0.12f to 0.6f, 0.25f to 0f))
-private val NUVIO_BOTTOM = Brush.verticalGradient(*eased(0.55f to 0f, 0.8f to 0.6f, 1f to 1f))
+private val PANEL_TOP = 56.dp
+private val PANEL_HEIGHT = 380.dp
+private val PANEL_FADE = Brush.horizontalGradient(*eased(0f to 0.95f, 0.32f to 0.88f, 0.54f to 0.5f, 0.72f to 0f))
 
 @Composable
 internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, api: Discovery, first: FocusRequester, below: FocusRequester,
@@ -51,8 +49,8 @@ private fun HeroPicture(shown: HeroTarget?, api: Discovery) {
     val context = LocalContext.current
     LaunchedEffect(picture) { if (shown is ResumeTarget && picture.isNotEmpty()) Backdrops.putHero(context, picture) }
     Box(Modifier.fillMaxSize()) {
-        Cover(picture, "", Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT_SHARE)
-            .drawWithContent { drawContent(); drawRect(NUVIO_LEFT); drawRect(NUVIO_TOP); drawRect(NUVIO_BOTTOM) }, showTitle = false, alignment = Alignment.TopCenter, description = null, hero = true)
+        Cover(picture, "", Modifier.padding(start = RAIL, top = PANEL_TOP, end = 24.dp).fillMaxWidth().height(PANEL_HEIGHT)
+            .drawWithContent { drawContent(); drawRect(PANEL_FADE) }, showTitle = false, alignment = Alignment.Center, description = null, hero = true)
     }
 }
 

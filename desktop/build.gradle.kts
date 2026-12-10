@@ -45,11 +45,12 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "io.github.pedrubik2000.kumapie.desktop.MainKt"
+        jvmArgs += listOf("-Xmx1g", "-XX:+ExplicitGCInvokesConcurrent")
         System.getenv("KUMAPIE_VLC")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.vlc=" + it.replace('\\', '/') }
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
-            packageVersion = "1.0.3"
+            packageVersion = "1.0.4"
             vendor = "kumapie"
             modules("jdk.unsupported")
             windows {

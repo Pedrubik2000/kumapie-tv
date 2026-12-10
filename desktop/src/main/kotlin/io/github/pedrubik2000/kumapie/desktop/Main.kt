@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 val SERVER: String = System.getenv("KUMAPIE_SERVER")?.trimEnd('/') ?: "http://127.0.0.1:8769"
 
 fun main(args: Array<String>) {
+    kotlin.concurrent.fixedRateTimer("free-skia", daemon = true, period = 10_000) { System.gc() }
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
     Look.apply()
     Thread { runCatching { Vlc.factory } }.start()

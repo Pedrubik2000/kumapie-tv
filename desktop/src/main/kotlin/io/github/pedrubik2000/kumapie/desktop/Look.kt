@@ -49,7 +49,6 @@ import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URI
-import java.util.concurrent.ConcurrentHashMap
 
 object Look {
     val ink = Color(0xFFF2F2EF)
@@ -122,7 +121,11 @@ fun Modifier.fadeLeftAndDown(): Modifier = drawWithContent {
     drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black))
 }
 
-private val images = ConcurrentHashMap<String, ImageBitmap>()
+private fun <V> lru(max: Int): MutableMap<String, V> = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, V>(max, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, V>) = size > max
+})
+
+private val images = lru<ImageBitmap>(80)
 
 @Composable
 fun UrlImage(path: String, modifier: Modifier, alignment: Alignment = Alignment.Center, fallback: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
@@ -159,7 +162,7 @@ fun showArt(s: io.github.pedrubik2000.kumapie.data.Show, api: io.github.pedrubik
     return ShowArt(banner ?: fallback, logo)
 }
 
-private val logos = ConcurrentHashMap<String, ImageBitmap>()
+private val logos = lru<ImageBitmap>(30)
 
 private fun logoBitmap(bytes: ByteArray): ImageBitmap? {
     val img = javax.imageio.ImageIO.read(bytes.inputStream()) ?: return null

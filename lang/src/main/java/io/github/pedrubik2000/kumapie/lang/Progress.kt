@@ -101,7 +101,7 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
             Log.i("kumapie", "progress: ${fromPc.length()} devices from the PC")
             others = o
             othersFile.writeText(o.toString())
-            File(othersFile.parentFile, DeviceSync.SINCE).delete()
+            File(othersFile.parentFile, SINCE).delete()
 
             merged = merge()
             if (api != null) {
@@ -137,7 +137,7 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { readPlace(keys) }
     }
 
-    private val labelsFile = File(dir, DeviceFiles.LABELS)
+    private val labelsFile = File(dir, LABELS)
 
     fun placeKeys(): String = parts().let { p -> p.keys().asSequence().joinToString("; ") { d ->
         "$d: " + listOf("read", "books").joinToString(" ") { m -> "$m=" + (p.optJSONObject(d)?.optJSONObject(m)?.keys()?.asSequence()?.toList() ?: emptyList<String>()) } } }
@@ -186,9 +186,22 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
                 p.optJSONObject("lookups")?.let { o -> for (k in o.keys()) lookups[k] = (lookups[k] ?: 0) + o.getInt(k) }
                 p.optJSONObject("gloss")?.let { o -> for (k in o.keys()) gloss[k] = o.getString(k) }
             }
-            return View(pos.mapValues { it.value.first }, watch, lookups, io.github.pedrubik2000.kumapie.lang.LeavePc.newestMarks(parts), gloss, unwatched,
+            return View(pos.mapValues { it.value.first }, watch, lookups, newestMarks(parts), gloss, unwatched,
                 pos.mapValues { it.value.second }, langWatch, stillWatched(ranges, unwatched),
                 done.filter { (ep, at) -> at > (unwatched[ep] ?: -1) }.keys)
+        }
+
+        internal const val SINCE = "devices/since.json"
+        const val LABELS = "devices/labels.json"
+        fun newestMarks(parts: List<JSONObject>): Set<String> {
+            val latest = HashMap<String, Pair<Boolean, Long>>()
+            for (p in parts) p.optJSONObject("marked")?.let { m ->
+                for (k in m.keys()) {
+                    val a = m.optJSONArray(k) ?: continue
+                    if ((latest[k]?.second ?: -1) <= a.optLong(1)) latest[k] = a.getBoolean(0) to a.optLong(1)
+                }
+            }
+            return latest.filterValues { it.first }.keys
         }
 
         @Volatile private var one: Progress? = null

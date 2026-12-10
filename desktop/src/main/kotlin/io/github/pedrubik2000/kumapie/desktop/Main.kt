@@ -62,7 +62,9 @@ import io.github.pedrubik2000.kumapie.data.continueRow
 import io.github.pedrubik2000.kumapie.data.resumeLine
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.ui.block
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 val SERVER: String = System.getenv("KUMAPIE_SERVER")?.trimEnd('/') ?: "http://127.0.0.1:8769"
 
@@ -140,9 +142,10 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     val scope = rememberCoroutineScope()
     suspend fun reload() {
         while (io.github.pedrubik2000.kumapie.data.Pending.busy) kotlinx.coroutines.delay(50)
-        runCatching { api.shows().filter { it.lang == "ja" } }
+        runCatching { api.shows().filter { it.lang == "ja" }.let { withContext(Dispatchers.IO) { Store.local(it) } } }
             .onSuccess { shows = it; error = null }.onFailure { error = it.message ?: "$it" }
         stats = runCatching { api.stats() }.getOrNull()
+        dueNow = withContext(Dispatchers.IO) { runCatching { Store.srs.dueCount(System.currentTimeMillis()) }.getOrDefault(0) }
         streams = runCatching { api.going() }.getOrDefault(streams)
     }
     LaunchedEffect(Unit) { anilistLists(settings) { mines = it } }
@@ -183,6 +186,9 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                         is Screen.Tabbed -> when (s.tab) {
                             Tab.HOME -> Home(api, list, streams, mines, stats, open = { open(it, Tab.HOME) }, openFound = { screen = Screen.StreamTitle(it, Tab.HOME) }, play = ::play)
                             Tab.LIBRARY -> Library(list, mines, open = { open(it, Tab.LIBRARY) }) { screen = Screen.StreamTitle(it, Tab.LIBRARY) }
+                            Tab.REVIEW -> ReviewScreen()
+                            Tab.STATS -> StatsScreen()
+                            Tab.SETTINGS -> SettingsScreen()
                         }
                         is Screen.Title -> show(s.show)?.let { sh ->
                             TitlePage(api, sh, onBack = { screen = Screen.Tabbed(s.from) }, play = { play(sh, it) },

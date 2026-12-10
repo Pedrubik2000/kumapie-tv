@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import io.github.pedrubik2000.kumapie.data.objects
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -80,9 +81,12 @@ internal object DeviceCache {
         return true
     }
 
+    fun unionById(a: JSONArray, b: List<JSONObject>): JSONArray = a.objects().mapTo(HashSet()) { it.getLong("id") }.let { ids ->
+        if (b.all { it.getLong("id") in ids }) a else JSONArray((a.objects() + b).associateBy { it.getLong("id") }.toSortedMap().values.toList()) }
+
     @Synchronized fun union(stored: JSONArray, own: List<Snap>): JSONArray {
         union?.takeIf { it.first === stored && it.second.size == own.size && it.second.indices.all { i -> it.second[i] === own[i] } }?.let { return it.third }
-        return DeviceFile.union(stored, own.flatMap { it.events }).also { union = Triple(stored, own, it) }
+        return unionById(stored, own.flatMap { it.events }).also { union = Triple(stored, own, it) }
     }
 
     @Synchronized fun known(code: String, words: Set<String>, time: Long, build: () -> JSONObject): JSONObject {

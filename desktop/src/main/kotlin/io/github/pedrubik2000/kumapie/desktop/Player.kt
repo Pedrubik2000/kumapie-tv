@@ -57,7 +57,9 @@ import io.github.pedrubik2000.kumapie.ui.Subtitles
 import io.github.pedrubik2000.kumapie.ui.block
 import io.github.pedrubik2000.kumapie.ui.wordColor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 
 @Composable
@@ -65,7 +67,7 @@ fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onN
     var detail by remember(episode.id) { mutableStateOf<EpisodeDetail?>(null) }
     var error by remember(episode.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(episode.id) {
-        runCatching { api.episode(episode.id) }.onSuccess { detail = it.copy(show = show.shown) }.onFailure { error = it.message ?: "$it" }
+        runCatching { api.episode(episode.id).let { withContext(Dispatchers.IO) { Store.local(it.copy(show = show.shown), episode.resume ?: it.resume) } } }.onSuccess { detail = it }.onFailure { error = it.message ?: "$it" }
     }
     DisposableEffect(episode.id) {
         keys = { e -> if (detail == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
@@ -80,18 +82,19 @@ fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onN
                 Button("Back", primary = true, onClick = onClose)
             }
             detail == null -> Caps("${show.shown} · ${episode.title}", Modifier.align(Alignment.Center))
-            else -> androidx.compose.runtime.key(episode.id) { ScenePlayer(api, settings, detail!!, episode.title, next?.let { { onNext(it) } }, onClose) }
+            else -> androidx.compose.runtime.key(episode.id) { ScenePlayer(api, settings, detail!!, episode.title, next?.let { { onNext(it) } }, onClose, ownProgress = true) }
         }
     }
 }
 
 @Composable
-internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit) {
+internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, ownProgress: Boolean) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     var resumeAfter by remember { mutableStateOf(false) }
-    val ctl = remember { SceneController(episode, player, settings, api) }
-    val picker = remember { WordPicker(ctl, api, scope) }
+    val backend = remember { PcBackend(api, ownProgress) }
+    val ctl = remember { SceneController(episode, player, settings, backend) }
+    val picker = remember { WordPicker(ctl, backend, scope) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var hover by remember { mutableStateOf<Rect?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -110,12 +113,14 @@ internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, l
         val w = ctl.words[key]
         if (w?.card != null && w.card != "u") { status = "Already in your reviews"; return }
         val scene = ctl.scene
-        val meaning = scene.def(picker.line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
+        val line = picker.line
+        val surface = picker.selected?.text.orEmpty()
+        val meaning = scene.def(line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
         status = "Adding…"
         scope.launch {
-            runCatching { api.srsAdd(scene.source, scene.sourceLineOf(picker.line), key, meaning) }
-                .onSuccess { c -> ctl.words[key]?.let { ctl.words[key] = it.copy(card = c) }; status = "Added to your reviews" }
-                .onFailure { status = "Couldn't add: ${it.message}" }
+            runCatching { withContext(Dispatchers.IO) { Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), meaning) } }
+                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = "Added to your reviews" }
+                .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
         }
     }
     fun setVolume(v: Int) { volume = v.coerceIn(0, 150); player.volume = volume }

@@ -11,11 +11,11 @@ class LeavePcTest {
     @Test fun newestMarkWins() {
         val tv = part(Triple("猫", true, 10), Triple("犬", true, 30), Triple("鳥", false, 5))
         val phone = part(Triple("猫", false, 20), Triple("犬", false, 25), Triple("鳥", true, 6))
-        assertEquals(setOf("犬", "鳥"), LeavePc.newestMarks(listOf(tv, phone)))
+        assertEquals(setOf("犬", "鳥"), Progress.newestMarks(listOf(tv, phone)))
     }
 
     @Test fun partsWithoutMarksOrBadEntries() {
         val bad = JSONObject().put("marked", JSONObject().put("x", "not an array"))
-        assertEquals(setOf("a"), LeavePc.newestMarks(listOf(JSONObject(), bad, part(Triple("a", true, 1)))))
+        assertEquals(setOf("a"), Progress.newestMarks(listOf(JSONObject(), bad, part(Triple("a", true, 1)))))
     }
 }

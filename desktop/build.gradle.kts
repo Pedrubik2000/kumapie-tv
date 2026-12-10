@@ -7,9 +7,11 @@ plugins {
 kotlin {
     sourceSets.main {
         kotlin.srcDir("../core/src/main/java")
+        kotlin.srcDir("../lang/src/main/java")
         resources.srcDir("../core/src/main/res")
         resources.include("font/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/update/**")
+        kotlin.exclude { e -> !e.isDirectory && e.file.invariantSeparatorsPath.let { p -> "/lang/src/main/java/" in p && p.substringAfterLast("/") !in setOf("Progress.kt", "ReadPlaceLine.kt", "Noise.kt", "ReplaceText.kt", "DeviceCache.kt") } }
         kotlin.exclude("io/github/pedrubik2000/kumapie/player/LiveLines.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentLine.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStatus.kt")
@@ -38,6 +40,8 @@ kotlin {
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation("org.json:json:20260814")
+    implementation(project(":kumahub"))
+    implementation("org.xerial:sqlite-jdbc:3.46.1.3")
     implementation("uk.co.caprica:vlcj:4.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
 }
@@ -50,9 +54,9 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
-            packageVersion = "1.0.5"
+            packageVersion = "1.0.6"
             vendor = "kumapie"
-            modules("jdk.unsupported")
+            modules("jdk.unsupported", "java.sql")
             windows {
                 perUserInstall = true
                 menu = true

@@ -8,6 +8,7 @@ open class Context {
     fun getSharedPreferences(name: String, mode: Int): SharedPreferences = SharedPreferences.open(name)
 
     val filesDir: File get() = File(dataDir, "files").apply { mkdirs() }
+    val applicationContext: Context get() = this
     val cacheDir: File get() = File(dataDir, "cache").apply { mkdirs() }
 
     companion object {

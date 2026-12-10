@@ -99,7 +99,7 @@ fun Progress(fraction: Float, modifier: Modifier = Modifier) = Box(modifier.heig
     drawRect(Look.accent, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
 })
 
-enum class Tab(val label: String, val icon: String) { HOME("Home", "⌂"), LIBRARY("Library", "▦") }
+enum class Tab(val label: String, val icon: String) { HOME("Home", "⌂"), LIBRARY("Library", "▦"), REVIEW("Review", "↻"), STATS("Stats", "▤"), SETTINGS("Settings", "≡") }
 
 @Composable
 fun Rail(current: Tab?, onTab: (Tab) -> Unit) {
@@ -109,7 +109,7 @@ fun Rail(current: Tab?, onTab: (Tab) -> Unit) {
             Column(Modifier.fillMaxWidth().clicks { onTab(t) }.drawBehind { if (on) drawRect(Look.accent, size = Size(3.dp.toPx(), size.height)) }
                 .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BasicText(t.icon, style = TextStyle(color = if (on) Look.accent else Look.muted, fontSize = 18.sp))
-                Caps(t.label, Modifier.padding(top = 4.dp), if (on) Look.accent else Look.muted, 9.sp)
+                Caps(if (t == Tab.REVIEW && dueNow > 0) "${t.label} $dueNow" else t.label, Modifier.padding(top = 4.dp), if (on) Look.accent else Look.muted, 9.sp)
             }
         }
     }

@@ -56,7 +56,9 @@ import io.github.pedrubik2000.kumapie.data.StreamStart
 import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.watchReady
 import io.github.pedrubik2000.kumapie.ui.Colors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 fun Mine.found(): Found? = kitsuId.takeIf { it.isNotEmpty() }?.let {
@@ -70,7 +72,7 @@ fun pickName(name: String, number: Int?) = number?.takeIf { it > 0 }?.let { "$na
 
 suspend fun anilistLists(settings: Settings, shown: (List<Mine>) -> Unit) {
     val user = settings.anilist.ifEmpty { return }
-    shown(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AniListLists.cached(settings.prefs, user) })
+    shown(withContext(Dispatchers.IO) { AniListLists.cached(settings.prefs, user) })
     val last = settings.prefs.getLong(REFRESHED, 0)
     if (System.getProperty("kumapie.shot") != null || System.currentTimeMillis() - last < 6 * 3_600_000L) return
     runCatching { AniListLists.refresh(settings.prefs, user, settings.anilistToken) }
@@ -228,7 +230,7 @@ fun StreamPlayer(api: Api, settings: Settings, pick: StreamPick, onClose: () -> 
             val query = pick.query ?: if (pick.ready) StreamStart.ready(pick.title, pick.episode, pick.name)
                 else TitlePage(api, pick.title).run { loadKept(); best(pick.episode, pick.name) } ?: error("No file plays on this PC for this episode")
             val r = api.watchReady(query, step = { s -> if (s.isNotEmpty()) step = s }, url = {}, next = {})
-            api.episode(r.getString("id")).copy(video = r.getString("url"), show = pick.title.shownName)
+            api.episode(r.getString("id")).copy(video = r.getString("url"), show = pick.title.shownName).let { e -> withContext(Dispatchers.IO) { Store.local(e, e.resume) } }
         }.onSuccess { detail = it }.onFailure { error = it.message ?: "$it" }
     }
     DisposableEffect(pick) {
@@ -247,7 +249,7 @@ fun StreamPlayer(api: Api, settings: Settings, pick: StreamPick, onClose: () -> 
                 Line(pick.title.shownName, Look.mincho(28.sp))
                 Caps(step, Modifier.padding(top = 12.dp))
             }
-            else -> ScenePlayer(api, settings, d, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose)
+            else -> ScenePlayer(api, settings, d, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose, ownProgress = false)
         }
     }
 }

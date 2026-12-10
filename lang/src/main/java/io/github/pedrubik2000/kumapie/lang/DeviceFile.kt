@@ -58,8 +58,7 @@ object DeviceFile {
         }.sortedBy { it.getLong("id") }
     }
 
-    fun union(a: JSONArray, b: List<JSONObject>): JSONArray = a.objects().mapTo(HashSet()) { it.getLong("id") }.let { ids ->
-        if (b.all { it.getLong("id") in ids }) a else JSONArray((a.objects() + b).associateBy { it.getLong("id") }.toSortedMap().values.toList()) }
+    fun union(a: JSONArray, b: List<JSONObject>): JSONArray = DeviceCache.unionById(a, b)
 
     fun replay(events: JSONArray, fsrs: Fsrs6): Map<String, Srs.Replayed?> = events.objects()
         .groupBy({ it.getString("key") }, { it.getLong("time") to it.getInt("ease") })
@@ -384,7 +383,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
 
     companion object {
         const val BACKUPS = 5
-        const val LABELS = "devices/labels.json"
+        const val LABELS = Progress.LABELS
         private val reloads = java.util.WeakHashMap<KnownWords, SyncDebounce>()
         private val elsewhereDue = java.util.concurrent.atomic.AtomicBoolean()
     }

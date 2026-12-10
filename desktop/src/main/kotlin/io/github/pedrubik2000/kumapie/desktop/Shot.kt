@@ -14,7 +14,7 @@ fun shot(args: Array<String>) = runBlocking {
     val api = Api(SERVER, "pedro")
     val shows = api.shows().filter { it.lang == "ja" }
     val title = shows.filter { it.episodes.isNotEmpty() }.maxByOrNull { s -> s.episodes.maxOf { it.resumedAt } } ?: error("no Japanese show with episodes")
-    val screens = listOf("home" to Screen.Tabbed(Tab.HOME), "library" to Screen.Tabbed(Tab.LIBRARY), "title" to Screen.Title(title.id, Tab.LIBRARY),
+    val screens = listOf("home" to Screen.Tabbed(Tab.HOME), "library" to Screen.Tabbed(Tab.LIBRARY), "review" to Screen.Tabbed(Tab.REVIEW), "stats" to Screen.Tabbed(Tab.STATS), "settings" to Screen.Tabbed(Tab.SETTINGS), "title" to Screen.Title(title.id, Tab.LIBRARY),
         "player" to Screen.Playing(title.id, title.episodes.first(), Screen.Tabbed(Tab.HOME))) +
         api.going().take(1).flatMap { (sh, e) -> listOf("stream-title" to Screen.StreamTitle(sh.found(), Tab.HOME),
             "stream-player" to Screen.Stream(StreamPick(sh.found(), e.id, pickName(sh.title, e.number), e.ready), Screen.Tabbed(Tab.HOME))) }

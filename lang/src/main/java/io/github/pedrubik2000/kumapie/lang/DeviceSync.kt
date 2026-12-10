@@ -55,7 +55,7 @@ object DeviceSync {
     internal const val PEERS = "sync_peers"
     private const val LAST = "sync_last"
     private const val OK = "sync_ok"
-    internal const val SINCE = "devices/since.json"
+    internal const val SINCE = Progress.SINCE
     internal const val EVERY_MS = 15 * 60_000L
     private const val BACKSTOP_S = 15L
     private const val WORK = "device-sync"

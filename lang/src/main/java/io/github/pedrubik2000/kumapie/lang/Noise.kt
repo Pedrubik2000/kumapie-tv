@@ -25,3 +25,10 @@ object Noise {
         return w == "々" || NUMBER.matches(w)
     }
 }
+
+internal val JAPANESE_TEXT = Regex("[぀-ヿ㐀-鿿]")
+private val PREFIXED = Regex("^[a-z]{2}:")
+private val LATIN = Regex("[A-Za-zÀ-ɏ]")
+
+internal fun markWord(key: String): String? =
+    key.takeIf { !PREFIXED.containsMatchIn(it) && (JAPANESE_TEXT.containsMatchIn(it) || !LATIN.containsMatchIn(it)) }

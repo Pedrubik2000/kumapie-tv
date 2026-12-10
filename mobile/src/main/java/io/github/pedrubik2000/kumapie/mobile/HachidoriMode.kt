@@ -41,7 +41,7 @@ object HachidoriMode {
         val srs = io.github.pedrubik2000.kumapie.lang.Cards.get(context).srs
         srs.background.launch {
             runCatching { s.cut(s.surface.takeIf { it in f["Sentence"].orEmpty() } ?: word) }
-                .onSuccess { cut -> srs.update(id, cut.filterKeys { it != "Word" && it != KnownWords.DEF_BI }, null) }
+                .onSuccess { cut -> srs.update(id, cut.filterKeys { it != "Word" && it != KnownWords.DEF_BI && !(it in io.github.pedrubik2000.kumapie.lang.SrsCards.MEDIA_FIELDS && f[it].orEmpty().isNotBlank()) }, null) }
                 .onFailure { noLine(context, word, it.toString()) }
         }
     }
@@ -50,7 +50,10 @@ object HachidoriMode {
         val d = scene?.ready?.takeIf { it.isCompleted } ?: return null
         val cut = runCatching { kotlinx.coroutines.runBlocking { d.await() } }.getOrNull() ?: return null
         val name = MEDIA_NAME.find(cut[field].orEmpty())?.groupValues?.get(1)?.takeIf { !it.endsWith(".m4a") } ?: return null
-        return io.github.pedrubik2000.kumapie.lang.CardMedia.file(context, name)?.readBytes()
+        val bytes = io.github.pedrubik2000.kumapie.lang.CardMedia.file(context, name)?.readBytes() ?: return null
+        if (field != "Image") return bytes
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        return java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }
 
     private val MEDIA_NAME = Regex("""(?:src="|\[audio:)([^"\]]+)""")
@@ -66,12 +69,18 @@ object HachidoriMode {
         val h = of(activity)
         val before = h.ankiTarget
         h.ankiTarget = if (app) AnkiTarget.APP else AnkiTarget.ANKICONNECT
-        if (!app || (attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET))) return true
+        if (!app || (attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET))) {
+            activity.getSharedPreferences(PREFS, 0).edit().putInt(PRESET_KEY, PRESET.hashCode()).apply()
+            return true
+        }
         h.ankiTarget = before
         return false
     }
 
-    private val PRESET = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", KnownWords.DEF_BI to "{main-definition}")
+    private val PRESET = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", KnownWords.DEF_BI to "{main-definition}",
+        "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
+    private const val PREFS = "hachidori_host"
+    private const val PRESET_KEY = "preset"
 
     fun on(context: Context): Boolean = Hachidori.get(context).let { it.enabled && it.extensions.current() != null }
 
@@ -80,7 +89,12 @@ object HachidoriMode {
     }
 
     fun refresh(activity: ComponentActivity) {
-        if (Hachidori.get(activity).enabled) activity.lifecycleScope.launch { install(activity) }
+        val h = Hachidori.get(activity)
+        if (!h.enabled) return
+        activity.lifecycleScope.launch {
+            install(activity)
+            if (h.ankiTarget == AnkiTarget.APP && activity.getSharedPreferences(PREFS, 0).getInt(PRESET_KEY, 0) != PRESET.hashCode()) mineTo(activity, true)
+        }
     }
 
     fun show(activity: Activity, segments: List<String>, seg: Int, word: androidx.compose.ui.geometry.Rect): Boolean {

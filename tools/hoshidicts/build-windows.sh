@@ -2,7 +2,7 @@
 set -euo pipefail
 COMMIT=${1:-2b6a697}
 HERE=$(cd "$(dirname "$0")" && pwd)
-OUT=$HERE/../../desktop/src/main/resources/natives/hoshidicts_jni.dll
+OUT=$HERE/../../desktop/appResources/windows/hoshidicts_jni.dll
 export PATH=/ucrt64/bin:$PATH
 mkdir -p "$(dirname "$OUT")"
 TMP=$(mktemp -d)

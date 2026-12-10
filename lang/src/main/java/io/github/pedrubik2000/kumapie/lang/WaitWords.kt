@@ -68,7 +68,7 @@ object WaitPick {
 
     suspend fun fill(words: WaitWords, language: Language, yomitan: YomitanDictionaries): WaitWords = words.copy(rows = words.rows.map { r ->
         val head = runCatching { language.lookup(Tap(r.text, r.offset, r.length)).firstOrNull() }.getOrNull()
-        val gloss = head?.let { runCatching { WordCard.japaneseChoices(yomitan, it, null).choices.firstOrNull()?.gloss }.getOrNull() }.orEmpty()
+        val gloss = head?.let { runCatching { WordChoices.japaneseChoices(yomitan, it, null).choices.firstOrNull()?.gloss }.getOrNull() }.orEmpty()
         r.copy(reading = if (r.word.any { it.code in 0x3400..0x9FFF }) head?.reading.orEmpty() else "", gloss = gloss.substringBefore(';').take(GLOSS_MAX).trim())
     })
 }

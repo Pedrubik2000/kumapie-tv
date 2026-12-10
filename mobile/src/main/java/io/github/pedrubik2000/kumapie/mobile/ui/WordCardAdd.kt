@@ -12,6 +12,7 @@ import io.github.pedrubik2000.kumapie.lang.JapaneseLookup
 import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.lang.SensePick
 import io.github.pedrubik2000.kumapie.lang.WordCard
+import io.github.pedrubik2000.kumapie.lang.WordChoices
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.player.PlayedAudio
 import io.github.pedrubik2000.kumapie.player.SceneController
@@ -35,7 +36,7 @@ internal fun shoot(library: Library, ctl: SceneController, language: Japanese, l
     val (startMs, endMs) = Miner.lineMs(listOf(cue))
     val look = WordMining.scope.async(Dispatchers.Default) {
         val forms = runCatching { language.forms(cue.text, offset) }.getOrDefault(emptyList())
-        Look(forms, WordCard.headword(forms, reading, segment.text, lemma) { language.yomitan.query(Lang.JAPANESE, it) })
+        Look(forms, WordChoices.headword(forms, reading, segment.text, lemma) { language.yomitan.query(Lang.JAPANESE, it) })
     }
     return Shot(scene, ctl.episode, line, look, WordMining.scope.async(Dispatchers.IO) { PlayedAudio.now.range(startMs, endMs) })
 }

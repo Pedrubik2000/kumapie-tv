@@ -45,12 +45,17 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Line("Settings", Look.mincho(26.sp))
         if (page != null) return@Column Column(Modifier.widthIn(max = 900.dp)) {
-            if (page == "style") SubtitleStylePage(settings) { page = null } else WordColouringPage(settings) { page = null }
+            when (page) {
+                "style" -> SubtitleStylePage(settings) { page = null }
+                "dicts" -> DictionariesPage { page = null }
+                else -> WordColouringPage(settings) { page = null }
+            }
         }
         Section("Subtitles") {
             SubtitleStyleLinkRow(settings) { page = "style" }
             WordColouringLinkRow(settings) { page = "colours" }
         }
+        Section("Dictionaries") { DictionariesLinkRow { page = "dicts" } }
         Section("Watching") {
             Choice("No spoilers", "Blur pictures of episodes you haven't watched", if (NoSpoilers.on) "On" else "Off", NoSpoilers::flip)
             Choice("Subtitles", "Click to cycle", subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }

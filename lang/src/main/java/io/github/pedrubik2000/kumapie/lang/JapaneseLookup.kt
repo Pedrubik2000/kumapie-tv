@@ -75,7 +75,7 @@ class JapaneseLookup(private val model: JapaneseModel, private val dicts: Yomita
             ?: meant.firstOrNull { kana(w.surface) && it.reading == reading } ?: meant.firstOrNull() ?: covering.firstOrNull { it.expression == w.base } ?: covering.firstOrNull()
         val out = mutableListOf(Form(written, reading, own))
         if (w.surface == w.base && dicts.personal.reading(w.base) == reading) out += readings(w.base, dicts.query(Lang.JAPANESE, w.base))
-            .filter { it != reading && hasCard(CardIndex.japaneseKey(written, it)) }.map { r -> Form(written, r, heads.firstOrNull { it.expression == w.base && it.reading == r }) }
+            .filter { it != reading && hasCard(japaneseKey(written, it)) }.map { r -> Form(written, r, heads.firstOrNull { it.expression == w.base && it.reading == r }) }
         val longest = scanned.filter { it.first.length == scanned.maxOfOrNull { s -> s.first.length } && it.first.length >= w.surface.length - skip }
         name(longest, heads)?.let { return listOf(it) }
         val (matched, term) = longest.firstOrNull { it.second.expression == w.base && readingOf(it.second) == reading && bilingual(it.second) }
@@ -110,7 +110,7 @@ class JapaneseLookup(private val model: JapaneseModel, private val dicts: Yomita
 
     data class Form(val written: String, val reading: String, val head: Headword?,
                     val surface: String = written) {
-        val key get() = CardIndex.japaneseKey(written, reading)
+        val key get() = japaneseKey(written, reading)
     }
 
     private fun readingOf(t: YomitanDictionaries.Term): String =
@@ -228,7 +228,7 @@ class JapaneseLookup(private val model: JapaneseModel, private val dicts: Yomita
             }
             if (line != null && line in readings) return line
             if (before != null && (before.isDigit() || before in '一'..'鿿' || before == '々')) return sudachi
-            readings.singleOrNull { hasCard(CardIndex.japaneseKey(word, it)) }?.let { return it }
+            readings.singleOrNull { hasCard(japaneseKey(word, it)) }?.let { return it }
             val dict = own.flatMap { it.frequencies }.firstOrNull()?.first
             val ranks = own.mapNotNull { t ->
                 t.frequencies.firstOrNull { it.first == dict }?.second?.split(", ")?.filter { '㋕' !in it || word.none { c -> c in '一'..'鿿' } }
@@ -267,6 +267,9 @@ class JapaneseLookup(private val model: JapaneseModel, private val dicts: Yomita
         }
 
         fun high(i: Int, n: Int) = when (n) { 0 -> i > 0; 1 -> i == 0; else -> i in 1 until n }
+
+        fun japaneseKey(written: String, reading: String): String =
+            written + "\t" + hiragana(cleanReading(reading).ifBlank { written })
 
         fun cleanReading(r: String): String =
             if (r.any { it in 'a'..'z' || it in 'A'..'Z' } && r.any { it in 'ぁ'..'ゖ' || it in 'ァ'..'ヶ' }) "" else r

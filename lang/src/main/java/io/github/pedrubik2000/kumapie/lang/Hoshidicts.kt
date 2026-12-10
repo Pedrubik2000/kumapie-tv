@@ -42,7 +42,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     ) {
         val kinds: String get() = listOfNotNull("meanings".takeIf { terms > 0 }, "frequency".takeIf { freq > 0 },
             "pitch".takeIf { pitch > 0 }, "kanji".takeIf { kanji > 0 }).joinToString(" · ")
-        val hidden get() = title.startsWith(SeriesCharacters.TITLE)
+        val hidden get() = title.startsWith(SeriesCharacterIds.TITLE)
     }
 
     private val stamp = FileStamp(listFile)
@@ -196,7 +196,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
         return listOfNotNull(own) + imported(lang, e.target).ifEmpty { if (own == null) listOf(personalTerm(e)) else emptyList() }
     }
 
-    fun characterName(lang: Lang, word: String, series: Int = SeriesCharacters.ANY): String? = synchronized(this) {
+    fun characterName(lang: Lang, word: String, series: Int = SeriesCharacterIds.ANY): String? = synchronized(this) {
         if (!isCharacter(lang, word, series)) return null
         val glossaries = if (personal.entry(lang.code, word) != null) query(lang, word).flatMap { it.glossaries }
             else if (has(group("others:", lang) { !isChar(it) }, word)) return null
@@ -205,9 +205,9 @@ class YomitanDictionaries private constructor(private val context: Context) {
         word.removeSuffix(found.firstNotNullOfOrNull { it.second }.orEmpty()).takeIf { found.isNotEmpty() }
     }
 
-    fun isCharacter(lang: Lang, word: String, series: Int = SeriesCharacters.ANY): Boolean = synchronized(this) { has(names(lang, series), word) }
+    fun isCharacter(lang: Lang, word: String, series: Int = SeriesCharacterIds.ANY): Boolean = synchronized(this) { has(names(lang, series), word) }
     private fun isChar(d: Dict) = d.title.contains("character", ignoreCase = true)
-    private fun names(lang: Lang, series: Int) = group("names:$series:", lang) { isChar(it) && (series == SeriesCharacters.ANY || SeriesCharacters.idOf(it.title) == series) }
+    private fun names(lang: Lang, series: Int) = group("names:$series:", lang) { isChar(it) && (series == SeriesCharacterIds.ANY || SeriesCharacterIds.idOf(it.title) == series) }
     private fun has(h: Long?, word: String) = h != null && Hoshidicts.nativeQuery(h, word).length > 2
     private fun group(key: String, lang: Lang, pick: (Dict) -> Boolean): Long? {
         if (stamp.changed()) reload()
@@ -218,12 +218,12 @@ class YomitanDictionaries private constructor(private val context: Context) {
         }
     }
 
-    fun characterTerms(lang: Lang, word: String, series: Int = SeriesCharacters.ANY): List<Term> = synchronized(this) {
+    fun characterTerms(lang: Lang, word: String, series: Int = SeriesCharacterIds.ANY): List<Term> = synchronized(this) {
         val h = names(lang, series)?.takeIf { has(it, word) } ?: return emptyList()
         parseTerms(JSONArray(Hoshidicts.nativeQuery(h, word)))
     }
 
-    fun characterPortrait(lang: Lang, word: String, work: String? = null, series: Int = SeriesCharacters.ANY): ByteArray? = synchronized(this) {
+    fun characterPortrait(lang: Lang, word: String, work: String? = null, series: Int = SeriesCharacterIds.ANY): ByteArray? = synchronized(this) {
         val h = names(lang, series)?.takeIf { has(it, word) } ?: return null
         parseTerms(JSONArray(Hoshidicts.nativeQuery(h, word))).flatMap { it.glossaries }
             .filter { work.isNullOrBlank() || fromWork(it.raw, work) }
@@ -490,25 +490,6 @@ class YomitanDictionaries private constructor(private val context: Context) {
                     }
                 }
             }
-        }
-    }
-}
-
-class YomitanUpdateWorker(context: android.content.Context, params: androidx.work.WorkerParameters) :
-    androidx.work.CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val lines = YomitanDictionaries.get(applicationContext).update()
-        lines.forEach { Log.i("kumapie", "yomitan update: $it") }
-        return Result.success()
-    }
-
-    companion object {
-        fun schedule(context: android.content.Context) {
-            val request = androidx.work.PeriodicWorkRequestBuilder<YomitanUpdateWorker>(7, java.util.concurrent.TimeUnit.DAYS)
-                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.UNMETERED).build())
-                .build()
-            androidx.work.WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork("yomitan-update", androidx.work.ExistingPeriodicWorkPolicy.KEEP, request)
         }
     }
 }

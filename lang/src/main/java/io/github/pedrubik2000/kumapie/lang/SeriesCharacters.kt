@@ -4,13 +4,13 @@ import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
 
 object SeriesCharacters {
-    const val TITLE = "kumapie series characters · al:"
+    const val TITLE = SeriesCharacterIds.TITLE
     private val GONE = setOf("COMPLETED", "DROPPED")
 
     fun title(anilistId: Int, name: String) = "$TITLE$anilistId $name"
-    fun idOf(title: String) = title.takeIf { it.startsWith(TITLE) }?.removePrefix(TITLE)?.substringBefore(' ')?.toIntOrNull()
+    fun idOf(title: String) = SeriesCharacterIds.idOf(title)
 
-    const val ANY = 0
+    const val ANY = SeriesCharacterIds.ANY
     const val NONE = -1
 
     fun playing(s: Settings, episodeId: String): Int {

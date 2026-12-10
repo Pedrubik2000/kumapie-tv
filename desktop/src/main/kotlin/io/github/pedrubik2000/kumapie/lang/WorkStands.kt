@@ -7,5 +7,6 @@ import kotlinx.coroutines.flow.emptyFlow
 class JapaneseModelWorker
 
 object AssetWorker {
+    const val USER_AGENT = "kumapie/1 (https://github.com/Pedrubik2000/kumapie-tv)"
     fun state(work: WorkManager, name: String): Flow<String?> = emptyFlow()
 }

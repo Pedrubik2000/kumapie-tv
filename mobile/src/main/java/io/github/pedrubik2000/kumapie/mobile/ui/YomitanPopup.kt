@@ -153,4 +153,4 @@ private fun PitchReading(reading: String, downstep: Int?) {
 private fun high(i: Int, n: Int) = io.github.pedrubik2000.kumapie.lang.JapaneseLookup.high(i, n)
 private fun morae(kana: String) = io.github.pedrubik2000.kumapie.lang.JapaneseLookup.morae(kana)
 
-internal fun shortDictName(dict: String): String = io.github.pedrubik2000.kumapie.lang.WordCard.shortDictName(dict)
+internal fun shortDictName(dict: String): String = io.github.pedrubik2000.kumapie.lang.WordChoices.shortDictName(dict)

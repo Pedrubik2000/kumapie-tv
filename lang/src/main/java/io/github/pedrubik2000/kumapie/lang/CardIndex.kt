@@ -119,8 +119,7 @@ class CardIndex(private val lang: String = "", private val removedFile: java.io.
         private val TAG = Regex("<[^>]*>")
         private val ENTITY = Regex("&#(\\d+);")
 
-        fun japaneseKey(written: String, reading: String): String =
-            written + "\t" + JapaneseLookup.hiragana(JapaneseLookup.cleanReading(reading).ifBlank { written })
+        fun japaneseKey(written: String, reading: String): String = JapaneseLookup.japaneseKey(written, reading)
 
         private fun plain(field: String): String = field.replace(TAG, "")
             .replace(ENTITY) { it.groupValues[1].toInt().toChar().toString() }

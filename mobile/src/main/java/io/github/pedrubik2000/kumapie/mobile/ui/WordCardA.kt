@@ -39,7 +39,7 @@ import io.github.pedrubik2000.kumapie.lang.Japanese
 import io.github.pedrubik2000.kumapie.lang.JapaneseLookup
 import io.github.pedrubik2000.kumapie.lang.RateFlow
 import io.github.pedrubik2000.kumapie.lang.SensePick
-import io.github.pedrubik2000.kumapie.lang.WordCard
+import io.github.pedrubik2000.kumapie.lang.WordChoices
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
@@ -124,7 +124,7 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
 @Composable
 private fun CardContent(library: Library, ctl: SceneController, hw: Headword?, line: Int, more: Boolean, setMore: (Boolean) -> Unit) {
     if (hw == null) return
-    val choices = remember(hw) { WordCard.japaneseChoices(library.yomitan, hw, SensePick.english(ctl.scene, line)) }
+    val choices = remember(hw) { WordChoices.japaneseChoices(library.yomitan, hw, SensePick.english(ctl.scene, line)) }
     val pictures = remember(hw) { hw.terms.any { t -> t.glossaries.any { library.yomitan.groupOf(Lang.JAPANESE, it.dict) == GlossaryHtml.PICTURES } } }
     val tall = (LocalConfiguration.current.screenHeightDp - 340).coerceAtLeast(160)
     if (more) {

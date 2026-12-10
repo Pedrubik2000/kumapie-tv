@@ -41,7 +41,7 @@ object Store {
 
 
     fun mine(episode: EpisodeDetail, scene: Scene, line: Int, word: String, surface: String, reading: String, meaning: String,
-             audio: File?, picture: File?): Long = synchronized(srs.mineLock) {
+             audio: File?, picture: File?, mono: String? = null): Long = synchronized(srs.mineLock) {
         val cardWord = cardWord(word, reading)
         if (srs.cardId(cardWord) != null) throw AlreadyThere()
         val sentence = scene.cues.getOrNull(line)?.text ?: scene.cues.joinToString("") { it.text }
@@ -52,6 +52,7 @@ object Store {
         val context = "Mined in kumapie: ${episode.show} · ${episode.title}, at ${scene.ms / 60_000}:${"%02d".format(scene.ms / 1000 % 60)}."
         val stem = "${episode.id.replace(Regex("[^A-Za-z0-9_-]"), "_")}_${scene.ms}_${System.currentTimeMillis()}"
         val fields = org.json.JSONObject().put("Notes", esc(notes)).put("Context", esc(context))
+        mono?.takeIf { it.isNotBlank() }?.let { fields.put("Definition (monolingual)", esc(it)) }
         keep(audio, "$stem.ogg")?.let { fields.put("Sentence Audio", "[audio:$it]") }
         keep(picture, "$stem.jpg")?.let { fields.put("Image", "<img src=\"$it\">") }
         srs.addCard(cardWord, marked, meaning, episode.show, episode.title, scene.index, fields.toString(), "kumapie ja::word").id

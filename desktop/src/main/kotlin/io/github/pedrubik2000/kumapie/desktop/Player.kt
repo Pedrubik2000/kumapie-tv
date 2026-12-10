@@ -68,6 +68,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var hover by remember { mutableStateOf<Rect?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    var entry by remember { mutableStateOf<PcLookup.Entry?>(null) }
     var moved by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
     var volume by remember { mutableIntStateOf(100) }
@@ -85,14 +86,16 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         val scene = ctl.scene
         val line = picker.line
         val surface = picker.selected?.text.orEmpty()
-        val meaning = scene.def(line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
+        val look = entry
+        val plain = scene.def(line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
         val cue = scene.cues.getOrNull(line) ?: scene.cues.firstOrNull()
         val shot = java.io.File.createTempFile("kumapie-shot", ".jpg").takeIf { player.snapshot(it, 640) }
         status = "Adding…"
         scope.launch {
             runCatching { withContext(Dispatchers.IO) {
                 val audio = cue?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
-                Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), meaning, audio, shot)
+                val card = look?.let { PcLookup.card(it, surface, cue?.text.orEmpty()) }
+                Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: plain, audio, shot, card?.second)
             } }
                 .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = "Added to your reviews" }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
@@ -109,6 +112,10 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     }
     LaunchedEffect(Unit) { while (true) { ctl.tick(); fit?.landed(ctl); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
     LaunchedEffect(picker.line, picker.seg, picker.isOpen) { status = null }
+    LaunchedEffect(picker.line, picker.seg, picker.cardOpen) {
+        entry = null
+        if (picker.cardOpen && picker.selected?.word != null) entry = withContext(Dispatchers.Default) { PcLookup.look(ctl, picker.line, picker.seg) }
+    }
     DisposableEffect(Unit) {
         keys = handler@{ e ->
             if (e.type != KeyEventType.KeyDown) return@handler false
@@ -160,11 +167,11 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         }
         val key = word()
         if (picker.isOpen && picker.cardOpen && key != null) anchor?.let { a ->
-            MeaningCard(ctl, picker, a, maxWidth = 560.dp, onTapDef = picker::tapInDef, onClose = ::close,
+            MeaningCard(ctl, picker, a, maxWidth = 560.dp, ownMeaning = false, onClose = ::close,
                 container = Modifier.background(Color.Black).drawBehind {
                     drawRect(Look.accent, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
                 },
-                heading = Look.mincho(34.sp), footer = { CardFooter(ctl, picker, key, status, onMine = ::mine) })
+                footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) })
         }
         if (chrome && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, Modifier.align(Alignment.BottomCenter))
         if (ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {

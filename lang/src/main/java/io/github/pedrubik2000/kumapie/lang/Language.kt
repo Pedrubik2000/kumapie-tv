@@ -36,11 +36,6 @@ data class Tap(val text: String, val offset: Int, val length: Int = 0, val key: 
     val word: String get() = text.substring(offset.coerceIn(0, text.length), (offset + length).coerceIn(0, text.length))
 }
 
-data class Headword(val expression: String, val reading: String, val terms: List<YomitanDictionaries.Term>) {
-    val frequencies get() = terms.flatMap { it.frequencies }.distinctBy { it.first }
-    val pitches get() = terms.flatMap { it.pitches }.distinctBy { it.first }
-}
-
 class Japanese(context: Context, private val settings: Settings, val yomitan: YomitanDictionaries, private val scope: CoroutineScope) : Language {
     private val appContext = context.applicationContext
     override val lang: Lang = Lang.JAPANESE

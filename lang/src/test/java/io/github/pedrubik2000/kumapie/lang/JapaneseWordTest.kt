@@ -10,7 +10,7 @@ class JapaneseWordTest {
     private fun head(expression: String, reading: String) = Headword(expression, reading, listOf(term(expression, reading)))
     private fun row(written: String, reading: String, head: Headword?) = JapaneseLookup.Form(written, reading, head)
     private fun pick(forms: List<JapaneseLookup.Form>, reading: String = "", vararg entries: YomitanDictionaries.Term) =
-        WordCard.headword(forms, reading, forms.firstOrNull()?.written ?: "", "") { entries.toList() }?.let { "${it.expression}[${it.reading}]" }
+        WordChoices.headword(forms, reading, forms.firstOrNull()?.written ?: "", "") { entries.toList() }?.let { "${it.expression}[${it.reading}]" }
 
     @Test fun theDictionaryFormOfTheWordItself() {
         assertEquals("来る[くる]", pick(listOf(row("来た", "きた", head("来る", "くる"))), "", term("来た", "きた")))
@@ -52,7 +52,7 @@ class JapaneseWordTest {
     private fun ja(word: String) = jmdict[word].orEmpty()
 
     private fun card(written: String, word: String, forms: List<JapaneseLookup.Form> = emptyList()) =
-        WordCard.headword(forms, "", written, word, ::ja)?.let { "${it.expression}[${it.reading}]" }
+        WordChoices.headword(forms, "", written, word, ::ja)?.let { "${it.expression}[${it.reading}]" }
 
     @Test fun theRealCases() {
         assertEquals("贔屓[ひいき]", card("ごひいきさん", "ご"))

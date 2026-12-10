@@ -3,6 +3,10 @@ package io.github.pedrubik2000.kumapie.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -32,6 +36,7 @@ fun shot(args: Array<String>) = runBlocking {
         "finish" to { FinishScreen(settings, found.id, "Episode 4 finished", {}, {}) },
         "subtitle-style" to { SubtitleStylePage(settings) {} },
         "word-colouring" to { WordColouringPage(settings) {} },
+        "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
     ).map { (name, page) -> Triple(name, 160) @Composable { Box(Modifier.fillMaxSize().background(Color.Black)) { page() } } }
     for ((name, frames, page) in pages.filter { if (args.size < 2) it.first != "player" else it.first in args.drop(1) }) {
         val scene = ImageComposeScene(2560, 1440, Density(1f)) { page() }

@@ -11,7 +11,7 @@ kotlin {
         resources.srcDir("../core/src/main/res")
         resources.include("font/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/update/**")
-        kotlin.exclude { e -> !e.isDirectory && e.file.invariantSeparatorsPath.let { p -> "/lang/src/main/java/" in p && p.substringAfterLast("/") !in setOf("Progress.kt", "ReadPlaceLine.kt", "Noise.kt", "ReplaceText.kt", "DeviceCache.kt", "SettingsSync.kt", "StreamsMerge.kt", "Model.kt", "JapaneseModel.kt", "JitenSplitter.kt", "SplitterManifest.kt", "EpisodeBuilder.kt", "MkvIndex.kt", "MkvAhead.kt") } }
+        kotlin.exclude { e -> !e.isDirectory && e.file.invariantSeparatorsPath.let { p -> "/lang/src/main/java/" in p && p.substringAfterLast("/") !in setOf("Progress.kt", "ReadPlaceLine.kt", "Noise.kt", "ReplaceText.kt", "DeviceCache.kt", "SettingsSync.kt", "StreamsMerge.kt", "Model.kt", "JapaneseModel.kt", "JitenSplitter.kt", "SplitterManifest.kt", "EpisodeBuilder.kt", "MkvIndex.kt", "MkvAhead.kt", "Hoshidicts.kt", "DictList.kt", "DictFetch.kt", "Recommended.kt", "Redirects.kt", "PersonalDictionary.kt", "JapaneseLookup.kt", "GlossaryHtml.kt", "WordChoices.kt", "SensePick.kt", "DictEntry.kt", "CardDefinition.kt", "DictionaryEngine.kt", "SeriesCharacterIds.kt") } }
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentLine.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStatus.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStream.kt")
@@ -50,11 +50,13 @@ compose.desktop {
     application {
         mainClass = "io.github.pedrubik2000.kumapie.desktop.MainKt"
         jvmArgs += listOf("-Xmx1g", "-XX:+ExplicitGCInvokesConcurrent")
+        jvmArgs += "-Djava.library.path=${"$"}APPDIR/resources"
         System.getenv("KUMAPIE_VLC")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.vlc=" + it.replace('\\', '/') }
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
-            packageVersion = "1.0.13"
+            packageVersion = "1.0.14"
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
             vendor = "kumapie"
             modules("jdk.unsupported", "java.sql")
             windows {
@@ -67,3 +69,5 @@ compose.desktop {
         }
     }
 }
+
+tasks.withType<JavaExec>().configureEach { jvmArgs("-Djava.library.path=" + file("appResources/windows").path) }

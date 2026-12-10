@@ -133,7 +133,7 @@ fun UrlImage(path: String, modifier: Modifier, alignment: Alignment = Alignment.
         value = images[path]
         if (value == null && path.isNotEmpty()) value = withContext(Dispatchers.IO) {
             runCatching {
-                val bytes = URI(if (path.startsWith("http")) path else SERVER + path).toURL().readBytes()
+                val bytes = URI(path).toURL().readBytes()
                 org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap().also { images[path] = it }
             }.getOrNull()
         }
@@ -148,7 +148,7 @@ private val prefsContext = android.content.Context()
 class ShowArt(val banner: String, val logo: String?)
 
 @Composable
-fun showArt(s: io.github.pedrubik2000.kumapie.data.Show, api: io.github.pedrubik2000.kumapie.data.Api, fallback: String): ShowArt {
+fun showArt(s: io.github.pedrubik2000.kumapie.data.Show, api: io.github.pedrubik2000.kumapie.data.Discovery, fallback: String): ShowArt {
     val key = s.id.takeIf { it.startsWith("kitsu:") } ?: return ShowArt(fallback, null)
     val c = prefsContext
     var banner by remember(key) { mutableStateOf(io.github.pedrubik2000.kumapie.data.Backdrops.chosen(c, key) ?: io.github.pedrubik2000.kumapie.data.Logos.backdrop(c, key) ?: io.github.pedrubik2000.kumapie.data.Backdrops.saved(c, key)) }

@@ -31,7 +31,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.pedrubik2000.kumapie.data.Api
+import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.BestForYou
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Mine
@@ -60,7 +60,7 @@ fun Chip(label: String, on: Boolean, onClick: () -> Unit) =
     Line(label.uppercase(), Look.caps(11.sp, if (on) Color.Black else Look.ink, true), Modifier.clicks(onClick).background(if (on) Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp))
 
 @Composable
-fun DiscoverScreen(api: Api, settings: Settings, mines: List<Mine>, openFound: (Found) -> Unit) {
+fun DiscoverScreen(api: Discovery, settings: Settings, mines: List<Mine>, openFound: (Found) -> Unit) {
     var mode by remember { mutableStateOf(if (settings.anilistToken.isNotEmpty()) DiscoverMode.PICK else DiscoverMode.BROWSE) }
     val pick = remember { PickState(PickStore(settings.prefs)).also { it.ready = true } }
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 36.dp)) {
@@ -95,7 +95,7 @@ private fun Keys(on: (Key) -> Boolean) {
 private fun facts(m: Mine) = factLine(m.year.takeIf { it > 0 }?.toString(), m.episodes?.let { tr("%d ep", it) }, m.average.takeIf { it > 0 }?.let { tr("AniList %d", it) })
 
 @Composable
-private fun DiscoverPicks(api: Api, settings: Settings, mines: List<Mine>, pick: PickState, duel: Boolean, openFound: (Found) -> Unit, onBrowse: () -> Unit) {
+private fun DiscoverPicks(api: Discovery, settings: Settings, mines: List<Mine>, pick: PickState, duel: Boolean, openFound: (Found) -> Unit, onBrowse: () -> Unit) {
     val ranked by produceState(emptyList<Mine>(), mines) { value = withContext(Dispatchers.Default) { planningOrder(mines) } }
     val field = remember(ranked, pick.hidden) { candidates(ranked, pick.hidden) }
     val items = remember(mines) { bestItems(mines) }
@@ -131,7 +131,7 @@ private fun DiscoverPicks(api: Api, settings: Settings, mines: List<Mine>, pick:
 }
 
 @Composable
-private fun Hero(api: Api, m: Mine, why: List<String>, label: String, buttons: @Composable () -> Unit) {
+private fun Hero(api: Discovery, m: Mine, why: List<String>, label: String, buttons: @Composable () -> Unit) {
     val description by produceState("", m.anilistId) {
         value = withContext(Dispatchers.IO) { runCatching { api.discoverMeta("anime", "kitsu:" + m.kitsuId).optString("description") }.getOrDefault("") }.replace(Regex("""\s+"""), " ")
     }
@@ -151,7 +151,7 @@ private fun Hero(api: Api, m: Mine, why: List<String>, label: String, buttons: @
 }
 
 @Composable
-private fun Duel(api: Api, settings: Settings, field: List<Mine>, all: List<Mine>, pick: PickState, open: (Mine) -> Unit) {
+private fun Duel(api: Discovery, settings: Settings, field: List<Mine>, all: List<Mine>, pick: PickState, open: (Mine) -> Unit) {
     val ids = remember(field) { field.take(DUEL_SIZE).map { it.anilistId } }
     val allIds = remember(all) { all.map { it.anilistId }.toSet() }
     val byId = remember(all) { all.associateBy { it.anilistId } }

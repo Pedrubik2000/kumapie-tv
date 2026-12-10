@@ -22,12 +22,6 @@ object DeviceFile {
     const val FORMAT = "kumapie-device-1"
     const val PREFIX = "kumapie-export-"
 
-    private const val SAVED = "alone_saved"
-    private const val SEEN = "alone_seen"
-    internal const val DONE = "alone_off_clean"
-    private const val LAST = "alone_last_"
-    private const val MARKS = io.github.pedrubik2000.kumapie.data.SeenMarks.KEY
-
     data class Count(val what: String, val add: Int, val change: Int, val keep: Int)
 
     class Mine(val device: String, val parts: JSONObject, val known: Map<String, Pair<Long, Set<String>>>,
@@ -96,15 +90,15 @@ object DeviceFile {
         val incoming = PersonalDictionary.fromJson(file.optJSONArray("personal") ?: JSONArray())
         val personal = PersonalDictionary.merge(mine.personal, incoming)
         val old = mine.personal.associateBy { it.lang to it.text }
-        val streams = streams(mine.streams, file.optJSONObject("streams") ?: JSONObject())
+        val streams = StreamsMerge.streams(mine.streams, file.optJSONObject("streams") ?: JSONObject())
         val events = union(mine.events, file.optJSONArray("events").objects())
         val previous = mine.backup?.optJSONObject("cards")?.let(::cardTimes).orEmpty()
         val cards = cardTimes(file.optJSONObject("cards") ?: JSONObject())
         val backup = mine.backup == null || file.optLong("made") >= mine.backup.optLong("made")
         val savedIds = { v: Any? -> JSONArray((v as? String) ?: "[]").objects().map { it.optString("id") }.toSet() }
-        val titles = savedIds(mine.streams[SAVED])
-        val lastKeys = mine.streams.keys.filter { it.startsWith(LAST) }.toSet()
-        val lastTaken = streams.keys.filter { it.startsWith(LAST) }
+        val titles = savedIds(mine.streams[StreamsMerge.SAVED])
+        val lastKeys = mine.streams.keys.filter { it.startsWith(StreamsMerge.LAST) }.toSet()
+        val lastTaken = streams.keys.filter { it.startsWith(StreamsMerge.LAST) }
         val carded = WordSync.carded(mine.carded, file.optJSONObject("carded"), mine.device)
 
         return Plan(from, person, listOf(
@@ -119,53 +113,9 @@ object DeviceFile {
                 before.posAt.keys.count { after.posAt[it] == before.posAt[it] && after.pos[it] == before.pos[it] } + lastKeys.count { it !in streams }),
             Count("Personal dictionary", personal.count { (it.lang to it.text) !in old },
                 personal.count { e -> old[e.lang to e.text]?.let { it != e } == true }, personal.count { e -> old[e.lang to e.text] == e }),
-            sets("Kept titles", titles, streams[SAVED]?.let(savedIds) ?: titles),
+            sets("Kept titles", titles, streams[StreamsMerge.SAVED]?.let(savedIds) ?: titles),
             WordSync.count(mine.carded, carded, mine.device),
         ), others, known, personal, streams, events, backup, carded)
-    }
-
-    fun streams(mine: Map<String, Any?>, theirs: JSONObject): Map<String, Any> {
-        val out = HashMap<String, Any>()
-        fun at(v: Any?) = (v as? String)?.let { runCatching { JSONObject(it).optLong("at") }.getOrNull() } ?: -1L
-        val newer = theirs.keys().asSequence().filter { it.startsWith(LAST) && at(theirs.get(it)) > at(mine[it]) }.toList()
-        newer.forEach { out[it] = theirs.getString(it) }
-        val titles = newer.map { it.removePrefix(LAST) }.toSet()
-        for (k in theirs.keys()) {
-            val v = theirs.get(k)
-            when {
-                k.startsWith(LAST) || k == DONE || k == MARKS -> Unit
-                k == SAVED -> {
-                    val had = JSONArray((mine[k] as? String) ?: "[]").objects()
-                    val ids = had.map { it.optString("id") }.toSet()
-                    val add = JSONArray(v.toString()).objects().filter { it.optString("id") !in ids }
-                    if (add.isNotEmpty()) out[k] = JSONArray(had + add).toString()
-                }
-                k == SEEN -> {
-                    val had = (mine[k] as? Set<*>).orEmpty().map { it.toString() }.toSet()
-                    val all = had + (v as? JSONArray).strings()
-                    if (all != had) out[k] = all
-                }
-                else -> {
-                    val value: Any = when (v) { is Boolean -> v; is Number -> v.toFloat(); is JSONArray -> v.strings().toSet(); else -> v.toString() }
-                    val place = k.startsWith("alone_pos_") || k.startsWith("alone_len_")
-                    if (mine[k] == null || (place && Addons.titleOf(k.drop(10)) in titles && mine[k] != value)) out[k] = value
-                }
-            }
-        }
-        unmark(mine, theirs, out)
-        return out
-    }
-
-    private fun unmark(mine: Map<String, Any?>, theirs: JSONObject, out: MutableMap<String, Any>) {
-        val marks = io.github.pedrubik2000.kumapie.data.SeenMarks
-        val had = marks.read(mine[MARKS] as? String)
-        val all = marks.merge(had, marks.read(theirs.optString(MARKS)))
-        if (all.isEmpty()) return
-        if (!marks.same(all, had)) out[MARKS] = marks.write(all)
-        val seen = (mine[SEEN] as? Set<*>).orEmpty().map { it.toString() }.toSet()
-        val merged = (out[SEEN] as? Set<*>)?.map { it.toString() }?.toSet() ?: seen
-        val now = marks.apply(merged, all)
-        if (now != seen) out[SEEN] = now else out.remove(SEEN)
     }
 
     private fun newer(a: JSONObject, b: JSONObject) = age(a).let { x -> age(b).let { y -> x.first > y.first || (x.first == y.first && x.second > y.second) } }
@@ -259,7 +209,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
             .put("progress", progress.parts())
             .put("known", known)
             .put("personal", personal.entries())
-            .put("streams", JSONObject().apply { streams().forEach { (k, v) -> put(k, if (v is Set<*>) JSONArray(v) else v) } })
+            .put("streams", StreamsMerge.json(streams()))
             .put("events", events)
             .put("carded", carded).put("fsrs", fsrs())
             .put("media", JSONObject().put("files", media.size).put("bytes", media.sumOf { it.length() }))
@@ -296,14 +246,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
             languages.forEach { l -> progress.merged.let { v -> if (DeviceCache.changed(l.known, v)) l.known.useMarked(v.marked.mapNotNull(l::wordOfMark).toSet(), refresh = false) } }
         }
         t.time("apply.personal") { personal.take(plan.personal) }
-        t.time("apply.prefs") {
-            settings.prefs.edit().apply {
-                plan.streams.forEach { (k, v) ->
-                    @Suppress("UNCHECKED_CAST")
-                    when (v) { is Boolean -> putBoolean(k, v); is Float -> putFloat(k, v); is Set<*> -> putStringSet(k, v as Set<String>); else -> putString(k, v.toString()) }
-                }
-            }.apply()
-        }
+        t.time("apply.prefs") { StreamsMerge.write(settings.prefs, plan.streams) }
         t.time("apply.events") { DeviceCache.write(eventsFile, plan.events.toString(), plan.events) }
         t.time("apply.device") { if (plan.backup) DeviceCache.write(File(dir, safe(plan.from) + ".json"), o.toString()) }
         t.time("apply.carded") { DeviceCache.write(cardedFile, plan.carded.toString(), value = plan.carded) }
@@ -326,7 +269,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         return copy
     }
 
-    private fun streams(): Map<String, Any?> = settings.prefs.all.filterKeys { it.startsWith("alone_") && it != DeviceFile.DONE }
+    private fun streams() = StreamsMerge.mine(settings.prefs)
 
     fun carded(): JSONObject {
         val snaps = snaps()

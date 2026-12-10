@@ -1,11 +1,14 @@
 package io.github.pedrubik2000.kumapie.desktop
 
-import io.github.pedrubik2000.kumapie.data.Api
+import android.content.SharedPreferences
+import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.Backend
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Scene
 import io.github.pedrubik2000.kumapie.data.Settings
-import io.github.pedrubik2000.kumapie.data.Show
+import io.github.pedrubik2000.kumapie.data.forgetFile
+import io.github.pedrubik2000.kumapie.data.notAnEpisode
+import io.github.pedrubik2000.kumapie.data.rememberFile
 import io.github.pedrubik2000.kumapie.data.Span
 import io.github.pedrubik2000.kumapie.lang.Progress
 import kotlinx.coroutines.Dispatchers
@@ -66,16 +69,6 @@ object Store {
         return e.copy(words = words, resume = resume)
     }
 
-    fun local(shows: List<Show>): List<Show> {
-        val view = progress.merged
-        return shows.map { s ->
-            s.copy(episodes = s.episodes.map { ep ->
-                val pos = view.pos[ep.id]?.takeIf { (view.posAt[ep.id] ?: 0) >= ep.resumedAt } ?: return@map ep
-                ep.copy(resume = pos, resumedAt = view.posAt[ep.id] ?: ep.resumedAt, watchedFlag = ep.watchedFlag || ep.id in view.done)
-            })
-        }
-    }
-
     private fun keep(file: File?, name: String): String? = file?.takeIf { it.length() > 0 }?.let {
         mediaDir.mkdirs()
         it.copyTo(File(mediaDir, name), overwrite = true)
@@ -86,10 +79,33 @@ object Store {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }
 
-class PcBackend(private val api: Api, private val ownProgress: Boolean) : Backend by api {
-    override suspend fun progress(episode: String, pos: Double, watched: Double, ranges: List<Span>, done: Boolean) =
-        if (ownProgress) withContext(Dispatchers.IO) { Store.progress.record(episode, pos, watched, "ja", ranges, done) }
-        else api.progress(episode, pos, watched, ranges, done)
+class StreamBackend(private val addons: Addons, private val prefs: SharedPreferences, private val query: Map<String, String>) : Backend by NoAudio {
+    private val id = query["id"].orEmpty()
+    private val type = query["type"] ?: "series"
+    @Volatile private var lengthMs = 0L
+
+    fun opened(ok: Boolean, durationMs: Long) {
+        lengthMs = durationMs
+        if (ok && !notAnEpisode(durationMs)) prefs.rememberFile(query) else prefs.forgetFile(id)
+    }
+
+    private fun place(pos: Double, durationMs: Long) {
+        if (durationMs > 0) lengthMs = durationMs
+        val length = lengthMs / 1000.0
+        if (pos <= 0 || lengthMs <= 0 || notAnEpisode(lengthMs)) return
+        addons.played(id, if (pos > length - 120) 0.0 else pos, length)
+        addons.sync.watchingAt(id, type, (pos * 1000).toLong(), lengthMs)
+    }
+
+    fun leave(pos: Double, durationMs: Long) {
+        place(pos, durationMs)
+        addons.left(id, type, (pos * 1000).toLong(), lengthMs)
+    }
+
+    override suspend fun progress(episode: String, pos: Double, watched: Double, ranges: List<Span>, done: Boolean) = withContext(Dispatchers.IO) {
+        Store.progress.record(episode, pos, watched, "ja", ranges, done)
+        place(pos, 0)
+    }
 
     override suspend fun lookup(word: String, scene: String): Int = withContext(Dispatchers.IO) { Store.progress.lookup(word) }
 
@@ -98,4 +114,12 @@ class PcBackend(private val api: Api, private val ownProgress: Boolean) : Backen
         Store.srs.mark(word, known)
         if (known) "k" else "u"
     }
+}
+
+private object NoAudio : Backend {
+    override suspend fun progress(episode: String, pos: Double, watched: Double, ranges: List<Span>, done: Boolean) = Unit
+    override suspend fun lookup(word: String, scene: String) = 0
+    override suspend fun markKnown(word: String, known: Boolean, scene: String) = ""
+    override fun wordAudio(surface: String, lang: String) = ""
+    override fun definitionAudio(scene: String, line: Int, word: String) = ""
 }

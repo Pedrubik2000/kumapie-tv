@@ -69,7 +69,7 @@ class PoisonedPrefsTest {
     @Test fun importKeepsTypesAndOldPeersStillWork() {
         val theirs = org.json.JSONObject().put("alone_off_clean", true).put("alone_off_x|hand", false).put("alone_pos_a:1", 1.5)
             .put("alone_big", 123456789012L).put("alone_seen", org.json.JSONArray(listOf("a")))
-        val out = DeviceFile.streams(emptyMap(), theirs)
+        val out = StreamsMerge.streams(emptyMap(), theirs)
         assertEquals(null, out["alone_off_clean"])
         assertEquals(false, out["alone_off_x|hand"])
         assertEquals(1.5f, out["alone_pos_a:1"])

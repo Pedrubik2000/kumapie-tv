@@ -20,7 +20,7 @@ open class Context {
 class SharedPreferences private constructor(private val file: File) {
     private val map: MutableMap<String, Any?> = runCatching { JSONObject(file.readText()).toMap() }.getOrNull() ?: mutableMapOf()
 
-    val all: Map<String, *> get() = synchronized(map) { map.toMap() }
+    val all: Map<String, *> get() = synchronized(map) { map.mapValues { (_, v) -> if (v is List<*>) v.map { it.toString() }.toSet() else v } }
     fun contains(key: String) = synchronized(map) { key in map }
     fun getString(key: String, default: String?): String? = get(key) as? String ?: default
     fun getBoolean(key: String, default: Boolean): Boolean = get(key) as? Boolean ?: default

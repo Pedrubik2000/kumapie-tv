@@ -14,6 +14,7 @@ import kumahub.srs.HubScan
 import kumahub.srs.PeerSync
 import kumahub.srs.SyncProtocol
 import io.github.pedrubik2000.kumapie.lang.SettingsSync
+import io.github.pedrubik2000.kumapie.lang.StreamsMerge
 import org.json.JSONObject
 import java.io.File
 
@@ -47,12 +48,14 @@ object PcSync {
 
     private fun addProgress(req: JSONObject) {
         req.put(SettingsSync.PART, SettingsSync.outgoing(settings.prefs, settingsState, peer.deviceName(), System.currentTimeMillis()))
+        req.put("streams", StreamsMerge.json(StreamsMerge.mine(settings.prefs)))
         val p = Store.progress
         p.parts().optJSONObject(p.device)?.let { req.put("progress", JSONObject().put(p.device, it)) }
     }
 
     private fun took(answer: JSONObject) {
         SettingsSync.incoming(settings.prefs, settingsState, answer.optJSONObject(SettingsSync.PART))
+        answer.optJSONObject("streams")?.let { StreamsMerge.write(settings.prefs, StreamsMerge.streams(StreamsMerge.mine(settings.prefs), it)) }
         val p = Store.progress
         answer.optJSONObject("progress")?.takeIf { it.length() > 0 }?.let { theirs ->
             val parts = p.parts()

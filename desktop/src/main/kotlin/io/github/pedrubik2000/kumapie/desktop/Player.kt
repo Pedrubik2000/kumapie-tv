@@ -42,13 +42,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.pedrubik2000.kumapie.data.Api
-import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Settings
-import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.Word
-import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import io.github.pedrubik2000.kumapie.ui.MeaningCard
@@ -63,36 +59,10 @@ import kotlinx.coroutines.withContext
 
 
 @Composable
-fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onNext: (Episode) -> Unit, onClose: () -> Unit) {
-    var detail by remember(episode.id) { mutableStateOf<EpisodeDetail?>(null) }
-    var error by remember(episode.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(episode.id) {
-        runCatching { api.episode(episode.id).let { withContext(Dispatchers.IO) { Store.local(it.copy(show = show.shown), episode.resume ?: it.resume) } } }.onSuccess { detail = it }.onFailure { error = it.message ?: "$it" }
-    }
-    DisposableEffect(episode.id) {
-        keys = { e -> if (detail == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
-        onDispose { keys = null }
-    }
-    val next = show.episodes.getOrNull(show.episodes.indexOfFirst { it.id == episode.id } + 1)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        when {
-            error != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Caps("Can't open ${episode.title}", color = Look.ink, size = 16.sp)
-                Line(error!!, Look.body.copy(color = Look.muted), Modifier.padding(top = 10.dp, bottom = 18.dp))
-                Button("Back", primary = true, onClick = onClose)
-            }
-            detail == null -> Caps("${show.shown} · ${episode.title}", Modifier.align(Alignment.Center))
-            else -> androidx.compose.runtime.key(episode.id) { ScenePlayer(api, settings, detail!!, episode.title, next?.let { { onNext(it) } }, onClose, ownProgress = true, titleId = show.id) }
-        }
-    }
-}
-
-@Composable
-internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, ownProgress: Boolean, titleId: String? = null) {
+internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, titleId: String? = null) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     var resumeAfter by remember { mutableStateOf(false) }
-    val backend = remember { PcBackend(api, ownProgress) }
     val ctl = remember { SceneController(episode, player, settings, backend) }
     val picker = remember { WordPicker(ctl, backend, scope) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
@@ -121,7 +91,7 @@ internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, l
         status = "Adding…"
         scope.launch {
             runCatching { withContext(Dispatchers.IO) {
-                val audio = cue?.let { c -> cutLine(api.url(episode.video), (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
+                val audio = cue?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
                 Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), meaning, audio, shot)
             } }
                 .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = "Added to your reviews" }
@@ -131,8 +101,9 @@ internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, l
     fun setVolume(v: Int) { volume = v.coerceIn(0, 150); player.volume = volume }
 
     LaunchedEffect(Unit) {
-        player.open(api.url(episode.video))
-        if (kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.seekable) delay(50) } == null) { failed = true; return@LaunchedEffect }
+        player.open(episode.video)
+        if (kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.seekable) delay(50) } == null) { failed = true; backend.opened(false, 0); return@LaunchedEffect }
+        backend.opened(true, player.duration)
         player.volume = volume
         ctl.begin(paused = System.getProperty("kumapie.shot") != null)
     }
@@ -159,6 +130,7 @@ internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, l
             keys = null
             ctl.tick()
             ctl.report()
+            backend.leave(ctl.position, player.duration)
             picker.release()
             player.release()
         }
@@ -248,9 +220,3 @@ private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key
     }
     status?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp)) }
 }
-
-private fun cutLine(src: String, startMs: Long, endMs: Long): java.io.File? = runCatching {
-    val q = "src=${java.net.URLEncoder.encode(src, "UTF-8")}&start=$startMs&end=$endMs&lang=ja&kind=ogg"
-    val c = java.net.URI("$SERVER/api/tv/cut?$q").toURL().openConnection().apply { connectTimeout = 5_000; readTimeout = 60_000 }
-    java.io.File.createTempFile("kumapie-line", ".ogg").also { f -> c.getInputStream().use { i -> f.outputStream().use { i.copyTo(it) } } }
-}.getOrNull()

@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.window.Popup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +48,13 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.AniListLists
-import io.github.pedrubik2000.kumapie.data.Api
+import io.github.pedrubik2000.kumapie.data.Addons
+import io.github.pedrubik2000.kumapie.data.Cue
+import io.github.pedrubik2000.kumapie.data.Jimaku
+import io.github.pedrubik2000.kumapie.data.Scene
+import io.github.pedrubik2000.kumapie.data.Segment
+import io.github.pedrubik2000.kumapie.data.StreamedEpisode
+import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Mine
@@ -54,7 +62,6 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.StreamStart
 import io.github.pedrubik2000.kumapie.data.TitlePage
-import io.github.pedrubik2000.kumapie.data.watchReady
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,14 +88,14 @@ suspend fun anilistLists(settings: Settings, shown: (List<Mine>) -> Unit) {
 
 private const val REFRESHED = "desktop_anilist_refreshed"
 
-class StreamPick(val title: Found, val episode: String, val name: String, val ready: Boolean, val query: Map<String, String>? = null)
+class StreamPick(val title: Found, val episode: String, val name: String, val query: Map<String, String>? = null)
 
 private fun JSONObject.label() = optInt("number").takeIf { it > 0 }?.let { "Episode $it" } ?: optString("title")
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun StreamTitlePage(api: Api, settings: Settings, title: Found, onBack: () -> Unit, play: (StreamPick) -> Unit) {
-    val page = remember(title.id) { TitlePage(api, title) }
+fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: () -> Unit, play: (StreamPick) -> Unit) {
+    val page = remember(title.id) { TitlePage(addons, title) }
     val scope = rememberCoroutineScope()
     var menu by remember(title.id) { mutableStateOf<String?>(null) }
     var failed by remember(title.id) { mutableStateOf<String?>(null) }
@@ -111,7 +118,7 @@ fun StreamTitlePage(api: Api, settings: Settings, title: Found, onBack: () -> Un
     }
     val shown = page.shown
     fun name(e: JSONObject) = pickName(title.name, e.optInt("number"))
-    fun auto(e: JSONObject) = play(StreamPick(title, e.getString("id"), name(e), e.optBoolean("ready")))
+    fun auto(e: JSONObject) = play(StreamPick(title, e.getString("id"), name(e)))
     val next = page.next?.optString("id")
     Box(Modifier.fillMaxSize()) {
         UrlImage(shown.background.ifEmpty { shown.poster }, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).aspectRatio(16f / 9f).fadeLeftAndDown(), Alignment.TopCenter)
@@ -178,7 +185,7 @@ fun StreamTitlePage(api: Api, settings: Settings, title: Found, onBack: () -> Un
                 page.closeFiles()
                 scope.launch {
                     val q = page.pick(at, f)
-                    play(StreamPick(title, at.first, at.second, false, q))
+                    play(StreamPick(title, at.first, at.second, q))
                 }
             }
         }
@@ -222,36 +229,65 @@ private fun Files(page: TitlePage, name: String, onClose: () -> Unit, pick: (JSO
     }
 }
 
+private class Started(val query: Map<String, String>, val episode: EpisodeDetail)
+
+private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone): EpisodeDetail {
+    val id = query["id"].orEmpty()
+    val lines = runCatching {
+        Jimaku.lines(settings.jimakuKey, query["show"] ?: pick.title.name, null, id.substringAfterLast(':').toIntOrNull(), query["file"].orEmpty(), songs = settings.songLyrics)
+    }.getOrDefault(emptyList())
+    val scenes = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }
+        .mapIndexed { i, s -> s.copy(id = "$i", index = i) }
+    return EpisodeDetail(StreamedEpisode.id(id), pick.title.shownName, pick.name, "ja", 0.0, start.url, start.resumeAt, scenes, emptyMap())
+}
+
+private const val NO_LINES_END = 6 * 3600.0
+
+private fun plainScene(start: Double, end: Double, text: String) =
+    Scene("", 0, start, end, true, null, false, listOf(Cue(start, end, listOf(Segment(text, null)))), emptyList(), emptyMap())
+
 @Composable
-fun StreamPlayer(api: Api, settings: Settings, pick: StreamPick, onClose: () -> Unit) {
-    var detail by remember(pick) { mutableStateOf<EpisodeDetail?>(null) }
+fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: () -> Unit) {
+    var started by remember(pick) { mutableStateOf<Started?>(null) }
     var step by remember(pick) { mutableStateOf("Looking for a file…") }
     var error by remember(pick) { mutableStateOf<String?>(null) }
     LaunchedEffect(pick) {
         runCatching {
-            val query = pick.query ?: if (pick.ready) StreamStart.ready(pick.title, pick.episode, pick.name)
-                else TitlePage(api, pick.title).run { loadKept(); best(pick.episode, pick.name) } ?: error("No file plays on this PC for this episode")
-            val r = api.watchReady(query, step = { s -> if (s.isNotEmpty()) step = s }, url = {}, next = {})
-            api.episode(r.getString("id")).copy(video = r.getString("url"), show = pick.title.shownName).let { e -> withContext(Dispatchers.IO) { Store.local(e, e.resume) } }
-        }.onSuccess { detail = it }.onFailure { error = it.message ?: "$it" }
+            val query = pick.query ?: settings.prefs.fileUsed(pick.episode)
+                ?: TitlePage(addons, pick.title).run { loadKept(); best(pick.episode, pick.name) } ?: error("No file plays for this episode")
+            val start = StreamStart.of(query, settings.prefs) as? StreamStart.Alone ?: error("This file is a torrent: the PC app plays Real-Debrid links only")
+            step = "Looking for subtitles…"
+            Started(query, streamEpisode(settings, pick, query, start).let { e -> withContext(Dispatchers.IO) { Store.local(e, e.resume) } })
+        }.onSuccess { started = it }.onFailure { error = it.message ?: "$it" }
     }
     DisposableEffect(pick) {
-        keys = { e -> if (detail == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
+        keys = { e -> if (started == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
         onDispose { keys = null }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val d = detail
+        val s = started
         when {
             error != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Caps("Can't play ${pick.name}", color = Look.ink, size = 16.sp)
                 Line(error!!, Look.body.copy(color = Look.muted), Modifier.padding(top = 10.dp, bottom = 18.dp))
                 Button("Back", primary = true, onClick = onClose)
             }
-            d == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            s == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Line(pick.title.shownName, Look.mincho(28.sp))
                 Caps(step, Modifier.padding(top = 12.dp))
             }
-            else -> ScenePlayer(api, settings, d, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose, ownProgress = false, titleId = pick.title.id)
+            else -> ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose,
+                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, titleId = pick.title.id)
         }
     }
+}
+
+@Composable
+internal fun EpisodeMenu(watched: Boolean, onDismiss: () -> Unit, toggle: () -> Unit) {
+    Popup(alignment = Alignment.BottomStart, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true), content = {
+        Column(Modifier.width(220.dp).background(Color.Black).drawBehind { drawRect(Look.accent, size = Size(3.dp.toPx(), size.height)) }.padding(vertical = 6.dp)) {
+            Line(if (watched) "Mark as not watched" else "Mark as watched", Look.body,
+                Modifier.fillMaxWidth().clicks(toggle).padding(horizontal = 16.dp, vertical = 9.dp))
+        }
+    })
 }

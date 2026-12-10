@@ -21,9 +21,9 @@ object LineFit {
             val part = other.filter { it >= t0 && it < t0 + CHUNK }.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             c to fit(part, japanese.filter { it >= t0 - 60 && it < t0 + CHUNK + 60 })
         }
-        val fitted = chunks.filter { it.second != null }
+        val fitted = chunks.mapNotNull { (c, o) -> o?.let { c to it } }
         if (fitted.size * 2 < chunks.size) return null
-        val near = { c: Int -> fitted.minBy { kotlin.math.abs(it.first - c) }.second!! }
+        val near = { c: Int -> fitted.minBy { kotlin.math.abs(it.first - c) }.second }
         val gap = { t: Double -> japanese.minOf { kotlin.math.abs(it - t) } }
         return other.map { t ->
             val c = (t / CHUNK).toInt()

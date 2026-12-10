@@ -110,7 +110,7 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
                             item(key = "row-$index") {
                                 RowTitle(tr(name))
                                 LazyRow(state = rowStates.getOrPut(index) { androidx.compose.foundation.lazy.LazyListState() }, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    items(titles.distinctBy { it.id }, key = { it.id }) { f -> PosterCard(f, Modifier.width(if (wide) 140.dp else 112.dp)) { open = f } }
+                                    items(titles.distinctBy { it.id }, key = { it.id }) { f -> PosterCard(f, Modifier.width(if (wide) 140.dp else 112.dp), named = false) { open = f } }
                                 }
                             }
                         }

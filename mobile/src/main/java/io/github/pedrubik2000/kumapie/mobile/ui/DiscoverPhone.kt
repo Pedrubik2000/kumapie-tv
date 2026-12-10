@@ -42,10 +42,10 @@ internal fun RowTitle(text: String) =
         modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 10.dp))
 
 @Composable
-internal fun PosterCard(f: Found, modifier: Modifier, onClick: () -> Unit) = Column(modifier.clickable(onClick = onClick)) {
+internal fun PosterCard(f: Found, modifier: Modifier, named: Boolean = true, onClick: () -> Unit) = Column(modifier.clickable(onClick = onClick)) {
     AsyncImage(f.poster, f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(block6()))
-    Text(f.shownName, color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-    Text(f.year, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp)
+    if (named) Text(f.shownName, color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+    Text(f.year, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, modifier = if (named) Modifier else Modifier.padding(top = 6.dp))
 }
 
 @Composable

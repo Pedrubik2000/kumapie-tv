@@ -99,7 +99,7 @@ fun Progress(fraction: Float, modifier: Modifier = Modifier) = Box(modifier.heig
     drawRect(Look.accent, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
 })
 
-enum class Tab(val label: String, val icon: String) { HOME("Home", "⌂"), LIBRARY("Library", "▦"), REVIEW("Review", "↻"), STATS("Stats", "▤"), SETTINGS("Settings", "≡") }
+enum class Tab(val label: String, val icon: String) { HOME("Home", "⌂"), LIBRARY("Library", "▦"), DISCOVER("Discover", "◇"), REVIEW("Review", "↻"), STATS("Stats", "▤"), SETTINGS("Settings", "≡") }
 
 @Composable
 fun Rail(current: Tab?, onTab: (Tab) -> Unit) {

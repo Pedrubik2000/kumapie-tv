@@ -200,6 +200,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                         is Screen.Tabbed -> when (s.tab) {
                             Tab.HOME -> Home(api, list, streams, mines, stats, open = { open(it, Tab.HOME) }, openFound = { screen = Screen.StreamTitle(it, Tab.HOME) }, play = ::play)
                             Tab.LIBRARY -> Library(list, mines, open = { open(it, Tab.LIBRARY) }) { screen = Screen.StreamTitle(it, Tab.LIBRARY) }
+                            Tab.DISCOVER -> DiscoverScreen(api, settings, mines) { screen = Screen.StreamTitle(it, Tab.DISCOVER) }
                             Tab.REVIEW -> ReviewScreen()
                             Tab.STATS -> StatsScreen()
                             Tab.SETTINGS -> SettingsScreen()

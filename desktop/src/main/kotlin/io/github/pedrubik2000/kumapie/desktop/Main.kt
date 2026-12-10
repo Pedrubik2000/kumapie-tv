@@ -180,7 +180,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                 Box(Modifier.weight(1f).fillMaxSize()) {
                     when (s) {
                         is Screen.Tabbed -> when (s.tab) {
-                            Tab.HOME -> Home(list, streams, mines, stats, open = { open(it, Tab.HOME) }, openFound = { screen = Screen.StreamTitle(it, Tab.HOME) }, play = ::play)
+                            Tab.HOME -> Home(api, list, streams, mines, stats, open = { open(it, Tab.HOME) }, openFound = { screen = Screen.StreamTitle(it, Tab.HOME) }, play = ::play)
                             Tab.LIBRARY -> Library(list, mines, open = { open(it, Tab.LIBRARY) }) { screen = Screen.StreamTitle(it, Tab.LIBRARY) }
                         }
                         is Screen.Title -> show(s.show)?.let { sh ->
@@ -211,15 +211,15 @@ private fun minutes(seconds: Double): String {
 }
 
 @Composable
-private fun Home(shows: List<Show>, streams: List<Pair<Show, Episode>>, mines: List<Mine>, stats: Stats?, open: (Show) -> Unit,
+private fun Home(api: Api, shows: List<Show>, streams: List<Pair<Show, Episode>>, mines: List<Mine>, stats: Stats?, open: (Show) -> Unit,
                  openFound: (Found) -> Unit, play: (Show, Episode) -> Unit) {
     val going = continueRow(shows, streams).ifEmpty { shows.firstNotNullOfOrNull { s -> ahead(s).firstOrNull()?.let { s to it } }?.let { listOf(it) }.orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
-        going.firstOrNull()?.let { (s, e) -> item("hero") { Hero(s, e, stats, open = { open(s) }, play = { play(s, e) }) } }
+        going.firstOrNull()?.let { (s, e) -> item("hero") { Hero(api, s, e, stats, open = { open(s) }, play = { play(s, e) }) } }
         if (going.size > 1) item("continue") {
             Section("Continue watching", "${going.size - 1} more")
             DragRow {
-                items(going.drop(1), key = { it.second.id }) { (s, e) -> WideCard(s, e) { play(s, e) } }
+                items(going.drop(1), key = { it.second.id }) { (s, e) -> WideCard(api, s, e) { play(s, e) } }
             }
         }
         listOf("Watching on AniList" to mines.filter { it.watching }, "Planning" to mines.filter { it.status == "PLANNING" }).forEach { (name, list) ->
@@ -251,12 +251,15 @@ private fun Section(title: String, count: String, extra: @Composable () -> Unit 
 }
 
 @Composable
-private fun Hero(s: Show, e: Episode, stats: Stats?, open: () -> Unit, play: () -> Unit) {
+private fun Hero(api: Api, s: Show, e: Episode, stats: Stats?, open: () -> Unit, play: () -> Unit) {
+    val look = showArt(s, api, art(s, e))
     BoxWithConstraints(Modifier.fillMaxWidth().height(470.dp)) {
-        UrlImage(art(s, e), Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxSize().fadeLeftAndDown(), Alignment.TopCenter)
+        UrlImage(look.banner, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxSize().fadeLeftAndDown(), Alignment.TopCenter)
         Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 26.dp).widthIn(max = 720.dp)) {
             Caps("Continue watching", color = Look.accent)
-            Line(s.shown, Look.mincho(46.sp), Modifier.padding(top = 8.dp).clicks(open))
+            Box(Modifier.padding(top = 8.dp).clicks(open)) {
+                LogoOr(look.logo, Modifier.width(420.dp).height(150.dp)) { Line(s.shown, Look.mincho(46.sp)) }
+            }
             Line(listOfNotNull(label(s, e), resumeLine(e), "${s.episodes.size} episodes".takeIf { s.kind != "stream" }).joinToString(" · "), Look.mono.copy(color = Look.ink), Modifier.padding(top = 8.dp))
             e.resume?.takeIf { e.duration > 0 }?.let { Progress((it / e.duration).toFloat(), Modifier.padding(top = 10.dp).width(260.dp)) }
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,12 +276,15 @@ private fun Hero(s: Show, e: Episode, stats: Stats?, open: () -> Unit, play: () 
 }
 
 @Composable
-private fun WideCard(s: Show, e: Episode, onClick: () -> Unit) {
+private fun WideCard(api: Api, s: Show, e: Episode, onClick: () -> Unit) {
+    val look = showArt(s, api, art(s, e))
     Column(Modifier.width(280.dp).clicks(onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-            UrlImage(art(s, e), Modifier.fillMaxSize(), Alignment.TopCenter)
+            UrlImage(look.banner, Modifier.fillMaxSize(), Alignment.TopCenter)
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f))))
-            Line(s.shown, Look.mincho(19.sp), Modifier.align(Alignment.BottomStart).padding(10.dp))
+            Box(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                LogoOr(look.logo, Modifier.width(176.dp).height(52.dp)) { Line(s.shown, Look.mincho(19.sp)) }
+            }
             e.resume?.takeIf { e.duration > 0 }?.let { Progress((it / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
         }
         Line("${label(s, e)} · ${resumeLine(e)}", Look.mono, Modifier.padding(top = 8.dp))

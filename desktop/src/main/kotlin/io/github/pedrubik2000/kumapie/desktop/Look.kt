@@ -140,6 +140,47 @@ fun UrlImage(path: String, modifier: Modifier, alignment: Alignment = Alignment.
     }
 }
 
+private val prefsContext = android.content.Context()
+
+class ShowArt(val banner: String, val logo: String?)
+
+@Composable
+fun showArt(s: io.github.pedrubik2000.kumapie.data.Show, api: io.github.pedrubik2000.kumapie.data.Api, fallback: String): ShowArt {
+    val key = s.id.takeIf { it.startsWith("kitsu:") } ?: return ShowArt(fallback, null)
+    val c = prefsContext
+    var banner by remember(key) { mutableStateOf(io.github.pedrubik2000.kumapie.data.Backdrops.chosen(c, key) ?: io.github.pedrubik2000.kumapie.data.Logos.backdrop(c, key) ?: io.github.pedrubik2000.kumapie.data.Backdrops.saved(c, key)) }
+    var logo by remember(key) { mutableStateOf(io.github.pedrubik2000.kumapie.data.Logos.tmdbSaved(c, key) ?: io.github.pedrubik2000.kumapie.data.Logos.saved(c, key)?.ifEmpty { null }) }
+    androidx.compose.runtime.LaunchedEffect(key) {
+        if (banner != null && io.github.pedrubik2000.kumapie.data.Logos.settled(c, key)) return@LaunchedEffect
+        val type = if (s.episodes.singleOrNull()?.id == s.id) "movie" else "series"
+        logo = io.github.pedrubik2000.kumapie.data.Logos.lookup(c, key) { api.discoverMeta(type, key) }
+        banner = io.github.pedrubik2000.kumapie.data.Logos.backdrop(c, key) ?: io.github.pedrubik2000.kumapie.data.Backdrops.get(c, api, type, key) ?: banner
+    }
+    return ShowArt(banner ?: fallback, logo)
+}
+
+private val logos = ConcurrentHashMap<String, ImageBitmap>()
+
+private fun logoBitmap(bytes: ByteArray): ImageBitmap? {
+    val img = javax.imageio.ImageIO.read(bytes.inputStream()) ?: return null
+    val w = img.width
+    val h = img.height
+    val px = img.getRGB(0, 0, w, h, null, 0, w)
+    val (cut, cw, ch) = io.github.pedrubik2000.kumapie.ui.crop(if (io.github.pedrubik2000.kumapie.ui.isDarkMono(px)) io.github.pedrubik2000.kumapie.ui.asMask(px) else px, w, h) ?: return null
+    return java.awt.image.BufferedImage(cw, ch, java.awt.image.BufferedImage.TYPE_INT_ARGB).apply { setRGB(0, 0, cw, ch, cut, 0, cw) }.toComposeImageBitmap()
+}
+
+@Composable
+fun LogoOr(logo: String?, modifier: Modifier, title: @Composable () -> Unit) {
+    val url = logo?.replace("/t/p/original/", "/t/p/w500/").orEmpty()
+    val bitmap by produceState(logos[url], url) {
+        if (value == null && url.isNotEmpty()) value = withContext(Dispatchers.IO) {
+            runCatching { logoBitmap(URI(url).toURL().readBytes())?.also { logos[url] = it } }.getOrNull()
+        }
+    }
+    bitmap?.let { Image(it, null, modifier, alignment = Alignment.BottomStart, contentScale = ContentScale.Fit) } ?: title()
+}
+
 object NoSpoilers {
     private val settings = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context())
     var on by mutableStateOf(settings.blurUnwatched)

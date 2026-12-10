@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import io.github.pedrubik2000.kumapie.data.Settings
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import coil3.size.Precision
 import coil3.size.Scale
@@ -74,6 +75,17 @@ internal class Slot {
     var card by mutableStateOf<SlotCard?>(null)
     var focused by mutableStateOf(false)
     fun shown(keep: () -> Boolean): SlotCard? = card?.takeIf { focused || keep() }
+
+    fun take() {
+        if (current !== this) current?.focused = false
+        current = this
+        focused = true
+    }
+
+    companion object {
+        private var current: Slot? = null
+        fun leave() { current?.focused = false; current = null }
+    }
 }
 
 internal class SlotCard(val key: String, val banner: String, val title: String, val logo: String?, val progress: Float?, val info: @Composable () -> Unit)
@@ -86,11 +98,11 @@ internal fun SlotRow(slot: Slot, keep: () -> Boolean, row: @Composable () -> Uni
     var leaving by remember { mutableStateOf<Job?>(null) }
     Box(Modifier.onFocusChanged {
         leaving?.cancel()
-        if (it.hasFocus) slot.focused = true
+        if (it.hasFocus) slot.take()
         else leaving = scope.launch { repeat(LEAVE_FRAMES) { withFrameNanos { } }; slot.focused = false }
     }) {
         CompositionLocalProvider(LocalSlot provides slot, content = row)
-        slot.shown(keep)?.let { SlotView(it) }
+        slot.card?.let { SlotView(it, Modifier.graphicsLayer { alpha = if (slot.shown(keep) != null) 1f else 0f }) }
     }
 }
 
@@ -100,7 +112,7 @@ internal const val FACES_KEPT = 4
 internal const val FADE_MS = 125
 
 @Composable
-private fun SlotView(c: SlotCard) = Column(Modifier.padding(start = RAIL, top = 12.dp).width(WIDE_W)) {
+private fun SlotView(c: SlotCard, modifier: Modifier) = Column(modifier.padding(start = RAIL, top = 12.dp).width(WIDE_W)) {
     val context = LocalContext.current
     val fade = remember { Settings(context).homeFade }
     val pics = remember { mutableStateMapOf<String, Painter>() }

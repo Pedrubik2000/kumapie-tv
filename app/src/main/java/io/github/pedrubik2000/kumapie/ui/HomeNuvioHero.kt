@@ -78,7 +78,7 @@ internal fun HomeHero(focus: HomeFocus, warm: Pair<String, String>, fresh: Set<S
                 faded = key
                 shownAlpha.animateTo(1f, tween(FADE_MS, easing = LinearEasing))
             }
-            Box(Modifier.onFocusChanged { focus.topHasFocus = it.hasFocus }.graphicsLayer { alpha = if (faded != key) 0f else shownAlpha.value }) {
+            Box(Modifier.onFocusChanged { focus.topHasFocus = it.hasFocus; if (it.hasFocus) Slot.leave() }.graphicsLayer { alpha = if (faded != key) 0f else shownAlpha.value }) {
                 HeroTop(focus, first, below, api, emptyHome, hasBelow, onPlay, onShow, onDiscover, onDiscovered)
             }
         }

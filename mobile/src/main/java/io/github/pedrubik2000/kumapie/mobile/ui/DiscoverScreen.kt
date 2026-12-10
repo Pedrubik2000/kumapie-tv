@@ -172,10 +172,11 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 val watched = e.optBoolean("watched")
                 val source = if (ready) e.optString("source") else ""
                 val mark = if (watched) "✓" else if (ready) "▶" else ""
+                val blur = library.settings.blurUnwatched && !watched
                 Box {
                     if (row == null) WideTile(e.optString("thumb"), episodeName(e), source,
-                        null, if (wide) 296.dp else 240.dp, mark, onLongClick = { menu = e.getString("id") }) { play(e) }
-                    else EpisodeRow(e.optString("thumb"), episodeName(e), source, mark, row % 2 == 0, onLongClick = { menu = e.getString("id") }) { play(e) }
+                        null, if (wide) 296.dp else 240.dp, mark, onLongClick = { menu = e.getString("id") }, blur = blur) { play(e) }
+                    else EpisodeRow(e.optString("thumb"), episodeName(e), source, mark, row % 2 == 0, blur, onLongClick = { menu = e.getString("id") }) { play(e) }
                 if (menu == e.getString("id")) AccentSheet({ menu = null }) {
                     CapsLabel(tr("Episode %1\$d", e.optInt("number")), Modifier.padding(bottom = 6.dp), Colors.dim)
                     SheetAction(tr("Other files")) { menu = null; page.others(e) }

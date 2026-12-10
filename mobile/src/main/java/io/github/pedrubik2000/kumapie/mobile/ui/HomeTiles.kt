@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
@@ -55,10 +56,10 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.NeutralPoster
 
 @Composable
-internal fun WideTile(image: Any?, name: String, line: String, progress: Float?, width: Dp = 296.dp, mark: String = "", onLongClick: (() -> Unit)? = null, onPlay: () -> Unit) {
+internal fun WideTile(image: Any?, name: String, line: String, progress: Float?, width: Dp = 296.dp, mark: String = "", onLongClick: (() -> Unit)? = null, blur: Boolean = false, onPlay: () -> Unit) {
     Column(Modifier.width(width).combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Glass.solid)) {
-            AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().then(if (blur) Modifier.blur(16.dp) else Modifier))
             if (mark.isNotEmpty()) Text(mark, color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(8.dp).background(Glass.page.copy(alpha = 0.75f)).padding(horizontal = 8.dp, vertical = 2.dp))
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
         }
@@ -74,11 +75,11 @@ internal fun episodeName(e: org.json.JSONObject): String {
 }
 
 @Composable
-internal fun EpisodeRow(image: Any?, name: String, line: String, mark: String, zebra: Boolean, onLongClick: () -> Unit, onPlay: () -> Unit) {
+internal fun EpisodeRow(image: Any?, name: String, line: String, mark: String, zebra: Boolean, blur: Boolean, onLongClick: () -> Unit, onPlay: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(if (zebra) io.github.pedrubik2000.kumapie.ui.block(6) else Color.Transparent).combinedClickable(onLongClick = onLongClick, onClick = onPlay)
         .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Glass.solid)) {
-            AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().then(if (blur) Modifier.blur(16.dp) else Modifier))
             if (mark.isNotEmpty()) Text(mark, color = if (mark == "▶") Color.Black else Color.White, fontSize = 12.sp,
                 modifier = Modifier.background(if (mark == "▶") Colors.accent else Glass.page.copy(alpha = 0.75f)).padding(horizontal = 6.dp, vertical = 1.dp))
         }

@@ -194,14 +194,25 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         }
         val upright = wide && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
         if (upright) {
-            Backdrop(t.background.ifEmpty { t.poster })
-            Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Colors.background.copy(alpha = 0.55f), 0.45f to Colors.background)))
-            LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(top = 72.dp, bottom = 24.dp)) {
+            val banner by androidx.compose.runtime.produceState<Any?>(io.github.pedrubik2000.kumapie.ui.PicturePreview.of(title.id) ?: io.github.pedrubik2000.kumapie.data.Backdrops.saved(context, title.id), title.id) {
+                if (value == null) value = runCatching { io.github.pedrubik2000.kumapie.data.Backdrops.get(context, library.discovery, title.type, title.id) }.getOrNull()
+            }
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item(key = "head") {
-                    Box(Modifier.padding(horizontal = 16.dp)) { TitleLogo(t) }
-                    Text(t.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                    info()
-                    if (eps.isNotEmpty()) RowTitle(tr("Episodes"))
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val tall = maxWidth * 9 / 16
+                        Box(Modifier.fillMaxWidth().height(tall)) {
+                            coil3.compose.AsyncImage(banner ?: t.background.ifEmpty { t.poster }, null, Modifier.matchParentSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter)
+                            Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to Color.Transparent, 1f to Colors.background)))
+                        }
+                        Column(Modifier.padding(top = tall * 0.55f)) {
+                            Box(Modifier.padding(horizontal = 16.dp)) { TitleLogo(t) }
+                            Text(t.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                            info()
+                            if (eps.isNotEmpty()) RowTitle(tr("Episodes"))
+                        }
+                    }
                 }
                 itemsIndexed(eps, key = { _, e -> e.getString("id") }) { i, e -> episode(e, i) }
                 item(key = "related") { RelatedPhone(related, onTitle) }

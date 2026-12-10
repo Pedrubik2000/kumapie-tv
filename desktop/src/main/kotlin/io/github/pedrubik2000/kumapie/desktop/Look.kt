@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -134,6 +137,26 @@ fun UrlImage(path: String, modifier: Modifier, alignment: Alignment = Alignment.
     }
     Box(modifier.background(block(6))) {
         bitmap?.let { Image(it, null, Modifier.fillMaxSize(), alignment = alignment, contentScale = ContentScale.Crop) } ?: fallback()
+    }
+}
+
+object NoSpoilers {
+    private val settings = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context())
+    var on by mutableStateOf(settings.blurUnwatched)
+        private set
+    fun flip() { on = !on; settings.blurUnwatched = on }
+    fun hides(watched: Boolean, started: Boolean) = on && !watched && !started
+}
+
+fun Modifier.spoiler(hide: Boolean): Modifier = if (hide) blur(16.dp) else this
+
+@Composable
+fun SpoilerSwitch() {
+    val on = NoSpoilers.on
+    Row(Modifier.clicks(NoSpoilers::flip).background(if (on) block(14) else Color.Transparent).padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(if (on) "●" else "○", style = Look.mono.copy(color = if (on) Look.accent else Look.muted, fontSize = 11.sp))
+        BasicText(if (on) "NO SPOILERS · ON" else "NO SPOILERS · OFF", style = Look.caps(11.sp, if (on) Look.ink else Look.muted, true))
     }
 }
 

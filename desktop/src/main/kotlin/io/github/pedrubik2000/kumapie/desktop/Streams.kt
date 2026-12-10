@@ -135,15 +135,17 @@ fun StreamTitlePage(api: Api, title: Found, onBack: () -> Unit, play: (StreamPic
                         Caps("Episodes", color = Look.ink, size = 13.sp)
                         Line("${page.episodes.size}", Look.mono.copy(color = Look.accent))
                         Line("click = choose a file · right-click = mark watched", Look.mono)
+                        SpoilerSwitch()
                     }
                 }
             }
             items(page.episodes, key = { it.getString("id") }) { e ->
                 val id = e.getString("id")
+                val hide = NoSpoilers.hides(e.optBoolean("watched"), page.resuming?.id == id)
                 Box {
                     Column(Modifier.onClick { page.others(e) }.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = id }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                            UrlImage(e.optString("thumb"), Modifier.fillMaxSize()) {
+                            UrlImage(e.optString("thumb"), Modifier.fillMaxSize().spoiler(hide)) {
                                 UrlImage(shown.background.ifEmpty { shown.poster }, Modifier.fillMaxSize(), Alignment.TopCenter)
                                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
                                 Line("${e.optInt("number")}", Look.mincho(44.sp), Modifier.align(Alignment.Center))
@@ -154,7 +156,7 @@ fun StreamTitlePage(api: Api, title: Found, onBack: () -> Unit, play: (StreamPic
                             }
                         }
                         Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
-                        Line(listOf(e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))
+                        Line(listOf(if (hide) "" else e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))
                     }
                     if (menu == id) EpisodeMenu(e.optBoolean("watched"), onDismiss = { menu = null }) {
                         menu = null

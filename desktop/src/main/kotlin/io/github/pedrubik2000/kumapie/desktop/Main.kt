@@ -198,7 +198,10 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     }
 }
 
-private fun art(s: Show, e: Episode?) = e?.thumb?.takeIf { it.isNotEmpty() } ?: s.episodes.lastOrNull { it.thumb.isNotEmpty() }?.thumb ?: s.poster
+private fun hidden(e: Episode) = NoSpoilers.hides(e.watched, e.resume != null)
+
+private fun art(s: Show, e: Episode?) = e?.takeUnless(::hidden)?.thumb?.takeIf { it.isNotEmpty() }
+    ?: s.episodes.lastOrNull { it.thumb.isNotEmpty() && !hidden(it) }?.thumb ?: s.poster
 
 private fun label(s: Show, e: Episode) = "Episode ${e.number ?: (s.episodes.indexOfFirst { it.id == e.id } + 1)}"
 
@@ -239,10 +242,12 @@ private fun Home(shows: List<Show>, streams: List<Pair<Show, Episode>>, mines: L
 }
 
 @Composable
-private fun Section(title: String, count: String) = Row(Modifier.padding(start = 48.dp, top = 28.dp, bottom = 12.dp),
+private fun Section(title: String, count: String, extra: @Composable () -> Unit = {}) = Row(Modifier.padding(start = 48.dp, top = 28.dp, bottom = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
     Caps(title, color = Look.ink, size = 13.sp)
     Line(count, Look.mono.copy(color = Look.accent))
+    Spacer(Modifier.width(8.dp))
+    extra()
 }
 
 @Composable
@@ -367,7 +372,7 @@ private fun TitlePage(api: Api, s: Show, onBack: () -> Unit, play: (Episode) -> 
                 }
             }
             item("eps") {
-                Section("Episodes", "${s.episodes.size}")
+                Section("Episodes", "${s.episodes.size}") { SpoilerSwitch() }
                 DragRow {
                     items(s.episodes, key = { it.id }) { e ->
                         Box {
@@ -389,7 +394,7 @@ private fun TitlePage(api: Api, s: Show, onBack: () -> Unit, play: (Episode) -> 
 private fun EpisodeCard(e: Episode, isNext: Boolean, modifier: Modifier) {
     Column(modifier.width(250.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-            UrlImage(e.thumb, Modifier.fillMaxSize())
+            UrlImage(e.thumb, Modifier.fillMaxSize().spoiler(hidden(e)))
             when {
                 isNext -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
                 e.watched -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
@@ -397,7 +402,7 @@ private fun EpisodeCard(e: Episode, isNext: Boolean, modifier: Modifier) {
             e.resume?.takeIf { e.duration > 0 && !e.watched }?.let { Progress((it / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
         }
         Caps(e.title, Modifier.padding(top = 8.dp), Look.ink, 12.sp)
-        Line(listOf("On this PC", "${(e.duration / 60).toInt().coerceAtLeast(1)} min", e.episodeTitle).filter { it.isNotBlank() }.joinToString(" · "),
+        Line(listOf("On this PC", "${(e.duration / 60).toInt().coerceAtLeast(1)} min", e.episodeTitle.takeUnless { hidden(e) }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
             Look.mono, Modifier.padding(top = 2.dp))
     }
 }

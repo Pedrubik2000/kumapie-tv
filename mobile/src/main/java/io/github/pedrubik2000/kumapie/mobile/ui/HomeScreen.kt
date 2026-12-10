@@ -342,7 +342,7 @@ private fun AniListRows(mines: List<Mine>, inset: Dp, width: Dp, onOpen: (io.git
         CapsLabel(label, Modifier.padding(start = inset, end = 16.dp, top = 28.dp, bottom = 12.dp), Colors.text)
         LazyRow(contentPadding = PaddingValues(start = inset, end = 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(list, key = { it.anilistId }) { m ->
-                Poster(m.cover, m.shown(), if (m.watching) m.episodes?.let { tr("Ep %1\$d / %2\$d", m.progress, it) } ?: tr("Ep %d", m.progress) else "", width) { onOpen(m.found()) }
+                Poster(m.cover, m.shown(), if (m.watching) m.episodes?.let { tr("Ep %1\$d / %2\$d", m.progress, it) } ?: tr("Ep %d", m.progress) else "", width, named = false) { onOpen(m.found()) }
             }
         }
     }

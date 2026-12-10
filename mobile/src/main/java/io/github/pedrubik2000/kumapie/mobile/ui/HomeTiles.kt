@@ -157,7 +157,7 @@ internal fun posterWidth(wide: Boolean) = if (wide) 112.dp else 118.dp
 
 @Composable
 internal fun Poster(image: Any?, title: String, sub: String, width: Dp, progress: Float? = null, more: String? = null,
-                    onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+                    onLongClick: (() -> Unit)? = null, named: Boolean = true, onClick: () -> Unit) {
     Column(Modifier.width(width).combinedClickable(onLongClick = onLongClick, onClick = onClick)) {
         Box {
             val art = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RectangleShape)
@@ -165,8 +165,9 @@ internal fun Poster(image: Any?, title: String, sub: String, width: Dp, progress
             AsyncImage(image, title, contentScale = ContentScale.Crop, modifier = art)
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp))
         }
-        JaName(title, MaterialTheme.typography.titleSmall.copy(color = Colors.text), 2, Modifier.padding(top = 6.dp))
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = Colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (named) JaName(title, MaterialTheme.typography.titleSmall.copy(color = Colors.text), 2, Modifier.padding(top = 6.dp))
+        if (named || sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = Colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontFamily = if (named) null else io.github.pedrubik2000.kumapie.ui.LookFonts.mono, modifier = if (named) Modifier else Modifier.padding(top = 6.dp))
         more?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Colors.dim, maxLines = 1) }
     }
 }

@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object HachidoriMode {
-    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.4/hachidori-android-0.5.4.zip"
-    private const val RELEASE_SHA = "3c2cbbae4c200670058b40a76806cb1e8b98cfa78e300d91b215fb3e10bf1fb5"
+    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.5/hachidori-android-0.5.5.zip"
+    private const val RELEASE_SHA = "a2d2b0fa6a2705c8a62c426fa4670d95ae84a7d3f364d0827ad9f3e1bdb7e93b"
 
     fun of(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = LocalBackend.get(context, YomitanDictionaries.get(context).base)

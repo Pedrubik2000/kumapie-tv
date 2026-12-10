@@ -69,7 +69,7 @@ fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onN
         runCatching { api.episode(episode.id) }.onSuccess { detail = it.copy(show = show.shown) }.onFailure { error = it.message ?: "$it" }
     }
     DisposableEffect(episode.id) {
-        keys = { e -> if (detail == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { onClose(); true } else false }
+        keys = { e -> if (detail == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
         onDispose { keys = null }
     }
     val next = show.episodes.getOrNull(show.episodes.indexOfFirst { it.id == episode.id } + 1)
@@ -81,13 +81,13 @@ fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onN
                 Button("Back", primary = true, onClick = onClose)
             }
             detail == null -> Caps("${show.shown} · ${episode.title}", Modifier.align(Alignment.Center))
-            else -> androidx.compose.runtime.key(episode.id) { ScenePlayer(api, settings, detail!!, episode, next?.let { { onNext(it) } }, onClose) }
+            else -> androidx.compose.runtime.key(episode.id) { ScenePlayer(api, settings, detail!!, episode.title, next?.let { { onNext(it) } }, onClose) }
         }
     }
 }
 
 @Composable
-private fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, meta: Episode, onNext: (() -> Unit)?, onClose: () -> Unit) {
+internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     var resumeAfter by remember { mutableStateOf(false) }
@@ -160,7 +160,7 @@ private fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, me
         VideoFrame(player, Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures(onTap = { if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
         })
-        if (chrome || picker.isOpen) TopBar(ctl, meta, onClose)
+        if (chrome || picker.isOpen) TopBar(ctl, label, onClose)
         if (failed) Column(Modifier.align(Alignment.Center).background(Color.Black).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Caps("Can't open the video", color = Look.ink, size = 16.sp)
             Button("Back", primary = true, onClick = onClose)
@@ -194,13 +194,13 @@ private fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, me
 }
 
 @Composable
-private fun TopBar(ctl: SceneController, meta: Episode, onClose: () -> Unit) {
+private fun TopBar(ctl: SceneController, label: String, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)))
         .padding(start = 24.dp, end = 32.dp, top = 18.dp, bottom = 36.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.clicks(onClose).padding(horizontal = 8.dp, vertical = 4.dp)) { Line("←", Look.body.copy(fontSize = 18.sp)) }
         Line(ctl.episode.show, Look.mincho(18.sp))
-        Line(meta.title, Look.mono)
+        Line(label, Look.mono)
         Spacer(Modifier.weight(1f))
         Line("Line ${ctl.index + 1} / ${ctl.scenes.size}", Look.mono.copy(color = Look.ink))
     }

@@ -52,6 +52,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Episode
+import io.github.pedrubik2000.kumapie.data.Found
+import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.Stats
@@ -120,6 +122,8 @@ internal sealed interface Screen {
     data class Tabbed(val tab: Tab) : Screen
     data class Title(val show: String, val from: Tab) : Screen
     data class Playing(val show: String, val episode: Episode, val from: Screen) : Screen
+    data class StreamTitle(val title: Found, val from: Tab) : Screen
+    data class Stream(val pick: StreamPick, val from: Screen) : Screen
 }
 
 @Composable
@@ -128,6 +132,8 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     val api = remember { Api(SERVER, "pedro") }
     var shows by remember { mutableStateOf<List<Show>?>(null) }
     var stats by remember { mutableStateOf<Stats?>(null) }
+    var streams by remember { mutableStateOf<List<Pair<Show, Episode>>>(emptyList()) }
+    var mines by remember { mutableStateOf<List<Mine>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var screen by remember { mutableStateOf(first) }
     val scope = rememberCoroutineScope()
@@ -136,10 +142,17 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
         runCatching { api.shows().filter { it.lang == "ja" } }
             .onSuccess { shows = it; error = null }.onFailure { error = it.message ?: "$it" }
         stats = runCatching { api.stats() }.getOrNull()
+        streams = runCatching { api.going() }.getOrDefault(streams)
     }
-    LaunchedEffect(screen is Screen.Playing) { if (screen !is Screen.Playing || shows == null) reload() }
+    LaunchedEffect(Unit) { anilistLists(settings) { mines = it } }
+    val playing = screen is Screen.Playing || screen is Screen.Stream
+    LaunchedEffect(playing) { if (!playing || shows == null) reload() }
     fun show(id: String) = shows?.firstOrNull { it.id == id }
-    fun play(s: Show, e: Episode) { screen = Screen.Playing(s.id, e, screen) }
+    fun play(s: Show, e: Episode) {
+        screen = if (s.kind == "stream") Screen.Stream(StreamPick(s.found(), e.id, pickName(s.title, e.number), e.ready), screen)
+            else Screen.Playing(s.id, e, screen)
+    }
+    fun open(s: Show, from: Tab) { screen = if (s.kind == "stream") Screen.StreamTitle(s.found(), from) else Screen.Title(s.id, from) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val list = shows
@@ -150,6 +163,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                     onNext = { next -> screen = s.copy(episode = next) },
                     onClose = { screen = s.from })
             }
+            s is Screen.Stream -> StreamPlayer(api, settings, s.pick, onClose = { screen = s.from })
             error != null && list == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Caps("Can't reach the main kumapie", color = Look.ink, size = 16.sp)
                 Line(error!!, Look.body.copy(color = Look.muted), Modifier.padding(top = 10.dp, bottom = 18.dp))
@@ -157,18 +171,19 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
             }
             list == null -> Caps("Loading…", Modifier.align(Alignment.Center))
             else -> Row(Modifier.fillMaxSize()) {
-                val tab = when (s) { is Screen.Tabbed -> s.tab; is Screen.Title -> s.from; else -> null }
+                val tab = when (s) { is Screen.Tabbed -> s.tab; is Screen.Title -> s.from; is Screen.StreamTitle -> s.from; else -> null }
                 Rail(tab) { screen = Screen.Tabbed(it) }
                 Box(Modifier.weight(1f).fillMaxSize()) {
                     when (s) {
                         is Screen.Tabbed -> when (s.tab) {
-                            Tab.HOME -> Home(list, stats, open = { screen = Screen.Title(it.id, Tab.HOME) }, play = ::play)
-                            Tab.LIBRARY -> Library(list) { screen = Screen.Title(it.id, Tab.LIBRARY) }
+                            Tab.HOME -> Home(list, streams, mines, stats, open = { open(it, Tab.HOME) }, openFound = { screen = Screen.StreamTitle(it, Tab.HOME) }, play = ::play)
+                            Tab.LIBRARY -> Library(list, mines, open = { open(it, Tab.LIBRARY) }) { screen = Screen.StreamTitle(it, Tab.LIBRARY) }
                         }
                         is Screen.Title -> show(s.show)?.let { sh ->
                             TitlePage(api, sh, onBack = { screen = Screen.Tabbed(s.from) }, play = { play(sh, it) },
                                 changed = { scope.launch { reload() } })
                         }
+                        is Screen.StreamTitle -> StreamTitlePage(api, s.title, onBack = { screen = Screen.Tabbed(s.from) }) { screen = Screen.Stream(it, s) }
                         else -> Unit
                     }
                 }
@@ -187,8 +202,9 @@ private fun minutes(seconds: Double): String {
 }
 
 @Composable
-private fun Home(shows: List<Show>, stats: Stats?, open: (Show) -> Unit, play: (Show, Episode) -> Unit) {
-    val going = continueRow(shows).ifEmpty { shows.firstNotNullOfOrNull { s -> ahead(s).firstOrNull()?.let { s to it } }?.let { listOf(it) }.orEmpty() }
+private fun Home(shows: List<Show>, streams: List<Pair<Show, Episode>>, mines: List<Mine>, stats: Stats?, open: (Show) -> Unit,
+                 openFound: (Found) -> Unit, play: (Show, Episode) -> Unit) {
+    val going = continueRow(shows, streams).ifEmpty { shows.firstNotNullOfOrNull { s -> ahead(s).firstOrNull()?.let { s to it } }?.let { listOf(it) }.orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
         going.firstOrNull()?.let { (s, e) -> item("hero") { Hero(s, e, stats, open = { open(s) }, play = { play(s, e) }) } }
         if (going.size > 1) item("continue") {
@@ -197,11 +213,20 @@ private fun Home(shows: List<Show>, stats: Stats?, open: (Show) -> Unit, play: (
                 items(going.drop(1), key = { it.second.id }) { (s, e) -> WideCard(s, e) { play(s, e) } }
             }
         }
+        listOf("Watching on AniList" to mines.filter { it.watching }, "Planning" to mines.filter { it.status == "PLANNING" }).forEach { (name, list) ->
+            val found = list.mapNotNull { m -> m.found()?.let { m to it } }.distinctBy { it.second.id }
+            if (found.isNotEmpty()) item(name) {
+                Section(name, "${found.size}")
+                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(found, key = { it.second.id }) { (m, f) -> Tile(f.shownName, m.cover, mineLine(m), Modifier.width(140.dp), caption = false) { openFound(f) } }
+                }
+            }
+        }
         val rest = shows.sortedByDescending { sh -> sh.episodes.maxOfOrNull { it.resumedAt } ?: 0 }
         if (rest.isNotEmpty()) item("shows") {
-            Section("Your shows", "${rest.size}")
+            Section("On this PC", "${rest.size}")
             LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(rest, key = { it.id }) { s -> Poster(s, Modifier.width(140.dp), caption = false) { open(s) } }
+                items(rest, key = { it.id }) { s -> Tile(s.shown, s.poster, pcLine(s), Modifier.width(140.dp), caption = false) { open(s) } }
             }
         }
     }
@@ -221,7 +246,7 @@ private fun Hero(s: Show, e: Episode, stats: Stats?, open: () -> Unit, play: () 
         Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 26.dp).widthIn(max = 720.dp)) {
             Caps("Continue watching", color = Look.accent)
             Line(s.shown, Look.mincho(46.sp), Modifier.padding(top = 8.dp).clicks(open))
-            Line("${label(s, e)} · ${resumeLine(e)} · ${s.episodes.size} episodes", Look.mono.copy(color = Look.ink), Modifier.padding(top = 8.dp))
+            Line(listOfNotNull(label(s, e), resumeLine(e), "${s.episodes.size} episodes".takeIf { s.kind != "stream" }).joinToString(" · "), Look.mono.copy(color = Look.ink), Modifier.padding(top = 8.dp))
             e.resume?.takeIf { e.duration > 0 }?.let { Progress((it / e.duration).toFloat(), Modifier.padding(top = 10.dp).width(260.dp)) }
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button("Resume", primary = true, icon = "▶", onClick = play)
@@ -249,33 +274,37 @@ private fun WideCard(s: Show, e: Episode, onClick: () -> Unit) {
     }
 }
 
+private fun pcLine(s: Show) = ahead(s).size.let { left -> if (left == 0) "Finished" else "Ep ${s.episodes.size - left + 1} / ${s.episodes.size} · On this PC" }
+
+private fun mineLine(m: Mine) = "Ep ${m.progress}" + (m.episodes?.let { " / $it" } ?: "")
+
 @Composable
-private fun Poster(s: Show, modifier: Modifier, caption: Boolean, onClick: () -> Unit) {
+private fun Tile(name: String, poster: String, line: String, modifier: Modifier, caption: Boolean, onClick: () -> Unit) {
     Column(modifier.clicks(onClick)) {
-        UrlImage(s.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-            Line(s.shown, Look.mincho(16.sp), Modifier.align(Alignment.Center).padding(10.dp), maxLines = 3)
+        UrlImage(poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+            Line(name, Look.mincho(16.sp), Modifier.align(Alignment.Center).padding(10.dp), maxLines = 3)
         }
-        val left = ahead(s).size
-        if (caption) Line(s.shown, Look.body.copy(fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), Modifier.padding(top = 8.dp))
-        Line(if (left == 0) "Finished" else "Ep ${s.episodes.size - left + 1} / ${s.episodes.size}", Look.mono, Modifier.padding(top = if (caption) 2.dp else 8.dp))
+        if (caption) Line(name, Look.body.copy(fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), Modifier.padding(top = 8.dp))
+        Line(line, Look.mono, Modifier.padding(top = if (caption) 2.dp else 8.dp))
     }
 }
 
-private enum class Filter(val label: String) { ALL("All"), WATCHING("Watching"), NOT_STARTED("Not started"), FINISHED("Finished") }
+private enum class Filter(val label: String) { ALL("All"), WATCHING("Watching"), PLANNING("Planning"), COMPLETED("Completed"), PC("On this PC") }
 
-private fun Filter.has(s: Show) = when (this) {
-    Filter.ALL -> true
-    Filter.WATCHING -> s.episodes.any { it.watched || it.resume != null } && ahead(s).isNotEmpty()
-    Filter.NOT_STARTED -> s.episodes.none { it.watched || it.resume != null }
-    Filter.FINISHED -> ahead(s).isEmpty()
-}
+private class Entry(val key: String, val name: String, val other: String, val poster: String, val line: String, val filters: Set<Filter>, val open: () -> Unit)
 
 @Composable
-private fun Library(shows: List<Show>, open: (Show) -> Unit) {
+private fun Library(shows: List<Show>, mines: List<Mine>, open: (Show) -> Unit, openFound: (Found) -> Unit) {
+    val entries = remember(shows, mines) {
+        mines.mapNotNull { m ->
+            val f = m.found() ?: return@mapNotNull null
+            val list = when { m.watching -> Filter.WATCHING; m.status == "PLANNING" -> Filter.PLANNING; m.status == "COMPLETED" -> Filter.COMPLETED; else -> null }
+            Entry(f.id, f.shownName, m.romaji, m.cover, mineLine(m), setOfNotNull(Filter.ALL, list)) { openFound(f) }
+        } + shows.map { s -> Entry(s.id, s.shown, s.title, s.poster, pcLine(s), setOf(Filter.ALL, Filter.PC)) { open(s) } }
+    }.sortedBy { e -> listOf(Filter.WATCHING, Filter.PC, Filter.PLANNING, Filter.COMPLETED).indexOfFirst { it in e.filters }.let { if (it < 0) 9 else it } }.distinctBy { it.key }
     var filter by remember { mutableStateOf(Filter.ALL) }
     var query by remember { mutableStateOf("") }
-    val shown = shows.filter { filter.has(it) && (query.isBlank() || listOf(it.title, it.titleJa).any { t -> t.contains(query, true) }) }
-        .sortedBy { it.shown }
+    val shown = entries.filter { filter in it.filters && (query.isBlank() || it.name.contains(query, true) || it.other.contains(query, true)) }
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 36.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Caps("Library", color = Look.ink, size = 20.sp)
@@ -286,7 +315,7 @@ private fun Library(shows: List<Show>, open: (Show) -> Unit) {
                     Row(Modifier.clicks { filter = f }.background(if (on) Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Line(f.label.uppercase(), Look.caps(11.sp, if (on) Color.Black else Look.ink, true))
-                        Line("${shows.count { f.has(it) }}", Look.mono.copy(color = if (on) Color.Black else Look.muted, fontSize = 11.sp))
+                        Line("${entries.count { f in it.filters }}", Look.mono.copy(color = if (on) Color.Black else Look.muted, fontSize = 11.sp))
                     }
                 }
             }
@@ -298,7 +327,7 @@ private fun Library(shows: List<Show>, open: (Show) -> Unit) {
         if (shown.isEmpty()) Caps(if (query.isBlank()) "Nothing here yet" else "No show matches \"$query\"", Modifier.padding(top = 40.dp))
         LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
-            items(shown, key = { it.id }) { s -> Poster(s, Modifier, caption = true) { open(s) } }
+            items(shown, key = { it.key }) { e -> Tile(e.name, e.poster, e.line, Modifier, caption = true, onClick = e.open) }
         }
     }
 }
@@ -338,9 +367,9 @@ private fun TitlePage(api: Api, s: Show, onBack: () -> Unit, play: (Episode) -> 
                         Box {
                             EpisodeCard(e, e.id == next?.id, Modifier.onClick { play(e) }
                                 .onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = e })
-                            if (menu?.id == e.id) EpisodeMenu(e, onDismiss = { menu = null }) { watched ->
+                            if (menu?.id == e.id) EpisodeMenu(e.watched, onDismiss = { menu = null }) {
                                 menu = null
-                                scope.launch { runCatching { api.mark(listOf(e.id), watched) }.onSuccess { failed = null; changed() }.onFailure { failed = it.message ?: "$it" } }
+                                scope.launch { runCatching { api.mark(listOf(e.id), !e.watched) }.onSuccess { failed = null; changed() }.onFailure { failed = it.message ?: "$it" } }
                             }
                         }
                     }
@@ -368,11 +397,11 @@ private fun EpisodeCard(e: Episode, isNext: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun EpisodeMenu(e: Episode, onDismiss: () -> Unit, mark: (Boolean) -> Unit) {
+internal fun EpisodeMenu(watched: Boolean, onDismiss: () -> Unit, toggle: () -> Unit) {
     Popup(alignment = Alignment.BottomStart, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true), content = {
         Column(Modifier.width(220.dp).background(Color.Black).drawBehind { drawRect(Look.accent, size = Size(3.dp.toPx(), size.height)) }.padding(vertical = 6.dp)) {
-            Line(if (e.watched) "Mark as not watched" else "Mark as watched", Look.body,
-                Modifier.fillMaxWidth().clicks { mark(!e.watched) }.padding(horizontal = 16.dp, vertical = 9.dp))
+            Line(if (watched) "Mark as not watched" else "Mark as watched", Look.body,
+                Modifier.fillMaxWidth().clicks(toggle).padding(horizontal = 16.dp, vertical = 9.dp))
         }
     })
 }

@@ -72,6 +72,7 @@ fun main(args: Array<String>) {
     kotlin.concurrent.fixedRateTimer("free-skia", daemon = true, period = 10_000) { System.gc() }
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
     Look.apply()
+    PcSync.start()
     Thread { runCatching { Vlc.factory } }.start()
     application { KumapieWindow() }
 }

@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie.desktop
 
 import androidx.compose.foundation.background
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,9 +53,32 @@ fun SettingsScreen() {
             Field("AniList user name", settings.anilist) { settings.anilist = it }
             Field("TMDB key", settings.tmdbKey, mask = true) { settings.tmdbKey = it }
         }
+        Section("Sync with the tablet") { SyncRows() }
         Section("Cards") {
             Choice("Store", "Where your cards are kept", Store.dbFile.path, null)
             Choice("Cards", "In your reviews", cards?.toString() ?: "…", null)
+        }
+    }
+}
+
+@Composable
+private fun SyncRows() {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var address by remember { mutableStateOf(PcSync.peer.hub().takeUnless { it == kumahub.srs.PeerSync.DEFAULT_HUB }.orEmpty()) }
+    var finding by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Line(PcSync.status, Look.body.copy(fontSize = 15.sp))
+        Line("Your cards stay on each device; reviews, known words and progress sync. The tablet must have kumapie open or its sync switch on.",
+            Look.body.copy(color = Look.muted, fontSize = 12.sp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BasicTextField(address, { address = it }, Modifier.widthIn(min = 260.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
+                textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
+                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (address.isEmpty()) Line("Tablet address, e.g. 192.168.0.154", Look.mono.copy(fontSize = 13.sp)); inner() } })
+            Button(if (finding) "Looking…" else "Find") {
+                if (!finding) { finding = true; scope.launch { PcSync.find()?.let { address = it }; finding = false } }
+            }
+            Button(if (PcSync.peer.paired()) "Pair again" else "Pair", primary = !PcSync.peer.paired()) { if (address.isNotBlank()) PcSync.pair(address) }
+            if (PcSync.peer.paired()) Button(if (PcSync.busy) "Syncing…" else "Sync now", primary = true) { if (!PcSync.busy) PcSync.syncNow() }
         }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -55,13 +56,16 @@ fun AniListPill(settings: Settings, media: Int?, titleId: String? = null, sync: 
     }
     val e = entry ?: return
     val format = settings.anilistFormat
-    val label = "AniList · " + statusName(e.status) +
-        (if (e.status != null) " · ${e.progress}" + (e.episodes?.let { "/$it" } ?: "") else "") +
-        (if (e.score > 0) " · ★ " + AniList.showScore(e.score, format) else "")
-    androidx.compose.foundation.layout.Row(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6)).clickable { editing = true }.padding(start = 14.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(label, color = Colors.text, fontSize = 13.sp, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, modifier = Modifier.weight(1f, fill = false))
-        androidx.compose.material3.IconButton(onClick = { editing = true }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Edit, tr("Edit"), tint = Colors.dim) }
+    val numbers = listOfNotNull(
+        if (e.status != null) "${e.progress}" + (e.episodes?.let { "/$it" } ?: "") else null,
+        if (e.score > 0) "★ " + AniList.showScore(e.score, format) else null).joinToString(" · ")
+    Column(Modifier.clickable { editing = true }) {
+        CapsLabel("AniList", color = Colors.dim)
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(statusName(e.status), color = Colors.text, fontSize = 15.sp)
+            if (numbers.isNotEmpty()) Text(numbers, color = Colors.text, fontSize = 14.sp, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Edit, tr("Edit"), tint = Colors.dim, modifier = Modifier.size(18.dp))
+        }
     }
     if (editing) AccentSheet({ editing = false }) {
         EntryEditor(settings, media!!, e) { saved -> saved?.let { entry = it }; editing = false }

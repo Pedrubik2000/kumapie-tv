@@ -67,6 +67,28 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
     }
 }
 
+internal fun episodeName(e: org.json.JSONObject): String {
+    val n = e.optInt("number")
+    val title = e.optString("title").trim().takeUnless { it.isEmpty() || it == n.toString() || Regex("""(?i)(episode|ep\.?|第)\s*0*$n\s*(話)?""").matches(it) }
+    return if (title == null) tr("Episode %1\$d", n) else "$n · $title"
+}
+
+@Composable
+internal fun EpisodeRow(image: Any?, name: String, line: String, mark: String, zebra: Boolean, onLongClick: () -> Unit, onPlay: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(if (zebra) io.github.pedrubik2000.kumapie.ui.block(6) else Color.Transparent).combinedClickable(onLongClick = onLongClick, onClick = onPlay)
+        .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Glass.solid)) {
+            AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            if (mark.isNotEmpty()) Text(mark, color = if (mark == "▶") Color.Black else Color.White, fontSize = 12.sp,
+                modifier = Modifier.background(if (mark == "▶") Colors.accent else Glass.page.copy(alpha = 0.75f)).padding(horizontal = 6.dp, vertical = 1.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (line.isNotEmpty()) Text(line, color = Glass.dim, style = MaterialTheme.typography.bodySmall, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 @Composable
 internal fun ResumeCard(image: Any?, s: Show, e: Episode, onLongClick: () -> Unit, onPlay: () -> Unit) {
     Surface(shape = RectangleShape, color = Colors.surface, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {

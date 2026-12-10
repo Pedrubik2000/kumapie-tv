@@ -167,12 +167,15 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 m == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Colors.accent) }
             }
         }
-        val episode = @Composable { e: JSONObject ->
+        val episode = @Composable { e: JSONObject, row: Int? ->
                 val ready = e.optBoolean("ready")
                 val watched = e.optBoolean("watched")
+                val source = if (ready) e.optString("source") else ""
+                val mark = if (watched) "✓" else if (ready) "▶" else ""
                 Box {
-                    WideTile(e.optString("thumb"), tr("Episode %1\$d", e.optInt("number")), listOf(if (ready) e.optString("source") else "", e.optString("title")).filter { it.isNotEmpty() }.joinToString(" · "),
-                        null, if (wide) 296.dp else 240.dp, if (watched) "✓" else if (ready) "▶" else "", onLongClick = { menu = e.getString("id") }) { play(e) }
+                    if (row == null) WideTile(e.optString("thumb"), episodeName(e), source,
+                        null, if (wide) 296.dp else 240.dp, mark, onLongClick = { menu = e.getString("id") }) { play(e) }
+                    else EpisodeRow(e.optString("thumb"), episodeName(e), source, mark, row % 2 == 0, onLongClick = { menu = e.getString("id") }) { play(e) }
                 if (menu == e.getString("id")) AccentSheet({ menu = null }) {
                     CapsLabel(tr("Episode %1\$d", e.optInt("number")), Modifier.padding(bottom = 6.dp), Colors.dim)
                     SheetAction(tr("Other files")) { menu = null; page.others(e) }
@@ -186,10 +189,24 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         val shelf = @Composable {
             if (eps.isNotEmpty()) RowTitle(tr("Episodes"))
             LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(eps, key = { it.getString("id") }) { episode(it) }
+                items(eps, key = { it.getString("id") }) { episode(it, null) }
             }
         }
-        if (wide) {
+        val upright = wide && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+        if (upright) {
+            Backdrop(t.background.ifEmpty { t.poster })
+            Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Colors.background.copy(alpha = 0.55f), 0.45f to Colors.background)))
+            LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(top = 72.dp, bottom = 24.dp)) {
+                item(key = "head") {
+                    Box(Modifier.padding(horizontal = 16.dp)) { TitleLogo(t) }
+                    Text(t.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    info()
+                    if (eps.isNotEmpty()) RowTitle(tr("Episodes"))
+                }
+                itemsIndexed(eps, key = { _, e -> e.getString("id") }) { i, e -> episode(e, i) }
+                item(key = "related") { RelatedPhone(related, onTitle) }
+            }
+        } else if (wide) {
             val haze = dev.chrisbanes.haze.rememberHazeState()
             Box(Modifier.matchParentSize().hazeSource(haze)) {
                 Backdrop(t.background.ifEmpty { t.poster })

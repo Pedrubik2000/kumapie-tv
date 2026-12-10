@@ -64,7 +64,7 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
             if (inside != null) {
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
                 Box(Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(0.6f)) {
-                    io.github.pedrubik2000.kumapie.ui.LogoTitle(logo) {
+                    io.github.pedrubik2000.kumapie.ui.LogoTitle(logo, glow = false) {
                         Text(inside, color = Color.White, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.jpBig, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }

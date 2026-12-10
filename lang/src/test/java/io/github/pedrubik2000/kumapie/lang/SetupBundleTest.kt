@@ -13,7 +13,7 @@ import org.junit.Test
 class SetupBundleTest {
     private val secret = "4f".repeat(32)
 
-    private class Prefs(start: Map<String, Any?> = emptyMap()) : SharedPreferences {
+    internal class Prefs(start: Map<String, Any?> = emptyMap()) : SharedPreferences {
         val map = start.toMutableMap()
         override fun getAll(): Map<String, *> = map.toMap()
         override fun getString(k: String, d: String?) = map[k] as String? ?: d

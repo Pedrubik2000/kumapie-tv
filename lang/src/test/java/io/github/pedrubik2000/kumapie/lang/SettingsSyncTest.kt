@@ -1,0 +1,71 @@
+package io.github.pedrubik2000.kumapie.lang
+
+import io.github.pedrubik2000.kumapie.lang.SetupBundleTest.Prefs
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.file.Files
+
+class SettingsSyncTest {
+    private fun state() = Files.createTempDirectory("ss").toFile().resolve("settings.json")
+
+    private fun hub(vararg sides: JSONObject): JSONObject = JSONObject().also { out ->
+        for (s in sides) for (n in s.keys()) {
+            val e = s.getJSONObject(n)
+            val o = out.optJSONObject(n)
+            if (o == null || e.getLong("t") > o.getLong("t") || (e.getLong("t") == o.getLong("t") && e.getString("by") > o.getString("by"))) out.put(n, e)
+        }
+    }
+
+    @Test fun onlyAboutYouSettingsTravel() {
+        val p = Prefs(mapOf("rd_token" to "RD", "seek_step" to 5, "learning" to setOf("ja"), "anki_decks_ja" to "Core", "popup_height" to 300, "server" to "x", "alone_saved" to "[]"))
+        val out = SettingsSync.outgoing(p, state(), "tab", 1000)
+        assertEquals(setOf("shared.rd_token", "kumapie.seek_step", "kumapie.learning", "kumapie.anki_decks_ja"), out.keys().asSequence().toSet())
+        assertEquals(0L, out.getJSONObject("shared.rd_token").getLong("t"))
+    }
+
+    @Test fun freshDeviceTakesTheOldOnesValues() {
+        val tab = Prefs(mapOf("rd_token" to "RD", "seek_step" to 5, "learning" to setOf("ja")))
+        val ts = state()
+        SettingsSync.outgoing(tab, ts, "tab", 1000)
+        val tabLater = SettingsSync.outgoing(tab.also { it.map["seek_step"] = 10 }, ts, "tab", 2000)
+        val pc = Prefs(mapOf("rd_token" to "OLD"))
+        val ps = state()
+        val pcOut = SettingsSync.outgoing(pc, ps, "pc", 3000)
+        val changed = SettingsSync.incoming(pc, ps, hub(tabLater, pcOut))
+        assertEquals(setOf("seek_step", "learning", "rd_token"), changed)
+        assertEquals(10, pc.map["seek_step"])
+        assertEquals(setOf("ja"), pc.map["learning"])
+        assertEquals("RD", pc.map["rd_token"])
+    }
+
+    @Test fun newestChangeWinsAndDeletesTravel() {
+        val a = Prefs(mapOf("jimaku_key" to "J1", "slow" to true))
+        val b = Prefs(mapOf("jimaku_key" to "J1", "slow" to true))
+        val sa = state(); val sb = state()
+        SettingsSync.outgoing(a, sa, "a", 1); SettingsSync.outgoing(b, sb, "b", 1)
+        a.map["jimaku_key"] = "J2"
+        b.map.remove("slow")
+        val merged = hub(SettingsSync.outgoing(a, sa, "a", 500), SettingsSync.outgoing(b, sb, "b", 600))
+        SettingsSync.incoming(a, sa, merged)
+        SettingsSync.incoming(b, sb, merged)
+        assertEquals("J2", b.map["jimaku_key"])
+        assertFalse(a.map.containsKey("slow"))
+        assertTrue(SettingsSync.incoming(a, sa, merged).isEmpty())
+        assertEquals(JSONObject.NULL, SettingsSync.outgoing(a, sa, "a", 700).getJSONObject("kumapie.slow").get("v"))
+    }
+
+    @Test fun wrongTypeIsNotWritten() {
+        val p = Prefs(mapOf("seek_step" to 5))
+        val s = state()
+        SettingsSync.outgoing(p, s, "pc", 1)
+        val bad = JSONObject().put("kumapie.seek_step", JSONObject().put("v", "ten").put("t", 9).put("by", "x"))
+            .put("kumapie.server", JSONObject().put("v", "evil").put("t", 9).put("by", "x"))
+        assertTrue(SettingsSync.incoming(p, s, bad).isEmpty())
+        assertEquals(5, p.map["seek_step"])
+        assertNull(p.map["server"])
+    }
+}

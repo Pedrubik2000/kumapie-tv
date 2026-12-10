@@ -57,8 +57,16 @@ internal class FilesSide(private val context: Context) : Exchange.Side {
     override fun hasEvents() = runCatching { DeviceCache.text(File(context.filesDir, "devices/events.json"))?.array != null }.getOrDefault(false)
     override fun parts(): JSONObject = progress.parts()
     override fun carded(): JSONObject? = runCatching { files.carded() }.getOrNull()
-    override fun payload(): JSONObject = files.payload()
+    private val settings = io.github.pedrubik2000.kumapie.data.Settings(context)
+    private val settingsState = File(context.filesDir, "devices/settings.json")
+    override fun payload(): JSONObject = files.payload().put(SettingsSync.PART, SettingsSync.outgoing(settings.prefs, settingsState, device, System.currentTimeMillis()))
     override fun plan(answer: JSONObject): DeviceFile.Plan = files.plan(answer)
     override fun apply(plan: DeviceFile.Plan, answer: JSONObject) { files.apply(plan, answer, files.isNew(plan.from)) }
-    override fun settle(answer: JSONObject) { files.takeFsrs(answer.optJSONObject("fsrs")); files.share() }
+    override fun settle(answer: JSONObject) {
+        files.takeFsrs(answer.optJSONObject("fsrs"))
+        val changed = SettingsSync.incoming(settings.prefs, settingsState, answer.optJSONObject(SettingsSync.PART))
+        if ("ui_lang" in changed) io.github.pedrubik2000.kumapie.i18n.Tr.use(settings.menuLanguage)
+        if ("speaks" in changed) io.github.pedrubik2000.kumapie.data.Lang.speaker = settings.speaks
+        files.share()
+    }
 }

@@ -11,7 +11,7 @@ kotlin {
         resources.srcDir("../core/src/main/res")
         resources.include("font/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/update/**")
-        kotlin.exclude { e -> !e.isDirectory && e.file.invariantSeparatorsPath.let { p -> "/lang/src/main/java/" in p && p.substringAfterLast("/") !in setOf("Progress.kt", "ReadPlaceLine.kt", "Noise.kt", "ReplaceText.kt", "DeviceCache.kt") } }
+        kotlin.exclude { e -> !e.isDirectory && e.file.invariantSeparatorsPath.let { p -> "/lang/src/main/java/" in p && p.substringAfterLast("/") !in setOf("Progress.kt", "ReadPlaceLine.kt", "Noise.kt", "ReplaceText.kt", "DeviceCache.kt", "SettingsSync.kt") } }
         kotlin.exclude("io/github/pedrubik2000/kumapie/player/LiveLines.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentLine.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStatus.kt")

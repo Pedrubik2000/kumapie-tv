@@ -13,6 +13,7 @@ import kumahub.srs.FilePeerPrefs
 import kumahub.srs.HubScan
 import kumahub.srs.PeerSync
 import kumahub.srs.SyncProtocol
+import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import org.json.JSONObject
 import java.io.File
 
@@ -41,12 +42,17 @@ object PcSync {
         try { return block() } finally { running.decrementAndGet() }
     }
 
+    private val settings by lazy { io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()) }
+    private val settingsState = File(android.content.Context.dataDir, "sync/settings.json")
+
     private fun addProgress(req: JSONObject) {
+        req.put(SettingsSync.PART, SettingsSync.outgoing(settings.prefs, settingsState, peer.deviceName(), System.currentTimeMillis()))
         val p = Store.progress
         p.parts().optJSONObject(p.device)?.let { req.put("progress", JSONObject().put(p.device, it)) }
     }
 
     private fun took(answer: JSONObject) {
+        SettingsSync.incoming(settings.prefs, settingsState, answer.optJSONObject(SettingsSync.PART))
         val p = Store.progress
         answer.optJSONObject("progress")?.takeIf { it.length() > 0 }?.let { theirs ->
             val parts = p.parts()

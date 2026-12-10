@@ -255,7 +255,7 @@ private fun Section(title: String, count: String, extra: @Composable () -> Unit 
 private fun Hero(api: Api, s: Show, e: Episode, stats: Stats?, open: () -> Unit, play: () -> Unit) {
     val look = showArt(s, api, art(s, e))
     BoxWithConstraints(Modifier.fillMaxWidth().height(470.dp)) {
-        UrlImage(look.banner, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxSize().fadeLeftAndDown(), Alignment.TopCenter)
+        UrlImage(look.banner.replace("/t/p/w780/", "/t/p/original/"), Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxSize().fadeLeftAndDown(), Alignment.TopCenter)
         Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 26.dp).widthIn(max = 720.dp)) {
             Caps("Continue watching", color = Look.accent)
             Box(Modifier.padding(top = 8.dp).clicks(open)) {

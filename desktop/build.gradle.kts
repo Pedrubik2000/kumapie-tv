@@ -50,7 +50,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
-            packageVersion = "1.0.4"
+            packageVersion = "1.0.5"
             vendor = "kumapie"
             modules("jdk.unsupported")
             windows {

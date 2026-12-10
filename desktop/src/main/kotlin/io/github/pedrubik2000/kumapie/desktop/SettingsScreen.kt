@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,10 +54,38 @@ fun SettingsScreen() {
             Field("AniList user name", settings.anilist) { settings.anilist = it }
             Field("TMDB key", settings.tmdbKey, mask = true) { settings.tmdbKey = it }
         }
-        Section("Sync with the tablet") { SyncRows() }
+        Section("Sync with the tablet") {
+            SyncRows()
+            HubRows()
+            Choice("Keep syncing when kumapie is closed", "Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows", if (Background.on) "On" else "Off", Background::flip)
+        }
         Section("Cards") {
             Choice("Store", "Where your cards are kept", Store.dbFile.path, null)
             Choice("Cards", "In your reviews", cards?.toString() ?: "…", null)
+        }
+    }
+}
+
+@Composable
+private fun HubRows() {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var asked by remember { mutableStateOf(PcHub.asked()) }
+    var open by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(PcHub.on) {
+        open = withContext(Dispatchers.IO) { Firewall.allowed() }
+        while (PcHub.on) { asked = PcHub.asked(); kotlinx.coroutines.delay(2_000) }
+    }
+    Choice("This PC is the main hub", if (PcHub.on) "Other devices sync through this PC: pair them with ${PcHub.addresses.joinToString(" or ")}"
+        else "Off: this PC syncs through the tablet", if (PcHub.on) "On" else "Off") { if (PcHub.on) PcHub.turnOff() else PcHub.turnOn() }
+    if (PcHub.on) {
+        if (open == false) Choice("Windows firewall", "Other devices can't reach this PC yet. Windows asks for permission once.", "Allow", Firewall::allow)
+        asked.forEach { a ->
+            Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Line("${a.device} wants to sync (code ${a.code})", Look.body.copy(fontSize = 15.sp), Modifier.weight(1f))
+                Button("Allow", primary = true) { PcHub.allow(a.device); asked = PcHub.asked() }
+                Button("Refuse") { PcHub.deny(a.device); asked = PcHub.asked() }
+            }
         }
     }
 }

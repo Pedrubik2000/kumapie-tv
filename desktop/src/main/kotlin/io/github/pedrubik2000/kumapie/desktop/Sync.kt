@@ -88,3 +88,62 @@ object PcSync {
 
     private suspend fun sync() { working { peer.sync() }; show() }
 }
+
+object PcHub {
+    private const val KEY = "pc_is_hub"
+    private const val TABLET = "hub_before"
+    private val prefs = android.content.Context().getSharedPreferences("kumapie", 0)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var hub: kumahub.srs.hub.LocalHub? = null
+
+    var on by mutableStateOf(prefs.getBoolean(KEY, false))
+        private set
+
+    val addresses: List<String> get() = HubScan.localAddresses().map { "$it:${HubScan.PORT}" }
+
+    fun start() { if (on) scope.launch { open() } }
+
+    private fun open() {
+        val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
+            log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() })
+        h.start()
+        h.join(PcSync.peer)
+        hub = h
+        PcSync.syncNow()
+    }
+
+    fun turnOn() {
+        if (on) return
+        PcSync.peer.hub().takeUnless { it.startsWith("127.0.0.1") }?.let { prefs.edit().putString(TABLET, it).apply() }
+        on = true
+        prefs.edit().putBoolean(KEY, true).apply()
+        scope.launch { runCatching { open() }.onFailure { android.util.Log.w("kumapie", "hub: $it"); on = false; prefs.edit().putBoolean(KEY, false).apply() } }
+    }
+
+    fun turnOff() {
+        if (!on) return
+        hub?.stop()
+        hub = null
+        on = false
+        prefs.edit().putBoolean(KEY, false).apply()
+        prefs.getString(TABLET, null)?.let { PcSync.pair(it) }
+    }
+
+    fun asked(): List<kumahub.srs.hub.HubServer.Asking> = hub?.server?.asked().orEmpty()
+    fun allow(device: String) { hub?.allow(device) }
+    fun deny(device: String) { hub?.server?.deny(device) }
+}
+
+object Firewall {
+    private const val RULE = "kumapie hub"
+
+    fun allowed(): Boolean = runCatching {
+        ProcessBuilder("netsh", "advfirewall", "firewall", "show", "rule", "name=$RULE").redirectErrorStream(true).start()
+            .let { p -> p.inputStream.readAllBytes(); p.waitFor() == 0 }
+    }.getOrDefault(false)
+
+    fun allow() {
+        com.sun.jna.platform.win32.Shell32.INSTANCE.ShellExecute(null, "runas", "netsh",
+            "advfirewall firewall add rule name=\"$RULE\" dir=in action=allow protocol=TCP localport=${HubScan.PORT} profile=private", null, 0)
+    }
+}

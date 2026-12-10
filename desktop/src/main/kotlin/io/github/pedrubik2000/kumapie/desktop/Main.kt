@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.rememberWindowState
 import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Episode
@@ -72,15 +73,22 @@ fun main(args: Array<String>) {
     kotlin.concurrent.fixedRateTimer("free-skia", daemon = true, period = 10_000) { System.gc() }
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
     Look.apply()
+    PcHub.start()
     PcSync.start()
     Thread { runCatching { Vlc.factory } }.start()
-    application { KumapieWindow() }
+    application { KumapieWindow("--tray" !in args) }
 }
 
 @Composable
-private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow() {
+private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boolean) {
+    var open by remember { mutableStateOf(shown || !Background.on) }
+    if (Background.on) Tray(TrayIcon, tooltip = "kumapie: syncing", onAction = { open = true }) {
+        Item("Open kumapie") { open = true }
+        Item("Quit") { exitApplication() }
+    }
+    if (!open) return
     val state = rememberWindowState(width = 1600.dp, height = 900.dp)
-    Window(onCloseRequest = ::exitApplication, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
+    Window(onCloseRequest = { if (Background.on) open = false else exitApplication() }, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
         keys?.invoke(e) == true || e.type == KeyEventType.KeyDown && when {
             e.key == Key.F11 -> { toggleFullscreen(); true }
             e.key == Key.Escape && fullScreen -> { toggleFullscreen(); true }

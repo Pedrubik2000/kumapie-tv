@@ -78,7 +78,10 @@ private fun HubRows() {
     Choice("This PC is the main hub", if (PcHub.on) "Other devices sync through this PC: pair them with ${PcHub.addresses.joinToString(" or ")}"
         else "Off: this PC syncs through the tablet", if (PcHub.on) "On" else "Off") { if (PcHub.on) PcHub.turnOff() else PcHub.turnOn() }
     if (PcHub.on) {
-        if (open == false) Choice("Windows firewall", "Other devices can't reach this PC yet. Windows asks for permission once.", "Allow", Firewall::allow)
+        if (open == false) Choice("Windows firewall", "Other devices can't reach this PC yet. Windows asks for permission once; the Wi-Fi must be a Private network.", "Allow") {
+            Firewall.allow()
+            scope.launch { repeat(40) { kotlinx.coroutines.delay(1_500); if (withContext(Dispatchers.IO) { Firewall.allowed() }) { open = true; return@launch } } }
+        }
         asked.forEach { a ->
             Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {

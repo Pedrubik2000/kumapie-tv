@@ -22,6 +22,7 @@ object PcSync {
     private const val WAIT_MS = 3 * 60_000L
 
     private val prefs = FilePeerPrefs(File(android.content.Context.dataDir, "sync/peer.properties"))
+    val prefsForHub: kumahub.srs.PeerPrefs get() = prefs
     val peer = PeerSync(prefs, { Store.srs }, "PC", SyncProtocol.KUMAPIE, { android.util.Log.i("kumapie", it) }, ::addProgress, ::took).also {
         if (prefs.get(PeerSync.DEVICE_NAME).isNullOrBlank()) prefs.put(PeerSync.DEVICE_NAME, SyncProtocol.deviceName(SyncProtocol.KUMAPIE, System.getenv("COMPUTERNAME") ?: "PC"))
     }
@@ -93,7 +94,9 @@ object PcHub {
     private const val KEY = "pc_is_hub"
     private const val TABLET = "hub_before"
     private val prefs = android.content.Context().getSharedPreferences("kumapie", 0)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val SAVED = listOf(PeerSync.HUB, PeerSync.SECRET, PeerSync.NAME, PeerSync.HUB_APP)
     @Volatile private var hub: kumahub.srs.hub.LocalHub? = null
 
     var on by mutableStateOf(prefs.getBoolean(KEY, false))
@@ -101,32 +104,56 @@ object PcHub {
 
     val addresses: List<String> get() = HubScan.localAddresses().map { "$it:${HubScan.PORT}" }
 
-    fun start() { if (on) scope.launch { open() } }
+    private val loopback get() = "127.0.0.1:${HubScan.PORT}"
+
+    fun start() { if (on) scope.launch { opened() } }
+
+    private suspend fun opened() {
+        runCatching { open() }.onFailure {
+            android.util.Log.w("kumapie", "hub: $it")
+            hub?.stop(); hub = null
+            prefs.edit().putBoolean(KEY, false).apply()
+            withContext(Dispatchers.Main) { on = false }
+        }
+    }
 
     private fun open() {
+        if (hub != null) return
         val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() })
         h.start()
-        h.join(PcSync.peer)
         hub = h
+        if (!(PcSync.peer.paired() && PcSync.peer.hub() == loopback && h.store.secretOf(PcSync.peer.deviceName()) == PcSync.prefsForHub.get(PeerSync.SECRET))) h.join(PcSync.peer)
         PcSync.syncNow()
     }
 
     fun turnOn() {
         if (on) return
-        PcSync.peer.hub().takeUnless { it.startsWith("127.0.0.1") }?.let { prefs.edit().putString(TABLET, it).apply() }
         on = true
-        prefs.edit().putBoolean(KEY, true).apply()
-        scope.launch { runCatching { open() }.onFailure { android.util.Log.w("kumapie", "hub: $it"); on = false; prefs.edit().putBoolean(KEY, false).apply() } }
+        scope.launch {
+            val p = PcSync.prefsForHub
+            val keep = PcSync.peer.paired() && PcSync.peer.hub() != loopback
+            for (k in SAVED) p.put("$TABLET.$k", if (keep) p.get(k) else null)
+            prefs.edit().putBoolean(KEY, true).apply()
+            opened()
+        }
     }
 
     fun turnOff() {
         if (!on) return
-        hub?.stop()
-        hub = null
         on = false
-        prefs.edit().putBoolean(KEY, false).apply()
-        prefs.getString(TABLET, null)?.let { PcSync.pair(it) }
+        scope.launch {
+            hub?.stop()
+            hub = null
+            prefs.edit().putBoolean(KEY, false).apply()
+            val p = PcSync.prefsForHub
+            val back = SAVED.associateWith { p.get("$TABLET.$it") }
+            val address = back[PeerSync.HUB]
+            val secret = back[PeerSync.SECRET]
+            if (address != null && secret != null) PcSync.peer.adopt(address, secret, back[PeerSync.NAME] ?: "kumapie", back[PeerSync.HUB_APP])
+            else p.put(PeerSync.PAIRED, "false")
+            PcSync.syncNow()
+        }
     }
 
     fun asked(): List<kumahub.srs.hub.HubServer.Asking> = hub?.server?.asked().orEmpty()
@@ -143,7 +170,8 @@ object Firewall {
     }.getOrDefault(false)
 
     fun allow() {
-        com.sun.jna.platform.win32.Shell32.INSTANCE.ShellExecute(null, "runas", "netsh",
-            "advfirewall firewall add rule name=\"$RULE\" dir=in action=allow protocol=TCP localport=${HubScan.PORT} profile=private", null, 0)
+        val exe = ProcessHandle.current().info().command().orElse(null)?.takeIf { it.endsWith("kumapie.exe", ignoreCase = true) }?.let { " & netsh advfirewall firewall add rule name=\"$RULE\" dir=in action=allow program=\"$it\" profile=private" }.orEmpty()
+        com.sun.jna.platform.win32.Shell32.INSTANCE.ShellExecute(null, "runas", "cmd.exe",
+            "/c netsh advfirewall firewall delete rule name=\"$RULE\" & netsh advfirewall firewall add rule name=\"$RULE\" dir=in action=allow protocol=TCP localport=${HubScan.PORT} profile=private$exe", null, 0)
     }
 }

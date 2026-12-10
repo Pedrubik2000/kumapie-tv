@@ -72,6 +72,7 @@ val SERVER: String = System.getenv("KUMAPIE_SERVER")?.trimEnd('/') ?: "http://12
 fun main(args: Array<String>) {
     kotlin.concurrent.fixedRateTimer("free-skia", daemon = true, period = 10_000) { System.gc() }
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
+    if (!Single.first()) return
     Look.apply()
     PcHub.start()
     PcSync.start()
@@ -82,13 +83,14 @@ fun main(args: Array<String>) {
 @Composable
 private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boolean) {
     var open by remember { mutableStateOf(shown || !Background.on) }
+    androidx.compose.runtime.LaunchedEffect(Single.asked) { if (Single.asked > 0) open = true }
+    val state = rememberWindowState(width = 1600.dp, height = 900.dp)
     if (Background.on) Tray(TrayIcon, tooltip = "kumapie: syncing", onAction = { open = true }) {
         Item("Open kumapie") { open = true }
         Item("Quit") { exitApplication() }
     }
     if (!open) return
-    val state = rememberWindowState(width = 1600.dp, height = 900.dp)
-    Window(onCloseRequest = { if (Background.on) open = false else exitApplication() }, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
+    Window(onCloseRequest = { if (Background.on) { if (fullScreen) toggleFullscreen(); open = false } else exitApplication() }, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
         keys?.invoke(e) == true || e.type == KeyEventType.KeyDown && when {
             e.key == Key.F11 -> { toggleFullscreen(); true }
             e.key == Key.Escape && fullScreen -> { toggleFullscreen(); true }
@@ -96,6 +98,9 @@ private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boo
         }
     }) {
         toggleFullscreen = { fullScreen = !fullScreen; borderless(window, fullScreen) }
+        androidx.compose.runtime.LaunchedEffect(Single.asked) {
+            if (Single.asked > 0) { window.extendedState = window.extendedState and java.awt.Frame.ICONIFIED.inv(); window.toFront(); window.requestFocus() }
+        }
         App()
     }
 }

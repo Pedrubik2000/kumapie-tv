@@ -19,14 +19,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object HachidoriMode {
-    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.3/hachidori-android-0.5.3.zip"
-    private const val RELEASE_SHA = "7d90e497f9eeba3434bcd0322af6e713d3b5c9dfb8a39efd9dac1981d2c2c238"
+    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.4/hachidori-android-0.5.4.zip"
+    private const val RELEASE_SHA = "3c2cbbae4c200670058b40a76806cb1e8b98cfa78e300d91b215fb3e10bf1fb5"
 
     fun of(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = LocalBackend.get(context, YomitanDictionaries.get(context).base)
     }
 
-    class Scene(val line: String, val surface: String, val cut: suspend (surface: String) -> Map<String, String>)
+    class Scene(val line: String, val surface: String, val cut: suspend (surface: String) -> Map<String, String>) {
+        @Volatile var ready: kotlinx.coroutines.Deferred<Map<String, String>>? = null
+    }
 
     @Volatile var scene: Scene? = null
     val browsed = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
@@ -43,6 +45,15 @@ object HachidoriMode {
                 .onFailure { noLine(context, word, it.toString()) }
         }
     }
+
+    fun sceneBytes(context: Context, field: String): ByteArray? {
+        val d = scene?.ready?.takeIf { it.isCompleted } ?: return null
+        val cut = runCatching { kotlinx.coroutines.runBlocking { d.await() } }.getOrNull() ?: return null
+        val name = MEDIA_NAME.find(cut[field].orEmpty())?.groupValues?.get(1)?.takeIf { !it.endsWith(".m4a") } ?: return null
+        return io.github.pedrubik2000.kumapie.lang.CardMedia.file(context, name)?.readBytes()
+    }
+
+    private val MEDIA_NAME = Regex("""(?:src="|\[audio:)([^"\]]+)""")
 
     private fun noLine(context: Context, word: String, why: String) {
         android.util.Log.w("kumapie", "Hachidori card $word without its line: $why")
@@ -86,7 +97,13 @@ object HachidoriMode {
 class HachidoriStore : HachidoriStoreProvider() {
     override fun onCreate(): Boolean {
         YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
-        context?.applicationContext?.let { Hachidori.get(it).appAnki = AppAnkiConnect(it, { id, f -> HachidoriMode.addScene(it, id, f) }) { n -> HachidoriMode.browsed.value = n }::answer }
+        context?.applicationContext?.let { app ->
+            Hachidori.get(app).run {
+                appAnki = AppAnkiConnect(app, { id, f -> HachidoriMode.addScene(app, id, f) }) { n -> HachidoriMode.browsed.value = n }::answer
+                scenePicture = { HachidoriMode.sceneBytes(app, "Image") }
+                sceneAudio = { HachidoriMode.sceneBytes(app, "Sentence Audio") }
+            }
+        }
         return super.onCreate()
     }
     override val allowedCertificates = setOf("1ab292450fd9b9d6788c4315ff84f6ab6e17725dac069b06ebcd10f616d937c7")

@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import io.github.pedrubik2000.kumapie.lang.Miner
+import kotlinx.coroutines.async
 import io.github.pedrubik2000.kumapie.lang.SrsCards
 import io.github.pedrubik2000.kumapie.mobile.HachidoriMode
 import io.github.pedrubik2000.kumapie.player.SceneController
@@ -33,6 +34,9 @@ internal fun hachidoriTaps(library: io.github.pedrubik2000.kumapie.mobile.offlin
             val scene = ctl.scene
             HachidoriMode.scene = HachidoriMode.Scene(segments.joinToString(""), segments[tap.seg]) { surface ->
                 library.miner.sceneFields(Miner.Request(episode, scene, tap.line, Miner.Word(surface, null, null, ""), strict = true), SrsCards.PKG, SrsCards.fieldNames(), "Mined")
+            }.also { s ->
+                if (HachidoriMode.of(context).ankiTarget == io.github.pedrubik2000.hachidori.AnkiTarget.ANKICONNECT)
+                    s.ready = io.github.pedrubik2000.kumapie.lang.Cards.get(context).srs.background.async { s.cut(s.surface) }
             }
             if (was) { ctl.pause(); pausedByTap() }
             true

@@ -1,6 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
-import io.github.pedrubik2000.kumapie.player.LiveLines
+import io.github.pedrubik2000.kumapie.player.LineFit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -122,27 +122,27 @@ class MkvIndexTest {
 
     @Test fun theLineOnScreenTakesItsStretchsOffset() {
         val pieces = listOf(0.0 to 2.0, 180.0 to -0.5, 900.0 to null)
-        assertEquals(0.0, LiveLines.pieceShift(pieces, 2.0, 60.0), 1e-9)
-        assertEquals(-2.5, LiveLines.pieceShift(pieces, 2.0, 200.0), 1e-9)
-        assertEquals(-2.5, LiveLines.pieceShift(pieces, 2.0, 1000.0), 1e-9)
-        assertEquals(0.0, LiveLines.pieceShift(pieces, null, 200.0), 1e-9)
-        assertEquals(0.0, LiveLines.pieceShift(emptyList(), 2.0, 200.0), 1e-9)
+        assertEquals(0.0, LineFit.pieceShift(pieces, 2.0, 60.0), 1e-9)
+        assertEquals(-2.5, LineFit.pieceShift(pieces, 2.0, 200.0), 1e-9)
+        assertEquals(-2.5, LineFit.pieceShift(pieces, 2.0, 1000.0), 1e-9)
+        assertEquals(0.0, LineFit.pieceShift(pieces, null, 200.0), 1e-9)
+        assertEquals(0.0, LineFit.pieceShift(emptyList(), 2.0, 200.0), 1e-9)
     }
 
     @Test fun theFirstOffsetOfAWholeEpisodeIsItsFirstStretchs() {
         val starts = java.util.Random(17).let { r -> (0 until 320).runningFold(5.0) { t, _ -> t + 2.0 + r.nextInt(50) / 10.0 } }
         val refs = starts.map { if (it < 300) it + 2.0 else it - 0.8 }
-        assertEquals(-0.8, requireNotNull(LiveLines.fit(refs, starts)), 0.05)
-        val f = LiveLines.first(refs, starts, whole = true)
+        assertEquals(-0.8, requireNotNull(LineFit.fit(refs, starts)), 0.05)
+        val f = LineFit.first(refs, starts, whole = true)
         assertEquals(2.0, requireNotNull(f.offset), 0.05)
         val p = requireNotNull(f.pieces)
         assertEquals(f.offset, p.first().second)
         val moved = ArrayList<Pair<Double, Double>>()
         assertEquals(2, AloneStream.moves(p, 1) { by, from -> moved += by to from })
         assertEquals(-2.8, moved.single().first, 0.05)
-        assertNull(LiveLines.first(refs, starts, whole = false).pieces)
-        assertEquals(-0.8, requireNotNull(LiveLines.first(refs, starts, whole = false).offset), 0.05)
-        assertNull(LiveLines.first(refs, starts.map { it * 1.37 + 11 }, whole = true).offset)
+        assertNull(LineFit.first(refs, starts, whole = false).pieces)
+        assertEquals(-0.8, requireNotNull(LineFit.first(refs, starts, whole = false).offset), 0.05)
+        assertNull(LineFit.first(refs, starts.map { it * 1.37 + 11 }, whole = true).offset)
     }
 
     @Test fun aRealFile() {

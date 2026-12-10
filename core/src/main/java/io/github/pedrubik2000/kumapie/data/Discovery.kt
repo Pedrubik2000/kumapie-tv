@@ -272,7 +272,7 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
         fun torrentio(rdToken: String) = "https://torrentio.strem.fun/realdebrid=${rdToken.trim()}/manifest.json"
         fun fitEnglish(files: List<List<Jimaku.Line>>, japanese: List<Double>, duration: Double? = null): List<Jimaku.Line> = files.filter { Jimaku.fitsLength(it, duration) }.mapNotNull { lines ->
             if (lines.size * 2 < japanese.size) return@mapNotNull null
-            val at = io.github.pedrubik2000.kumapie.player.LiveLines.place(japanese, lines.map { it.start }) ?: return@mapNotNull null
+            val at = io.github.pedrubik2000.kumapie.player.LineFit.place(japanese, lines.map { it.start }) ?: return@mapNotNull null
             lines.mapIndexed { i, l -> Jimaku.Line(at[i], at[i] + l.end - l.start, l.text) }
         }.maxByOrNull { ls -> ls.count { l -> japanese.any { kotlin.math.abs(it - l.start) <= 0.3 } } }.orEmpty()
 

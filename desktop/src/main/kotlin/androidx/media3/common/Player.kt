@@ -11,6 +11,9 @@ interface Player {
     fun play()
     fun pause()
     fun setPlaybackSpeed(speed: Float)
+    fun addListener(listener: Listener) {}
+
+    interface Listener
 
     companion object {
         const val STATE_BUFFERING = 2

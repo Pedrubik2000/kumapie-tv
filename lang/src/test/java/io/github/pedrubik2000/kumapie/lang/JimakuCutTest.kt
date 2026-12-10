@@ -1,7 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
 import io.github.pedrubik2000.kumapie.data.Jimaku
-import io.github.pedrubik2000.kumapie.player.LiveLines
+import io.github.pedrubik2000.kumapie.player.LineFit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -16,13 +16,13 @@ class JimakuCutTest {
     private fun file(starts: List<Double>, last: Double) = (starts + last).map { Jimaku.Line(it, it + 2, "") }
 
     @Test fun blurayFileFitsTheBluray() {
-        val fit = LiveLines.fit(cleoEnglish, fmaJapanese)
+        val fit = LineFit.fit(cleoEnglish, fmaJapanese)
         assertEquals(0.0, requireNotNull(fit), 0.3)
         assertTrue(Jimaku.fitsLength(file(fmaJapanese, 4909.2), 4920.9))
     }
 
     @Test fun tvCutIsRejectedThoughItsStartFits() {
-        assertNotEquals(null, LiveLines.fit(cleoEnglish, netflixJapanese))
+        assertNotEquals(null, LineFit.fit(cleoEnglish, netflixJapanese))
         assertFalse(Jimaku.fitsLength(file(netflixJapanese, 2896.2), 4920.9))
         assertFalse("the Blu-ray file on a TV-cut video", Jimaku.fitsLength(file(fmaJapanese, 4909.2), 2940.0))
     }

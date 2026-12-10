@@ -346,6 +346,3 @@ private fun colored(cue: Cue, words: Map<String, Word>, dim: Boolean, selected: 
             withStyle(style) { append(seg.text) }
         }
     }
-
-private val PHRASES = androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,
-    androidx.compose.ui.text.style.LineBreak.Strictness.Strict, androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import io.github.pedrubik2000.kumapie.player.LineFit
 import io.github.pedrubik2000.kumapie.player.LiveLines
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -27,8 +28,8 @@ class LiveLinesAheadTest {
     @Test fun twelveRefsFitTheNetflixFileOneAndAHalfSecondsApart() {
         val own = listOf(4.07, 7.93, 10.56, 11.40, 13.96, 18.07, 20.83, 23.02, 28.44, 30.39, 31.84, 122.30)
         val jimaku = own.map { it + 1.1 } + listOf(50.0, 61.2, 75.5, 90.1)
-        assertEquals(null, LiveLines.fit(own.take(5), jimaku))
-        assertEquals(-1.1, LiveLines.fit(own, jimaku)!!, 0.001)
+        assertEquals(null, LineFit.fit(own.take(5), jimaku))
+        assertEquals(-1.1, LineFit.fit(own, jimaku)!!, 0.001)
     }
 
     @Test fun theWaitRule() {

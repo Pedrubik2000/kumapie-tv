@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import io.github.pedrubik2000.kumapie.player.LineFit
 import io.github.pedrubik2000.kumapie.player.LiveLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,7 +14,7 @@ class LiveLinesPiecesTest {
 
     @Test fun aBlockInsertedAtMinuteTwelve() {
         val refs = starts.map { if (it < 720) it + 2.0 else it + 32.0 }
-        val p = requireNotNull(LiveLines.pieces(refs, starts))
+        val p = requireNotNull(LineFit.pieces(refs, starts))
         assertEquals(2, p.size)
         assertEquals(0.0 to 2.0, p[0])
         assertEquals(32.0, requireNotNull(p[1].second), 0.05)
@@ -22,22 +23,22 @@ class LiveLinesPiecesTest {
 
     @Test fun aBlockRemoved() {
         val refs = starts.filter { it < 720 || it >= 780 }.map { if (it < 720) it + 2.0 else it - 58.0 }
-        val p = requireNotNull(LiveLines.pieces(refs, starts))
+        val p = requireNotNull(LineFit.pieces(refs, starts))
         assertEquals(listOf(2.0, -58.0), p.map { requireNotNull(it.second) })
         assertTrue("break ${p[1].first}", p[1].first in 715.0..728.0)
     }
 
-    @Test fun oneOffsetStaysOnePiece() = assertEquals(listOf(0.0 to -1.1), LiveLines.pieces(starts.map { it - 1.1 }, starts))
+    @Test fun oneOffsetStaysOnePiece() = assertEquals(listOf(0.0 to -1.1), LineFit.pieces(starts.map { it - 1.1 }, starts))
 
     @Test fun anotherCutIsNotPieces() {
         val long = lines(900)
         val refs = long.filter { it < 600 }.map { it + 12.4 } + long.filter { it >= 2580 && it < 3780 }.map { it - 1968.0 }
-        assertNull(LiveLines.pieces(refs, long))
+        assertNull(LineFit.pieces(refs, long))
     }
 
     @Test fun theStretchAfterTheLastFitIsNotFittedYet() {
         val refs = starts.filter { it < 600 }.map { it + 2.0 } + starts.filter { it in 600.0..840.0 }.map { it * 1.01 }
-        val p = requireNotNull(LiveLines.pieces(refs, starts))
+        val p = requireNotNull(LineFit.pieces(refs, starts))
         assertEquals(0.0 to 2.0, p.first())
         assertNull(p.last().second)
     }
@@ -46,7 +47,7 @@ class LiveLinesPiecesTest {
         val mid = starts.filter { it in 900.0..1000.0 }
         val r = java.util.Random(3)
         val refs = mid.flatMap { listOf(it + 1.5, it + 2.3 + r.nextInt(8) / 10.0, it + 3.3 + r.nextInt(8) / 10.0) }
-        assertEquals(1.5, requireNotNull(LiveLines.fit(refs, starts)), 0.05)
+        assertEquals(1.5, requireNotNull(LineFit.fit(refs, starts)), 0.05)
     }
 
     @Test fun movesShiftTheLinesAfterEachNewBreak() {
@@ -60,26 +61,26 @@ class LiveLinesPiecesTest {
     private val monologue = (0 until 8).map { 300.0 + it * 6.1 + (it % 3) * 0.7 }
     private val file = lines(60).filter { it < 280 || it > 420 } + monologue.map { it - 71.3 }
 
-    @Test fun eightLinesDoNotFitASeventyOneSecondShift() = assertNull(LiveLines.fit(monologue, file))
+    @Test fun eightLinesDoNotFitASeventyOneSecondShift() = assertNull(LineFit.fit(monologue, file))
 
     @Test fun aBigShiftFitsOnceManyLinesAgree() {
         val refs = starts.filter { it in 100.0..400.0 }.map { it + 71.3 }
-        assertEquals(71.3, requireNotNull(LiveLines.fit(refs, starts)), 0.11)
+        assertEquals(71.3, requireNotNull(LineFit.fit(refs, starts)), 0.11)
     }
 
     @Test fun aHandShiftIsNeverReplacedByTheFit() {
-        assertTrue(LiveLines.replaceable(false, 0.0, null))
-        assertTrue(LiveLines.replaceable(false, 3.0, 3.0))
-        assertFalse(LiveLines.replaceable(true, 0.0, null))
-        assertFalse(LiveLines.replaceable(true, 3.0, 3.0))
-        assertFalse(LiveLines.replaceable(false, 5.0, 3.0))
+        assertTrue(LineFit.replaceable(false, 0.0, null))
+        assertTrue(LineFit.replaceable(false, 3.0, 3.0))
+        assertFalse(LineFit.replaceable(true, 0.0, null))
+        assertFalse(LineFit.replaceable(true, 3.0, 3.0))
+        assertFalse(LineFit.replaceable(false, 5.0, 3.0))
     }
 
     @Test fun aBigShiftNeedsTwoAndAHalfTimesTheRunnerUp() {
         val a = starts.take(30)
         val refs = a.map { it + 71.3 }
-        assertEquals(71.3, requireNotNull(LiveLines.fit(refs, a)), 0.11)
-        assertNull("a second offset with half the hits", LiveLines.fit(a.take(16).map { it + 71.3 } + a.drop(16).take(8).map { it + 40.0 }, a))
+        assertEquals(71.3, requireNotNull(LineFit.fit(refs, a)), 0.11)
+        assertNull("a second offset with half the hits", LineFit.fit(a.take(16).map { it + 71.3 } + a.drop(16).take(8).map { it + 40.0 }, a))
     }
 
     @Test fun onlyANudgeOverOneSecondIsAHandShift() {

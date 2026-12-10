@@ -47,8 +47,17 @@ compose.desktop {
         mainClass = "io.github.pedrubik2000.kumapie.desktop.MainKt"
         System.getenv("KUMAPIE_VLC")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.vlc=" + it.replace('\\', '/') }
         nativeDistributions {
+            targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
+            packageVersion = "1.0.0"
             modules("jdk.unsupported")
+            windows {
+                perUserInstall = true
+                menu = true
+                shortcut = true
+                dirChooser = false
+                upgradeUuid = "6f1c2b9e-4a7d-4e3a-9c55-0d8b2f6e7a11"
+            }
         }
     }
 }

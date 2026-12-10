@@ -154,7 +154,11 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     }
     fun open(s: Show, from: Tab) { screen = if (s.kind == "stream") Screen.StreamTitle(s.found(), from) else Screen.Title(s.id, from) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    val scale = (maxWidth.value / 1600f).coerceIn(1f, 1.6f)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)) {
+    Box(Modifier.fillMaxSize()) {
         val list = shows
         val s = screen
         when {
@@ -190,6 +194,8 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
             }
         }
     }
+    }
+    }
 }
 
 private fun art(s: Show, e: Episode?) = e?.thumb?.takeIf { it.isNotEmpty() } ?: s.episodes.lastOrNull { it.thumb.isNotEmpty() }?.thumb ?: s.poster
@@ -209,7 +215,7 @@ private fun Home(shows: List<Show>, streams: List<Pair<Show, Episode>>, mines: L
         going.firstOrNull()?.let { (s, e) -> item("hero") { Hero(s, e, stats, open = { open(s) }, play = { play(s, e) }) } }
         if (going.size > 1) item("continue") {
             Section("Continue watching", "${going.size - 1} more")
-            LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DragRow {
                 items(going.drop(1), key = { it.second.id }) { (s, e) -> WideCard(s, e) { play(s, e) } }
             }
         }
@@ -217,7 +223,7 @@ private fun Home(shows: List<Show>, streams: List<Pair<Show, Episode>>, mines: L
             val found = list.mapNotNull { m -> m.found()?.let { m to it } }.distinctBy { it.second.id }
             if (found.isNotEmpty()) item(name) {
                 Section(name, "${found.size}")
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DragRow {
                     items(found, key = { it.second.id }) { (m, f) -> Tile(f.shownName, m.cover, mineLine(m), Modifier.width(140.dp), caption = false) { openFound(f) } }
                 }
             }
@@ -225,7 +231,7 @@ private fun Home(shows: List<Show>, streams: List<Pair<Show, Episode>>, mines: L
         val rest = shows.sortedByDescending { sh -> sh.episodes.maxOfOrNull { it.resumedAt } ?: 0 }
         if (rest.isNotEmpty()) item("shows") {
             Section("On this PC", "${rest.size}")
-            LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DragRow {
                 items(rest, key = { it.id }) { s -> Tile(s.shown, s.poster, pcLine(s), Modifier.width(140.dp), caption = false) { open(s) } }
             }
         }
@@ -362,7 +368,7 @@ private fun TitlePage(api: Api, s: Show, onBack: () -> Unit, play: (Episode) -> 
             }
             item("eps") {
                 Section("Episodes", "${s.episodes.size}")
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DragRow {
                     items(s.episodes, key = { it.id }) { e ->
                         Box {
                             EpisodeCard(e, e.id == next?.id, Modifier.onClick { play(e) }

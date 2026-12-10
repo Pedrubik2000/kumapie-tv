@@ -3,6 +3,13 @@ package io.github.pedrubik2000.kumapie.desktop
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.PointerMatcher
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.onClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -71,7 +79,7 @@ suspend fun anilistLists(settings: Settings, shown: (List<Mine>) -> Unit) {
 
 private const val REFRESHED = "desktop_anilist_refreshed"
 
-class StreamPick(val title: Found, val episode: String, val name: String, val ready: Boolean)
+class StreamPick(val title: Found, val episode: String, val name: String, val ready: Boolean, val query: Map<String, String>? = null)
 
 private fun JSONObject.label() = optInt("number").takeIf { it > 0 }?.let { "Episode $it" } ?: optString("title")
 
@@ -81,19 +89,33 @@ fun StreamTitlePage(api: Api, title: Found, onBack: () -> Unit, play: (StreamPic
     val page = remember(title.id) { TitlePage(api, title) }
     val scope = rememberCoroutineScope()
     var menu by remember(title.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(title.id) { page.load() }
+    var failed by remember(title.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(title.id) { page.load(); page.loadKept() }
+    LaunchedEffect(page.picking) { if (page.picking != null) page.loadFiles() }
     DisposableEffect(Unit) {
-        keys = { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (menu != null) menu = null else if (fullScreen) toggleFullscreen() else onBack(); true } else false }
+        keys = { e ->
+            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
+                when {
+                    page.picking != null -> page.closeFiles()
+                    menu != null -> menu = null
+                    fullScreen -> toggleFullscreen()
+                    else -> onBack()
+                }
+                true
+            } else false
+        }
         onDispose { keys = null }
     }
     val shown = page.shown
-    fun pick(e: JSONObject) = play(StreamPick(title, e.getString("id"), pickName(title.name, e.optInt("number")), e.optBoolean("ready")))
-    var failed by remember(title.id) { mutableStateOf<String?>(null) }
+    fun name(e: JSONObject) = pickName(title.name, e.optInt("number"))
+    fun auto(e: JSONObject) = play(StreamPick(title, e.getString("id"), name(e), e.optBoolean("ready")))
+    val next = page.next?.optString("id")
     Box(Modifier.fillMaxSize()) {
-        UrlImage(shown.background.ifEmpty { shown.poster }, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).height(560.dp).fadeLeftAndDown(), Alignment.TopCenter)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 28.dp, bottom = 40.dp)) {
-            item("top") {
-                Column(Modifier.padding(start = 48.dp).widthIn(max = 680.dp)) {
+        UrlImage(shown.background.ifEmpty { shown.poster }, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).aspectRatio(16f / 9f).fadeLeftAndDown(), Alignment.TopCenter)
+        LazyVerticalGrid(GridCells.Adaptive(260.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            item("top", span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.widthIn(max = 760.dp).padding(bottom = 18.dp)) {
                     Box(Modifier.clicks(onBack).background(io.github.pedrubik2000.kumapie.ui.block(14)).padding(horizontal = 12.dp, vertical = 6.dp)) {
                         Line("←", Look.body.copy(fontSize = 16.sp))
                     }
@@ -101,44 +123,91 @@ fun StreamTitlePage(api: Api, title: Found, onBack: () -> Unit, play: (StreamPic
                     Line(listOf(shown.line, "${page.episodes.size} episodes".takeIf { page.episodes.isNotEmpty() }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
                         Look.mono.copy(color = Look.ink), Modifier.padding(top = 10.dp))
                     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        page.next?.let { e -> Button("Play ${e.label()}", primary = true, icon = "▶") { pick(e) } }
+                        page.next?.let { e ->
+                            Button("Play ${e.label()}", primary = true, icon = "▶") { auto(e) }
+                            Button("Choose a file") { page.others(e) }
+                        }
                     }
                     (failed ?: page.error)?.let { Line(it, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 12.dp)) }
                     if (shown.description.isNotBlank()) Line(shown.description, Look.body.copy(lineHeight = 21.sp), Modifier.padding(top = 18.dp), maxLines = 5)
                     if (page.meta == null && page.error == null) Caps("Loading episodes…", Modifier.padding(top = 18.dp))
+                    if (page.episodes.isNotEmpty()) Row(Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                        Caps("Episodes", color = Look.ink, size = 13.sp)
+                        Line("${page.episodes.size}", Look.mono.copy(color = Look.accent))
+                        Line("click = choose a file · right-click = mark watched", Look.mono)
+                    }
                 }
             }
-            if (page.episodes.isNotEmpty()) item("eps") {
-                Row(Modifier.padding(start = 48.dp, top = 28.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                    Caps("Episodes", color = Look.ink, size = 13.sp)
-                    Line("${page.episodes.size}", Look.mono.copy(color = Look.accent))
+            items(page.episodes, key = { it.getString("id") }) { e ->
+                val id = e.getString("id")
+                Box {
+                    Column(Modifier.onClick { page.others(e) }.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = id }) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                            UrlImage(e.optString("thumb"), Modifier.fillMaxSize()) {
+                                UrlImage(shown.background.ifEmpty { shown.poster }, Modifier.fillMaxSize(), Alignment.TopCenter)
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+                                Line("${e.optInt("number")}", Look.mincho(44.sp), Modifier.align(Alignment.Center))
+                            }
+                            when {
+                                id == next -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
+                                e.optBoolean("watched") -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
+                            }
+                        }
+                        Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
+                        Line(listOf(e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))
+                    }
+                    if (menu == id) EpisodeMenu(e.optBoolean("watched"), onDismiss = { menu = null }) {
+                        menu = null
+                        val was = e.optBoolean("watched")
+                        scope.launch {
+                            page.mark(e)
+                            failed = if (page.episodes.firstOrNull { it.optString("id") == id }?.optBoolean("watched") == was) "Couldn't change ${e.label()}" else null
+                        }
+                    }
                 }
-                val next = page.next?.optString("id")
-                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(page.episodes, key = { it.getString("id") }) { e ->
-                        val id = e.getString("id")
-                        Box {
-                            Column(Modifier.width(250.dp).onClick { pick(e) }.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = id }) {
-                                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                                    UrlImage(e.optString("thumb"), Modifier.fillMaxSize()) {
-                                        Line("${e.optInt("number")}", Look.mincho(40.sp, Look.muted), Modifier.align(Alignment.Center))
-                                    }
-                                    when {
-                                        id == next -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
-                                        e.optBoolean("watched") -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
-                                    }
-                                }
-                                Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
-                                Line(listOf(e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))
+            }
+        }
+        page.picking?.let { at ->
+            Files(page, at.second, onClose = { page.closeFiles() }) { f ->
+                page.closeFiles()
+                scope.launch {
+                    val q = page.pick(at, f)
+                    play(StreamPick(title, at.first, at.second, false, q))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Files(page: TitlePage, name: String, onClose: () -> Unit, pick: (JSONObject) -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).clickable(interactionSource = null, indication = null, onClick = onClose)) {
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(Color.Black)
+            .drawBehind { drawRect(Look.accent, size = androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }
+            .clickable(interactionSource = null, indication = null) {}.padding(start = 48.dp, end = 48.dp, top = 24.dp)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Caps("Files for $name", color = Look.ink, size = 14.sp)
+                page.files?.let { Line("${it.size}", Look.mono.copy(color = Look.accent)) }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Line("Esc close", Look.mono)
+            }
+            val files = page.files
+            when {
+                page.error != null -> Line(page.error!!, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 18.dp))
+                files == null -> Caps("Asking Real-Debrid and the torrent sites…", Modifier.padding(top = 18.dp))
+                files.isEmpty() -> Caps("No file found for this episode", Modifier.padding(top = 18.dp))
+                else -> LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    itemsIndexed(files) { i, f ->
+                        val missing = page.missing(f)
+                        Row(Modifier.fillMaxWidth().background(if (i % 2 == 0) io.github.pedrubik2000.kumapie.ui.block(6) else Color.Transparent)
+                            .clicks { pick(f) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            Line("%02d".format(i + 1), Look.mono.copy(color = Look.accent))
+                            Column(Modifier.weight(1f)) {
+                                Line(f.optString("label"), Look.mono.copy(color = Look.ink, fontSize = 13.sp))
+                                Line(f.optString("about").replace("\n", "  ·  "), Look.mono, Modifier.padding(top = 3.dp))
                             }
-                            if (menu == id) EpisodeMenu(e.optBoolean("watched"), onDismiss = { menu = null }) {
-                                menu = null
-                                val was = e.optBoolean("watched")
-                                scope.launch {
-                                    page.mark(e)
-                                    failed = if (page.episodes.firstOrNull { it.optString("id") == id }?.optBoolean("watched") == was) "Couldn't change ${e.label()}" else null
-                                }
-                            }
+                            if (missing.isNotEmpty()) Line("needs " + missing.joinToString(), Look.mono.copy(color = Colors.unknown))
                         }
                     }
                 }
@@ -154,7 +223,7 @@ fun StreamPlayer(api: Api, settings: Settings, pick: StreamPick, onClose: () -> 
     var error by remember(pick) { mutableStateOf<String?>(null) }
     LaunchedEffect(pick) {
         runCatching {
-            val query = if (pick.ready) StreamStart.ready(pick.title, pick.episode, pick.name)
+            val query = pick.query ?: if (pick.ready) StreamStart.ready(pick.title, pick.episode, pick.name)
                 else TitlePage(api, pick.title).run { loadKept(); best(pick.episode, pick.name) } ?: error("No file plays on this PC for this episode")
             val r = api.watchReady(query, step = { s -> if (s.isNotEmpty()) step = s }, url = {}, next = {})
             api.episode(r.getString("id")).copy(video = r.getString("url"), show = pick.title.shownName)

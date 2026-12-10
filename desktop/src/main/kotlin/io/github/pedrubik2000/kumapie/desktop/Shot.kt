@@ -19,9 +19,9 @@ fun shot(args: Array<String>) = runBlocking {
         api.going().take(1).flatMap { (sh, e) -> listOf("stream-title" to Screen.StreamTitle(sh.found(), Tab.HOME),
             "stream-player" to Screen.Stream(StreamPick(sh.found(), e.id, pickName(sh.title, e.number), e.ready), Screen.Tabbed(Tab.HOME))) }
     for ((name, screen) in screens.filter { if (args.size < 2) it.first != "stream-player" else it.first in args.drop(1) }) {
-        val scene = ImageComposeScene(1600, 900, Density(1f)) { App(screen) }
+        val scene = ImageComposeScene(2560, 1440, Density(1f)) { App(screen) }
         var t = 0L
-        repeat(when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 120 }) { scene.render(t); t += 100_000_000; Thread.sleep(100) }
+        repeat(when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 160 }) { scene.render(t); t += 100_000_000; Thread.sleep(100) }
         File(out, "desktop-$name.png").writeBytes(scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)
         scene.close()
     }

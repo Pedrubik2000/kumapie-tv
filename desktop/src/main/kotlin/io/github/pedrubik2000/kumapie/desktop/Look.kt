@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.desktop
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -140,3 +141,11 @@ fun UrlImage(path: String, modifier: Modifier, alignment: Alignment = Alignment.
 fun Tag(text: String, fill: Color, modifier: Modifier = Modifier, ink: Color = Color.Black) =
     BasicText(text, modifier.background(fill).padding(horizontal = 5.dp, vertical = 1.dp), Look.mono.copy(color = ink, fontSize = 11.sp))
 
+
+@Composable
+fun DragRow(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val drag = androidx.compose.foundation.gestures.rememberDraggableState { state.dispatchRawDelta(-it) }
+    androidx.compose.foundation.lazy.LazyRow(Modifier.draggable(drag, androidx.compose.foundation.gestures.Orientation.Horizontal), state,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+}

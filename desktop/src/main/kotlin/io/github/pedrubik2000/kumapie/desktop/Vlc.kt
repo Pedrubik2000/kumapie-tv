@@ -100,6 +100,17 @@ class VlcPlayer : Player {
 
     fun open(url: String) { mp.media().startPaused(url) }
 
+    fun snapshot(file: java.io.File, width: Int): Boolean {
+        val img = frame ?: return false
+        val h = img.height * width / img.width
+        val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(width, h)
+        surface.canvas.drawImageRect(img, org.jetbrains.skia.Rect.makeWH(width.toFloat(), h.toFloat()))
+        val data = surface.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 85) ?: return false
+        surface.close()
+        file.writeBytes(data.bytes)
+        return true
+    }
+
     override fun seekTo(positionMs: Long) { mp.controls().setTime(positionMs) }
     override fun play() { playWhenReady = true; mp.controls().play() }
     override fun pause() { playWhenReady = false; mp.controls().setPause(true) }

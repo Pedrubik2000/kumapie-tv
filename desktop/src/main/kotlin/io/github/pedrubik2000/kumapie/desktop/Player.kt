@@ -116,9 +116,14 @@ internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, l
         val line = picker.line
         val surface = picker.selected?.text.orEmpty()
         val meaning = scene.def(line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
+        val cue = scene.cues.getOrNull(line) ?: scene.cues.firstOrNull()
+        val shot = java.io.File.createTempFile("kumapie-shot", ".jpg").takeIf { player.snapshot(it, 640) }
         status = "Adding…"
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), meaning) } }
+            runCatching { withContext(Dispatchers.IO) {
+                val audio = cue?.let { c -> cutLine(api.url(episode.video), (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
+                Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), meaning, audio, shot)
+            } }
                 .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = "Added to your reviews" }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
         }
@@ -246,3 +251,9 @@ private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key
     }
     status?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp)) }
 }
+
+private fun cutLine(src: String, startMs: Long, endMs: Long): java.io.File? = runCatching {
+    val q = "src=${java.net.URLEncoder.encode(src, "UTF-8")}&start=$startMs&end=$endMs&lang=ja&kind=ogg"
+    val c = java.net.URI("$SERVER/api/tv/cut?$q").toURL().openConnection().apply { connectTimeout = 5_000; readTimeout = 60_000 }
+    java.io.File.createTempFile("kumapie-line", ".ogg").also { f -> c.getInputStream().use { i -> f.outputStream().use { i.copyTo(it) } } }
+}.getOrNull()

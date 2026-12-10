@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
@@ -55,6 +57,10 @@ private fun marked(html: String, hot: androidx.compose.ui.graphics.Color) = buil
     }
 }
 
+private val sound by lazy { Vlc.factory.mediaPlayers().newMediaPlayer() }
+
+private fun play(card: Srs.Card?) { card?.let { Store.audio(it.fields) }?.let { sound.media().play(it.absolutePath) } }
+
 private fun notes(fields: String) = runCatching { text(org.json.JSONObject(fields).optString("Notes")) }.getOrDefault("")
 
 @Composable
@@ -94,7 +100,8 @@ fun ReviewScreen() {
     DisposableEffect(card?.id, shown, last) {
         keys = { e ->
             if (e.type != KeyEventType.KeyDown) false else when (e.key) {
-                Key.Spacebar, Key.Enter -> { if (card != null && !shown) shown = true else if (shown) rate(3); true }
+                Key.Spacebar, Key.Enter -> { if (card != null && !shown) { shown = true; play(card) } else if (shown) rate(3); true }
+                Key.R -> { play(card); true }
                 Key.One -> { rate(1); true }
                 Key.Two -> { rate(2); true }
                 Key.Three -> { rate(3); true }
@@ -122,16 +129,21 @@ fun ReviewScreen() {
                     Line("Nothing to review", Look.mincho(34.sp))
                     Line("Mine a word while watching: tap it, then Mine.", Look.body.copy(color = Look.muted))
                 }
-                else -> Card(card, shown, onShow = { shown = true }, onRate = ::rate)
+                else -> Card(card, shown, onShow = { shown = true; play(card) }, onPlay = { play(card) }, onRate = ::rate)
             }
         }
     }
 }
 
 @Composable
-private fun Card(card: Srs.Card, shown: Boolean, onShow: () -> Unit, onRate: (Int) -> Unit) {
+private fun Card(card: Srs.Card, shown: Boolean, onShow: () -> Unit, onPlay: () -> Unit, onRate: (Int) -> Unit) {
+    val picture by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, card.id) {
+        value = withContext(Dispatchers.IO) { Store.picture(card.fields)?.let { f -> runCatching { org.jetbrains.skia.Image.makeFromEncoded(f.readBytes()).toComposeImageBitmap() }.getOrNull() } }
+    }
+    val hasAudio = androidx.compose.runtime.remember(card.id) { Store.audio(card.fields) != null }
     Column(Modifier.widthIn(max = 880.dp).clicksIf(!shown, onShow), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         Caps(if (card.due == null) "New" else "Review", size = 11.sp)
+        picture?.let { androidx.compose.foundation.Image(it, null, Modifier.height(320.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
         BasicText(plainWord(card.word), style = Look.mincho(96.sp))
         if (shown) Line(reading(card.word), Look.mincho(26.sp, Look.accent))
         BasicText(marked(card.sentence, Look.accent), style = Look.body.copy(fontSize = 24.sp, textAlign = TextAlign.Center, lineHeight = 36.sp))
@@ -139,6 +151,7 @@ private fun Card(card: Srs.Card, shown: Boolean, onShow: () -> Unit, onRate: (In
             Line(text(card.meaning), Look.body.copy(fontSize = 20.sp, textAlign = TextAlign.Center), maxLines = 6)
             notes(card.fields).takeIf { it.isNotEmpty() }?.let { Line(it, Look.body.copy(color = Look.muted, textAlign = TextAlign.Center), maxLines = 3) }
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (hasAudio) Button("Play", icon = "R", onClick = onPlay)
                 listOf("Again", "Hard", "Good", "Easy").forEachIndexed { n, l -> Button(l, primary = n == 2, icon = "${n + 1}") { onRate(n + 1) } }
             }
         } else Button("Show answer", primary = true, icon = "␣", modifier = Modifier.padding(top = 14.dp)) { onShow() }

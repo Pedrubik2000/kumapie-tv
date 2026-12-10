@@ -20,13 +20,25 @@ object Store {
     val dbFile = File(android.content.Context.dataDir, "srs/pedro/${Srs.LANG}.db")
     val srs: Srs by lazy { Srs(JdbcSqlDb(dbFile.apply { parentFile.mkdirs() }), "PC") }
 
+    val mediaDir = File(android.content.Context.dataDir, "media")
+    private val IMG = Regex("<img src=\"([^\"]+)\"")
+    private val SOUND = Regex("""\[audio:([^\]]+)]""")
+
+    fun picture(fields: String): File? = media(fields, "Image", IMG)
+    fun audio(fields: String): File? = media(fields, "Sentence Audio", SOUND)
+
+    private fun media(fields: String, field: String, pattern: Regex): File? =
+        runCatching { org.json.JSONObject(fields).optString(field) }.getOrNull()?.let { pattern.find(it)?.groupValues?.get(1) }
+            ?.let { File(mediaDir, it) }?.takeIf { it.isFile }
+
     class AlreadyThere : IllegalStateException("Already in your reviews")
     val progress: Progress by lazy { Progress(context.filesDir, Settings(context)) }
 
     fun cardWord(word: String, reading: String): String = WordKey.furigana(word, reading)
 
 
-    fun mine(episode: EpisodeDetail, scene: Scene, line: Int, word: String, surface: String, reading: String, meaning: String): Long = synchronized(srs.mineLock) {
+    fun mine(episode: EpisodeDetail, scene: Scene, line: Int, word: String, surface: String, reading: String, meaning: String,
+             audio: File?, picture: File?): Long = synchronized(srs.mineLock) {
         val cardWord = cardWord(word, reading)
         if (srs.cardId(cardWord) != null) throw AlreadyThere()
         val sentence = scene.cues.getOrNull(line)?.text ?: scene.cues.joinToString("") { it.text }
@@ -35,8 +47,11 @@ object Store {
         val marked = if (at < 0) esc(sentence) else esc(sentence.substring(0, at)) + "<b>" + esc(bold) + "</b>" + esc(sentence.substring(at + bold.length))
         val notes = scene.english.joinToString(" ") { it.text }
         val context = "Mined in kumapie: ${episode.show} · ${episode.title}, at ${scene.ms / 60_000}:${"%02d".format(scene.ms / 1000 % 60)}."
-        val fields = org.json.JSONObject().put("Notes", esc(notes)).put("Context", esc(context)).toString()
-        srs.addCard(cardWord, marked, meaning, episode.show, episode.title, scene.index, fields, "kumapie ja::word").id
+        val stem = "${episode.id.replace(Regex("[^A-Za-z0-9_-]"), "_")}_${scene.ms}_${System.currentTimeMillis()}"
+        val fields = org.json.JSONObject().put("Notes", esc(notes)).put("Context", esc(context))
+        keep(audio, "$stem.ogg")?.let { fields.put("Sentence Audio", "[audio:$it]") }
+        keep(picture, "$stem.jpg")?.let { fields.put("Image", "<img src=\"$it\">") }
+        srs.addCard(cardWord, marked, meaning, episode.show, episode.title, scene.index, fields.toString(), "kumapie ja::word").id
     }
 
     fun local(e: EpisodeDetail, resume: Double?): EpisodeDetail {
@@ -59,6 +74,13 @@ object Store {
                 ep.copy(resume = pos, resumedAt = view.posAt[ep.id] ?: ep.resumedAt, watchedFlag = ep.watchedFlag || ep.id in view.done)
             })
         }
+    }
+
+    private fun keep(file: File?, name: String): String? = file?.takeIf { it.length() > 0 }?.let {
+        mediaDir.mkdirs()
+        it.copyTo(File(mediaDir, name), overwrite = true)
+        it.delete()
+        name
     }
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

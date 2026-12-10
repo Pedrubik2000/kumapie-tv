@@ -82,13 +82,13 @@ fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onN
                 Button("Back", primary = true, onClick = onClose)
             }
             detail == null -> Caps("${show.shown} · ${episode.title}", Modifier.align(Alignment.Center))
-            else -> androidx.compose.runtime.key(episode.id) { ScenePlayer(api, settings, detail!!, episode.title, next?.let { { onNext(it) } }, onClose, ownProgress = true) }
+            else -> androidx.compose.runtime.key(episode.id) { ScenePlayer(api, settings, detail!!, episode.title, next?.let { { onNext(it) } }, onClose, ownProgress = true, titleId = show.id) }
         }
     }
 }
 
 @Composable
-internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, ownProgress: Boolean) {
+internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, ownProgress: Boolean, titleId: String? = null) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     var resumeAfter by remember { mutableStateOf(false) }
@@ -193,11 +193,8 @@ internal fun ScenePlayer(api: Api, settings: Settings, episode: EpisodeDetail, l
                 heading = Look.mincho(34.sp), footer = { CardFooter(ctl, picker, key, status, onMine = ::mine) })
         }
         if (chrome && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, Modifier.align(Alignment.BottomCenter))
-        if (ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen && onNext != null) {
-            Column(Modifier.align(Alignment.Center).background(Color.Black).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Caps("Episode done", color = Look.ink, size = 16.sp)
-                Button("Next episode", primary = true, icon = "▶", onClick = onNext)
-            }
+        if (ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
+            FinishScreen(settings, titleId, "${label.ifEmpty { "Episode" }} finished", onNext, onClose, Modifier.pointerInput(Unit) { detectTapGestures { } })
         }
     }
 }

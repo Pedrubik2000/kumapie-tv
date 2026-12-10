@@ -87,7 +87,7 @@ private fun JSONObject.label() = optInt("number").takeIf { it > 0 }?.let { "Epis
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun StreamTitlePage(api: Api, title: Found, onBack: () -> Unit, play: (StreamPick) -> Unit) {
+fun StreamTitlePage(api: Api, settings: Settings, title: Found, onBack: () -> Unit, play: (StreamPick) -> Unit) {
     val page = remember(title.id) { TitlePage(api, title) }
     val scope = rememberCoroutineScope()
     var menu by remember(title.id) { mutableStateOf<String?>(null) }
@@ -99,6 +99,7 @@ fun StreamTitlePage(api: Api, title: Found, onBack: () -> Unit, play: (StreamPic
             if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
                 when {
                     page.picking != null -> page.closeFiles()
+                    aniListOpen -> aniListOpen = false
                     menu != null -> menu = null
                     fullScreen -> toggleFullscreen()
                     else -> onBack()
@@ -130,6 +131,7 @@ fun StreamTitlePage(api: Api, title: Found, onBack: () -> Unit, play: (StreamPic
                             Button("Choose a file") { page.others(e) }
                         }
                     }
+                    AniListLine(settings, title.id, Modifier.padding(top = 12.dp))
                     (failed ?: page.error)?.let { Line(it, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 12.dp)) }
                     if (shown.description.isNotBlank()) Line(shown.description, Look.body.copy(lineHeight = 21.sp), Modifier.padding(top = 18.dp), maxLines = 5)
                     if (page.meta == null && page.error == null) Caps("Loading episodes…", Modifier.padding(top = 18.dp))
@@ -249,7 +251,7 @@ fun StreamPlayer(api: Api, settings: Settings, pick: StreamPick, onClose: () -> 
                 Line(pick.title.shownName, Look.mincho(28.sp))
                 Caps(step, Modifier.padding(top = 12.dp))
             }
-            else -> ScenePlayer(api, settings, d, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose, ownProgress = false)
+            else -> ScenePlayer(api, settings, d, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose, ownProgress = false, titleId = pick.title.id)
         }
     }
 }

@@ -41,8 +41,16 @@ fun SettingsScreen() {
     var subtitles by remember { mutableStateOf(settings.subtitles) }
     var skip by remember { mutableStateOf(settings.skipSongs) }
     val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.srs.db.query("SELECT COUNT(*) FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% ${Srs.DELETED} %'") { it.int(0) }.first() }.getOrNull() } }
+    var page by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Line("Settings", Look.mincho(26.sp))
+        if (page != null) return@Column Column(Modifier.widthIn(max = 900.dp)) {
+            if (page == "style") SubtitleStylePage(settings) { page = null } else WordColouringPage(settings) { page = null }
+        }
+        Section("Subtitles") {
+            SubtitleStyleLinkRow(settings) { page = "style" }
+            WordColouringLinkRow(settings) { page = "colours" }
+        }
         Section("Watching") {
             Choice("No spoilers", "Blur pictures of episodes you haven't watched", if (NoSpoilers.on) "On" else "Off", NoSpoilers::flip)
             Choice("Subtitles", "Click to cycle", subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }
@@ -123,7 +131,7 @@ private fun Section(title: String, content: @Composable () -> Unit) = Column(Mod
 }
 
 @Composable
-private fun Choice(label: String, hint: String, value: String, onClick: (() -> Unit)?) =
+internal fun Choice(label: String, hint: String, value: String, onClick: (() -> Unit)?) =
     Row(Modifier.fillMaxWidth().background(block(6)).then(if (onClick != null) Modifier.clicks(onClick) else Modifier).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {

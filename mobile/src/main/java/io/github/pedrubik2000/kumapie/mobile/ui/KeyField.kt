@@ -58,3 +58,11 @@ internal fun RdMissingLine(settings: io.github.pedrubik2000.kumapie.data.Setting
         Text(tr("Real-Debrid key missing: no video will play"))
     }
 }
+
+@Composable
+internal fun TmdbKey(settings: io.github.pedrubik2000.kumapie.data.Settings) {
+    var key by remember { mutableStateOf(settings.tmdbKey) }
+    LookTextField(key, { key = it.trim(); settings.tmdbKey = key }, label = tr("TMDB key (themoviedb.org), for Japanese show logos"), singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, fontSize = 14.sp),
+        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+}

@@ -63,9 +63,10 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
             if (mark.isNotEmpty()) Text(mark, color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(8.dp).background(Glass.page.copy(alpha = 0.75f)).padding(horizontal = 8.dp, vertical = 2.dp))
             if (inside != null) {
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
-                Box(Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(0.6f).height(56.dp), contentAlignment = Alignment.BottomStart) {
-                    if (logo != null) AsyncImage(logo, inside, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart, modifier = Modifier.matchParentSize())
-                    else Text(inside, color = Color.White, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.jpBig, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(0.6f)) {
+                    io.github.pedrubik2000.kumapie.ui.LogoTitle(logo) {
+                        Text(inside, color = Color.White, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.jpBig, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
@@ -80,13 +81,13 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
 internal fun showLogo(library: io.github.pedrubik2000.kumapie.mobile.offline.Library, s: Show): String? {
     val context = androidx.compose.ui.platform.LocalContext.current
     val key = s.id.takeIf { s.kind == "stream" && it.startsWith("kitsu:") }
-    var logo by remember(key) { mutableStateOf(key?.let { io.github.pedrubik2000.kumapie.data.Logos.tmdbSaved(context, it) ?: io.github.pedrubik2000.kumapie.data.Logos.saved(context, it) }) }
+    var logo by remember(key) { mutableStateOf(if (key == null) "" else io.github.pedrubik2000.kumapie.data.Logos.tmdbSaved(context, key) ?: io.github.pedrubik2000.kumapie.data.Logos.saved(context, key)) }
     LaunchedEffect(key) {
         key ?: return@LaunchedEffect
         if (logo != null && io.github.pedrubik2000.kumapie.data.Logos.settled(context, key)) return@LaunchedEffect
         logo = runCatching { io.github.pedrubik2000.kumapie.data.Logos.lookup(context, key) { library.discovery.discoverMeta("series", key) } }.getOrNull().orEmpty()
     }
-    return logo?.ifEmpty { null }
+    return logo
 }
 
 internal fun episodeName(e: org.json.JSONObject): String {

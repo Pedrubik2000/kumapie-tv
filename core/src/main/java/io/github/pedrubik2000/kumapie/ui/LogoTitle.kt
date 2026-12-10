@@ -47,7 +47,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal class LogoPic(val image: ImageBitmap, val glow: ImageBitmap, val tint: Boolean)
+class LogoPic(val image: ImageBitmap, val glow: ImageBitmap, val tint: Boolean)
 
 private const val LOGO_W = 360
 private const val LOGO_H = 70
@@ -68,7 +68,7 @@ private val unusable = java.util.Collections.synchronizedSet(HashSet<String>())
 
 private fun Int.channel(shift: Int) = this shr shift and 0xFF
 
-internal fun isDarkMono(px: IntArray): Boolean {
+fun isDarkMono(px: IntArray): Boolean {
     var n = 0
     var luma = 0L
     var spread = 0L
@@ -84,7 +84,7 @@ internal fun isDarkMono(px: IntArray): Boolean {
     return n > 0 && luma / n < DARK_LUMA && spread / n < MONO_SPREAD
 }
 
-internal fun asMask(px: IntArray): IntArray = IntArray(px.size) { i ->
+fun asMask(px: IntArray): IntArray = IntArray(px.size) { i ->
     val p = px[i]
     val luma = (p.channel(16) + p.channel(8) + p.channel(0)) / 3f
     val a = (p.channel(ALPHA_SHIFT) * ((OPAQUE - luma) / FADE_RANGE).coerceIn(0f, 1f)).roundToInt()
@@ -140,9 +140,9 @@ private fun build(source: Bitmap, boxW: Int, boxH: Int): LogoPic? {
     return LogoPic(fitted.asImageBitmap(), glowOf(fitted).asImageBitmap(), dark)
 }
 
-internal fun cachedLogo(url: String): LogoPic? = pics.get(url)
+fun cachedLogo(url: String): LogoPic? = pics.get(url)
 
-internal suspend fun logoPic(context: Context, url: String): LogoPic? {
+suspend fun logoPic(context: Context, url: String): LogoPic? {
     pics.get(url)?.let { return it }
     val d = context.resources.displayMetrics.density
     val boxW = (LOGO_W * d).roundToInt()
@@ -153,7 +153,7 @@ internal suspend fun logoPic(context: Context, url: String): LogoPic? {
 }
 
 @Composable
-internal fun LogoTitle(url: String?, grow: Float = 1f, fallback: @Composable () -> Unit) {
+fun LogoTitle(url: String?, grow: Float = 1f, fallback: @Composable () -> Unit) {
     if (url?.isEmpty() == true) return fallback()
     val context = LocalContext.current
     var pic by remember(url) { mutableStateOf(url?.let(::cachedLogo)) }

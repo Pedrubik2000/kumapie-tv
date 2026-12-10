@@ -171,7 +171,7 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
             LookGap(Modifier.padding(vertical = 8.dp))
             WordColouringRow(settings, onColouring)
             LookGap(Modifier.padding(vertical = 8.dp))
-            PopupSize(settings)
+            PopupSize(settings); LookGap(Modifier.padding(vertical = 8.dp)); TmdbKey(settings)
             if ("ja" in learning) { LookGap(Modifier.padding(vertical = 8.dp)); JapaneseFont(settings); LookGap(Modifier.padding(vertical = 8.dp)); SubtitleStyleInline(settings) }
         }
         "device" -> {

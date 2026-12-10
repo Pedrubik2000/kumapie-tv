@@ -102,9 +102,10 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
                 }
                 else -> {
                     val hero = board!!.firstOrNull()?.second?.firstOrNull()
-                    hero?.let { DiscoverBackdrop(library, it) }
+                    val upright = wide && androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+                    if (!upright) hero?.let { DiscoverBackdrop(library, it) }
                     LazyColumn(Modifier.fillMaxSize(), column, contentPadding = PaddingValues(bottom = 24.dp)) {
-                        hero?.let { h -> item(key = "hero") { DiscoverHero(library, h, board[0].first) { open = h } } }
+                        hero?.let { h -> item(key = "hero") { if (upright) DiscoverBanner(library, h, board[0].first) { open = h } else DiscoverHero(library, h, board[0].first) { open = h } } }
                         board.forEachIndexed { index, (name, titles) ->
                             item(key = "row-$index") {
                                 RowTitle(tr(name))

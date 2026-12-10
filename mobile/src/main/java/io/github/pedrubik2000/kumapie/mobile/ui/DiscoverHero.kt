@@ -62,12 +62,31 @@ internal fun DiscoverHero(library: Library, f: Found, row: String, onOpen: () ->
 }
 
 @Composable
-internal fun BoxScope.DiscoverBackdrop(library: Library, f: Found) {
+private fun backdropOf(library: Library, f: Found): String {
     val context = LocalContext.current
     var big by remember(f.id) { mutableStateOf(Backdrops.saved(context, f.id)) }
     LaunchedEffect(f.id) { if (big == null) big = Backdrops.get(context, library.discovery, f.type, f.id) }
+    return big ?: f.background.ifEmpty { f.poster }
+}
+
+@Composable
+internal fun DiscoverBanner(library: Library, f: Found, row: String, onOpen: () -> Unit) {
+    val art = backdropOf(library, f)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tall = maxWidth * 9 / 16
+        Box(Modifier.fillMaxWidth().height(tall)) {
+            AsyncImage(art, null, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment.TopCenter, modifier = Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Colors.background)))
+        }
+        Box(Modifier.padding(top = tall * 0.5f)) { DiscoverHero(library, f, row, onOpen) }
+    }
+}
+
+@Composable
+internal fun BoxScope.DiscoverBackdrop(library: Library, f: Found) {
+    val art = backdropOf(library, f)
     Box(Modifier.fillMaxWidth().then(if (wide()) Modifier.fillMaxHeight() else Modifier.height(380.dp))) {
-        AsyncImage(big ?: f.background.ifEmpty { f.poster }, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        AsyncImage(art, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Colors.background, 0.6f to Colors.background.copy(alpha = 0.55f), 1f to Color.Transparent)))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 0.75f to Colors.background)))
     }

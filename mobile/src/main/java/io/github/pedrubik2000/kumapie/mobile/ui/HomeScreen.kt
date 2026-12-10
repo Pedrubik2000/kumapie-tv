@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
@@ -209,6 +211,7 @@ fun HomeScreen(
     if (wide) androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = Colors.text) { Box(Modifier.fillMaxSize()) {
         val haze = dev.chrisbanes.haze.rememberHazeState()
         Box(Modifier.fillMaxSize().hazeSource(haze)) { content(PaddingValues(0.dp)) }
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.4f)))))
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
             TabletRail(main, "", {}, { more = true }, Modifier.align(Alignment.CenterStart))
         }
@@ -265,7 +268,8 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
                 LazyRow(contentPadding = PaddingValues(start = GUTTER, end = 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(going.drop(1), key = { it.first.id }) { (s, e) ->
                         HoldMenu({ onHold(ContinuePick(s, e, it)) }) { hold ->
-                            WideTile(heroArt(library, s, e), s.shown, listOf(e.title, resumeLine(e)).filter { it.isNotBlank() }.joinToString(" · "), ((e.resume ?: 0.0) / e.duration).toFloat(), onLongClick = hold) { onPlay(s, e) }
+                            WideTile(heroArt(library, s, e), s.shown, listOf(e.title, resumeLine(e)).filter { it.isNotBlank() }.joinToString(" · "), ((e.resume ?: 0.0) / e.duration).toFloat(), onLongClick = hold,
+                                inside = s.shown, logo = showLogo(library, s)) { onPlay(s, e) }
                         }
                     }
                 }

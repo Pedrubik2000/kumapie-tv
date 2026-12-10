@@ -56,16 +56,37 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.NeutralPoster
 
 @Composable
-internal fun WideTile(image: Any?, name: String, line: String, progress: Float?, width: Dp = 296.dp, mark: String = "", onLongClick: (() -> Unit)? = null, blur: Boolean = false, onPlay: () -> Unit) {
+internal fun WideTile(image: Any?, name: String, line: String, progress: Float?, width: Dp = 296.dp, mark: String = "", onLongClick: (() -> Unit)? = null, blur: Boolean = false, inside: String? = null, logo: String? = null, onPlay: () -> Unit) {
     Column(Modifier.width(width).combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Glass.solid)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().then(if (blur) Modifier.blur(16.dp) else Modifier))
             if (mark.isNotEmpty()) Text(mark, color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(8.dp).background(Glass.page.copy(alpha = 0.75f)).padding(horizontal = 8.dp, vertical = 2.dp))
+            if (inside != null) {
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f))))
+                Box(Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(0.6f).height(56.dp), contentAlignment = Alignment.BottomStart) {
+                    if (logo != null) AsyncImage(logo, inside, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart, modifier = Modifier.matchParentSize())
+                    else Text(inside, color = Color.White, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.jpBig, fontSize = 22.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
         }
-        Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(line, color = Glass.dim, style = MaterialTheme.typography.bodySmall, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (inside == null) Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(line, color = Glass.dim, style = MaterialTheme.typography.bodySmall, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = if (inside != null) Modifier.padding(top = 8.dp) else Modifier)
     }
+}
+
+@Composable
+internal fun showLogo(library: io.github.pedrubik2000.kumapie.mobile.offline.Library, s: Show): String? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val key = s.id.takeIf { s.kind == "stream" && it.startsWith("kitsu:") }
+    var logo by remember(key) { mutableStateOf(key?.let { io.github.pedrubik2000.kumapie.data.Logos.tmdbSaved(context, it) ?: io.github.pedrubik2000.kumapie.data.Logos.saved(context, it) }) }
+    LaunchedEffect(key) {
+        key ?: return@LaunchedEffect
+        if (logo != null && io.github.pedrubik2000.kumapie.data.Logos.settled(context, key)) return@LaunchedEffect
+        logo = runCatching { io.github.pedrubik2000.kumapie.data.Logos.lookup(context, key) { library.discovery.discoverMeta("series", key) } }.getOrNull().orEmpty()
+    }
+    return logo?.ifEmpty { null }
 }
 
 internal fun episodeName(e: org.json.JSONObject): String {

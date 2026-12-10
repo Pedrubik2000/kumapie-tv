@@ -47,8 +47,8 @@ object HachidoriMode {
     }
 
     fun sceneBytes(context: Context, field: String): ByteArray? {
-        val d = scene?.ready?.takeIf { it.isCompleted } ?: return null
-        val cut = runCatching { kotlinx.coroutines.runBlocking { d.await() } }.getOrNull() ?: return null
+        val d = scene?.ready ?: return null
+        val cut = runCatching { kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(CUT_WAIT_MS) { d.await() } } }.getOrNull() ?: return null
         val name = MEDIA_NAME.find(cut[field].orEmpty())?.groupValues?.get(1)?.takeIf { !it.endsWith(".m4a") } ?: return null
         val bytes = io.github.pedrubik2000.kumapie.lang.CardMedia.file(context, name)?.readBytes() ?: return null
         if (field != "Image") return bytes
@@ -69,10 +69,9 @@ object HachidoriMode {
         val h = of(activity)
         val before = h.ankiTarget
         h.ankiTarget = if (app) AnkiTarget.APP else AnkiTarget.ANKICONNECT
-        if (!app || (attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET))) {
-            activity.getSharedPreferences(PREFS, 0).edit().putInt(PRESET_KEY, PRESET.hashCode()).apply()
-            return true
-        }
+        val preset = attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET)
+        if (preset) activity.getSharedPreferences(PREFS, 0).edit().putInt(PRESET_KEY, PRESET.hashCode()).apply()
+        if (preset || !app) return true
         h.ankiTarget = before
         return false
     }
@@ -80,7 +79,8 @@ object HachidoriMode {
     private val PRESET = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", KnownWords.DEF_BI to "{main-definition}",
         "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
     private const val PREFS = "hachidori_host"
-    private const val PRESET_KEY = "preset"
+    private const val PRESET_KEY = "preset2"
+    private const val CUT_WAIT_MS = 8_000L
 
     fun on(context: Context): Boolean = Hachidori.get(context).let { it.enabled && it.extensions.current() != null }
 
@@ -93,7 +93,7 @@ object HachidoriMode {
         if (!h.enabled) return
         activity.lifecycleScope.launch {
             install(activity)
-            if (h.ankiTarget == AnkiTarget.APP && activity.getSharedPreferences(PREFS, 0).getInt(PRESET_KEY, 0) != PRESET.hashCode()) mineTo(activity, true)
+            if (activity.getSharedPreferences(PREFS, 0).getInt(PRESET_KEY, 0) != PRESET.hashCode()) mineTo(activity, h.ankiTarget == AnkiTarget.APP)
         }
     }
 

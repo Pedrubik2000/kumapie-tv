@@ -48,6 +48,8 @@ import io.github.pedrubik2000.kumapie.data.StreamStart
 import io.github.pedrubik2000.kumapie.data.next
 import io.github.pedrubik2000.kumapie.data.nextQuery
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
+import io.github.pedrubik2000.kumapie.data.forgetFile
+import io.github.pedrubik2000.kumapie.data.rememberFile
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
@@ -106,6 +108,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) loaded = true
+                if (state == Player.STATE_READY && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile()) library.settings.prefs.rememberFile(query)
                 if (state != Player.STATE_ENDED) return
                 if (last) { s?.leave(); (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.finished(query["id"].orEmpty(), query["type"] ?: "series"); finished = true; return }
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
@@ -122,6 +125,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
                 if (io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(player, e)) return
                 error = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
                 videoFailed = true
+                if (!ready && s?.keepsPlace == true) library.settings.prefs.forgetFile(query["id"].orEmpty())
             }
         }
         player.addListener(ended)

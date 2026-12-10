@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.ui.TabletRail
 import io.github.pedrubik2000.kumapie.mobile.ui.MoreSheet
@@ -157,6 +158,8 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var shows by remember { mutableStateOf<List<Show>>(emptyList()) }
     var homeLang by remember { mutableStateOf("ja") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var looking by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (stack.last() != Screen.Home) runCatching { library.shows().first }.onSuccess { shows = it }
@@ -213,10 +216,19 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
                     else s.episodes.firstOrNull()?.let { e -> stack += Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e)) }
                 },
                 onPlay = { s, e ->
-                    stack += when (val r = io.github.pedrubik2000.kumapie.data.route(s, e, server.isNotEmpty())) {
-                        io.github.pedrubik2000.kumapie.data.Route.Player -> Screen.Player(s, e)
-                        is io.github.pedrubik2000.kumapie.data.Route.Watch -> Screen.Watch(r.query)
-                        is io.github.pedrubik2000.kumapie.data.Route.Discover -> Screen.Discover(r.found)
+                    when (val r = io.github.pedrubik2000.kumapie.data.route(s, e, server.isNotEmpty())) {
+                        io.github.pedrubik2000.kumapie.data.Route.Player -> stack += Screen.Player(s, e)
+                        is io.github.pedrubik2000.kumapie.data.Route.Watch -> stack += Screen.Watch(r.query)
+                        is io.github.pedrubik2000.kumapie.data.Route.Discover -> settings.prefs.fileUsed(e.id)?.let { stack += Screen.Watch(it) } ?: run {
+                            if (looking) return@run
+                            looking = true
+                            android.widget.Toast.makeText(context, tr("Looking for a file…"), android.widget.Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val q = runCatching { io.github.pedrubik2000.kumapie.data.TitlePage(library.discovery, r.found).best(e.id, io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title")) }.getOrNull()
+                                looking = false
+                                stack += q?.let { Screen.Watch(it) } ?: Screen.Discover(r.found)
+                            }
+                        }
                     }
                 },
                 onStats = { stack += Screen.Stats },

@@ -77,7 +77,8 @@ private fun SyncRows() {
             Button(if (finding) "Looking…" else "Find") {
                 if (!finding) { finding = true; scope.launch { PcSync.find()?.let { address = it }; finding = false } }
             }
-            Button(if (PcSync.peer.paired()) "Pair again" else "Pair", primary = !PcSync.peer.paired()) { if (address.isNotBlank()) PcSync.pair(address) }
+            val same = PcSync.peer.paired() && address.trim().let { if (':' in it) it else "$it:${kumahub.srs.HubScan.PORT}" } == PcSync.peer.hub()
+            if (!same) Button(if (PcSync.peer.paired()) "Pair with this address" else "Pair", primary = !PcSync.peer.paired()) { if (address.isNotBlank()) PcSync.pair(address) }
             if (PcSync.peer.paired()) Button(if (PcSync.busy) "Syncing…" else "Sync now", primary = true) { if (!PcSync.busy) PcSync.syncNow() }
         }
     }

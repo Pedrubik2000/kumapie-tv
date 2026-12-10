@@ -13,6 +13,7 @@ import kumahub.srs.FilePeerPrefs
 import kumahub.srs.HubScan
 import kumahub.srs.PeerSync
 import kumahub.srs.SyncProtocol
+import org.json.JSONObject
 import java.io.File
 
 object PcSync {
@@ -21,50 +22,69 @@ object PcSync {
     private const val WAIT_MS = 3 * 60_000L
 
     private val prefs = FilePeerPrefs(File(android.content.Context.dataDir, "sync/peer.properties"))
-    val peer = PeerSync(prefs, { Store.srs }, "PC", SyncProtocol.KUMAPIE) { android.util.Log.i("kumapie", it) }.also {
+    val peer = PeerSync(prefs, { Store.srs }, "PC", SyncProtocol.KUMAPIE, { android.util.Log.i("kumapie", it) }, ::addProgress, ::took).also {
         if (prefs.get(PeerSync.DEVICE_NAME).isNullOrBlank()) prefs.put(PeerSync.DEVICE_NAME, SyncProtocol.deviceName(SyncProtocol.KUMAPIE, System.getenv("COMPUTERNAME") ?: "PC"))
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var status by mutableStateOf(said())
         private set
+    private val running = java.util.concurrent.atomic.AtomicInteger()
     var busy by mutableStateOf(false)
         private set
 
-    private fun said(): String = peer.status().replace("tap", "click")
+    private suspend fun show(line: String? = null) = withContext(Dispatchers.Main) { status = line ?: said(); busy = running.get() > 0 }
+
+    private suspend fun <T> working(block: suspend () -> T): T {
+        running.incrementAndGet(); show(status)
+        try { return block() } finally { running.decrementAndGet() }
+    }
+
+    private fun addProgress(req: JSONObject) {
+        val p = Store.progress
+        p.parts().optJSONObject(p.device)?.let { req.put("progress", JSONObject().put(p.device, it)) }
+    }
+
+    private fun took(answer: JSONObject) {
+        val p = Store.progress
+        answer.optJSONObject("progress")?.takeIf { it.length() > 0 }?.let { theirs ->
+            val parts = p.parts()
+            val others = JSONObject()
+            for (k in parts.keys()) if (k != p.device) others.put(k, parts.get(k))
+            for (k in theirs.keys()) if (k != p.device) theirs.optJSONObject(k)?.let { others.put(k, it) }
+            p.useOthers(others)
+        }
+    }
+
+    private fun said(): String = peer.status()
+        .replace("tap to pair", "use Pair below").replace("tap Allow", "allow").replace("then tap here again", "then click Pair again")
 
     fun start() {
-        scope.launch { while (true) { if (peer.paired()) syncNow(); delay(EVERY_MS) } }
+        scope.launch { while (true) { if (peer.paired()) sync(); delay(EVERY_MS) } }
     }
 
     suspend fun find(): String? = withContext(Dispatchers.IO) { HubScan.find().firstOrNull() }
 
     fun pair(address: String) {
-        if (busy) return
-        busy = true
         scope.launch {
-            try {
+            if (running.get() > 0) { show("Syncing, try again in a moment"); return@launch }
+            working {
                 val until = System.currentTimeMillis() + WAIT_MS
                 while (true) {
                     when (val s = peer.pair(address.trim().let { if (':' in it) it else "$it:${HubScan.PORT}" })) {
-                        is PeerSync.PairState.Paired -> { status = "Paired with ${s.name}. Syncing…"; peer.sync(); break }
-                        is PeerSync.PairState.Waiting -> status = "On the tablet, allow ${peer.deviceName()} (code ${s.code})"
-                        is PeerSync.PairState.Failed -> { status = s.why; break }
+                        is PeerSync.PairState.Paired -> { show("Paired with ${s.name}. Syncing…"); peer.sync(); break }
+                        is PeerSync.PairState.Waiting -> show("On the tablet, allow ${peer.deviceName()} (code ${s.code})")
+                        is PeerSync.PairState.Failed -> { show(s.why); return@working }
                     }
-                    if (System.currentTimeMillis() > until) { status = "Nobody allowed ${peer.deviceName()} on the tablet. Pair again."; break }
+                    if (System.currentTimeMillis() > until) { show("Nobody allowed ${peer.deviceName()} on the tablet. Pair again."); return@working }
                     delay(POLL_MS)
                 }
-            } finally {
-                busy = false
-                if (peer.paired()) status = said()
             }
+            show()
         }
     }
 
-    fun syncNow() {
-        scope.launch {
-            busy = true
-            try { peer.sync() } finally { status = said(); busy = false }
-        }
-    }
+    fun syncNow() { scope.launch { sync() } }
+
+    private suspend fun sync() { working { peer.sync() }; show() }
 }

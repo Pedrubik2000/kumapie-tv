@@ -59,7 +59,6 @@ import io.github.pedrubik2000.kumapie.ui.wordColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val STATE = mapOf("k" to "known", "u" to "new", "l" to "new", "d" to "due today", "b" to "in your reviews")
 
 @Composable
 fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onNext: (Episode) -> Unit, onClose: () -> Unit) {
@@ -234,10 +233,6 @@ private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setV
 @Composable
 private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key: String, status: String?, onMine: () -> Unit) {
     val w = ctl.words[key] ?: Word("u", "")
-    val text = picker.selected?.text.orEmpty()
-    val shown = w.card?.takeIf { it != "u" } ?: w.shownFor(text)
-    Line((STATE[shown] ?: "new") + if (w.lookups > 0) " · looked up ${w.lookups}×" else "", Look.mono.copy(color = wordColor(shown)),
-        Modifier.padding(top = 6.dp))
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(if (w.marked) "Not known" else "Known") { picker.toggleKnown() }
         Button("Add to reviews", primary = true, onClick = onMine)

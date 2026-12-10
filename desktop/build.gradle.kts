@@ -11,8 +11,7 @@ kotlin {
         resources.srcDir("../core/src/main/res")
         resources.include("font/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/update/**")
-        kotlin.exclude { e -> !e.isDirectory && e.file.invariantSeparatorsPath.let { p -> "/lang/src/main/java/" in p && p.substringAfterLast("/") !in setOf("Progress.kt", "ReadPlaceLine.kt", "Noise.kt", "ReplaceText.kt", "DeviceCache.kt", "SettingsSync.kt", "StreamsMerge.kt") } }
-        kotlin.exclude("io/github/pedrubik2000/kumapie/player/LiveLines.kt")
+        kotlin.exclude { e -> !e.isDirectory && e.file.invariantSeparatorsPath.let { p -> "/lang/src/main/java/" in p && p.substringAfterLast("/") !in setOf("Progress.kt", "ReadPlaceLine.kt", "Noise.kt", "ReplaceText.kt", "DeviceCache.kt", "SettingsSync.kt", "StreamsMerge.kt", "Model.kt", "JapaneseModel.kt", "JitenSplitter.kt", "SplitterManifest.kt", "EpisodeBuilder.kt", "MkvIndex.kt", "MkvAhead.kt") } }
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentLine.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStatus.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStream.kt")
@@ -42,6 +41,7 @@ dependencies {
     implementation("org.json:json:20260814")
     implementation(project(":kumahub"))
     implementation("org.xerial:sqlite-jdbc:3.46.1.3")
+    implementation("com.worksap.nlp:sudachi:0.8.2")
     implementation("uk.co.caprica:vlcj:4.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
 }

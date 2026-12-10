@@ -62,6 +62,7 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.StreamStart
 import io.github.pedrubik2000.kumapie.data.TitlePage
+import io.github.pedrubik2000.kumapie.lang.EpisodeBuilder
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -229,16 +230,29 @@ private fun Files(page: TitlePage, name: String, onClose: () -> Unit, pick: (JSO
     }
 }
 
-private class Started(val query: Map<String, String>, val episode: EpisodeDetail)
+private class Started(val query: Map<String, String>, val episode: EpisodeDetail, val fit: PcFit?)
 
-private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone): EpisodeDetail {
+private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone, step: (String) -> Unit): Started {
     val id = query["id"].orEmpty()
-    val lines = runCatching {
-        Jimaku.lines(settings.jimakuKey, query["show"] ?: pick.title.name, null, id.substringAfterLast(':').toIntOrNull(), query["file"].orEmpty(), songs = settings.songLyrics)
-    }.getOrDefault(emptyList())
-    val scenes = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }
+    val show = query["show"] ?: pick.title.name
+    val number = id.substringAfterLast(':').toIntOrNull()
+    val file = query["file"].orEmpty()
+    val lines = runCatching { Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics) }.getOrDefault(emptyList())
+    if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
+    val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
+        ?.let { PcFit(settings.jimakuKey, show, number, file, settings.songLyrics, it) }
+    var words: EpisodeDetail? = null
+    try {
+        fit?.let { step("Matching the subtitles to the video…"); it.fit(start.url) }
+        step("Splitting the subtitles into words…")
+        words = fit?.let { f ->
+            runCatching { EpisodeBuilder.fromLines(Japanese.context, StreamedEpisode.id(id), pick.title.shownName, pick.name, start.url, 0.0, f.lines, f.offset, start.resumeAt ?: 0.0) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Japanese.model.dic.delete() }.getOrNull()
+        }
+    } finally { if (words == null) fit?.close() }
+    val plain = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }
         .mapIndexed { i, s -> s.copy(id = "$i", index = i) }
-    return EpisodeDetail(StreamedEpisode.id(id), pick.title.shownName, pick.name, "ja", 0.0, start.url, start.resumeAt, scenes, emptyMap())
+    return Started(query, words ?: EpisodeDetail(StreamedEpisode.id(id), pick.title.shownName, pick.name, "ja", 0.0, start.url, start.resumeAt, plain, emptyMap()), fit.takeIf { words != null })
 }
 
 private const val NO_LINES_END = 6 * 3600.0
@@ -257,7 +271,9 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
                 ?: TitlePage(addons, pick.title).run { loadKept(); best(pick.episode, pick.name) } ?: error("No file plays for this episode")
             val start = StreamStart.of(query, settings.prefs) as? StreamStart.Alone ?: error("This file is a torrent: the PC app plays Real-Debrid links only")
             step = "Looking for subtitles…"
-            Started(query, streamEpisode(settings, pick, query, start).let { e -> withContext(Dispatchers.IO) { Store.local(e, e.resume) } })
+            streamEpisode(settings, pick, query, start) { step = it }.let { s ->
+                try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit) } catch (e: Exception) { s.fit?.close(); throw e }
+            }
         }.onSuccess { started = it }.onFailure { error = it.message ?: "$it" }
     }
     DisposableEffect(pick) {
@@ -277,7 +293,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
                 Caps(step, Modifier.padding(top = 12.dp))
             }
             else -> ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose,
-                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, titleId = pick.title.id)
+                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, titleId = pick.title.id, fit = s.fit)
         }
     }
 }

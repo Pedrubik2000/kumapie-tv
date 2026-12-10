@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie.desktop
 
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.factory.discovery.NativeDiscovery
 import androidx.compose.foundation.Canvas
@@ -44,7 +45,7 @@ object Vlc {
     }
 }
 
-class VlcPlayer : Player {
+class VlcPlayer : ExoPlayer {
     private val mp = Vlc.factory.mediaPlayers().newEmbeddedMediaPlayer()
     var frame: Image? = null
         private set

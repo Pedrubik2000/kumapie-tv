@@ -32,16 +32,6 @@ sealed interface Language {
     fun joinNames(episode: EpisodeDetail): EpisodeDetail = episode
 }
 
-interface Model {
-    val label: String
-    val name: String
-    val about: String
-    val downloadText: String
-    val isReady: Boolean
-    fun download()
-    fun state(): kotlinx.coroutines.flow.Flow<String?>
-}
-
 data class Tap(val text: String, val offset: Int, val length: Int = 0, val key: String? = null, val lemma: String? = null) {
     val word: String get() = text.substring(offset.coerceIn(0, text.length), (offset + length).coerceIn(0, text.length))
 }

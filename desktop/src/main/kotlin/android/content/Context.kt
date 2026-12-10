@@ -9,6 +9,7 @@ open class Context {
 
     val filesDir: File get() = File(dataDir, "files").apply { mkdirs() }
     val applicationContext: Context get() = this
+    fun getExternalFilesDir(type: String?): File? = null
     val cacheDir: File get() = File(dataDir, "cache").apply { mkdirs() }
 
     companion object {

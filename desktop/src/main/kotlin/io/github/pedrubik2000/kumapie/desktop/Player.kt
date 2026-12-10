@@ -59,7 +59,7 @@ import kotlinx.coroutines.withContext
 
 
 @Composable
-internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, titleId: String? = null) {
+internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, titleId: String? = null, fit: PcFit? = null) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     var resumeAfter by remember { mutableStateOf(false) }
@@ -107,7 +107,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         player.volume = volume
         ctl.begin(paused = System.getProperty("kumapie.shot") != null)
     }
-    LaunchedEffect(Unit) { while (true) { ctl.tick(); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
+    LaunchedEffect(Unit) { while (true) { ctl.tick(); fit?.landed(ctl); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
     LaunchedEffect(picker.line, picker.seg, picker.isOpen) { status = null }
     DisposableEffect(Unit) {
         keys = handler@{ e ->
@@ -133,6 +133,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             backend.leave(ctl.position, player.duration)
             picker.release()
             player.release()
+            fit?.close()
         }
     }
 
@@ -142,6 +143,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             detectTapGestures(onTap = { if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
         })
         if (chrome || picker.isOpen) TopBar(ctl, label, onClose)
+        Japanese.status?.let { Line(it, Look.mono, Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) }
         if (failed) Column(Modifier.align(Alignment.Center).background(Color.Black).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Caps("Can't open the video", color = Look.ink, size = 16.sp)
             Button("Back", primary = true, onClick = onClose)

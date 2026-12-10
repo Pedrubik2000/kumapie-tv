@@ -40,7 +40,7 @@ object Vlc {
         folder?.let { System.setProperty("jna.library.path", it) }
         val found = NativeDiscovery().discover()
         check(found) { "libVLC not found: install VLC 3 or set KUMAPIE_VLC to its folder" }
-        MediaPlayerFactory("--no-video-title-show", "--quiet")
+        MediaPlayerFactory(*listOfNotNull("--no-video-title-show", "--quiet", "--no-audio".takeIf { System.getProperty("kumapie.shot") != null }).toTypedArray())
     }
 }
 
@@ -104,11 +104,14 @@ class VlcPlayer : Player {
     override fun play() { playWhenReady = true; mp.controls().play() }
     override fun pause() { playWhenReady = false; mp.controls().setPause(true) }
     override fun setPlaybackSpeed(speed: Float) { this.speed = speed; mp.controls().setRate(speed) }
+    var volume: Int
+        get() = mp.audio().volume()
+        set(v) { mp.audio().setVolume(v.coerceIn(0, 150)) }
 
     fun release() {
         mp.controls().stop()
         mp.release()
-        SwingUtilities.invokeLater { old.forEach { it.close() }; old.clear() }
+        SwingUtilities.invokeLater { old.forEach { it.close() }; old.clear(); frame?.close(); frame = null }
     }
 }
 

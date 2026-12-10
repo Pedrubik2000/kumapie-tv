@@ -1,12 +1,13 @@
 package io.github.pedrubik2000.kumapie.desktop
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.PointerMatcher
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,85 +16,72 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.onClick
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.application
-import androidx.compose.ui.window.rememberWindowState
-import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import io.github.pedrubik2000.kumapie.data.Api
-import io.github.pedrubik2000.kumapie.data.LangTotal
-import io.github.pedrubik2000.kumapie.data.ahead
-import io.github.pedrubik2000.kumapie.data.continueRow
-import io.github.pedrubik2000.kumapie.data.easyPercent
-import io.github.pedrubik2000.kumapie.data.levelLine
-import io.github.pedrubik2000.kumapie.data.resumeLine
-import io.github.pedrubik2000.kumapie.data.shortTitle
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.unit.Dp
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
-import io.github.pedrubik2000.kumapie.ui.Colors
-import io.github.pedrubik2000.kumapie.ui.NeutralPoster
-import io.github.pedrubik2000.kumapie.ui.Text
-import kotlinx.coroutines.Dispatchers
+import io.github.pedrubik2000.kumapie.data.Stats
+import io.github.pedrubik2000.kumapie.data.ahead
+import io.github.pedrubik2000.kumapie.data.continueRow
+import io.github.pedrubik2000.kumapie.data.resumeLine
+import io.github.pedrubik2000.kumapie.data.shown
+import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.URI
-import java.util.concurrent.ConcurrentHashMap
 
 val SERVER: String = System.getenv("KUMAPIE_SERVER")?.trimEnd('/') ?: "http://127.0.0.1:8769"
-val LANGS = mapOf("de" to "Deutsch", "en" to "English", "ja" to "日本語")
 
-fun main() {
-    Arcade.apply()
+fun main(args: Array<String>) {
+    if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
+    Look.apply()
     Thread { runCatching { Vlc.factory } }.start()
     application { KumapieWindow() }
 }
 
 @Composable
 private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow() {
-    val state = rememberWindowState(width = 1500.dp, height = 950.dp)
-    var full by remember { mutableStateOf(false) }
+    val state = rememberWindowState(width = 1600.dp, height = 900.dp)
     Window(onCloseRequest = ::exitApplication, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
         keys?.invoke(e) == true || e.type == KeyEventType.KeyDown && when {
             e.key == Key.F11 -> { toggleFullscreen(); true }
-            e.key == Key.Escape && full -> { toggleFullscreen(); true }
+            e.key == Key.Escape && fullScreen -> { toggleFullscreen(); true }
             else -> false
         }
     }) {
-        toggleFullscreen = { full = !full; borderless(window, full) }
+        toggleFullscreen = { fullScreen = !fullScreen; borderless(window, fullScreen) }
         App()
     }
 }
@@ -124,104 +112,237 @@ private fun borderless(window: java.awt.Frame, on: Boolean) {
 }
 
 var toggleFullscreen: () -> Unit = {}
+var fullScreen by mutableStateOf(false)
 
 var keys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
 
-private sealed interface Screen {
-    data object Home : Screen
-    data class ShowPage(val show: Show) : Screen
-    data class Playing(val show: Show, val episode: Episode) : Screen
+internal sealed interface Screen {
+    data class Tabbed(val tab: Tab) : Screen
+    data class Title(val show: String, val from: Tab) : Screen
+    data class Playing(val show: String, val episode: Episode, val from: Screen) : Screen
 }
 
 @Composable
-fun App() {
+internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     val settings = remember { Settings(android.content.Context()) }
-    val bridge = remember { Bridge(SERVER) }
-    val person = "pedro"
+    val api = remember { Api(SERVER, "pedro") }
     var shows by remember { mutableStateOf<List<Show>?>(null) }
+    var stats by remember { mutableStateOf<Stats?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
-    var ankiUp by remember { mutableStateOf(false) }
-    var lang by remember { mutableStateOf(settings.prefs.getString("desktop_lang", "de") ?: "de") }
+    var screen by remember { mutableStateOf(first) }
     val scope = rememberCoroutineScope()
-    val api = person?.let { remember(it) { Api(SERVER, it) } }
-    LaunchedEffect(api, screen) {
-        if (api == null || screen is Screen.Playing) return@LaunchedEffect
-        runCatching { api.shows() }
-            .onSuccess { shows = it; error = null }.onFailure { error = "Can't reach $SERVER: ${it.message}" }
-        ankiUp = bridge.up()
+    suspend fun reload() {
+        while (io.github.pedrubik2000.kumapie.data.Pending.busy) kotlinx.coroutines.delay(50)
+        runCatching { api.shows().filter { it.lang == "ja" } }
+            .onSuccess { shows = it; error = null }.onFailure { error = it.message ?: "$it" }
+        stats = runCatching { api.stats() }.getOrNull()
     }
-    LaunchedEffect(Unit) { if (bridge.up()) runCatching { bridge.sync() } }
+    LaunchedEffect(screen is Screen.Playing) { if (screen !is Screen.Playing || shows == null) reload() }
+    fun show(id: String) = shows?.firstOrNull { it.id == id }
+    fun play(s: Show, e: Episode) { screen = Screen.Playing(s.id, e, screen) }
 
-    Box(Modifier.fillMaxSize().background(Colors.background)) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         val list = shows
+        val s = screen
         when {
-            error != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Title("Can't reach the dojo server", fontSize = 26.sp)
-                Text(error!!, color = Colors.dim, modifier = Modifier.padding(vertical = 12.dp))
+            s is Screen.Playing -> show(s.show)?.let { sh ->
+                PlayerScreen(api, settings, sh, s.episode,
+                    onNext = { next -> screen = s.copy(episode = next) },
+                    onClose = { screen = s.from })
             }
-            api == null || list == null -> Text("LOADING…", color = Colors.dim, style = Arcade.label, modifier = Modifier.align(Alignment.Center))
-            else -> when (val s = screen) {
-                Screen.Home -> Home(api, list, lang, ankiUp, onLang = { l -> lang = l; settings.prefs.edit().putString("desktop_lang", l).apply() }) { sh, ep ->
-                    screen = if (ep == null) Screen.ShowPage(sh) else Screen.Playing(sh, ep)
+            error != null && list == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Caps("Can't reach the main kumapie", color = Look.ink, size = 16.sp)
+                Line(error!!, Look.body.copy(color = Look.muted), Modifier.padding(top = 10.dp, bottom = 18.dp))
+                Button("Try again", primary = true) { scope.launch { reload() } }
+            }
+            list == null -> Caps("Loading…", Modifier.align(Alignment.Center))
+            else -> Row(Modifier.fillMaxSize()) {
+                val tab = when (s) { is Screen.Tabbed -> s.tab; is Screen.Title -> s.from; else -> null }
+                Rail(tab) { screen = Screen.Tabbed(it) }
+                Box(Modifier.weight(1f).fillMaxSize()) {
+                    when (s) {
+                        is Screen.Tabbed -> when (s.tab) {
+                            Tab.HOME -> Home(list, stats, open = { screen = Screen.Title(it.id, Tab.HOME) }, play = ::play)
+                            Tab.LIBRARY -> Library(list) { screen = Screen.Title(it.id, Tab.LIBRARY) }
+                        }
+                        is Screen.Title -> show(s.show)?.let { sh ->
+                            TitlePage(api, sh, onBack = { screen = Screen.Tabbed(s.from) }, play = { play(sh, it) },
+                                changed = { scope.launch { reload() } })
+                        }
+                        else -> Unit
+                    }
                 }
-                is Screen.ShowPage -> ShowPage(list.firstOrNull { it.id == s.show.id } ?: s.show, onBack = { screen = Screen.Home }) { screen = Screen.Playing(s.show, it) }
-                is Screen.Playing -> PlayerScreen(api, bridge, settings, s.show, s.episode,
-                    onNext = { next -> screen = Screen.Playing(s.show, next) },
-                    onClose = {
-                        scope.launch { if (bridge.up()) runCatching { bridge.sync() } }
-                        screen = Screen.ShowPage(s.show)
-                    })
+            }
+        }
+    }
+}
+
+private fun art(s: Show, e: Episode?) = e?.thumb?.takeIf { it.isNotEmpty() } ?: s.episodes.lastOrNull { it.thumb.isNotEmpty() }?.thumb ?: s.poster
+
+private fun label(s: Show, e: Episode) = "Episode ${e.number ?: (s.episodes.indexOfFirst { it.id == e.id } + 1)}"
+
+private fun minutes(seconds: Double): String {
+    val m = (seconds / 60).toInt()
+    return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
+}
+
+@Composable
+private fun Home(shows: List<Show>, stats: Stats?, open: (Show) -> Unit, play: (Show, Episode) -> Unit) {
+    val going = continueRow(shows).ifEmpty { shows.firstNotNullOfOrNull { s -> ahead(s).firstOrNull()?.let { s to it } }?.let { listOf(it) }.orEmpty() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
+        going.firstOrNull()?.let { (s, e) -> item("hero") { Hero(s, e, stats, open = { open(s) }, play = { play(s, e) }) } }
+        if (going.size > 1) item("continue") {
+            Section("Continue watching", "${going.size - 1} more")
+            LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(going.drop(1), key = { it.second.id }) { (s, e) -> WideCard(s, e) { play(s, e) } }
+            }
+        }
+        val rest = shows.sortedByDescending { sh -> sh.episodes.maxOfOrNull { it.resumedAt } ?: 0 }
+        if (rest.isNotEmpty()) item("shows") {
+            Section("Your shows", "${rest.size}")
+            LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(rest, key = { it.id }) { s -> Poster(s, Modifier.width(140.dp), caption = false) { open(s) } }
             }
         }
     }
 }
 
 @Composable
-fun Chip(label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) =
-    ArcadeButton(label, selected = on, enabled = enabled, fontSize = 13.sp, onClick = onClick)
-
-private val KINDS = listOf("anime" to "Anime", "shows" to "Shows", "movies" to "Movies", "youtube" to "YouTube")
+private fun Section(title: String, count: String) = Row(Modifier.padding(start = 48.dp, top = 28.dp, bottom = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+    Caps(title, color = Look.ink, size = 13.sp)
+    Line(count, Look.mono.copy(color = Look.accent))
+}
 
 @Composable
-private fun Home(api: Api, shows: List<Show>, pref: String, ankiUp: Boolean, onLang: (String) -> Unit, open: (Show, Episode?) -> Unit) {
-    val langs = shows.map { it.lang }.distinct()
-    val lang = if (pref in langs) pref else langs.firstOrNull()
-    val mine = shows.filter { it.lang == lang }.map { s -> s.copy(episodes = s.episodes.filter { it.scenes > 0 }) }.filter { it.episodes.isNotEmpty() }
-    val going = continueRow(mine)
-    val other = mine.filter { s -> KINDS.none { it.first == s.kind } }
-    val rows = KINDS.map { (k, label) -> label to mine.filter { it.kind == k } } + listOf("Other" to other)
-    LazyColumn(Modifier.fillMaxSize().arcadeBackdrop(), contentPadding = PaddingValues(vertical = 32.dp)) {
-        item(key = "top") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                Title("kuma", "pie")
-                Spacer(Modifier.width(32.dp))
-                if (langs.size > 1) langs.forEach { l ->
-                    ArcadeButton(LANGS[l] ?: l, selected = l == lang, modifier = Modifier.padding(end = 8.dp)) { onLang(l) }
-                }
-                Spacer(Modifier.weight(1f))
-                Text(if (ankiUp) "KUMA3 ● CONNECTED" else "KUMA3 CLOSED: COLOURS FROM YOUR PHONE, NO MINING",
-                    color = if (ankiUp) Colors.due else Colors.dim, fontSize = 13.sp, style = Arcade.label,
-                    modifier = Modifier.background(Arcade.slab, Slab).padding(horizontal = 22.dp, vertical = 9.dp))
+private fun Hero(s: Show, e: Episode, stats: Stats?, open: () -> Unit, play: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(470.dp)) {
+        UrlImage(art(s, e), Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxSize().fadeLeftAndDown(), Alignment.TopCenter)
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 26.dp).widthIn(max = 720.dp)) {
+            Caps("Continue watching", color = Look.accent)
+            Line(s.shown, Look.mincho(46.sp), Modifier.padding(top = 8.dp).clicks(open))
+            Line("${label(s, e)} · ${resumeLine(e)} · ${s.episodes.size} episodes", Look.mono.copy(color = Look.ink), Modifier.padding(top = 8.dp))
+            e.resume?.takeIf { e.duration > 0 }?.let { Progress((it / e.duration).toFloat(), Modifier.padding(top = 10.dp).width(260.dp)) }
+            Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button("Resume", primary = true, icon = "▶", onClick = play)
+                Button("Episodes", onClick = open)
             }
         }
-        if (lang != null) item(key = "stats-$lang") { LangCard(api, lang) }
-        if (going.isNotEmpty()) item(key = "going") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Bottom,
-                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 24.dp)) {
-                itemsIndexed(going, key = { _, p -> p.second.id }) { i, (s, e) ->
-                    ResumeCard(s, e, width = if (i == 0) 420.dp else 240.dp) { open(s, e) }
+        stats?.let { st ->
+            val ja = st.langs["ja"]
+            Line(listOfNotNull("${minutes(st.today)} today", "${minutes(st.week)} last 7 days", ja?.let { "${String.format(java.util.Locale.ROOT, "%.1f h", it.total / 3600)} in total" },
+                ja?.let { "${it.known} words known" }).joinToString("  ·  "), Look.mono.copy(color = Look.accent), Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 30.dp))
+        }
+    }
+}
+
+@Composable
+private fun WideCard(s: Show, e: Episode, onClick: () -> Unit) {
+    Column(Modifier.width(280.dp).clicks(onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            UrlImage(art(s, e), Modifier.fillMaxSize(), Alignment.TopCenter)
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f))))
+            Line(s.shown, Look.mincho(19.sp), Modifier.align(Alignment.BottomStart).padding(10.dp))
+            e.resume?.takeIf { e.duration > 0 }?.let { Progress((it / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
+        }
+        Line("${label(s, e)} · ${resumeLine(e)}", Look.mono, Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun Poster(s: Show, modifier: Modifier, caption: Boolean, onClick: () -> Unit) {
+    Column(modifier.clicks(onClick)) {
+        UrlImage(s.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+            Line(s.shown, Look.mincho(16.sp), Modifier.align(Alignment.Center).padding(10.dp), maxLines = 3)
+        }
+        val left = ahead(s).size
+        if (caption) Line(s.shown, Look.body.copy(fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), Modifier.padding(top = 8.dp))
+        Line(if (left == 0) "Finished" else "Ep ${s.episodes.size - left + 1} / ${s.episodes.size}", Look.mono, Modifier.padding(top = if (caption) 2.dp else 8.dp))
+    }
+}
+
+private enum class Filter(val label: String) { ALL("All"), WATCHING("Watching"), NOT_STARTED("Not started"), FINISHED("Finished") }
+
+private fun Filter.has(s: Show) = when (this) {
+    Filter.ALL -> true
+    Filter.WATCHING -> s.episodes.any { it.watched || it.resume != null } && ahead(s).isNotEmpty()
+    Filter.NOT_STARTED -> s.episodes.none { it.watched || it.resume != null }
+    Filter.FINISHED -> ahead(s).isEmpty()
+}
+
+@Composable
+private fun Library(shows: List<Show>, open: (Show) -> Unit) {
+    var filter by remember { mutableStateOf(Filter.ALL) }
+    var query by remember { mutableStateOf("") }
+    val shown = shows.filter { filter.has(it) && (query.isBlank() || listOf(it.title, it.titleJa).any { t -> t.contains(query, true) }) }
+        .sortedBy { it.shown }
+    Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 36.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps("Library", color = Look.ink, size = 20.sp)
+            Spacer(Modifier.width(28.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Filter.entries.forEach { f ->
+                    val on = f == filter
+                    Row(Modifier.clicks { filter = f }.background(if (on) Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Line(f.label.uppercase(), Look.caps(11.sp, if (on) Color.Black else Look.ink, true))
+                        Line("${shows.count { f.has(it) }}", Look.mono.copy(color = if (on) Color.Black else Look.muted, fontSize = 11.sp))
+                    }
                 }
             }
+            Spacer(Modifier.weight(1f))
+            BasicTextField(query, { query = it }, singleLine = true, textStyle = Look.body, cursorBrush = SolidColor(Look.accent),
+                modifier = Modifier.width(260.dp).background(block(8)).padding(horizontal = 12.dp, vertical = 9.dp),
+                decorationBox = { inner -> Box { if (query.isEmpty()) Line("Search your shows", Look.body.copy(color = Look.muted)); inner() } })
         }
-        rows.forEachIndexed { r, (label, group) ->
-            val sorted = group.sortedWith(compareBy({ ahead(it).isEmpty() }, { -(easyPercent(it) ?: -1) }))
-            if (sorted.isNotEmpty()) item(key = "kind-$r") {
-                Column(Modifier.padding(start = 32.dp, top = 8.dp)) {
-                    Heading(label)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(24.dp),
-                        contentPadding = PaddingValues(start = 4.dp, end = 32.dp, top = 14.dp, bottom = 14.dp)) {
-                        items(sorted, key = { it.id }) { s -> Poster(s) { open(s, null) } }
+        if (shown.isEmpty()) Caps(if (query.isBlank()) "Nothing here yet" else "No show matches \"$query\"", Modifier.padding(top = 40.dp))
+        LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
+            items(shown, key = { it.id }) { s -> Poster(s, Modifier, caption = true) { open(s) } }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TitlePage(api: Api, s: Show, onBack: () -> Unit, play: (Episode) -> Unit, changed: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val next = continueRow(listOf(s)).firstOrNull()?.second ?: ahead(s).firstOrNull() ?: s.episodes.firstOrNull()
+    var menu by remember(s.id) { mutableStateOf<Episode?>(null) }
+    var failed by remember(s.id) { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) {
+        keys = { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (menu != null) menu = null else if (fullScreen) toggleFullscreen() else onBack(); true } else false }
+        onDispose { keys = null }
+    }
+    Box(Modifier.fillMaxSize()) {
+        UrlImage(art(s, next), Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).height(560.dp).fadeLeftAndDown(), Alignment.TopCenter)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 28.dp, bottom = 40.dp)) {
+            item("top") {
+                Column(Modifier.padding(start = 48.dp).widthIn(max = 680.dp)) {
+                    Box(Modifier.clicks(onBack).background(block(14)).padding(horizontal = 12.dp, vertical = 6.dp)) { Line("←", Look.body.copy(fontSize = 16.sp)) }
+                    Line(s.shown, Look.mincho(44.sp), Modifier.padding(top = 60.dp))
+                    val mins = s.episodes.firstOrNull()?.duration?.let { (it / 60).toInt() }?.takeIf { it > 0 }
+                    Line(listOfNotNull(s.year?.toString(), mins?.let { "$it min" }, "${s.episodes.size} episodes", "${ahead(s).size} left").joinToString(" · "),
+                        Look.mono.copy(color = Look.ink), Modifier.padding(top = 10.dp))
+                    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        next?.let { e -> Button(if (e.resume != null) "Resume ${label(s, e)}" else "Play ${label(s, e)}", primary = true, icon = "▶") { play(e) } }
+                    }
+                    failed?.let { Line("Couldn't change it: $it", Look.body.copy(color = io.github.pedrubik2000.kumapie.ui.Colors.unknown), Modifier.padding(top = 12.dp)) }
+                    if (s.description.isNotBlank()) Line(s.description, Look.body.copy(lineHeight = 21.sp), Modifier.padding(top = 18.dp), maxLines = 5)
+                }
+            }
+            item("eps") {
+                Section("Episodes", "${s.episodes.size}")
+                LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(s.episodes, key = { it.id }) { e ->
+                        Box {
+                            EpisodeCard(e, e.id == next?.id, Modifier.onClick { play(e) }
+                                .onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = e })
+                            if (menu?.id == e.id) EpisodeMenu(e, onDismiss = { menu = null }) { watched ->
+                                menu = null
+                                scope.launch { runCatching { api.mark(listOf(e.id), watched) }.onSuccess { failed = null; changed() }.onFailure { failed = it.message ?: "$it" } }
+                            }
+                        }
                     }
                 }
             }
@@ -230,106 +351,28 @@ private fun Home(api: Api, shows: List<Show>, pref: String, ankiUp: Boolean, onL
 }
 
 @Composable
-private fun LangCard(api: Api, lang: String) {
-    val t by produceState<LangTotal?>(null, lang) { value = runCatching { api.stats().langs[lang] }.getOrNull() }
-    val s = t ?: return
-    Row(Modifier.padding(start = 32.dp, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(String.format(java.util.Locale.ROOT, "%.1f h", s.total / 3600) to "In total", hoursMinutes(s.week) to "Last 7 days",
-            hoursMinutes(s.today) to "Today", "${s.known}" to "Words known").forEach { (v, l) ->
-            Column(Modifier.background(Arcade.slab, RowSlab).padding(horizontal = 26.dp, vertical = 8.dp)) {
-                Text(v, fontSize = 22.sp, color = Arcade.accent, style = Arcade.label)
-                Text(l.uppercase(), fontSize = 12.sp, color = Colors.dim, style = Arcade.label)
+private fun EpisodeCard(e: Episode, isNext: Boolean, modifier: Modifier) {
+    Column(modifier.width(250.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            UrlImage(e.thumb, Modifier.fillMaxSize())
+            when {
+                isNext -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
+                e.watched -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
             }
+            e.resume?.takeIf { e.duration > 0 && !e.watched }?.let { Progress((it / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
         }
-    }
-}
-
-private fun hoursMinutes(seconds: Double): String {
-    val m = (seconds / 60).toInt()
-    return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
-}
-
-@Composable
-private fun Poster(s: Show, onClick: () -> Unit) {
-    val title = shortTitle(s.title)
-    Column(Modifier.width(150.dp)) {
-        UrlImage(s.poster, Modifier.fillMaxWidth().aspectRatio(2f / 3f).arcadeClickable(PosterSlab, onClick)) { NeutralPoster(title, Modifier.fillMaxSize()) }
-        OneLine(title.uppercase(), color = Colors.text, fontSize = 14.sp, style = Arcade.label,
-            modifier = Modifier.padding(top = 10.dp))
-        OneLine(levelLine(s), color = Colors.dim, fontSize = 12.sp)
+        Caps(e.title, Modifier.padding(top = 8.dp), Look.ink, 12.sp)
+        Line(listOf("On this PC", "${(e.duration / 60).toInt().coerceAtLeast(1)} min", e.episodeTitle).filter { it.isNotBlank() }.joinToString(" · "),
+            Look.mono, Modifier.padding(top = 2.dp))
     }
 }
 
 @Composable
-private fun ResumeCard(s: Show, e: Episode, width: Dp, onClick: () -> Unit) {
-    Column(Modifier.width(width)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).arcadeClickable(RowSlab, onClick)) {
-            UrlImage(s.poster, Modifier.fillMaxSize(), alignment = Alignment.TopCenter) { NeutralPoster(s.title, Modifier.fillMaxSize(), showTitle = false) }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Colors.background.copy(alpha = 0.85f))))
-            ProgressBar(((e.resume ?: 0.0) / e.duration).toFloat(), Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(14.dp))
+private fun EpisodeMenu(e: Episode, onDismiss: () -> Unit, mark: (Boolean) -> Unit) {
+    Popup(alignment = Alignment.BottomStart, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true), content = {
+        Column(Modifier.width(220.dp).background(Color.Black).drawBehind { drawRect(Look.accent, size = Size(3.dp.toPx(), size.height)) }.padding(vertical = 6.dp)) {
+            Line(if (e.watched) "Mark as not watched" else "Mark as watched", Look.body,
+                Modifier.fillMaxWidth().clicks { mark(!e.watched) }.padding(horizontal = 16.dp, vertical = 9.dp))
         }
-        OneLine(shortTitle(s.title).uppercase(), color = Colors.text, fontSize = if (width > 300.dp) 22.sp else 16.sp, style = Arcade.label,
-            modifier = Modifier.padding(top = 16.dp))
-        OneLine("${e.title} · ${resumeLine(e)}", color = Colors.dim, fontSize = if (width > 300.dp) 15.sp else 12.sp)
-    }
-}
-
-@Composable
-private fun ShowPage(sh: Show, onBack: () -> Unit, play: (Episode) -> Unit) {
-    val episodes = sh.episodes.filter { it.scenes > 0 }
-    val start = episodes.indices.filter { episodes[it].resume != null }.maxByOrNull { episodes[it].resumedAt } ?: 0
-    val list = rememberLazyListState()
-    LaunchedEffect(sh.id) { if (episodes.isNotEmpty()) list.scrollToItem(start) }
-    Row(Modifier.fillMaxSize().padding(start = 48.dp, top = 32.dp, bottom = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
-            ArcadeButton("Back", key = "Esc", modifier = Modifier.padding(bottom = 20.dp), onClick = onBack)
-            UrlImage(sh.poster, Modifier.fillMaxWidth(if (sh.description.isBlank()) 0.87f else 0.7f).aspectRatio(2f / 3f).clip(PosterSlab)) {
-                NeutralPoster(sh.title, Modifier.fillMaxSize(), fontSize = 22.sp)
-            }
-            Text(sh.title.uppercase() + (sh.year?.let { " ($it)" } ?: ""), fontSize = 22.sp, color = Colors.text, style = Arcade.label,
-                modifier = Modifier.padding(top = 12.dp))
-            if (sh.description.isNotBlank()) Text(sh.description, fontSize = 14.sp, color = Colors.dim, modifier = Modifier.padding(top = 8.dp))
-        }
-        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(horizontal = 40.dp, vertical = 16.dp)) {
-            itemsIndexed(episodes, key = { _, e -> e.id }) { _, ep -> EpisodeRow(ep) { play(ep) } }
-        }
-    }
-    DisposableEffect(Unit) {
-        keys = { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { onBack(); true } else false }
-        onDispose { keys = null }
-    }
-}
-
-@Composable
-private fun EpisodeRow(ep: Episode, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().arcadeClickable(EpisodeSlab, onClick).background(Arcade.slab).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        UrlImage(ep.thumb, Modifier.width(200.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).then(if (!ep.watched) Modifier.blur(16.dp) else Modifier)) {}
-        Column(Modifier.padding(start = 20.dp).weight(1f)) {
-            Text(if (ep.watched && ep.episodeTitle.isNotBlank()) "${ep.title} · ${ep.episodeTitle}" else ep.title, fontSize = 20.sp, color = Colors.text, style = Arcade.label)
-            val min = (ep.duration / 60).toInt().coerceAtLeast(1)
-            Text((if (ep.easy > 0) "$min min · ${ep.scenes} lines · ${ep.easy} easy today" else "$min min · ${ep.scenes} lines") +
-                if (ep.seen > 0) " · ${ep.seen} seen" else "", fontSize = 14.sp, color = Colors.dim, modifier = Modifier.padding(vertical = 6.dp))
-            val resume = ep.resume
-            if (resume != null && ep.duration > 0) ProgressBar((resume / ep.duration).toFloat(), Modifier.fillMaxWidth(0.6f))
-        }
-    }
-}
-
-private val images = ConcurrentHashMap<String, ImageBitmap>()
-
-@Composable
-fun UrlImage(path: String, modifier: Modifier, alignment: Alignment = Alignment.Center, fallback: @Composable () -> Unit) {
-    val bitmap by produceState(images[path], path) {
-        value = images[path]
-        if (value == null) value = withContext(Dispatchers.IO) {
-            runCatching {
-                val bytes = URI(if (path.startsWith("http")) path else SERVER + path).toURL().readBytes()
-                org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap().also { images[path] = it }
-            }.getOrNull()
-        }
-    }
-    Box(modifier.background(Colors.surface)) {
-        bitmap?.let { Image(it, null, Modifier.fillMaxSize(), alignment = alignment, contentScale = ContentScale.Crop) } ?: fallback()
-    }
+    })
 }

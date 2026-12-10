@@ -213,7 +213,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize().hazeSource(haze)) { content(PaddingValues(0.dp)) }
         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.4f)))))
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
-            TabletRail(main, "", {}, { more = true }, Modifier.align(Alignment.CenterStart))
+            TabletRail(main + extra, "", {}, Modifier.align(Alignment.CenterStart))
         }
     } } else Scaffold(
         topBar = { if (!heroUp) PhoneHeader { attempt++ } },
@@ -233,7 +233,7 @@ fun HomeScreen(
         }
     }
 
-    if (more) MoreSheet(extra + if (wide) listOf(Dest(Icons.Default.Refresh, tr("Refresh"), { attempt++ })) else emptyList()) { more = false }
+    if (more) MoreSheet(extra) { more = false }
 }
 
 private val shownProgress = mutableMapOf<String, io.github.pedrubik2000.kumapie.data.LangTotal>()

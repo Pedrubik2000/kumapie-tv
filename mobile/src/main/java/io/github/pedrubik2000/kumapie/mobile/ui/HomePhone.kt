@@ -160,11 +160,10 @@ private fun RowScope.PhoneTab(icon: ImageVector, label: String, selected: Boolea
     }
 
 @Composable
-internal fun TabletRail(main: List<Dest>, selected: String?, onHome: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) =
+internal fun TabletRail(main: List<Dest>, selected: String?, onHome: () -> Unit, modifier: Modifier = Modifier) =
     Column(modifier.width(80.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         RailTab(Icons.Default.Home, tr("Home"), selected == "", 0, onHome)
         main.forEach { d -> RailTab(d.icon, d.label, selected == d.label, d.badge, d.go) }
-        RailTab(Icons.Default.MoreHoriz, tr("More"), selected == null, 0, onMore)
     }
 
 @Composable

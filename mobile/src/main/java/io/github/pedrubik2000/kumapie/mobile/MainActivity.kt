@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.ui.TabletRail
-import io.github.pedrubik2000.kumapie.mobile.ui.MoreSheet
 import io.github.pedrubik2000.kumapie.mobile.ui.destinations
 import io.github.pedrubik2000.kumapie.mobile.ui.refreshWordColours
 import io.github.pedrubik2000.kumapie.mobile.ui.wide
@@ -186,14 +185,14 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
 
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
-    var more by remember { mutableStateOf(false) }
     val (main, extra) = destinations(homeLang, { top(Screen.Discover()) }, { top(Screen.Library) },
         { top(Screen.Stats) }, if (server.isEmpty()) ({ top(Screen.Review) }) else null, refresh = stack.last()) { top(Screen.Settings(null)) }
     val tab: String? = when (stack.last()) {
         is Screen.Discover -> tr("Discover")
         Screen.Library -> tr("Library")
         Screen.Review -> tr("Review")
-        Screen.Stats, is Screen.Settings -> null
+        Screen.Stats -> tr("Stats")
+        is Screen.Settings -> tr("Settings")
         is Screen.ShowEpisodes -> ""
         else -> "-"
     }
@@ -202,7 +201,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
     io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch}, onSettings = { stack += Screen.Settings("device") })
     io.github.pedrubik2000.kumapie.mobile.ui.CrashPrompt(show = gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last() == Screen.Home)
     if (wide() && tab != "-") Box(Modifier.fillMaxHeight().width(80.dp), contentAlignment = Alignment.CenterStart) {
-        TabletRail(main, tab, { top(null) }, { more = true })
+        TabletRail(main + extra, tab, { top(null) })
     }
     Box(Modifier.weight(1f).fillMaxHeight()) {
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.ONBOARDING) {
@@ -262,5 +261,4 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
         update?.let { UpdateDialog(it, onClose = { update = null }) }
     }
     }
-    if (more) MoreSheet(extra) { more = false }
 }

@@ -57,7 +57,7 @@ compose.desktop {
             packageVersion = "1.0.25"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
             vendor = "kumapie"
-            modules("jdk.unsupported", "java.sql")
+            modules("jdk.unsupported", "java.sql", "jdk.httpserver")
             windows {
                 perUserInstall = true
                 menu = true

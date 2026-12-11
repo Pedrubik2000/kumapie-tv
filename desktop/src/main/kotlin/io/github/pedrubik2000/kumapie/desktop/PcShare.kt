@@ -18,6 +18,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.util.concurrent.Executors
 
 object PcShare {
     private const val SPACE_CHECK_MS = 60_000L
@@ -25,9 +33,44 @@ object PcShare {
     private val queue = CopyQueue()
     val store by lazy { SavedEpisodes.of(Japanese.context) }
     var said by mutableStateOf("")
+    private const val KEEP_MS = 60_000L
+    @Volatile private var last: Pair<Long, Map<String, SavedEpisodes.Meta>>? = null
 
-    fun source(addons: Discovery, settings: Settings) =
-        EpisodeSource(store, null, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name) } })
+    suspend fun peers(fresh: Boolean): Map<String, SavedEpisodes.Meta> {
+        if (!fresh) last?.takeIf { System.currentTimeMillis() - it.first < KEEP_MS }?.let { return it.second }
+        val relay = PcHub.relay ?: return emptyMap()
+        return withContext(Dispatchers.IO) { relay.others(null).associateBy { it.id } }.also { last = System.currentTimeMillis() to it }
+    }
+
+    private val proxy by lazy {
+        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+            executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+            createContext("/share/file") { x -> try { relayTo(x) } finally { x.close() } }
+            start()
+        }
+    }
+
+    private fun relayTo(x: HttpExchange) {
+        val q = x.requestURI.rawQuery.orEmpty().split('&').associate { URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+        val up = runCatching { PcHub.relay?.open(q["from"].orEmpty(), q["id"].orEmpty(), x.requestHeaders.getFirst("Range")) }.getOrNull()
+            ?: return x.sendResponseHeaders(502, -1)
+        up.input.use { input ->
+            up.contentRange?.let { x.responseHeaders.add("Content-Range", it) }
+            x.responseHeaders.add("Accept-Ranges", "bytes")
+            val ok = up.status in 200..299
+            x.sendResponseHeaders(up.status, if (!ok) -1 else up.length.coerceAtLeast(0))
+            if (ok) runCatching { input.copyTo(x.responseBody) }
+        }
+    }
+
+    private fun peerUrl(id: String): String? = last?.second?.get(id)?.let { m ->
+        "http://127.0.0.1:${proxy.address.port}/share/file?id=${URLEncoder.encode(id, "UTF-8")}&from=${URLEncoder.encode(m.device, "UTF-8")}"
+    }
+
+    fun source(addons: Discovery, settings: Settings) = EpisodeSource(store, object : EpisodeSource.Peer {
+        override suspend fun listed(fresh: Boolean) = peers(fresh)
+        override fun fileUrl(id: String) = peerUrl(id)
+    }, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name) } })
 
     private fun copy(meta: SavedEpisodes.Meta, url: String) {
         val turn = queue.add(meta.id) ?: return

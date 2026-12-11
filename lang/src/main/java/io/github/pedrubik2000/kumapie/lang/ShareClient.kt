@@ -7,7 +7,6 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 class NotEnoughSpace : IOException("Not enough space")
 
@@ -16,21 +15,22 @@ object ShareClient {
     private const val CHECK_EVERY = 16L shl 20
 
     class Dict(val folder: String, val title: String, val size: Long, val extra: JSONObject? = null)
-    class Listing(val episodes: List<SavedEpisodes.Meta>, val dicts: List<Dict>)
+    class Listing(val episodes: List<SavedEpisodes.Meta>, val dicts: List<Dict>, val label: String = "")
 
-    fun list(address: String, me: String, secret: String): Listing {
-        val c = PeerSync.open(address, "/share/list", me, secret)
+    fun list(address: String, me: String, secret: String, path: String = "/share/list", waitMs: Int = 0): Listing {
+        val c = PeerSync.open(address, path, me, secret)
+        if (waitMs > 0) { c.connectTimeout = waitMs; c.readTimeout = waitMs }
         try {
             if (c.responseCode != 200) throw IOException("share/list answered ${c.responseCode}")
             val o = JSONObject(c.inputStream.use { String(it.readBytes()) })
             val eps = o.optJSONArray("episodes")?.let { a -> (0 until a.length()).map { SavedEpisodes.Meta.of(a.getJSONObject(it)) } }.orEmpty()
             val dicts = o.optJSONArray("dicts")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { d -> Dict(d.getString("folder"), d.optString("title"), d.optLong("size"), d.optJSONObject("extra")) } } }.orEmpty()
-            return Listing(eps, dicts)
+            return Listing(eps, dicts, o.optString("label"))
         } finally { c.disconnect() }
     }
 
-    fun fromPeer(address: String, me: String, secret: String, id: String): (Long) -> HttpURLConnection =
-        { from -> PeerSync.open(address, "/share/file?id=${URLEncoder.encode(id, "UTF-8")}", me, secret, from = from) }
+    fun fromPeer(address: String, me: String, secret: String, id: String, device: String = ""): (Long) -> HttpURLConnection =
+        { from -> PeerSync.open(address, SharePick.filePath(id, device), me, secret, from = from) }
 
     fun fromUrl(link: String): (Long) -> HttpURLConnection = { from ->
         (URL(link).openConnection() as HttpURLConnection).apply {

@@ -63,7 +63,7 @@ private class TileLook(val watched: Boolean, val fraction: Float?, val tag: Bool
 private fun lengthText(runtime: String): String? = LENGTH.find(runtime)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..600 }?.let { tr("%d min", it) }
 
 @Composable
-internal fun EpisodeRow(page: TitlePage, blur: Boolean, focus: TitleFocus, onPlay: (JSONObject?) -> Unit, onMark: (JSONObject) -> Unit, modifier: Modifier, peer: Set<String> = emptySet()) {
+internal fun EpisodeRow(page: TitlePage, blur: Boolean, focus: TitleFocus, onPlay: (JSONObject?) -> Unit, onMark: (JSONObject) -> Unit, modifier: Modifier, peer: Map<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta> = emptyMap()) {
     val eps = page.episodes
     val next = page.next
     val at = remember(eps, next?.optString("id")) { eps.indexOf(next).coerceAtLeast(0) }
@@ -92,7 +92,7 @@ internal fun EpisodeRow(page: TitlePage, blur: Boolean, focus: TitleFocus, onPla
                 val left = going?.let { leftText(it) }
                 val blurred = blur && !watched && going == null
                 val look = TileLook(watched, going?.let { ((it.resume ?: 0.0) / it.duration).toFloat() }, next?.optString("id") == e.optString("id") && !watched, blurred,
-                    e.optInt("number"), if (showsEpisodeTitle(blur, watched)) e.optString("title") else "", tr("Main kumapie").takeIf { e.optString("id") in peer })
+                    e.optInt("number"), if (showsEpisodeTitle(blur, watched)) e.optString("title") else "", peer[e.optString("id")]?.let(io.github.pedrubik2000.kumapie.lang.SharePick::badge))
                 val caption = factLine(tr("Ep %d", e.optInt("number")), if (watched) tr("Watched") else left ?: length)
                 val ready = e.optBoolean("ready")
                 EpisodeTile(e.optString("thumb"), tr("Episode %1\$d", e.optInt("number")), caption, look, dim,
@@ -135,10 +135,10 @@ private fun EpisodeTile(thumb: String, name: String, caption: String, look: Tile
 }
 
 @Composable
-internal fun rememberPeerPlay(title: io.github.pedrubik2000.kumapie.data.Found, page: TitlePage): Pair<Set<String>, (JSONObject?) -> Unit> {
+internal fun rememberPeerPlay(title: io.github.pedrubik2000.kumapie.data.Found, page: TitlePage): Pair<Map<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>, (JSONObject?) -> Unit> {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var peer by remember(title.id) { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(title.id) { peer = io.github.pedrubik2000.kumapie.lang.SharePeer.listed(context).keys }
+    var peer by remember(title.id) { mutableStateOf(emptyMap<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>()) }
+    LaunchedEffect(title.id) { peer = io.github.pedrubik2000.kumapie.lang.SharePeer.listed(context) }
     return peer to { e ->
         val shared = e?.takeIf { it.optString("id") in peer }?.let { io.github.pedrubik2000.kumapie.lang.SharePeer.source(context).run { onPeer(query(title, it.getString("id"), "${title.name} ${it.optInt("number")}")) } }
         (shared ?: page.play(e))?.let { context.startActivity(io.github.pedrubik2000.kumapie.StreamActivity.intent(context, it)) }

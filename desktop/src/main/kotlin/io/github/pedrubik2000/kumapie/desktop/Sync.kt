@@ -119,7 +119,7 @@ object PcHub {
         if (hub != null) return
         val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() })
-        ShareRoutes.add(h.server, Japanese.context)
+        ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC")
         h.start()
         hub = h
         if (!(PcSync.peer.paired() && PcSync.peer.hub() == loopback && h.store.secretOf(PcSync.peer.deviceName()) == PcSync.prefsForHub.get(PeerSync.SECRET))) h.join(PcSync.peer)
@@ -155,6 +155,7 @@ object PcHub {
         }
     }
 
+    val relay: io.github.pedrubik2000.kumapie.lang.ShareRelay? get() = hub?.let { io.github.pedrubik2000.kumapie.lang.ShareRelay(it.store) }
     fun asked(): List<kumahub.srs.hub.HubServer.Asking> = hub?.server?.asked().orEmpty()
     fun allow(device: String) { hub?.allow(device) }
     fun deny(device: String) { hub?.server?.deny(device) }

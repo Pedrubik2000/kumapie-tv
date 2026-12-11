@@ -27,12 +27,14 @@ object SyncListener {
 
     val running: Boolean @Synchronized get() = server != null
 
-    @Synchronized fun start(context: Context) {
-        if (server != null) return
+    @Synchronized fun start(context: Context, announce: Boolean = true) {
         val app = context.applicationContext
-        val s = runCatching { KumapieHub.server(app).also { it.start() } }.getOrElse { KumapieHub.server(app, port = 0).also { it.start() } }
-        server = s
-        ShareRoutes.add(s, app)
+        val s = server ?: runCatching { KumapieHub.server(app).also { it.start() } }.getOrElse { KumapieHub.server(app, port = 0).also { it.start() } }.also {
+            server = it
+            ShareRoutes.add(it, app, android.provider.Settings.Global.getString(app.contentResolver, "device_name") ?: Build.MODEL.orEmpty())
+            Log.i("kumapie", "sync: answering on port ${it.localPort}")
+        }
+        if (!announce || registration != null) return
         val reg = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(i: NsdServiceInfo) {}
             override fun onRegistrationFailed(i: NsdServiceInfo, e: Int) { Log.w("kumapie", "sync: nsd $e") }
@@ -41,7 +43,6 @@ object SyncListener {
         }
         val info = NsdServiceInfo().apply { serviceName = Progress.of(app).device; serviceType = DeviceSync.SERVICE; port = s.localPort; setAttribute("app", SyncProtocol.KUMAPIE) }
         runCatching { app.getSystemService(NsdManager::class.java).registerService(info, NsdManager.PROTOCOL_DNS_SD, reg); registration = reg }
-        Log.i("kumapie", "sync: answering on port ${s.localPort}")
     }
 
     @Synchronized fun stop(context: Context) {
@@ -54,6 +55,7 @@ object SyncListener {
 
 class SyncService : Service() {
     private var callback: ConnectivityManager.NetworkCallback? = null
+    private val wifi = mutableSetOf<Network>()
 
     override fun onCreate() {
         super.onCreate()
@@ -66,8 +68,8 @@ class SyncService : Service() {
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
         val cm = getSystemService(ConnectivityManager::class.java)
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = SyncListener.start(this@SyncService)
-            override fun onLost(network: Network) = SyncListener.stop(this@SyncService)
+            override fun onAvailable(network: Network) { synchronized(wifi) { wifi += network }; SyncListener.start(this@SyncService) }
+            override fun onLost(network: Network) { if (synchronized(wifi) { wifi -= network; wifi.isEmpty() }) SyncListener.stop(this@SyncService) }
         }
         cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), cb)
         callback = cb

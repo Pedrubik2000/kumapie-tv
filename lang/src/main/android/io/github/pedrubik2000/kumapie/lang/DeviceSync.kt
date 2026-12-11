@@ -134,9 +134,9 @@ object DeviceSync {
     fun listen(context: Context) {
         val settings = Settings(context)
         last.value = settings.prefs.getString(LAST, "").orEmpty()
-        if (!settings.prefs.getBoolean(ANSWERS, false)) return
-        SyncListener.start(context)
-        if (settings.prefs.getBoolean(BACKGROUND, false)) SyncService.start(context)
+        val answers = settings.prefs.getBoolean(ANSWERS, false)
+        if (answers || with(settings) != null) SyncListener.start(context, announce = answers)
+        if (answers && settings.prefs.getBoolean(BACKGROUND, false)) SyncService.start(context)
     }
 
     fun schedule(context: Context) {
@@ -302,6 +302,7 @@ object DeviceSync {
             check(verify(peer.secret, a.body, a.sig)) { tr("Wrong signature: pair the devices again.") }
             JSONObject(BodyText.text(a.body))
         }.run(peer.name)
+        r.answer.optString("device").takeIf { it.isNotEmpty() }?.let { hub -> KumapieHub.store(context).run { if (secretOf(hub) != peer.secret) addPeer(hub, peer.secret) } }
         Log.i("kumapie", "device sync upload: ${r.sent} of ${r.all} events")
         return tr("%1\$s with %2\$s · took: %3\$s · gave: %4\$s", now(), peer.name, moved(r.plan.counts), gave(r.answer))
     }

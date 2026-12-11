@@ -56,7 +56,7 @@ class TvTitleBadgeTest {
         val page = TitlePage(discovery, title)
         runBlocking { page.load() }
         val focus = TitleFocus()
-        rule.setContent { EpisodeRow(page, false, focus, {}, {}, Modifier, peer = setOf("kitsu:5:2", "kitsu:5:3")) }
+        rule.setContent { EpisodeRow(page, false, focus, {}, {}, Modifier, peer = listOf("kitsu:5:2", "kitsu:5:3").associateWith { io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta(it, "kitsu:5", "Show", 2, 1, 1, "mkv") }) }
         rule.waitForIdle()
         assertEquals(2, rule.onAllNodesWithText("Main kumapie", ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.runOnIdle { focus.episodes.requestFocus() }

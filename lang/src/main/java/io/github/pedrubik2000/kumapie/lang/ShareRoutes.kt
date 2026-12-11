@@ -12,14 +12,30 @@ import java.util.zip.ZipOutputStream
 object ShareRoutes {
     private val none = ByteArray(0)
 
-    fun add(server: HubServer, context: Context) {
+    fun add(server: HubServer, context: Context, label: String) {
         val y = YomitanDictionaries.get(context)
-        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }) { y.all.value.map { it.folder to it.title } }
+        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label) { y.all.value.map { it.folder to it.title } }
     }
 
-    fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, meta: (String) -> JSONObject? = { null }, dicts: () -> List<Pair<String, String>>) {
-        server.route("/share/list") { Reply(200, list(store, dictBase, dicts(), meta).toString().toByteArray()) }
-        server.route("/share/file") { call -> store.file(call.query["id"].orEmpty())?.let { Reply(200, none, file = it) } ?: Reply(404, none) }
+    fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, meta: (String) -> JSONObject? = { null }, label: String = "",
+            relay: ShareRelay = ShareRelay(server.store), dicts: () -> List<Pair<String, String>>) {
+        server.route(ShareRelay.LIST) { call ->
+            val o = list(store, dictBase, dicts(), meta).put("label", label)
+            if (ShareRelay.OWN !in call.query) {
+                val here = store.list().map { it.id }.toSet()
+                relay.others(call.device).filter { it.id !in here }.distinctBy { it.id }.forEach { o.getJSONArray("episodes").put(it.json()) }
+            }
+            Reply(200, o.toString().toByteArray())
+        }
+        server.route("/share/file") { call ->
+            val id = call.query["id"].orEmpty()
+            val from = call.query["from"].orEmpty()
+            when {
+                from.isEmpty() -> store.file(id)?.let { Reply(200, none, file = it) } ?: Reply(404, none)
+                from != call.device && relay.has(from) -> Reply(200, none, open = { relay.open(from, id, it) })
+                else -> Reply(404, none)
+            }
+        }
         server.route("/share/dict") { call ->
             folder(dictBase, call.query["folder"].orEmpty(), dicts())?.let { Reply(200, none, file = zip(it, cache)) } ?: Reply(404, none)
         }

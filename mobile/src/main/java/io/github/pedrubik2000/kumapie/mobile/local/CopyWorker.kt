@@ -35,7 +35,7 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val store = SavedEpisodes.of(applicationContext)
         if (store.get(meta.id) != null) return Result.success()
         val open = inputData.getString(URL)?.let(ShareClient::fromUrl) ?: DeviceSync.with(io.github.pedrubik2000.kumapie.data.Settings(applicationContext))
-            ?.let { ShareClient.fromPeer(DeviceSync.withPort(it.address), Progress.of(applicationContext).device, it.secret, meta.id) } ?: return Result.failure()
+            ?.let { ShareClient.fromPeer(DeviceSync.withPort(it.address), Progress.of(applicationContext).device, it.secret, meta.id, meta.device) } ?: return Result.failure()
         val name = "${meta.show} ${meta.number}"
         runCatching { setForeground(info(name, 0f)) }
         var last = 0L

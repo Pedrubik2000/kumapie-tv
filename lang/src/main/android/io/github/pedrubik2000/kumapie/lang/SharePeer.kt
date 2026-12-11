@@ -43,6 +43,6 @@ object SharePeer {
 
     fun source(context: Context, d: Discovery? = null) = EpisodeSource(SavedEpisodes.of(context), object : EpisodeSource.Peer {
         override suspend fun listed(fresh: Boolean) = SharePeer.listed(context, fresh)
-        override fun fileUrl(id: String) = peer(context)?.let { SharePick.fileUrl(address(it), id) }
+        override fun fileUrl(id: String) = peer(context)?.let { SharePick.fileUrl(address(it), id, last?.second?.get(id)?.device.orEmpty()) }
     }, Settings(context).prefs::fileUsed, { f, id, name -> d?.let { runCatching { TitlePage(it, f).best(id, name) }.getOrNull() } }) { Uri.fromFile(it).toString() }
 }

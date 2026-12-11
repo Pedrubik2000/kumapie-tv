@@ -16,11 +16,13 @@ import java.nio.file.StandardCopyOption
 class SavedEpisodes(files: File) {
     val dir = File(files, "saved")
 
-    data class Meta(val id: String, val titleId: String, val show: String, val number: Int, val size: Long, val savedAt: Long, val ext: String) {
+    data class Meta(val id: String, val titleId: String, val show: String, val number: Int, val size: Long, val savedAt: Long, val ext: String, val device: String = "", val label: String = "") {
         fun json(): JSONObject = JSONObject().put("id", id).put("titleId", titleId).put("show", show).put("number", number).put("size", size).put("savedAt", savedAt).put("ext", ext)
+            .apply { if (device.isNotEmpty()) put("device", device).put("label", label) }
 
         companion object {
-            fun of(o: JSONObject) = Meta(o.getString("id"), o.optString("titleId"), o.optString("show"), o.optInt("number"), o.optLong("size"), o.optLong("savedAt"), safeExt(o.optString("ext")))
+            fun of(o: JSONObject) = Meta(o.getString("id"), o.optString("titleId"), o.optString("show"), o.optInt("number"), o.optLong("size"), o.optLong("savedAt"), safeExt(o.optString("ext")),
+                o.optString("device"), o.optString("label"))
         }
     }
 
@@ -31,7 +33,7 @@ class SavedEpisodes(files: File) {
     fun file(id: String): File? = get(id)?.let { File(folder(id), "video.${it.ext}") }
 
     @Synchronized fun finish(given: Meta, part: File): Meta {
-        val meta = given.copy(ext = safeExt(given.ext))
+        val meta = given.copy(ext = safeExt(given.ext), device = "", label = "")
         val f = folder(meta.id)
         val video = File(f, "video.${meta.ext}")
         Files.move(part.toPath(), video.toPath(), StandardCopyOption.REPLACE_EXISTING)

@@ -102,6 +102,8 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
     var failed by remember(title.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(title.id) { page.load(); page.loadKept() }
     var here by remember(title.id) { mutableStateOf(emptySet<String>()) }
+    var peer by remember(title.id) { mutableStateOf(emptyMap<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>()) }
+    LaunchedEffect(title.id) { peer = PcShare.peers(true) }
     LaunchedEffect(title.id) { while (true) { here = withContext(Dispatchers.IO) { PcShare.store.list().map { it.id }.toSet() }; kotlinx.coroutines.delay(5_000) } }
     LaunchedEffect(page.picking) { if (page.picking != null) page.loadFiles() }
     DisposableEffect(Unit) {
@@ -170,6 +172,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                                 e.optBoolean("watched") -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
                             }
                             if (id in here) Tag("DOWNLOADED", Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink)
+                            else peer[id]?.let { Tag(io.github.pedrubik2000.kumapie.lang.SharePick.badge(it).uppercase(), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink) }
                         }
                         Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
                         Line(listOf(if (hide) "" else e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))

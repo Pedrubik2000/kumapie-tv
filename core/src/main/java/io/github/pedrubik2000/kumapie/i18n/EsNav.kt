@@ -3,7 +3,6 @@ package io.github.pedrubik2000.kumapie.i18n
 internal val esNav: Map<String, String> = mapOf(
     "Home" to "Inicio",
     "Continue watching" to "Seguir viendo",
-    "Other" to "Otros",
     "Play" to "Reproducir",
     "Resume" to "Seguir",
     "Continue: %s" to "Continuar: %s",

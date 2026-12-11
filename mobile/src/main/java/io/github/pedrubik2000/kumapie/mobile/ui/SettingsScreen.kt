@@ -46,9 +46,6 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.BuildConfig
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
-import io.github.pedrubik2000.kumapie.mobile.local.subFrom
-import io.github.pedrubik2000.kumapie.mobile.local.subTo
-import io.github.pedrubik2000.kumapie.mobile.local.englishSource
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.update.Updater
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val SECTIONS = listOf(
-    "anilist" to "AniList", "episodes" to "Making episodes", "words" to "Known words", "dicts" to "Dictionaries & word audio",
+    "anilist" to "AniList", "episodes" to "Video sources", "words" to "Known words", "dicts" to "Dictionaries & word audio",
     "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
 )
 
@@ -131,14 +128,8 @@ private fun rememberSummaries(library: Library): Map<String, String> {
             )
         }
     }
-    val followed = remember { io.github.pedrubik2000.kumapie.mobile.local.Subscriptions(context).all().size }
-    val english = when (settings.englishSource) {
-        "device" -> tr("Google translation"); else -> tr("no translation")
-    }
     val learning = remember { settings.learning() }
     return slow + mapOf("hachidori" to if (io.github.pedrubik2000.hachidori.Hachidori.get(context).enabled) tr("On") else tr("Off"), "anilist" to aniListLogins.intValue.let { AniListAccount.summary(settings) },
-        "episodes" to listOfNotNull(english,
-            followed.takeIf { it > 0 }?.let { tr("%d followed", it) }).joinToString(" · "),
         "dicts" to io.github.pedrubik2000.kumapie.data.Lang.ALL.filter { it.code in learning }
             .map { l -> "${tr(l.name)} ${dicts.count { it.lang == l.code && it.enabled }}" }.joinToString(" · "),
         "watching" to (if (settings.blurUnwatched) tr("No spoilers on") else tr("No spoilers off")) + " · " +
@@ -309,74 +300,10 @@ private fun VoiceSection() {
 private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     var rd by remember { mutableStateOf(library.settings.rdToken) }
     var jimaku by remember { mutableStateOf(library.settings.jimakuKey) }
-    var english by remember { mutableStateOf(library.settings.englishSource) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val parakeetJa = remember { io.github.pedrubik2000.kumapie.mobile.local.Parakeet(context, japanese = true) }
-    val parakeetJaState by remember { parakeetJa.state() }.collectAsState(initial = null)
-    var parakeetJaReady by remember { mutableStateOf(parakeetJa.isReady) }
-    LaunchedEffect(parakeetJaState) { parakeetJaReady = parakeetJa.isReady }
     KeyField(rd, { rd = it; library.settings.rdToken = it }, tr("Real-Debrid token (real-debrid.com/apitoken)"), KeyService.REAL_DEBRID)
     TorrentsSwitch(library.settings)
     if ("ja" in learning) KeyField(jimaku, { jimaku = it; library.settings.jimakuKey = it }, tr("Jimaku API key (jimaku.cc > Account), Japanese subtitles"), KeyService.JIMAKU)
     AddonsField(library.settings)
-    if ("ja" in learning) when {
-        parakeetJaReady -> Text(tr("Japanese YouTube: Parakeet ja ready (free, offline). About 1 character in 6 differs from people's subtitles."),
-            fontSize = 13.sp, color = Colors.dim)
-        parakeetJaState != null -> Text(tr("Parakeet ja: %s", parakeetJaState), fontSize = 13.sp, color = Colors.dim)
-        else -> LookButton(onClick = { parakeetJa.download() }) { CapsText(tr("Download Parakeet ja for Japanese YouTube (about 655 MB, once)")) }
-    }
-    Text(tr("%s subtitles", tr(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE.translationName)), fontSize = 15.sp)
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LookChip(selected = english == "device", label = { Text(tr("Google's translator (instant, rough)")) },
-            onClick = { english = "device"; library.settings.englishSource = "device" })
-        LookChip(selected = english == "none", label = { Text(tr("None (no translation, fastest)")) },
-            onClick = { english = "none"; library.settings.englishSource = "none" })
-    }
-    Text(tr("Add episodes with + on the home screen (YouTube, magnets, Real-Debrid links, video files), or share a link to kumapie."), fontSize = 13.sp, color = Colors.dim)
-    FollowedChannels(library)
-}
-
-@Composable
-private fun FollowedChannels(library: Library) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val subs = remember { io.github.pedrubik2000.kumapie.mobile.local.Subscriptions(context) }
-    var list by remember { mutableStateOf(subs.all()) }
-    var from by remember { mutableStateOf(library.settings.subFrom) }
-    var to by remember { mutableStateOf(library.settings.subTo) }
-    CapsLabel(tr("Followed channels"), Modifier.padding(top = 12.dp), Colors.dim)
-    if (list.isEmpty()) {
-        Text(tr("None yet. In Add an episode, paste a channel's video, pick its shorts or videos and turn on Follow."), fontSize = 13.sp, color = Colors.dim)
-        return
-    }
-    list.forEach { s ->
-        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text((s.name.ifBlank { s.url.substringAfter("youtube.com/").substringBefore('?') }) + " · " + tr(io.github.pedrubik2000.kumapie.data.Lang.of(s.lang).name) +
-                    " · " + (if (s.kind == "shorts") tr("shorts") else tr("videos"))
-                    + if (s.here) "" else " · " + tr("downloads on %s", s.device), fontSize = 15.sp)
-                val hours = ((to - from) % 24 + 24) % 24
-                Text(tr("%1\$d an hour · up to %2\$d a night", s.perRun, s.perRun * hours) + " · " + (if (s.lastCheck > 0) tr("checked %s", android.text.format.DateUtils.getRelativeTimeSpanString(s.lastCheck)) else tr("not checked yet")),
-                    fontSize = 13.sp, color = Colors.dim)
-                if (s.lang != "ja") Text(tr("paused · not Japanese"), fontSize = 13.sp, color = Colors.dim)
-            }
-            listOf(1, 5, 10).forEach { n ->
-                LookChip(selected = s.perRun == n, label = { Text("$n") }, modifier = Modifier.padding(start = 4.dp),
-                    onClick = { subs.add(s.copy(perRun = n)); list = subs.all() })
-            }
-            androidx.compose.material3.TextButton(onClick = { subs.remove(s); list = subs.all() }) { Text(tr("Remove")) }
-        }
-    }
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Download between"), fontSize = 14.sp)
-        HourField(from, 0..23) { from = it; library.settings.subFrom = it }
-        Text(tr("and"), fontSize = 14.sp)
-        HourField(to, 0..24) { to = it; library.settings.subTo = it }
-        Text(tr("o'clock, on Wi-Fi"), fontSize = 14.sp)
-    }
-    if (from == to || (from == 0 && to == 24)) Text(if (from == to) tr("No hours: the two times are the same, so nothing downloads by itself.")
-        else tr("All day: downloads may run at any hour."), fontSize = 13.sp, color = Colors.unknown)
-    LookButton(onClick = { io.github.pedrubik2000.kumapie.mobile.local.SubscriptionWorker.checkNow(context) }) { CapsText(tr("Check now")) }
 }
 
 
@@ -446,20 +373,11 @@ private fun PopupSize(settings: Settings) {
 }
 
 @Composable
-private fun HourField(value: Int, range: IntRange, onValid: (Int) -> Unit) {
-    var text by remember { mutableStateOf(value.toString()) }
-    val bad = text.toIntOrNull()?.let { it !in range } ?: true
-    LookTextField(text, { v -> text = v.filter(Char::isDigit).take(2); text.toIntOrNull()?.takeIf { it in range }?.let(onValid) },
-        singleLine = true, isError = bad, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.width(70.dp))
-}
-
-@Composable
 private fun AddonsField(settings: Settings) {
     var addons by remember { mutableStateOf(settings.addons) }
     var typed by remember { mutableStateOf("") }
     CapsLabel(tr("Stremio addons"), Modifier, Colors.dim)
-    Text(tr("Paste an addon's address (…/manifest.json). One that lists titles (Cinemeta, Kitsu) and one that gives links: a torrent addon needs your debrid key in it. A subtitle addon (OpenSubtitles v3) adds English under the lines."),
+    Text(tr("Paste an addon's address (…/manifest.json). One that lists titles (Kitsu) and one that gives links: a torrent addon needs your debrid key in it. A subtitle addon (OpenSubtitles v3) adds English under the lines."),
         fontSize = 13.sp, color = Colors.dim)
     addons.forEach { a ->
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

@@ -2,7 +2,6 @@ package io.github.pedrubik2000.kumapie.i18n
 
 internal val esTv: Map<String, String> = mapOf(
     "Open Continue watching" to "Abrir Seguir viendo",
-    "paused · not Japanese" to "en pausa · no es japonés",
     "Help screen and key hints" to "Pantalla de ayuda y pistas de botones",
     "Blur episodes I haven't watched" to "Difuminar los episodios que no he visto",
     "Characters of each series" to "Personajes de cada serie",
@@ -37,7 +36,6 @@ internal val esTv: Map<String, String> = mapOf(
     "Couldn't download them (%s). Trying again…" to "No se pudieron descargar (%s). Probando de nuevo…",
     "Subtitles: hidden → blurred → both blurred → %s → both" to
         "Subtítulos: ocultos → borrosos → los dos borrosos → %s → los dos",
-    "%s subtitles" to "Subtítulos en %s",
     "the episode's language" to "el idioma del episodio",
     "the translation" to "la traducción",
     "Speed 0.75x" to "Velocidad 0.75x",
@@ -252,8 +250,8 @@ internal val esTv: Map<String, String> = mapOf(
     "kumapie plays what your own Stremio addons give it. Add one in Settings, or the address of a kumapie server on a PC." to
         "kumapie reproduce lo que le dan tus propios addons de Stremio. Añade uno en Ajustes, o la dirección de un servidor kumapie en un PC.",
     "Stremio addons" to "Addons de Stremio",
-    "Paste an addon's address (…/manifest.json). One that lists titles (Cinemeta, Kitsu) and one that gives links: a torrent addon needs your debrid key in it. A subtitle addon (OpenSubtitles v3) adds English under the lines." to
-        "Pega la dirección de un addon (…/manifest.json). Uno que liste títulos (Cinemeta, Kitsu) y uno que dé enlaces: un addon de torrents necesita tu clave de debrid. Un addon de subtítulos (OpenSubtitles v3) agrega el inglés debajo de las líneas.",
+    "Paste an addon's address (…/manifest.json). One that lists titles (Kitsu) and one that gives links: a torrent addon needs your debrid key in it. A subtitle addon (OpenSubtitles v3) adds English under the lines." to
+        "Pega la dirección de un addon (…/manifest.json). Uno que liste títulos (Kitsu) y uno que dé enlaces: un addon de torrents necesita tu clave de debrid. Un addon de subtítulos (OpenSubtitles v3) agrega el inglés debajo de las líneas.",
     "(no answer)" to "(sin respuesta)",
     "Remove" to "Quitar",
     "Add" to "Añadir",
@@ -279,8 +277,8 @@ internal val esTv: Map<String, String> = mapOf(
     "Episode %1\$d" to "Episodio %1\$d",
     "No files found for this" to "No hay archivos para esto",
     "Add a Stremio addon in Settings first" to "Primero agrega un addon de Stremio en Ajustes",
-    "None of your addons has a catalog: add one that lists titles (Cinemeta, Kitsu…)" to
-        "Ninguno de tus addons tiene catálogo: agrega uno que liste títulos (Cinemeta, Kitsu…)",
+    "None of your addons has a catalog: add one that lists titles (Kitsu…)" to
+        "Ninguno de tus addons tiene catálogo: agrega uno que liste títulos (Kitsu…)",
     "None of your addons knows this title" to "Ninguno de tus addons conoce este título",
     "Your addon gives torrents, not links: set it up with your debrid key and paste its new address in Settings" to
         "Tu addon da torrents, no enlaces: configúralo con tu clave de debrid y pega su nueva dirección en Ajustes",

@@ -19,18 +19,15 @@ class ShowMeta(private val context: Context) {
 
     fun of(showId: String): JSONObject? = local.meta(showId)
 
-    fun search(kind: String, query: String): List<JSONObject> {
+    fun search(query: String): List<JSONObject> {
         val py = py()
-        val found = py.getModule("json").callAttr("dumps", py.getModule("meta").callAttr("search", kind, query)).toString()
+        val found = py.getModule("json").callAttr("dumps", py.getModule("meta").callAttr("search", query)).toString()
         return JSONArray(found).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
     }
 
-    fun apply(showId: String, kind: String, source: String, id: String, langs: List<String>) {
-        save(dir(showId), source, id, langs)
-        local.setKind(showId, kind)
-    }
+    fun apply(showId: String, source: String, id: String, langs: List<String>) = save(dir(showId), source, id, langs)
 
-    fun save(dir: File, source: String, id: String, langs: List<String>) {
+    private fun save(dir: File, source: String, id: String, langs: List<String>) {
         val py = py()
         val d = JSONObject(py.getModule("json").callAttr("dumps",
             py.getModule("meta").callAttr("details", source, id, langs.distinct().joinToString(","))).toString())
@@ -40,14 +37,6 @@ class ShowMeta(private val context: Context) {
                 .onSuccess { File(dir, "poster.part").renameTo(File(dir, "poster.jpg")) }
         }
         File(dir, "meta.json").writeText(d.toString())
-    }
-
-    fun fillYouTube() {
-        for ((show, all) in local.entries().groupBy { it.show }) {
-            val e = all.first()
-            if ((e.kind == "youtube" || e.kind == "reels") && e.source.startsWith("http") && local.meta(local.showId(show)) == null)
-                runCatching { apply(local.showId(show), e.kind, "youtube", e.source, listOf("en")) }
-        }
     }
 
     companion object {

@@ -33,7 +33,6 @@ internal val esHome: Map<String, String> = mapOf(
     "All" to "Todo",
     "Anime" to "Anime",
     "Shows" to "Series",
-    "Movies" to "Películas",
     "Try again" to "Reintentar",
     "1 episode" to "1 episodio",
     "%d episodes" to "%d episodios",

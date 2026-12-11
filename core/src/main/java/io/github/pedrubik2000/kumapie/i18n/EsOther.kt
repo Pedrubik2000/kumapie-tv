@@ -97,12 +97,6 @@ internal val esOther: Map<String, String> = mapOf(
     "the %s voice" to "la voz en %s",
     "Downloading the %s voice" to "Descargando la voz en %s",
     "Unpacking the %s voice" to "Descomprimiendo la voz en %s",
-    " · in sync" to " · sincronizado",
-    " · check the timing: try %s in the player's Subtitle timing" to
-        " · revisa la sincronía: prueba %s en Sincronía de subtítulos del reproductor",
-    " · check the timing at %s" to " · revisa la sincronía en %s",
-    "AniWorld and TikTok links need the PC: Settings > server and whose device it is." to
-        "Los enlaces de AniWorld y TikTok necesitan el PC: Ajustes > servidor y de quién es el dispositivo.",
     "Search anime" to "Buscar anime",
     "Not now" to "Ahora no",
     "Jimaku %1\$s s" to "Jimaku %1\$s s",

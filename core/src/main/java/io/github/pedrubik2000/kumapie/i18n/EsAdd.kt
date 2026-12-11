@@ -1,87 +1,16 @@
 package io.github.pedrubik2000.kumapie.i18n
 
 internal val esAdd: Map<String, String> = mapOf(
-    "AniWorld: the PC downloads the %s dub, transcribes it (Parakeet) and adds it to its shows, a few minutes an episode. A season link brings the whole season, the show's own link every season." to
-        "AniWorld: el PC descarga el doblaje en %s, lo transcribe (Parakeet) y lo añade a sus series, unos minutos por episodio. Un enlace de temporada trae la temporada entera; el de la serie, todas las temporadas.",
     "This device" to "Este dispositivo",
-    "On the PC: it downloads (video files are sent there first), uses the video's own subtitles, else Jimaku's for Japanese, else transcribes it with Parakeet (free); the line under it only from subtitles. The episode comes to this device with the PC's shows, on Wi-Fi. Jobs run there one after another." to
-        "En el PC: descarga (los archivos de video se envían primero), usa los subtítulos del propio video, si no los de Jimaku para japonés, si no lo transcribe con Parakeet (gratis); la línea de abajo solo sale de subtítulos. El episodio llega a este dispositivo con las series del PC, con Wi-Fi. Los trabajos se hacen allí uno tras otro.",
-    "Sent to the PC: %s" to "Enviado al PC: %s",
     "done" to "listo",
     "Season %d" to "Temporada %d",
-    "Follow: new ones (and older ones not here) download by themselves, at night (Settings)" to
-        "Seguir: los nuevos (y los anteriores que no estén aquí) se descargan solos, de noche (Ajustes)",
-    "Transcription" to "Transcripción",
-    "Soniox (best, paid)" to "Soniox (el mejor, de pago)",
-    "%s subtitles" to "Subtítulos: %s",
-    "For YouTube. Higher takes more space (roughly 5 / 8 / 15 / 30 MB a minute); YouTube has H.264 up to 1080p." to
-        "Para YouTube. Más calidad ocupa más espacio (unos 5 / 8 / 15 / 30 MB por minuto); YouTube tiene H.264 hasta 1080p.",
-    "First: Settings > the Japanese words dictionary, and your Jimaku API key." to
-        "Primero: Ajustes > el diccionario de palabras japonesas y tu clave de API de Jimaku.",
-    "First: Settings > the %s model and the speech model (Parakeet)." to
-        "Primero: Ajustes > el modelo de %s y el modelo de voz (Parakeet).",
-    "For magnets and Real-Debrid links: Settings > your Real-Debrid token." to
-        "Para magnets y enlaces de Real-Debrid: Ajustes > tu token de Real-Debrid.",
     "Open Settings" to "Abrir Ajustes",
-    "Sent to the PC. Each episode comes to this device on Wi-Fi when it's done." to
-        "Enviado al PC. Cada episodio llega a este dispositivo con Wi-Fi cuando esté listo.",
-    "Added. Each episode appears on Home when it's done; progress is below." to
-        "Agregado. Cada episodio aparece en Inicio cuando esté listo; el progreso está abajo.",
-    "How it works" to "Cómo funciona",
-    "Hide how it works" to "Ocultar cómo funciona",
-    "Download → Japanese subtitles from Jimaku, fitted to the audio → " to
-        "Descarga → subtítulos en japonés de Jimaku, ajustados al audio → ",
-    " → lines. Show blank: its AniList name. MKV files keep their Japanese audio. Jobs run one after another in the background." to
-        " → líneas. Serie vacía: su nombre de AniList. Los archivos MKV conservan su audio en japonés. Las tareas se hacen una tras otra en segundo plano.",
-    " → lines. A season (magnet) becomes one episode per file; MKV files keep their %s audio. Jobs run one after another in the background; each episode appears on the home screen when done." to
-        " → líneas. Una temporada (magnet) se vuelve un episodio por archivo; los archivos MKV conservan su audio en %s. Las tareas se hacen una tras otra en segundo plano; cada episodio aparece en la pantalla de inicio al terminar.",
     "Starting…" to "Empezando…",
     "Failed: %s" to "Error: %s",
-    "Asking YouTube…" to "Consultando YouTube…",
-    "YouTube: %d video(s) queued" to "YouTube: %d video(s) en cola",
-    "Already here: %s" to "Ya está aquí: %s",
-    "Add your Real-Debrid token in Settings first." to "Primero agrega tu token de Real-Debrid en Ajustes.",
-    "Asking Real-Debrid…" to "Consultando Real-Debrid…",
-    "Real-Debrid: %d episode(s) queued" to "Real-Debrid: %d episodio(s) en cola",
-    "Add your Jimaku API key in Settings first." to "Primero agrega tu clave de API de Jimaku en Ajustes.",
-    "Download the Japanese words dictionary in Settings first." to "Primero descarga el diccionario de palabras japonesas en Ajustes.",
-    "Add your Soniox key in Settings first." to "Primero agrega tu clave de Soniox en Ajustes.",
-    "Download the speech model (Parakeet) in Settings first." to "Primero descarga el modelo de voz (Parakeet) en Ajustes.",
     "Downloading…" to "Descargando…",
-    "Putting the video together…" to "Armando el video…",
-    "Reading the subtitles inside the video…" to "Leyendo los subtítulos dentro del video…",
-    "Converting the video (%s audio)…" to "Convirtiendo el video (audio: %s)…",
-    "Converting the video (%s audio, re-encoding a large video)…" to "Convirtiendo el video (audio: %s, recodificando un video grande)…",
-    "inside the video" to "dentro del video",
-    "Finding Japanese subtitles on Jimaku…" to "Buscando subtítulos en japonés en Jimaku…",
-    "No Japanese subtitles on Jimaku for %s" to "No hay subtítulos en japonés en Jimaku para %s",
-    " episode %d" to ", episodio %d",
-    "Fitting the subtitles to the audio…" to "Ajustando los subtítulos al audio…",
-    "Transcribing with Soniox…" to "Transcribiendo con Soniox…",
-    "Finding the words…" to "Buscando las palabras…",
-    "Done: %s" to "Listo: %s",
-    " (subtitles %s)" to " (subtítulos %s)",
-    " (English from the video)" to " (inglés del video)",
-    "Couldn't convert the video: %s" to "No se pudo convertir el video: %s",
     "Downloads" to "Descargas",
     "New episode" to "Episodio nuevo",
-    "Queued" to "En cola",
     "Done" to "Listo",
-    "Reading the audio…" to "Leyendo el audio…",
-    "Transcribing on this device: %d%%" to "Transcribiendo en este dispositivo: %d%%",
-    "File %1\$d of %2\$d" to "Archivo %1\$d de %2\$d",
-    "the speech model (Parakeet)" to "el modelo de voz (Parakeet)",
-    "the Japanese speech model (Parakeet)" to "el modelo de voz japonés (Parakeet)",
-    "Download the Japanese speech model (Parakeet) in Settings first." to "Primero descarga el modelo de voz japonés (Parakeet) en Ajustes.",
-    "Download → the video's Japanese subtitles, else Parakeet ja on this device (free) → " to
-        "Descarga → los subtítulos japoneses del video, si no Parakeet ja en este dispositivo (gratis) → ",
-    " (to the video's English subtitles)" to " (con los subtítulos en inglés del video)",
-    " (one offset: parts looked like songs)" to " (un solo desfase: algunas partes parecían canciones)",
-    "%1\$d parts, mostly %2\$s" to "%1\$d partes, casi todo %2\$s",
-    ", frame rate %s" to ", velocidad de fotogramas %s",
-    "Translating to %s on the device…" to "Traduciendo (%s) en el dispositivo…",
-    "Translating to %1\$s: %2\$d%%" to "Traduciendo (%1\$s): %2\$d%%",
-    "from the video" to "del video",
     "More meanings" to "Más significados",
     "Fewer meanings" to "Menos significados",
     "%d more meanings" to "%d significados más",

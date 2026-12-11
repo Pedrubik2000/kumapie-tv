@@ -12,12 +12,11 @@ class SharedHelpersTest {
     private fun ep(easy: Int, watched: Boolean = false) = Episode("e", "e", 1, 1, 1380.0, "", 10, 0, easy, null, watchedFlag = watched)
     private fun show(id: String, kind: String, vararg eps: Episode) = Show(id, id, kind, "", eps.toList())
 
-    @Test fun libraryRowsEasiestFirstFinishedLastReelsOut() {
+    @Test fun libraryRowsEasiestFirstFinishedLastOldKindsAsAnime() {
         val rows = libraryRows(listOf(show("hard", "anime", ep(1)), show("done", "anime", ep(9, watched = true)),
-            show("easy", "anime", ep(8)), show("short", "reels", ep(5)), show("odd", "music", ep(5))))
-        assertEquals(listOf("Anime", "Shows", "Movies", "YouTube", "Other"), rows.map { it.first })
-        assertEquals(listOf("easy", "hard", "done"), rows[0].second.map { it.id })
-        assertEquals(listOf("odd"), rows.last().second.map { it.id })
+            show("easy", "anime", ep(8)), show("short", "reels", ep(5))))
+        assertEquals(listOf("Anime"), rows.map { it.first })
+        assertEquals(listOf("easy", "short", "hard", "done"), rows[0].second.map { it.id })
     }
 
     @Test fun hoursAndMinutes() {

@@ -12,5 +12,4 @@ lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvLibraryFocusTest.kt 
 lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvTitleFocusTest.kt 447
 lines lang/src/main/android/io/github/pedrubik2000/kumapie/lang/KnownWords.kt 541
 lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Hoshidicts.kt 476
-lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/local/ProcessWorker.kt 552
-lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/ui/SettingsScreen.kt 629
+lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/ui/SettingsScreen.kt 419

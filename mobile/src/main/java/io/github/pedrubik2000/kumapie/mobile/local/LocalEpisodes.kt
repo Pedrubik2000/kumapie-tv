@@ -19,22 +19,13 @@ class LocalEpisodes(context: Context) {
 
     data class Entry(val id: String, val show: String, val title: String, val duration: Double, val source: String,
                      val season: Int? = null, val number: Int? = null, val scenes: Int = -1,
-                     val lang: String = "de",
-                     val kind: String = "")
+                     val lang: String = "de")
 
     @Synchronized
     fun entries(): List<Entry> = runCatching {
         val a = JSONArray(index.readText())
         (0 until a.length()).map { i -> fromJson(a.getJSONObject(i)) }
     }.getOrDefault(emptyList()).filter { json(it.id).exists() }.let { list ->
-        if (list.none { it.kind.isEmpty() }) list
-        else list.map { e ->
-            if (e.kind.isNotEmpty()) e else {
-                val lang = runCatching { JSONObject(json(e.id).readText()).optString("lang", "de") }.getOrDefault(e.lang)
-                e.copy(lang = lang, kind = category(e.source, lang, e.number))
-            }
-        }.also { save(it) }
-    }.let { list ->
         if (list.none { it.scenes < 0 }) list
         else list.map { e -> if (e.scenes >= 0) e else e.copy(scenes = runCatching { JSONObject(json(e.id).readText()).getJSONArray("scenes").let { s -> (0 until s.length()).count { !song(s.getJSONObject(it)) } } }.getOrDefault(0)) }
             .also { save(it) }
@@ -83,10 +74,6 @@ class LocalEpisodes(context: Context) {
 
     private fun save(list: List<Entry>) = index.writeText(JSONArray(list.map(::toJson)).toString())
 
-    @Synchronized
-    fun setKind(showId: String, kind: String) =
-        save(entries().map { if (showId(it.show) == showId && kind.isNotEmpty()) it.copy(kind = kind) else it })
-
     fun showId(show: String) = "local-show-" + show.hashCode().toUInt().toString(16)
 
     fun showDir(showId: String) = File(base, "shows/" + showId.removePrefix("local-show-"))
@@ -99,8 +86,7 @@ class LocalEpisodes(context: Context) {
         val meta = meta(showId(show))
         val eps = all.sortedWith(compareBy({ it.season ?: 0 }, { it.number ?: Int.MAX_VALUE }))
         val first = eps.first()
-        Show(id = showId(show), title = meta?.takeIf { first.kind in setOf("anime", "shows", "movies") }
-                ?.let { ShowMeta.title(it, io.github.pedrubik2000.kumapie.data.Lang.speaker) } ?: show, kind = first.kind.ifEmpty { "youtube" }, lang = first.lang,
+        Show(id = showId(show), title = meta?.let { ShowMeta.title(it, io.github.pedrubik2000.kumapie.data.Lang.speaker) } ?: show, kind = "anime", lang = first.lang,
             poster = showPoster(show).takeIf { it.exists() }?.let { Uri.fromFile(it).toString() } ?: "",
             episodes = eps.map { e ->
                 Episode(id = e.id, title = e.title, season = e.season, number = e.number, duration = e.duration,
@@ -114,18 +100,10 @@ class LocalEpisodes(context: Context) {
         fun toJson(e: Entry): JSONObject = JSONObject().put("id", e.id).put("show", e.show).put("title", e.title)
             .put("duration", e.duration).put("source", e.source)
             .put("season", e.season).put("number", e.number)
-            .put("scenes", e.scenes).put("lang", e.lang).put("kind", e.kind)
+            .put("scenes", e.scenes).put("lang", e.lang)
 
         fun fromJson(o: JSONObject) = Entry(o.getString("id"), o.getString("show"), o.getString("title"), o.optDouble("duration"),
             o.optString("source"), o.optInt("season").takeIf { o.has("season") }, o.optInt("number").takeIf { o.has("number") },
-            o.optInt("scenes", -1), o.optString("lang", "de"), o.optString("kind"))
-
-        fun category(source: String, lang: String, number: Int?): String = when {
-            Regex("""youtube\.com/shorts/""").containsMatchIn(source) || ProcessWorker.isTikTok(source) -> "reels"
-            ProcessWorker.isYouTube(source) -> "youtube"
-            lang == "ja" -> "anime"
-            number != null -> "shows"
-            else -> "movies"
-        }
+            o.optInt("scenes", -1), o.optString("lang", "de"))
     }
 }

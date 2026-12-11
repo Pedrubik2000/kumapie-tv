@@ -81,20 +81,7 @@ chaquopy {
     defaultConfig {
         version = "3.10"
         localBuildPython?.let { buildPython(it) }
-        pip {
-            install("requests")
-            install("yt-dlp")
-            install("yt-dlp-ejs")
-        }
     }
-}
-
-val sherpaVersion = "1.13.8"
-val sherpaAar = layout.buildDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar").get().asFile
-if (!sherpaAar.exists()) {
-    sherpaAar.parentFile.mkdirs()
-    val url = uri("https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar").toURL()
-    sherpaAar.writeBytes(url.readBytes())
 }
 
 val vvVersion = "0.17.1"
@@ -128,7 +115,6 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":lang"))
     implementation(project(":hachidori-android"))
-    implementation(files(sherpaAar))
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.13.0")
@@ -139,7 +125,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("androidx.media3:media3-transformer:1.11.1")
-    implementation("com.google.mlkit:translate:17.0.3")
     implementation("androidx.work:work-runtime-ktx:2.11.0")
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")

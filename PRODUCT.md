@@ -13,7 +13,7 @@ android
   The menus stay in English and Spanish.
 
 ## Product Purpose
-Watch your own shows, anime, movies, YouTube and novels in Japanese, scene by scene, with every
+Watch anime (as AniList lists it) and novels in Japanese, scene by scene, with every
 word coloured by your cards (kumapie's own store); look words up, mine them and rate their cards without leaving the player.
 Success on Home: getting back into what you were watching in one tap.
 
@@ -28,11 +28,9 @@ episode carries how easy it is for you right now (share of i+0 scenes, unknown w
   the TV (which needs an AniList login instead).
 
 ## Capabilities and Constraints
-- Home today: Continue (episodes left partway), rows per media type (anime, shows, movies, YouTube,
-  visual novels, other), easiest first; per show an easy line ("62% easy · 9 left" / "Finished"); add an episode;
-  refresh; offline and error states; navigation to Feed, i+1 scenes, Downloads (with a job badge), Stats, Cards that
+- Home today: Continue (episodes left partway), one anime row, easiest first; per show an easy line ("62% easy · 9 left" / "Finished"); refresh; offline and error states; navigation to Feed, i+1 scenes, Downloads (with a job badge), Stats, Cards that
   don't stick, Japanese dictionary, Settings. The TV has no profile picker: it is Pedro's.
-- Posters come from AniList/Jikan/Kitsu/TMDB/TVmaze/Wikidata; a neutral poster stands in when there is none. No
+- Posters come from AniList/Jikan/Kitsu/TMDB; a neutral poster stands in when there is none. No
   spoilers: unseen episode pictures stay blurred.
 - UI strings in English and Spanish (`tr()`); word colours white/green/blue/red have fixed meanings.
 - Native Kotlin + Jetpack Compose (Material 3 on mobile, Compose for TV); shared colours in `core` (`Colors`).

@@ -136,10 +136,10 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
         }
     }
 
-    if (fixing) MatchDialog(library.showMeta, show.kind, show.title, tr("Fix match"),
-        onPick = { kind, c ->
+    if (fixing) MatchDialog(library.showMeta, show.title, tr("Fix match"),
+        onPick = { c ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                library.showMeta.apply(show.id, kind, c.getString("source"), c.getString("id"),
+                library.showMeta.apply(show.id, c.getString("source"), c.getString("id"),
                     listOf(io.github.pedrubik2000.kumapie.data.Lang.speaker, show.lang, "en"))
             }
         },
@@ -245,11 +245,9 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, pla
 }
 
 @Composable
-internal fun MatchDialog(meta: io.github.pedrubik2000.kumapie.mobile.local.ShowMeta, startKind: String, startQuery: String, title: String,
-                         onPick: suspend (String, org.json.JSONObject) -> Unit, onDismiss: () -> Unit) {
+internal fun MatchDialog(meta: io.github.pedrubik2000.kumapie.mobile.local.ShowMeta, startQuery: String, title: String,
+                         onPick: suspend (org.json.JSONObject) -> Unit, onDismiss: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val kinds = listOf("anime" to tr("Anime"), "shows" to tr("Shows"), "movies" to tr("Movies"))
-    var kind by remember { mutableStateOf(startKind.takeIf { k -> kinds.any { it.first == k } } ?: "shows") }
     var query by remember { mutableStateOf(startQuery) }
     var found by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -257,7 +255,7 @@ internal fun MatchDialog(meta: io.github.pedrubik2000.kumapie.mobile.local.ShowM
     fun find() {
         busy = true; error = null
         scope.launch {
-            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { meta.search(kind, query) } }
+            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { meta.search(query) } }
                 .onSuccess { found = it }.onFailure { error = tr("Couldn't search (internet?): %s", it.message ?: "") }
             busy = false
         }
@@ -265,16 +263,11 @@ internal fun MatchDialog(meta: io.github.pedrubik2000.kumapie.mobile.local.ShowM
     fun pick(c: org.json.JSONObject) {
         busy = true
         scope.launch {
-            runCatching { onPick(kind, c) }.onSuccess { onDismiss() }.onFailure { error = it.message ?: it.toString(); busy = false }
+            runCatching { onPick(c) }.onSuccess { onDismiss() }.onFailure { error = it.message ?: it.toString(); busy = false }
         }
     }
     LaunchedEffect(Unit) { if (query.isNotBlank()) find() }
     LookDialog(title, onDismiss, body = {
-        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            kinds.forEach { (k, label) ->
-                GlassChip(label, kind == k) { kind = k; find() }
-            }
-        }
         BlockField(query, { query = it }, tr("Search"), Modifier.fillMaxWidth())
         error?.let { Text(it, color = Colors.unknown, fontSize = 13.sp) }
         if (busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Colors.accent, trackColor = io.github.pedrubik2000.kumapie.ui.block(12))

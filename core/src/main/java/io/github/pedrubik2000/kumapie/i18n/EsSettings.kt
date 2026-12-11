@@ -23,17 +23,12 @@ internal val esSettings: Map<String, String> = mapOf(
     "This TV isn't on a home network: connect it, then log in here." to "Esta tele no está en una red doméstica: conéctala y luego inicia sesión aquí.",
     "There: your Jimaku key, your Real-Debrid token and Kitsu." to "Allí: tu clave de Jimaku, tu token de Real-Debrid y Kitsu.",
     "Settings" to "Ajustes",
-    "Making episodes" to "Crear episodios",
     "Known words" to "Palabras conocidas",
     "Dictionaries & word audio" to "Diccionarios y audio de palabras",
     "Watching" to "Al ver",
     "You & this device" to "Tú y este dispositivo",
     "Storage & updates" to "Almacenamiento y actualizaciones",
     "version %s" to "versión %s",
-    "Soniox translation" to "traducción de Soniox",
-    "Google translation" to "traducción de Google",
-    "no translation" to "sin traducción",
-    "%d followed" to "%d seguidos",
     "No spoilers on" to "Sin spoilers: sí",
     "No spoilers off" to "Sin spoilers: no",
     "popup %1\$d × %2\$d" to "ventana %1\$d × %2\$d",
@@ -45,9 +40,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "Couldn't reach %s to check it. It's saved and will be tried when you make an episode." to
         "No se pudo contactar a %s para comprobarla. Está guardada y se probará al crear un episodio.",
     "%1\$s answered %2\$s. It's saved; try again later." to "%1\$s respondió %2\$s. Está guardada; inténtalo más tarde.",
-    "No hours: the two times are the same, so nothing downloads by itself." to
-        "Sin horas: las dos horas son iguales, así que nada se descarga solo.",
-    "All day: downloads may run at any hour." to "Todo el día: las descargas pueden hacerse a cualquier hora.",
     "At least 240 wide and 300 high; until then the popup keeps %1\$d × %2\$d." to
         "Mínimo 240 de ancho y 300 de alto; mientras tanto la ventana sigue en %1\$d × %2\$d.",
     "Back" to "Volver",
@@ -66,7 +58,6 @@ internal val esSettings: Map<String, String> = mapOf(
     "%d words known (as on Home: cards, words marked known and imported lists)." to
         "%d palabras conocidas (como en Inicio: tarjetas, palabras marcadas como conocidas y listas importadas).",
     "From your cards: %s" to "De tus tarjetas: %s",
-    "%1\$d an hour · up to %2\$d a night" to "%1\$d por hora · hasta %2\$d por noche",
     "Stop syncing this device?" to "¿Dejar de sincronizar este dispositivo?",
     "Stop syncing" to "Dejar de sincronizar",
 
@@ -137,45 +128,13 @@ internal val esSettings: Map<String, String> = mapOf(
     "If the separate Unlock Cards app is still on, turn it off so only one opens." to
         "Si la app Unlock Cards sigue activada, desactívala para que solo se abra una.",
 
-    "New episodes" to "Episodios nuevos",
-    "Transcription" to "Transcripción",
-    "Soniox (best, paid)" to "Soniox (el mejor, de pago)",
-    "Parakeet on this device (free, offline)" to "Parakeet en este dispositivo (gratis, sin conexión)",
-    "Parakeet: ready. More mistakes than Soniox (about 1 word in 9 differed in a test)." to
-        "Parakeet: listo. Más errores que Soniox (alrededor de 1 palabra de cada 9 cambió en una prueba).",
-    "Parakeet: %s" to "Parakeet: %s",
-    "Download Parakeet (about 640 MB, once)" to "Descargar Parakeet (unos 640 MB, una vez)",
-    "Japanese YouTube: Parakeet ja ready (free, offline). About 1 character in 6 differs from people's subtitles." to
-        "YouTube en japonés: Parakeet ja listo (gratis, sin conexión). Cerca de 1 carácter de cada 6 difiere de los subtítulos hechos por personas.",
-    "Parakeet ja: %s" to "Parakeet ja: %s",
-    "Download Parakeet ja for Japanese YouTube (about 655 MB, once)" to "Descargar Parakeet ja para YouTube en japonés (unos 655 MB, una vez)",
-    "Soniox API key" to "Clave API de Soniox",
     "Real-Debrid token (real-debrid.com/apitoken)" to "Token de Real-Debrid (real-debrid.com/apitoken)",
     "Jimaku API key (jimaku.cc > Account), Japanese subtitles" to "Clave API de Jimaku (jimaku.cc > Account), subtítulos en japonés",
-    "Soniox (best, no extra cost)" to "Soniox (el mejor, sin costo extra)",
-    "Google's translator (instant, rough)" to "Traductor de Google (al instante, aproximado)",
-    "None (no translation, fastest)" to "Ninguno (sin traducción, lo más rápido)",
-    "With Parakeet there is no Soniox: the %s then comes from Google's translator." to
-        "Con Parakeet no hay Soniox: la traducción (%s) sale entonces del traductor de Google.",
-    "Add episodes with + on the home screen (YouTube, magnets, Real-Debrid links, video files), or share a link to kumapie." to
-        "Agrega episodios con + en la pantalla de inicio (YouTube, magnets, enlaces de Real-Debrid, archivos de video) o comparte un enlace con kumapie.",
 
-    "Followed channels" to "Canales seguidos",
     "Word popup" to "Ventana de palabra",
     "Max width" to "Ancho máximo",
     "height" to "alto",
-    "None yet. In Add an episode, paste a channel's video, pick its shorts or videos and turn on Follow." to
-        "Ninguno todavía. En Agregar un episodio, pega un video del canal, elige sus shorts o videos y activa Seguir.",
-    "shorts" to "shorts",
-    "videos" to "videos",
-    "checked %s" to "revisado %s",
-    "downloads on %s" to "se descarga en %s",
-    "not checked yet" to "aún sin revisar",
     "Remove" to "Quitar",
-    "Download between" to "Descargar entre las",
-    "and" to "y las",
-    "o'clock, on Wi-Fi" to "horas, con Wi-Fi",
-    "Check now" to "Revisar ahora",
     "I speak" to "Hablo",
     "Meanings and the second subtitle line come in this language." to "Los significados y la segunda línea de subtítulos salen en este idioma.",
     "On %s" to "En %s",

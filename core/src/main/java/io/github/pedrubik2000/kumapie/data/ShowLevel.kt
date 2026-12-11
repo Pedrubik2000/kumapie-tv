@@ -15,7 +15,7 @@ fun levelLine(s: Show): String {
 }
 
 fun continueRow(shows: List<Show>, streams: List<Pair<Show, Episode>> = emptyList()): List<Pair<Show, Episode>> =
-    (shows.filter { it.kind != "reels" }.mapNotNull { s ->
+    (shows.mapNotNull { s ->
         val partway = s.episodes.filter { !it.watched && partway(it.resume, it.duration) }.maxByOrNull { it.resumedAt }
         val last = s.episodes.filter { it.resumedAt > 0 }.maxByOrNull { it.resumedAt }
         val done = last != null && last !== partway && finished(last.watched, last.resume, last.duration)
@@ -52,13 +52,8 @@ fun nextUp(eps: List<Episode>, going: String?): Episode? = nextUp(eps, going) { 
 fun nextUp(eps: List<org.json.JSONObject>, going: String?): org.json.JSONObject? =
     nextUp(eps, going) { Watching(it.optString("id"), it.optBoolean("watched"), null, 0.0, 0) }
 
-val KINDS = listOf("anime" to "Anime", "shows" to "Shows", "movies" to "Movies", "youtube" to "YouTube")
-
-fun libraryRows(shows: List<Show>): List<Pair<String, List<Show>>> {
-    val easiest = compareBy<Show>({ ahead(it).isEmpty() }, { -(easyPercent(it) ?: -1) })
-    val other = shows.filter { s -> s.kind != "reels" && KINDS.none { it.first == s.kind } }
-    return KINDS.map { (k, label) -> label to shows.filter { it.kind == k }.sortedWith(easiest) } + ("Other" to other.sortedWith(easiest))
-}
+fun libraryRows(shows: List<Show>): List<Pair<String, List<Show>>> =
+    listOf("Anime" to shows.sortedWith(compareBy({ ahead(it).isEmpty() }, { -(easyPercent(it) ?: -1) })))
 
 fun hoursMinutes(seconds: Double): String {
     val m = (seconds / 60).toInt()

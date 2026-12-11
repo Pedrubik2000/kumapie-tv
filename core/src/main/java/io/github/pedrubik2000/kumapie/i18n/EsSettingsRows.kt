@@ -14,8 +14,8 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "Shown on every screen" to "Se ve en cada pantalla",
     "Language of the menus" to "Idioma de los menús",
     "Stay logged in" to "Seguir con la sesión",
-    "Titles (Cinemeta, Kitsu), links (a torrent addon with your debrid key) or subtitles (OpenSubtitles v3)." to
-        "Títulos (Cinemeta, Kitsu), enlaces (un addon de torrents con tu clave debrid) o subtítulos (OpenSubtitles v3).",
+    "Titles (Kitsu), links (a torrent addon with your debrid key) or subtitles (OpenSubtitles v3)." to
+        "Títulos (Kitsu), enlaces (un addon de torrents con tu clave debrid) o subtítulos (OpenSubtitles v3).",
     "Paste an address (…/manifest.json)" to "Pega una dirección (…/manifest.json)",
     "Streams and subtitles" to "Vídeo y subtítulos",
     "Your IP is visible: a VPN is wise" to "Tu IP se ve: mejor con una VPN",

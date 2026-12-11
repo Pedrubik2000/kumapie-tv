@@ -25,16 +25,11 @@ import java.io.File
 
 class Library(context: Context, val settings: Settings) {
     private val appContext = context.applicationContext
-    val showMeta by lazy { io.github.pedrubik2000.kumapie.mobile.local.ShowMeta(appContext).also { m ->
-        Thread { runCatching { m.fillYouTube() } }.start()
-    } }
+    val showMeta by lazy { io.github.pedrubik2000.kumapie.mobile.local.ShowMeta(appContext) }
     private val kit = run {
         io.github.pedrubik2000.kumapie.lang.LangKit.get(context, settings)
     }
-    val yomitan = kit.yomitan.also {
-        io.github.pedrubik2000.kumapie.lang.YomitanUpdateWorker.schedule(context)
-        if (io.github.pedrubik2000.kumapie.mobile.local.Subscriptions(context).all().isNotEmpty()) io.github.pedrubik2000.kumapie.mobile.local.SubscriptionWorker.schedule(context)
-    }
+    val yomitan = kit.yomitan.also { io.github.pedrubik2000.kumapie.lang.YomitanUpdateWorker.schedule(context) }
     val languages: Languages = kit.languages
     val miner: Miner get() = kit.miner
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -92,16 +92,15 @@ Settings has all of this later (addons, keys), plus **Report a bug or share an i
 ## With a PC server
 
 The apps were first built for one family, with an optional server on a PC (`kumapie-server`, not needed above): it
-syncs episodes and progress between devices, makes episodes from your own files, and feeds the TV app. Its German
+syncs episodes and progress between devices, and feeds the TV app. Its German
 and English support is on its way out: kumapie is Japanese only from here on. kumapie is part of **kuma3**, a personal language-learning setup (see
 [kuma3-anki](https://github.com/Pedrubik2000/kuma3-anki-app), the AnkiDroid build it can read cards from). The
 sections below describe the apps with all of that.
 
 ### Phone and tablet (`:mobile`)
 
-- **Home**: one language at a time (a switch when you learn several), rows by media type (anime, shows, movies,
-  YouTube), Continue watching. Posters and descriptions come from AniList / Jikan / Kitsu for anime and TMDB (with
-  your own key) or TVmaze / Wikidata for shows and movies; "Fix match" corrects a wrong one.
+- **Home**: anime as AniList lists it (TV, movies, OVAs, ONAs, specials), Continue watching. Posters and
+  descriptions come from AniList / Jikan / Kitsu (TMDB logos with your own key); "Fix match" corrects a wrong one.
 - **Player**: plays scene by scene in landscape or upright. Swipe left/right to change scenes; tap the video to
   play or pause. The ⋮ menu holds the subtitle mode (none, blurred while playing, transcript, transcript +
   translation), the subtitle timing, 0.75x and "pause at the end of each scene".
@@ -118,9 +117,6 @@ sections below describe the apps with all of that.
 - **Popup** (tap a word): Yomitan dictionaries (through [hoshidicts](https://github.com/bee-san/hoshidicts)), word
   audio, and rating rows. One rating answers every due card of the word, with Undo. A word with no card is mined
   first: a 🐻 note in "<Language> Mined" with the sentence, translation, audio and the scene's clip (VP9/Opus WebM).
-- **Adding episodes**: share a link or a file with kumapie. It downloads (Real-Debrid, yt-dlp), finds
-  subtitles (Jimaku for Japanese) and syncs them with [alass](https://github.com/kaegi/alass), or transcribes
-  them on the device with Parakeet. The work runs in a processing queue that retries lost connections.
 - **No spoilers**: episode pictures stay blurred until you've watched the episode; the feed only shows scenes
   you've already seen. Long-press an episode for "Mark as (not) watched".
 - **Also**: a feed of seen scenes, condensed audio, novels (pictures, voices and music, one line per scene), a
@@ -166,7 +162,7 @@ Debug builds install next to the release apps (`…kumapie.mobile.debug`, `…ku
 themselves. The `dev` build type is a quick test build that is signed with the release key and installs over the
 real app. On Windows, Gradle needs a short `TEMP` path.
 
-`tools/` holds the native parts and their build scripts: hoshidicts, alass, QuickJS, audio and the
+`tools/` holds the native parts and their build scripts: hoshidicts, audio and the
 dictionary data.
 
 ## Releases
@@ -185,7 +181,7 @@ Four modules. Paths are under `src/main/java/io/github/pedrubik2000/kumapie/`.
 |---|---|
 | `core` | shared by both apps: episode model (`data/Episodes.kt`, `data/Backend.kt`), settings, scene controller and word picker, subtitles, meaning card, colours, Spanish strings (`i18n/`), self-update |
 | `lang` | the language layer: `Language.kt` (`Languages` registry; `Spaced` for German/English, `Japanese`), `KnownWords.kt`, `CardIndex.kt` and `AnkiCards.kt` (reading kuma3), `Miner.kt` and `WebmMuxer.kt` (mining), `MinedCard.kt` (the fields of a mined card) and `OwnCards.kt` (own cards: due, rate, undo, counts; the PC uses both), `Dictionary.kt` / `Hoshidicts.kt` (Yomitan), `JitenSplitter.kt` + `jiten/` (Japanese splitting). `src/main/java` is plain JVM (the desktop compiles it whole); what needs Android lives in `src/main/android`, and each platform gives the few functions a JVM file calls there (`DictZips.kt` / `desktop/.../lang/PcDictFiles.kt`) |
-| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, processing queue, subtitle sync, Parakeet, word voices), `offline/` (`Library`). Python (spaCy, metadata) runs through Chaquopy from `src/main/python` |
+| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, device share, word voices), `offline/` (`Library`). Python (anime metadata) runs through Chaquopy from `src/main/python` |
 | `app` | the TV app: screens, player, button mapping, help, stats, profiles; `ui/Arcade.kt` = its look (slabs, hint bar, PS5 glyphs), `ui/TvMining.kt` = mining and ratings |
 
 Compose (Material 3 on mobile, Compose for TV), Media3 ExoPlayer, Coil, WorkManager. JSON is parsed with

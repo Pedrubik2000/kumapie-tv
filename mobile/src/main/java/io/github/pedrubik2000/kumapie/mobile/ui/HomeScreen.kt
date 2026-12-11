@@ -142,9 +142,6 @@ fun HomeScreen(
     val mines by rememberLists(library.settings)
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    val jobs by remember { io.github.pedrubik2000.kumapie.mobile.local.ProcessWorker.states(context) }.collectAsState(initial = emptyList())
-    val finished = jobs.count { it.startsWith("Done") }
-    LaunchedEffect(finished) { if (finished > 0) attempt++ }
 
     LaunchedEffect(attempt) {
         if (shows == null) runCatching { library.shows(saved = true) }.onSuccess { (s, _) -> shows = s; onShows(s) }

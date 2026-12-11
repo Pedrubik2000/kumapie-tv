@@ -78,7 +78,7 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
                 }
             }
         val rows = (anilist?.await().orEmpty() + catalogs.awaitAll().filterNotNull()).take(MAX_ROWS)
-        if (rows.isEmpty()) error(tr(if (bases.isEmpty()) NO_ADDON else "None of your addons has a catalog: add one that lists titles (Cinemeta, Kitsu…)"))
+        if (rows.isEmpty()) error(tr(if (bases.isEmpty()) NO_ADDON else "None of your addons has a catalog: add one that lists titles (Kitsu…)"))
         store.edit().putString(BOARD, JSONArray(rows.map { (name, titles) ->
             JSONObject().put("name", name).put("titles", JSONArray(titles.map { f ->
                 JSONObject().put("id", f.id).put("type", f.type).put("name", f.name).put("poster", f.poster).put("year", f.year)

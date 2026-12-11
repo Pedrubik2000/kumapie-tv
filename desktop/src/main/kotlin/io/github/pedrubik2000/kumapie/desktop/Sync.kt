@@ -43,7 +43,11 @@ object PcSync {
         try { return block() } finally { running.decrementAndGet() }
     }
 
-    private val parts by lazy { SyncParts(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() }) }
+    private val parts by lazy {
+        val prefs = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs
+        SyncParts(prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() },
+            onSettings = { if (io.github.pedrubik2000.kumapie.lang.DictOrder.KEY in it) io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(android.content.Context()).takeOrder(prefs.getString(io.github.pedrubik2000.kumapie.lang.DictOrder.KEY, null)) })
+    }
 
     private fun addProgress(req: JSONObject) { parts.putAll(req, own = true) }
 

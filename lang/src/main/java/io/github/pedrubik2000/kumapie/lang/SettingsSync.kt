@@ -11,7 +11,7 @@ object SettingsSync {
     private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token")
     private val MINE = setOf(
         "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key", "soniox_key",
-        "addons", "torrents_on", "english_source", "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
+        "addons", "torrents_on", "english_source", DictOrder.KEY, "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
         "play_through_known", "pause_at_scene_start", "pause_at_scene_end", "slow", "seek_step", "subtitles", "plain_words",
         "frequency_style", "accent", "series_characters", "show_help", "blur_unwatched",
     )

@@ -45,7 +45,7 @@ class Transfer(private val context: Context) {
             if (files.isNotEmpty()) out += Item(path, category, title, files, extra)
         }
         LocalEpisodes(context).entries().forEach { add("local/${it.id}", "episodes", "${it.show} · ${it.title}", LocalEpisodes.toJson(it)) }
-        YomitanDictionaries.get(context).all.value.forEach { add("yomitan/${it.folder}", "dictionaries", it.title, YomitanDictionaries.toJson(it)) }
+        YomitanDictionaries.get(context).all.value.forEach { add("yomitan/${it.folder}", "dictionaries", it.title, io.github.pedrubik2000.kumapie.lang.DictJson.toJson(it)) }
         File(base, "dictionary").listFiles()?.forEach { add("dictionary/${it.name}", "dictionaries", it.name) }
         File(base, "models").listFiles()?.filter { !it.name.endsWith(".part") }?.forEach {
             add("models/${it.name}", if (it.name == "ja-audio.sqlite") "dictionaries" else "models", it.name)
@@ -151,7 +151,7 @@ class Transfer(private val context: Context) {
                     "local" -> {
                         LocalEpisodes(context).add(LocalEpisodes.fromJson(extra))
                     }
-                    "yomitan" -> YomitanDictionaries.get(context).addCopied(YomitanDictionaries.fromJson(extra))
+                    "yomitan" -> YomitanDictionaries.get(context).addCopied(io.github.pedrubik2000.kumapie.lang.DictJson.fromJson(extra))
                 }
             }
             counts.merge(item.getString("category"), 1, Int::plus)

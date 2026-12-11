@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie
 
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
+import io.github.pedrubik2000.kumapie.lang.DictJson
 import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,7 +28,7 @@ class SharedDictListTest {
 
     private fun writeAsHachidori(vararg rows: Pair<String, Boolean>) {
         File(yomitan.base, "dictionaries.json").writeText(JSONArray(rows.map { (f, on) ->
-            YomitanDictionaries.toJson(YomitanDictionaries.Dict(f, f.substringAfterLast('/'), "ja", "1", 1, 0, 0, 0, on))
+            DictJson.toJson(YomitanDictionaries.Dict(f, f.substringAfterLast('/'), "ja", "1", 1, 0, 0, 0, on))
         }).toString())
         ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
     }

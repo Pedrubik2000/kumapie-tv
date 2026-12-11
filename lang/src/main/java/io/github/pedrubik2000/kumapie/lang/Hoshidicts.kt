@@ -50,6 +50,8 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private val _shown = MutableStateFlow(_all.value.filterNot { it.hidden })
     val all: StateFlow<List<Dict>> = _shown
     val series get() = _all.value.filter { it.hidden }
+    private val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
+    init { if (!prefs.contains(DictOrder.KEY)) prefs.edit().putString(DictOrder.KEY, DictOrder.of(_all.value)).apply() }
 
     fun of(lang: Lang): List<Dict> { if (stamp.changed()) reload(); return _shown.value.filter { it.lang == lang.code } }
 
@@ -155,6 +157,8 @@ class YomitanDictionaries private constructor(private val context: Context) {
             l.map { if (it.lang == d.lang && !it.hidden) reordered[k++] else it }
         }
     }
+
+    @Synchronized fun takeOrder(order: String?) = edit { DictOrder.apply(it, order) }
 
     @Synchronized fun delete(folder: String) {
         edit { l -> l.filter { it.folder != folder } }
@@ -277,14 +281,15 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     private fun save(list: List<Dict>) {
         _all.value = list; _shown.value = list.filterNot { it.hidden }; version++
-        stamp.write(JSONArray(list.map(::toJson)).toString())
+        stamp.write(JSONArray(list.map(DictJson::toJson)).toString())
+        prefs.edit().putString(DictOrder.KEY, DictOrder.of(list)).apply()
     }
 
     fun addCopied(d: Dict) = synchronized(this) { if (_all.value.none { it.folder == d.folder }) edit { it + d } }
 
     private fun load(): List<Dict> = runCatching {
         val a = JSONArray(listFile.readText())
-        (0 until a.length()).map { i -> fromJson(a.getJSONObject(i)) }.filter { File(base, it.folder).isDirectory }
+        (0 until a.length()).map { i -> DictJson.fromJson(a.getJSONObject(i)) }.filter { File(base, it.folder).isDirectory }
     }.onFailure { if (listFile.exists()) Log.w("kumapie", "yomitan list: $it") }.getOrDefault(emptyList())
 
     data class Term(val expression: String, val reading: String, val glossaries: List<Glossary>,
@@ -305,16 +310,6 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
         @Volatile private var instance: YomitanDictionaries? = null
         @Volatile var listLock: Any = Any()
-
-        fun toJson(d: Dict): JSONObject = JSONObject().put("folder", d.folder).put("title", d.title).put("lang", d.lang)
-            .put("revision", d.revision).put("terms", d.terms).put("freq", d.freq).put("pitch", d.pitch).put("kanji", d.kanji)
-            .put("enabled", d.enabled).put("updatable", d.updatable).put("indexUrl", d.indexUrl).put("downloadUrl", d.downloadUrl)
-            .put("group", d.group)
-
-        fun fromJson(o: JSONObject) = Dict(o.getString("folder"), o.getString("title"), o.getString("lang"), o.optString("revision"),
-            o.optLong("terms"), o.optLong("freq"), o.optLong("pitch"), o.optLong("kanji"), o.optBoolean("enabled", true),
-            o.optBoolean("updatable"), o.optString("indexUrl").takeIf { it.isNotBlank() },
-            o.optString("downloadUrl").takeIf { it.isNotBlank() }, o.optString("group"))
 
         fun get(context: Context): YomitanDictionaries =
             instance ?: synchronized(this) { instance ?: YomitanDictionaries(context.applicationContext).also { instance = it } }

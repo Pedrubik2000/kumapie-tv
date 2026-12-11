@@ -78,6 +78,14 @@ class MkvIndexTest {
         assertEquals(1, asked.size)
     }
 
+    @Test fun aSavedFileReadsLikeTheSameFileOverHttp() {
+        val b = file(english, padding = 3_000)
+        val f = java.io.File.createTempFile("episode", ".mkv").apply { writeBytes(b); deleteOnExit() }
+        val local = MkvIndex.read(f.toURI().toString())
+        serve(b, ranges = true) { url, _ -> assertEquals(MkvIndex.read(url).starts, local.starts) }
+        assertEquals(lineMs + 60_000L, local.starts)
+    }
+
     @Test fun notMatroskaOrCutShort() {
         assertNull(MkvIndex.head(ByteArray(4096) { it.toByte() }))
         assertNull(MkvIndex.head(ByteArray(0)))

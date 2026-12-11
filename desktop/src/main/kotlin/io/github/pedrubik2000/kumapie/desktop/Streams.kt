@@ -253,8 +253,10 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
         fit?.let { step("Matching the subtitles to the video…"); it.fit(start.url) }
         step("Splitting the subtitles into words…")
         words = fit?.let { f ->
-            runCatching { EpisodeBuilder.fromLines(Japanese.context, StreamedEpisode.id(id), pick.title.shownName, pick.name, start.url, 0.0, f.lines, f.offset, start.resumeAt ?: 0.0) }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Japanese.model.dic.delete() }.getOrNull()
+            val fitted = f.lines.ifEmpty { lines.map { Triple(it.start, it.end, it.text) } }
+            runCatching { EpisodeBuilder.fromLines(Japanese.context, StreamedEpisode.id(id), pick.title.shownName, pick.name, start.url, 0.0, fitted, f.offset, start.resumeAt ?: 0.0) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; if (it.stackTrace.any { e -> e.className.startsWith("com.worksap.nlp.sudachi") }) Japanese.model.dic.delete() }
+                .getOrNull()?.takeIf { it.scenes.isNotEmpty() }
         }
     } finally { if (words == null) fit?.close() }
     val plain = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }

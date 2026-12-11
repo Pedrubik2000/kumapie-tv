@@ -90,7 +90,7 @@ object MkvIndex {
     }.sortedBy { it.start }
 
     fun chapters(url: String): List<Chapter> = runCatching {
-        if (!url.startsWith("http")) return emptyList()
+        if (!readable(url)) return emptyList()
         val at = head(read(url, 0, HEAD) ?: return emptyList())?.chapters ?: return emptyList()
         element(url, at, MAX_CHAPTERS)?.let { chapters(it) }.orEmpty()
     }.getOrDefault(emptyList())
@@ -128,7 +128,7 @@ object MkvIndex {
 
     fun read(url: String): Index = runCatching {
         val none = Index(emptyList(), null)
-        if (!url.startsWith("http")) return none
+        if (!readable(url)) return none
         val h = head(read(url, 0, HEAD) ?: return none) ?: return none
         val tracks = h.tracks ?: element(url, h.tracksAt ?: return none, MAX_TRACKS)?.let { tracks(it) } ?: return none
         val fps = frameRate(tracks)
@@ -161,7 +161,10 @@ object MkvIndex {
         return n
     }
 
+    private fun readable(url: String) = url.startsWith("http") || url.startsWith("file:")
+
     internal fun open(url: String, at: Long, n: Int?): InputStream? {
+        if (url.startsWith("file:")) return java.io.File(java.net.URI(url)).takeIf { it.isFile }?.let { f -> java.io.FileInputStream(f).also { it.channel.position(at) } }
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT; readTimeout = TIMEOUT
             setRequestProperty("Range", "bytes=$at-" + (n?.let { at + it - 1 } ?: ""))

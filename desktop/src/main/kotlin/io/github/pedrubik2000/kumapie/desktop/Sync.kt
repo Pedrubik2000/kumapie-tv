@@ -27,7 +27,7 @@ object PcSync {
 
     private val prefs = FilePeerPrefs(File(android.content.Context.dataDir, "sync/peer.properties"))
     val prefsForHub: kumahub.srs.PeerPrefs get() = prefs
-    val peer = PeerSync(prefs, { Store.srs }, "PC", SyncProtocol.KUMAPIE, { android.util.Log.i("kumapie", it) }, ::addProgress, ::took).also {
+    val peer = PeerSync(prefs, { Store.srs }, "PC", SyncProtocol.KUMAPIE, { android.util.Log.i("kumapie", it) }, ::addProgress, ::took, media = { Store.mediaDir }).also {
         if (prefs.get(PeerSync.DEVICE_NAME).isNullOrBlank()) prefs.put(PeerSync.DEVICE_NAME, SyncProtocol.deviceName(SyncProtocol.KUMAPIE, System.getenv("COMPUTERNAME") ?: "PC"))
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -119,7 +119,8 @@ object PcHub {
     private fun open() {
         if (hub != null) return
         val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
-            log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() })
+            log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
+            cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { Store.own.limits() })
         ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC")
         h.start()
         hub = h

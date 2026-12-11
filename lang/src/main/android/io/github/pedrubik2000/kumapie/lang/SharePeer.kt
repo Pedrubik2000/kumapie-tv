@@ -3,14 +3,12 @@ package io.github.pedrubik2000.kumapie.lang
 import android.content.Context
 import android.net.Uri
 import io.github.pedrubik2000.kumapie.data.Discovery
-import io.github.pedrubik2000.kumapie.data.SeenMarks
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.fileUsed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -47,12 +45,4 @@ object SharePeer {
         override suspend fun listed(fresh: Boolean) = SharePeer.listed(context, fresh)
         override fun fileUrl(id: String) = peer(context)?.let { SharePick.fileUrl(address(it), id) }
     }, Settings(context).prefs::fileUsed, { f, id, name -> d?.let { runCatching { TitlePage(it, f).best(id, name) }.getOrNull() } }) { Uri.fromFile(it).toString() }
-
-    fun deleteWatched(context: Context, open: String? = null) {
-        val prefs = Settings(context).prefs
-        if (!prefs.getBoolean(DeleteWatched.KEY, true)) return
-        CoroutineScope(Dispatchers.IO).launch {
-            runCatching { DeleteWatched.run(SavedEpisodes.of(context), prefs.getString(SeenMarks.KEY, null), System.currentTimeMillis(), setOfNotNull(open)) }
-        }
-    }
 }

@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
         val library = Library(applicationContext, settings)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.start(applicationContext) }, 5000)
         io.github.pedrubik2000.kumapie.data.UrlHeaders.of = { io.github.pedrubik2000.kumapie.lang.SharePeer.headers(applicationContext, it) }
-        if (savedInstanceState == null) io.github.pedrubik2000.kumapie.lang.SharePeer.deleteWatched(applicationContext)
+        if (savedInstanceState == null) io.github.pedrubik2000.kumapie.lang.SavedEpisodes.of(applicationContext).sweep(settings.prefs)
         intent?.getStringExtra("say_to_file")?.let { spec ->
             val parts = spec.split("|")
             val l = library.languages.of(parts[0])

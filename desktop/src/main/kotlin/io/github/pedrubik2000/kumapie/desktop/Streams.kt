@@ -285,7 +285,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     }
     DisposableEffect(pick) {
         keys = { e -> if (started == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
-        onDispose { keys = null; PcShare.deleteWatched(settings, pick.episode) }
+        onDispose { keys = null; PcShare.store.sweep(settings.prefs, pick.episode) }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val s = started

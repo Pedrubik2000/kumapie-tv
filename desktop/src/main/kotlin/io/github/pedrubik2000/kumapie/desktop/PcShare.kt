@@ -5,11 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Found
-import io.github.pedrubik2000.kumapie.data.SeenMarks
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.fileUsed
-import io.github.pedrubik2000.kumapie.lang.DeleteWatched
 import io.github.pedrubik2000.kumapie.lang.EpisodeSource
 import io.github.pedrubik2000.kumapie.lang.NotEnoughSpace
 import io.github.pedrubik2000.kumapie.lang.SavedEpisodes
@@ -72,9 +70,4 @@ object PcShare {
         }
         said = if (count == 0) "Nothing to download" else "Downloading $count episodes"
     } }
-
-    fun deleteWatched(settings: Settings, open: String? = null) {
-        if (!settings.prefs.getBoolean(DeleteWatched.KEY, true)) return
-        scope.launch { runCatching { DeleteWatched.run(store, settings.prefs.getString(SeenMarks.KEY, null), System.currentTimeMillis(), setOfNotNull(open)) } }
-    }
 }

@@ -49,6 +49,20 @@ class SharePickTest {
         root.deleteRecursively()
     }
 
+    @Test fun sweepDeletesWatchedOnlyWhenTheSwitchIsOnAndNeverTheOpenOne() {
+        val root = Files.createTempDirectory("sweep").toFile()
+        val store = SavedEpisodes(root)
+        val ids = listOf("s:1:1", "s:1:2")
+        ids.forEach { id -> store.part(id, "mkv").writeText("x"); store.finish(SavedEpisodes.Meta(id, "s", "S", 1, 0, 1L, "mkv"), store.part(id, "mkv")) }
+        val marks = io.github.pedrubik2000.kumapie.data.SeenMarks.write(ids.associateWith { io.github.pedrubik2000.kumapie.data.SeenMarks.Mark(true, 2L) })
+        val prefs = SetupBundleTest.Prefs(mapOf(io.github.pedrubik2000.kumapie.data.SeenMarks.KEY to marks, DeleteWatched.KEY to false))
+        assertEquals(null, store.sweep(prefs, "s:1:1"))
+        prefs.map[DeleteWatched.KEY] = true
+        kotlinx.coroutines.runBlocking { store.sweep(prefs, "s:1:1")!!.join() }
+        assertEquals(listOf("s:1:1"), store.list().map { it.id })
+        root.deleteRecursively()
+    }
+
     @Test fun fixedSignedHeadersServeEveryRange() {
         val root = Files.createTempDirectory("pick").toFile()
         val bytes = ByteArray(100_000) { (it % 251).toByte() }

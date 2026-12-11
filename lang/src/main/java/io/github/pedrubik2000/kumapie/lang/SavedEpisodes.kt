@@ -1,7 +1,12 @@
 package io.github.pedrubik2000.kumapie.lang
 
 import android.content.Context
+import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.data.SeenMarks
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 import java.net.URLEncoder
@@ -41,6 +46,9 @@ class SavedEpisodes(files: File) {
     fun list(): List<Meta> = dir.listFiles().orEmpty().mapNotNull { read(it) }.sortedBy { it.savedAt }
 
     @Synchronized fun remove(id: String): Boolean = get(id)?.let { File(folder(id), "video.${it.ext}").delete() && folder(id).deleteRecursively() } == true
+
+    fun sweep(prefs: SharedPreferences, open: String? = null): Job? = if (!prefs.getBoolean(DeleteWatched.KEY, true)) null
+        else CoroutineScope(Dispatchers.IO).launch { runCatching { DeleteWatched.run(this@SavedEpisodes, prefs.getString(SeenMarks.KEY, null), System.currentTimeMillis(), setOfNotNull(open)) } }
 
     fun freeBytes(): Long = dir.apply { mkdirs() }.usableSpace
 

@@ -108,6 +108,8 @@ class FastAudio(dir: File) : Closeable {
         private fun takeNow(dir: File, address: String, me: String, secret: String, size: Long, progress: (Long, Long) -> Unit) {
             fun open(name: String, version: String, from: Long) = PeerSync.open(address, "$ROUTE?file=$name&v=$version", me, secret, from = from)
             val text = open(MANIFEST, "", 0).let { c -> try { if (c.responseCode != 200) throw IOException("answered ${c.responseCode}"); c.inputStream.use { String(it.readBytes()) } } finally { c.disconnect() } }
+            val want = JSONObject(text).let { listOf(it.optLong("lookupBytes", -1), it.optLong("packBytes", -1)) }
+            if (want.any { it < 0 }) throw IOException("the other device's word audio is too old")
             val version = JSONObject(text).getString("bundleVersion")
             if (!Regex("[0-9a-f]{16}").matches(version)) throw IOException("bad version $version")
             val stage = File(dir.parentFile, "${dir.name}.take/$version").apply { mkdirs() }
@@ -133,8 +135,7 @@ class FastAudio(dir: File) : Closeable {
                     done += have
                 } finally { c.disconnect() }
             }
-            val want = JSONObject(text).let { listOf(it.optLong("lookupBytes", -1), it.optLong("packBytes", -1)) }
-            if (FILES.zip(want).any { (f, n) -> n < 0 || File(stage, f).length() != n }) { stage.deleteRecursively(); throw IOException("the word audio arrived with the wrong size") }
+            if (FILES.zip(want).any { (f, n) -> File(stage, f).length() != n }) { stage.deleteRecursively(); throw IOException("the word audio arrived with the wrong size") }
             val m = JSONObject(text).put("lookupFile", "versions/$version/${FILES[0]}").put("packFile", "versions/$version/${FILES[1]}")
             val into = File(dir, "versions/$version").apply { deleteRecursively(); mkdirs() }
             FILES.forEach { if (!File(stage, it).renameTo(File(into, it))) throw IOException("couldn't move $it into place") }

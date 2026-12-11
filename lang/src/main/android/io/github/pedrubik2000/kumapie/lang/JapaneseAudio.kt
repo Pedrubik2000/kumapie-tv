@@ -66,7 +66,7 @@ class JapaneseAudio(private val context: Context) {
         runCatching {
             val out = LinkedHashMap<String, Triple<String, String, ByteArray>>()
             for ((t, r) in tries(expression, reading)) for (c in f.lookup(t, r)) {
-                if (out.size < 8 && (r.isEmpty() || c.reading != null)) out.getOrPut(c.source + "/" + c.path) { Triple(c.source, c.path.substringAfterLast('.', "opus"), f.bytes(c)) }
+                if (out.size < 8 && (r.isEmpty() || c.reading != null) && (t != expression || reading.isBlank() || c.reading == null || c.reading == reading)) out.getOrPut(c.source + "/" + c.path) { Triple(c.source, c.path.substringAfterLast('.', "opus"), f.bytes(c)) }
             }
             out.values.toList()
         }.getOrNull()

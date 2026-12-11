@@ -25,6 +25,16 @@ internal object DictRows {
 
     fun digest(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
+    fun requireAllowedCaller(context: android.content.Context) {
+        val uid = Binder.getCallingUid()
+        if (uid == Process.myUid()) return
+        val packages = context.packageManager
+        val allowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && packages.getPackagesForUid(uid).orEmpty().any { p ->
+            ALLOWED[p]?.let { packages.hasSigningCertificate(p, digest(it), PackageManager.CERT_INPUT_SHA256) } == true
+        }
+        if (!allowed) throw SecurityException("caller is not an allowed app signed with its allowed certificate")
+    }
+
     fun files(dir: File): List<String> = dir.listFiles()?.filter { it.isFile }?.map { it.name }?.sorted().orEmpty()
 
     fun rows(list: List<YomitanDictionaries.Dict>, files: (String) -> List<String>): List<Array<Any>> =
@@ -45,15 +55,7 @@ internal object DictRows {
 class DictsProvider : ContentProvider() {
     private val dicts by lazy { YomitanDictionaries.get(requireNotNull(context)) }
 
-    private fun requireAllowedCaller() {
-        val uid = Binder.getCallingUid()
-        if (uid == Process.myUid()) return
-        val packages = requireNotNull(context).packageManager
-        val allowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && packages.getPackagesForUid(uid).orEmpty().any { p ->
-            DictRows.ALLOWED[p]?.let { packages.hasSigningCertificate(p, DictRows.digest(it), PackageManager.CERT_INPUT_SHA256) } == true
-        }
-        if (!allowed) throw SecurityException("caller is not an allowed app signed with its allowed certificate")
-    }
+    private fun requireAllowedCaller() = DictRows.requireAllowedCaller(requireNotNull(context))
 
     private fun visible() = Lang.ALL.flatMap { dicts.of(it) }
 

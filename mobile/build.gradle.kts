@@ -24,6 +24,7 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         manifestPlaceholders["prepareScheme"] = "kumapie"
         manifestPlaceholders["dictsAuthority"] = "io.github.pedrubik2000.kumapie.dicts"
+        manifestPlaceholders["cardsAuthority"] = "io.github.pedrubik2000.kumapie.cards"
     }
 
     val keystore = System.getenv("KUMAPIE_KEYSTORE")
@@ -50,6 +51,7 @@ android {
             versionNameSuffix = "-debug"
             manifestPlaceholders["prepareScheme"] = "kumapie-debug"
             manifestPlaceholders["dictsAuthority"] = "io.github.pedrubik2000.kumapie.dicts.debug"
+            manifestPlaceholders["cardsAuthority"] = "io.github.pedrubik2000.kumapie.cards.debug"
         }
         create("dev") {
             initWith(getByName("release"))

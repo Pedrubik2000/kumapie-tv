@@ -33,7 +33,7 @@ fun shot(args: Array<String>) = runBlocking {
     val pages: List<Triple<String, Int, @Composable () -> Unit>> = screens.map { (name, screen) ->
         Triple(name, when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 160 }) @Composable { App(screen) }
     } + listOf<Pair<String, @Composable () -> Unit>>(
-        "finish" to { FinishScreen(settings, found.id, "Episode 4 finished", {}, {}) },
+        "finish" to { FinishScreen(settings, found.id, "Episode 4 finished", {}, {}, {}) },
         "subtitle-style" to { SubtitleStylePage(settings) {} },
         "word-colouring" to { WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },

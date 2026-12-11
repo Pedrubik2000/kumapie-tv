@@ -51,17 +51,19 @@ fun AniListLine(settings: Settings, titleId: String, modifier: Modifier = Modifi
     val token = settings.anilistToken
     var media by remember(titleId, token) { mutableStateOf<Int?>(if (token.isEmpty()) 0 else null) }
     var entry by remember(titleId, token) { mutableStateOf<AniList.Entry?>(null) }
+    var tried by remember(titleId, token) { mutableStateOf(false) }
     LaunchedEffect(titleId, token) {
         if (token.isEmpty() || !titleId.startsWith("kitsu:")) return@LaunchedEffect
         media = runCatching { AniList.idOfKitsu(titleId, settings.prefs) }.getOrNull()
         media?.let { m -> entry = runCatching { settings.withAniList { AniList.entry(it, m) } }.getOrNull() }
+        tried = true
     }
     DisposableEffect(Unit) { onDispose { aniListOpen = false } }
     val m = media ?: return
     val text = when {
         token.isEmpty() -> "Connect AniList"
-        entry == null -> "AniList …"
-        else -> entryLine(entry!!, settings.anilistFormat)
+        entry == null -> if (tried) "AniList" else "AniList …"
+        else -> entryLine(entry!!, settings.anilistFormat).ifEmpty { "AniList" }
     }
     Box(modifier) {
         Line(text, Look.mono.copy(color = Look.ink), Modifier.clicks { aniListOpen = !aniListOpen }.background(block(6)).padding(horizontal = 12.dp, vertical = 7.dp))

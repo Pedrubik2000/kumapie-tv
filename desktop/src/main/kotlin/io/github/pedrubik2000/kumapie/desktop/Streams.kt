@@ -57,6 +57,7 @@ import io.github.pedrubik2000.kumapie.data.StreamedEpisode
 import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Found
+import io.github.pedrubik2000.kumapie.data.isLast
 import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
@@ -265,7 +266,9 @@ private fun plainScene(start: Double, end: Double, text: String) =
     Scene("", 0, start, end, true, null, false, listOf(Cue(start, end, listOf(Segment(text, null)))), emptyList(), emptyMap())
 
 @Composable
-fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: () -> Unit) {
+fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: () -> Unit, onOpen: (Found) -> Unit) {
+    var last by remember(pick) { mutableStateOf(false) }
+    LaunchedEffect(pick) { last = addons.isLast(pick.title.type, pick.episode) }
     var started by remember(pick) { mutableStateOf<Started?>(null) }
     var step by remember(pick) { mutableStateOf("Looking for a file…") }
     var error by remember(pick) { mutableStateOf<String?>(null) }
@@ -297,7 +300,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
                 Caps(step, Modifier.padding(top = 12.dp))
             }
             else -> ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose,
-                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, titleId = pick.title.id, fit = s.fit)
+                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
         }
     }
 }

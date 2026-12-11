@@ -15,11 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.rememberRelated
 
 @Composable
-fun FinishScreen(settings: Settings, titleId: String?, heading: String, onNext: (() -> Unit)?, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun FinishScreen(settings: Settings, titleId: String?, heading: String, onNext: (() -> Unit)?, onClose: () -> Unit, onOpen: (Found) -> Unit, modifier: Modifier = Modifier) {
     val related = rememberRelated(settings, titleId?.takeIf { it.startsWith("kitsu:") })
     Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.88f)), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -34,7 +35,7 @@ fun FinishScreen(settings: Settings, titleId: String?, heading: String, onNext: 
                 Caps("You may also like")
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     like.forEach { p ->
-                        Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.width(220.dp).clicks { onOpen(p.found) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             UrlImage(p.found.poster, Modifier.width(220.dp).aspectRatio(2f / 3f))
                             Line(p.found.name, Look.body.copy(fontSize = 15.sp))
                             Line(p.meta, Look.mono)

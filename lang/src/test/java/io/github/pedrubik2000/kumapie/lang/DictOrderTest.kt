@@ -14,6 +14,13 @@ class DictOrderTest {
         assertEquals(listOf("JPDB", "JMdict-", "Shinmeikai"), titles(DictOrder.apply(tablet, DictOrder.of(pc))))
     }
 
+    @Test fun dictionariesOwnedByAnotherAppStayOutOfTheSyncedOrderAndKeepTheirOwner() {
+        val owned = d("Characters").copy(owner = "app.kumahon", key = "al:1")
+        assertEquals(DictOrder.of(listOf(d("JMdict"))), DictOrder.of(listOf(d("JMdict"), owned)))
+        assertEquals(owned, DictJson.fromJson(DictJson.toJson(owned)))
+        assertEquals("", DictJson.fromJson(DictJson.toJson(d("JMdict"))).owner)
+    }
+
     @Test fun anUpdatedDictionaryKeepsItsPlace() {
         val tablet = listOf(d("JMdict [2026-12-09]"), d("Jitendex.org [2026-11-23]", on = false))
         val pc = listOf(d("Jitendex.org [2026-10-03]"), d("JMdict [2026-12-08]"))

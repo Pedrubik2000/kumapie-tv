@@ -38,11 +38,11 @@ class YomitanDictionaries private constructor(private val context: Context) {
         val folder: String, val title: String, val lang: String, val revision: String,
         val terms: Long, val freq: Long, val pitch: Long, val kanji: Long, val enabled: Boolean = true,
         val updatable: Boolean = false, val indexUrl: String? = null, val downloadUrl: String? = null,
-        val group: String = "",
+        val group: String = "", val owner: String = "", val key: String = "",
     ) {
         val kinds: String get() = listOfNotNull("meanings".takeIf { terms > 0 }, "frequency".takeIf { freq > 0 },
             "pitch".takeIf { pitch > 0 }, "kanji".takeIf { kanji > 0 }).joinToString(" · ")
-        val hidden get() = title.startsWith(SeriesCharacterIds.TITLE)
+        val hidden get() = owner.isNotEmpty() || title.startsWith(SeriesCharacterIds.TITLE)
     }
 
     private val stamp = FileStamp(listFile)

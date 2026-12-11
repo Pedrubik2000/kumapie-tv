@@ -530,8 +530,8 @@ class KnownWords(val context: Context, private val settings: Settings, private v
             val q = if (pcColours || own == "k") p.copy(card = p.card?.takeUnless { it == "u" }, forms = p.forms?.mapValues { (_, s) -> if (s == "u") "" else s }) else p
             return if (pcColours) q else q.copy(status = own ?: q.status)
         }
-        const val DEF_BI = "Definition (bilingual)"
-        const val DEF_MONO = "Definition (monolingual)"
+        const val DEF_BI = MinedCard.DEF_BI
+        const val DEF_MONO = MinedCard.DEF_MONO
         const val DEF_READY = "_mvj::def-is-ready"
         const val DEF_UNKNOWNS = "_mvj::def-has-unknowns"
         const val KNOWN_MANUALLY = "_card-status::i+0-manually"

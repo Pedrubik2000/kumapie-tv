@@ -10,17 +10,10 @@ class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsC
                    val details: suspend (SrsCard) -> SrsCard = { it })
 
 fun ownReview(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): ReviewSource {
-    val srs by lazy { Cards.get(context).srs.store(Lang.of(lang)) }
+    val own by lazy { Cards.get(context).srs.own(Lang.of(lang)) }
     return ReviewSource(
-        due = {
-            withContext(Dispatchers.IO) {
-                val now = System.currentTimeMillis()
-                srs?.cards().orEmpty().filter { (it.due ?: 0L) <= now && (!reviewedOnly || it.due != null) }
-                    .sortedWith(compareBy({ it.due == null }, { it.due ?: it.created }))
-                    .mapNotNull { reviewCard(context, it) }
-            }
-        },
-        rate = { c, r -> withContext(Dispatchers.IO) { requireNotNull(srs).rate(c.id, r) } },
+        due = { withContext(Dispatchers.IO) { own.due(reviewedOnly = reviewedOnly).mapNotNull { reviewCard(context, it) } } },
+        rate = { c, r -> withContext(Dispatchers.IO) { own.rate(c.id, r) } },
         details = { c -> withContext(Dispatchers.IO) { pitches(YomitanDictionaries.get(context), c.word, c.reading).takeIf { it.isNotEmpty() }?.let { c.copy(pitches = it) } ?: c } },
     )
 }

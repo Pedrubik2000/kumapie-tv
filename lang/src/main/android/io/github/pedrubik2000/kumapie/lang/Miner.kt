@@ -3,7 +3,6 @@ package io.github.pedrubik2000.kumapie.lang
 import io.github.pedrubik2000.kumapie.i18n.tr
 import android.content.Context
 import android.net.Uri
-import android.text.TextUtils
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
@@ -92,17 +91,16 @@ class Miner(
         if (!knownJa.hasPermission(pkg)) error(tr("kumapie may not use Anki yet: allow it in Settings."))
         val (mid, fieldNames) = anki.noteType(pkg, knownJa.noteTypes) ?: anki.addBundledNoteType(pkg, ja)
             ?: error(tr("The Japanese note type isn't in Anki."))
-        val slug = slug(r.episode.show)
-        val tags = mutableListOf(slug, "kumapie", ja.tag(if (r.word != null) "word" else "sentence"))
+        val tags = MinedCard.tags(r.episode.show, ja, r.word != null)
         val fields = HashMap<String, String>()
-        val w = r.word?.also { x -> x.key?.let(r.scene.meanings::get)?.substringAfter(" = ")?.trim()?.takeIf { it.isNotEmpty() }?.let { fields[SrsCards.SENSE] = it } }
+        val w = r.word?.also { x -> MinedCard.sense(r.scene, x.key)?.let { fields[MinedCard.SENSE] = it } }
         val reading = w?.let { japaneseWord(fields, it, japanese, pkg) }?.let { (expression, reading) -> reading?.takeIf { w.surface == expression } }
         val tWord = android.os.SystemClock.elapsedRealtime()
         val done = tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")
         if (r.strict && pkg == SrsCards.PKG) Cards.get(context).srs.existing(ja, fields)?.let { lastNote = it; return tr("Already in your reviews") to it }
         fields += cutScene(r, pkg, fieldNames, "Mined", reading, progress)
         val tScene = android.os.SystemClock.elapsedRealtime()
-        w?.formOf?.let { fields["Notes"] = fields["Notes"].orEmpty() + "<br>" + esc("form of $it") }
+        MinedCard.formOf(fields["Notes"].orEmpty(), w?.formOf)?.let { fields["Notes"] = it }
         val missing = listOf("Sentence", "Sentence Audio", KnownWords.DEF_BI).filter { it !in fieldNames }
         if (missing.isNotEmpty()) error(tr("The Japanese note type has no field %s.", missing.joinToString()))
         lastNote = anki.addNote(pkg, mid, fieldNames.map { fields[it] ?: "" }, tags, anki.deck(pkg, ja.deck))
@@ -148,12 +146,9 @@ class Miner(
         }
         }
         progress(tr("Adding to Anki…"))
-        val surface = r.word?.surface
-        val at = if (japanese && surface != null) sentence.indexOf(surface) else -1
-        fields["Sentence"] = if (at < 0) esc(sentence) else esc(sentence.substring(0, at)) + "<b>" + esc(surface!!) +
-            (reading?.let { "[${esc(it)}]" } ?: "") + "</b>" + esc(sentence.substring(at + surface.length))
-        fields["Notes"] = esc(english(r.scene, cues))
-        fields["Context"] = esc("$how in kumapie: ${r.episode.show} · ${r.episode.title}, at ${r.scene.ms / 60_000}:${"%02d".format(r.scene.ms / 1000 % 60)}.")
+        fields["Sentence"] = MinedCard.sentence(sentence, r.word?.surface?.takeIf { japanese }, reading)
+        fields["Notes"] = esc(MinedCard.english(r.scene, cues))
+        fields["Context"] = MinedCard.context(how, r.episode.show, r.episode.title, r.scene.ms)
         fields
     }
 
@@ -200,15 +195,11 @@ class Miner(
         if (word != null) when (language) {
             is Japanese -> reading = japaneseWord(fields, word, language, pkg).let { (expression, r) -> r?.takeIf { word.surface == expression } }
         }
-        val surface = word?.surface
-        val at = if (language is Japanese && surface != null) sentence.indexOf(surface) else -1
-        fields["Sentence"] = if (at < 0) esc(sentence) else esc(sentence.substring(0, at)) + "<b>" + esc(surface!!) +
-            (reading?.let { "[${esc(it)}]" } ?: "") + "</b>" + esc(sentence.substring(at + surface.length))
+        fields["Sentence"] = MinedCard.sentence(sentence, word?.surface?.takeIf { language is Japanese }, reading)
         if (picture != null && "Image" in fieldNames) fields["Image"] = "<img src=\"${anki.addMedia(pkg, picture, "${slug(source)}_${System.currentTimeMillis()}")}\">"
-        word?.formOf?.let { fields["Notes"] = esc("form of $it") }
+        MinedCard.formOf(null, word?.formOf)?.let { fields["Notes"] = it }
         fields["Context"] = esc("Mined in kumapie: $source.")
-        anki.addNote(pkg, mid, fieldNames.map { fields[it] ?: "" }, listOf(slug(source), "kumapie", lang.tag(if (word != null) "word" else "sentence")),
-            anki.deck(pkg, lang.deck))
+        anki.addNote(pkg, mid, fieldNames.map { fields[it] ?: "" }, MinedCard.tags(source, lang, word != null), anki.deck(pkg, lang.deck))
         tr("Added to %s", lang.deck) + (word?.let { ": ${it.lemma ?: it.surface}" } ?: "")
     } }
 
@@ -222,7 +213,7 @@ class Miner(
         dir.mkdirs()
         val fields = HashMap<String, String>()
         japaneseWord(fields, w, japanese, pkg)
-        w.formOf?.let { fields["Notes"] = esc("form of $it") }
+        MinedCard.formOf(null, w.formOf)?.let { fields["Notes"] = it }
         fields["Context"] = esc("Mined in kumapie's Japanese dictionary.")
         val ja = japanese.lang
         anki.addNote(pkg, mid, fieldNames.map { fields[it] ?: "" }, listOf("kumapie", ja.tag("word")), anki.deck(pkg, ja.deck))
@@ -231,9 +222,8 @@ class Miner(
 
     private suspend fun japaneseWord(fields: HashMap<String, String>, w: Word, japanese: Japanese, pkg: String): Pair<String, String?> {
         val expression = w.lemma ?: w.surface
-        val kanji = expression.any { it.code in 0x3400..0x9FFF }
-        val reading = w.reading?.takeIf { kanji && it.isNotBlank() }
-        fields["Word"] = esc(expression) + (reading?.let { "[${esc(it)}]" } ?: "") + (w.pitch?.let { ":$it-" } ?: "")
+        val reading = MinedCard.reading(expression, w.reading)
+        fields["Word"] = MinedCard.word(expression, reading, w.pitch)
         fields[KnownWords.DEF_BI] = (CardDefinition.find(japanese.yomitan, expression, w.reading)
             ?: w.formOf?.let { CardDefinition.find(japanese.yomitan, it, null) })?.second ?: esc(w.gloss)
         w.mono?.takeIf { it.isNotBlank() }?.let { fields[KnownWords.DEF_MONO] = esc(it) }
@@ -379,26 +369,13 @@ class Miner(
     private fun plain(field: String) = android.text.Html.fromHtml(field, 0).toString()
         .replace(Regex("""\[[^\]]*]"""), "").replace(Regex("""\s+"""), "")
 
-    fun english(scene: Scene, cues: List<Cue>): String {
-        val start = cues.first().start
-        val end = cues.last().end
-        val overlapping = scene.english.filter { it.end > start + 0.1 && it.start < end - 0.1 }
-        return (overlapping.ifEmpty { scene.english }).joinToString(" ") { it.text }
-    }
+    private fun esc(s: String) = MinedCard.esc(s)
 
-    private fun esc(s: String) = TextUtils.htmlEncode(s)
-
-    fun slug(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_')
+    private fun slug(s: String) = MinedCard.slug(s)
 
     companion object {
-        fun sentence(scene: Scene, line: Int, surface: String? = null): Pair<String, List<Cue>> {
-            val text = scene.cues[line].text.trim()
-            val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-            val own = surface?.takeIf { lines.size > 1 }?.let { s -> lines.firstOrNull { s in it } }
-            return (own ?: text) to listOf(scene.cues[line])
-        }
+        fun sentence(scene: Scene, line: Int, surface: String? = null) = MinedCard.line(scene, line, surface)
 
-        fun lineMs(cues: List<Cue>): Pair<Long, Long> =
-            ((cues.first().start - 0.25).coerceAtLeast(0.0) * 1000).toLong() to ((cues.last().end + 0.25) * 1000).toLong()
+        fun lineMs(cues: List<Cue>) = MinedCard.lineMs(cues)
     }
 }

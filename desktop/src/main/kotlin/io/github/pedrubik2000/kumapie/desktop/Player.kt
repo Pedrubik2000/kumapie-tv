@@ -95,7 +95,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             runCatching { withContext(Dispatchers.IO) {
                 val audio = cue?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
                 val card = look?.let { PcLookup.card(it, surface, cue?.text.orEmpty()) }
-                Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: plain, audio, shot, card?.second)
+                Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
             } }
                 .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = "Added to your reviews" }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }

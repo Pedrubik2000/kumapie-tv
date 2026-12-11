@@ -50,7 +50,7 @@ private fun text(s: String) = unescape(s.replace(Regex("<br\\s*/?>"), "\n").repl
 
 private fun marked(html: String, hot: androidx.compose.ui.graphics.Color) = buildAnnotatedString {
     val parts = Regex("<b>(.*?)</b>").split(html.replace(Regex("<(?!/?b>)[^>]*>"), "")).map(::unescape)
-    val bolds = Regex("<b>(.*?)</b>").findAll(html.replace(Regex("<(?!/?b>)[^>]*>"), "")).map { unescape(it.groupValues[1]) }.toList()
+    val bolds = Regex("<b>(.*?)</b>").findAll(html.replace(Regex("<(?!/?b>)[^>]*>"), "")).map { unescape(it.groupValues[1].replace(BRACKET, "")) }.toList()
     parts.forEachIndexed { n, p ->
         append(p)
         bolds.getOrNull(n)?.let { withStyle(SpanStyle(color = hot, fontWeight = FontWeight.Bold)) { append(it) } }
@@ -70,11 +70,10 @@ fun ReviewScreen() {
     var i by remember { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf(false) }
     var done by remember { mutableIntStateOf(0) }
-    var last by remember { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     suspend fun load() {
         error = null
-        runCatching { withContext(Dispatchers.IO) { val now = System.currentTimeMillis(); Store.srs.due(now) } }
+        runCatching { withContext(Dispatchers.IO) { Store.own.due() } }
             .onSuccess { cards = it; dueNow = it.size; i = 0; shown = false }
             .onFailure { error = it.message ?: "$it" }
     }
@@ -85,19 +84,19 @@ fun ReviewScreen() {
         if (!shown) return
         shown = false
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Store.srs.rate(c.id, r) } }.onSuccess {
-                last = c.id; done++; dueNow = (dueNow - 1).coerceAtLeast(0)
+            runCatching { withContext(Dispatchers.IO) { Store.own.rate(c.id, r) } }.onSuccess {
+                done++; dueNow = (dueNow - 1).coerceAtLeast(0)
                 if (i + 1 < cards!!.size) i++ else load()
             }.onFailure { shown = true; error = it.message ?: "$it" }
         }
     }
     fun undo() {
-        val id = last ?: return
+        if (done == 0) return
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Store.srs.undo(id) } }.onSuccess { last = null; done--; load() }.onFailure { error = it.message ?: "$it" }
+            runCatching { withContext(Dispatchers.IO) { Store.own.undo() } }.onSuccess { if (it) done--; load() }.onFailure { error = it.message ?: "$it" }
         }
     }
-    DisposableEffect(card?.id, shown, last) {
+    DisposableEffect(card?.id, shown, done) {
         keys = { e ->
             if (e.type != KeyEventType.KeyDown) false else when (e.key) {
                 Key.Spacebar, Key.Enter -> { if (card != null && !shown) { shown = true; play(card) } else if (shown) rate(3); true }
@@ -116,7 +115,7 @@ fun ReviewScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Line("Review", Look.mincho(26.sp))
             cards?.takeIf { it.isNotEmpty() }?.let { Caps("${it.size - i} left · $done done", Modifier.weight(1f), size = 12.sp) }
-            if (last != null) Button("Undo", icon = "Z") { undo() }
+            if (done > 0) Button("Undo", icon = "Z") { undo() }
         }
         androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
             when {

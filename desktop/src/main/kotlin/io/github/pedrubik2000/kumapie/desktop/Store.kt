@@ -10,6 +10,9 @@ import io.github.pedrubik2000.kumapie.data.forgetFile
 import io.github.pedrubik2000.kumapie.data.notAnEpisode
 import io.github.pedrubik2000.kumapie.data.rememberFile
 import io.github.pedrubik2000.kumapie.data.Span
+import io.github.pedrubik2000.kumapie.data.Lang
+import io.github.pedrubik2000.kumapie.lang.MinedCard
+import io.github.pedrubik2000.kumapie.lang.OwnCards
 import io.github.pedrubik2000.kumapie.lang.Progress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +24,8 @@ import java.io.File
 object Store {
     private val context = android.content.Context()
     val dbFile = File(android.content.Context.dataDir, "srs/pedro/${Srs.LANG}.db")
-    val srs: Srs by lazy { Srs(JdbcSqlDb(dbFile.apply { parentFile.mkdirs() }), "PC") }
+    val own: OwnCards by lazy { OwnCards(Srs(JdbcSqlDb(dbFile.apply { parentFile.mkdirs() }), "PC")) }
+    val srs: Srs get() = own.srs
 
     val mediaDir = File(android.content.Context.dataDir, "media")
     private val IMG = Regex("<img src=\"([^\"]+)\"")
@@ -37,25 +41,16 @@ object Store {
     class AlreadyThere : IllegalStateException("Already in your reviews")
     val progress: Progress by lazy { Progress(context.filesDir, Settings(context)) }
 
-    fun cardWord(word: String, reading: String): String = WordKey.furigana(word, reading)
-
+    fun cardWords(word: String, reading: String): List<String> = listOf(OwnCards.text(MinedCard.word(word, MinedCard.reading(word, reading), null)), WordKey.furigana(word, reading))
 
     fun mine(episode: EpisodeDetail, scene: Scene, line: Int, word: String, surface: String, reading: String, meaning: String,
              audio: File?, picture: File?, mono: String? = null): Long = synchronized(srs.mineLock) {
-        val cardWord = cardWord(word, reading)
-        if (srs.cardId(cardWord) != null) throw AlreadyThere()
-        val sentence = scene.cues.getOrNull(line)?.text ?: scene.cues.joinToString("") { it.text }
-        val bold = surface.takeIf { it.isNotEmpty() && it in sentence } ?: word
-        val at = sentence.indexOf(bold)
-        val marked = if (at < 0) esc(sentence) else esc(sentence.substring(0, at)) + "<b>" + esc(bold) + "</b>" + esc(sentence.substring(at + bold.length))
-        val notes = scene.english.joinToString(" ") { it.text }
-        val context = "Mined in kumapie: ${episode.show} · ${episode.title}, at ${scene.ms / 60_000}:${"%02d".format(scene.ms / 1000 % 60)}."
+        if (cardWords(word, reading).any { srs.cardId(it) != null }) throw AlreadyThere()
+        val fields = MinedCard.sceneWord(episode.show, episode.title, scene, line.coerceIn(0, scene.cues.lastIndex), word, word, surface.ifEmpty { word }, reading, null, meaning, mono)
         val stem = "${episode.id.replace(Regex("[^A-Za-z0-9_-]"), "_")}_${scene.ms}_${System.currentTimeMillis()}"
-        val fields = org.json.JSONObject().put("Notes", esc(notes)).put("Context", esc(context))
-        mono?.takeIf { it.isNotBlank() }?.let { fields.put("Definition (monolingual)", esc(it)) }
-        keep(audio, "$stem.ogg")?.let { fields.put("Sentence Audio", "[audio:$it]") }
-        keep(picture, "$stem.jpg")?.let { fields.put("Image", "<img src=\"$it\">") }
-        srs.addCard(cardWord, marked, meaning, episode.show, episode.title, scene.index, fields.toString(), "kumapie ja::word").id
+        keep(audio, "$stem.ogg")?.let { fields["Sentence Audio"] = "[audio:$it]" }
+        keep(picture, "$stem.jpg")?.let { fields["Image"] = "<img src=\"$it\">" }
+        own.add(fields, MinedCard.tags(episode.show, Lang.JAPANESE, true).joinToString(" "))
     }
 
     fun local(e: EpisodeDetail, resume: Double?): EpisodeDetail {
@@ -63,7 +58,7 @@ object Store {
         val due = srs.db.query("SELECT word, due FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% ${Srs.DELETED} %'") { it.string(0) to (if (it.isNull(1)) null else it.long(1)) }.toMap()
         val words = e.words.mapValues { (key, w) ->
             val mark = marks[key]?.first
-            val card = cardWord(key, w.reading).let { k -> if (k in due) Srs.state(due[k]) else w.card }
+            val card = cardWords(key, w.reading).firstOrNull { it in due }?.let { Srs.state(due[it]) } ?: w.card
             val status = when (mark) { true -> "k"; false -> if (w.status == "k" && w.marked) "u" else w.status; null -> w.status }
             w.copy(marked = mark ?: w.marked, status = status, card = card)
         }
@@ -76,8 +71,6 @@ object Store {
         it.delete()
         name
     }
-
-    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }
 
 class StreamBackend(private val addons: Addons, private val prefs: SharedPreferences, private val query: Map<String, String>) : Backend by NoAudio {

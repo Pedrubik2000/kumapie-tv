@@ -23,17 +23,7 @@ import io.github.pedrubik2000.kumapie.data.Stats
 import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kumahub.srs.Srs
-
-private class CardStats(val cards: Int, val due: Int, val reviewedToday: Int)
-
-private fun cardStats(): CardStats {
-    val now = System.currentTimeMillis()
-    val dayStart = Srs.nextDay(now) - Srs.DAY
-    val srs = Store.srs
-    val reviewed = srs.db.query("SELECT COUNT(*) FROM revlog WHERE rating > 0 AND time >= ?", arrayOf("$dayStart")) { it.int(0) }.first()
-    return CardStats(srs.cards().size, srs.dueCount(now), reviewed)
-}
+import io.github.pedrubik2000.kumapie.lang.OwnCards
 
 private fun minutes(seconds: Double): String {
     val m = (seconds / 60).toInt()
@@ -42,8 +32,8 @@ private fun minutes(seconds: Double): String {
 
 @Composable
 fun StatsScreen() {
-    val loaded by produceState<Result<Pair<Stats, CardStats>>?>(null) {
-        value = withContext(Dispatchers.IO) { runCatching { Store.progress.stats() to cardStats() } }
+    val loaded by produceState<Result<Pair<Stats, OwnCards.Counts>>?>(null) {
+        value = withContext(Dispatchers.IO) { runCatching { Store.progress.stats() to Store.own.counts() } }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Line("Stats", Look.mincho(26.sp))

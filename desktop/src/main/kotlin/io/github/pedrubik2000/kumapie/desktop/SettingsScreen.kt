@@ -33,14 +33,13 @@ import io.github.pedrubik2000.kumapie.data.SKIP_OFF
 import io.github.pedrubik2000.kumapie.data.SKIP_OPENING
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.ui.block
-import kumahub.srs.Srs
 
 @Composable
 fun SettingsScreen() {
     val settings = remember { Settings(android.content.Context()) }
     var subtitles by remember { mutableStateOf(settings.subtitles) }
     var skip by remember { mutableStateOf(settings.skipSongs) }
-    val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.srs.db.query("SELECT COUNT(*) FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% ${Srs.DELETED} %'") { it.int(0) }.first() }.getOrNull() } }
+    val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }
     var page by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Line("Settings", Look.mincho(26.sp))

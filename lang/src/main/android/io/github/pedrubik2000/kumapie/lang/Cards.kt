@@ -60,7 +60,7 @@ interface Cards {
 }
 
 class SrsCards(private val context: Context) : Cards {
-    private val stores = HashMap<String, Srs>()
+    private val stores = HashMap<String, OwnCards>()
     private val rated = ArrayList<Pair<String, Long>>()
     private val last = HashMap<Srs, Pair<Pair<List<Triple<Long, Long, Long?>>, Int>, List<Srs.Card>>>()
 
@@ -70,8 +70,10 @@ class SrsCards(private val context: Context) : Cards {
         return s.cards().also { synchronized(last) { last[s] = now to it } }
     }
 
-    fun store(lang: Lang): Srs? =
-        synchronized(stores) { stores.getOrPut("$LOCAL/${lang.code}") { openSrs(context, LOCAL).also { background.launch { runCatching { CardStorage.sweepDaily(context) } } } } }
+    fun own(lang: Lang): OwnCards =
+        synchronized(stores) { stores.getOrPut("$LOCAL/${lang.code}") { OwnCards(openSrs(context, LOCAL)).also { background.launch { runCatching { CardStorage.sweepDaily(context) } } } } }
+
+    fun store(lang: Lang): Srs? = own(lang).srs
 
     fun active(lang: Lang): Boolean = store(lang) != null
 
@@ -135,20 +137,17 @@ class SrsCards(private val context: Context) : Cards {
     override fun addNote(pkg: String, mid: Long, fields: List<String>, tags: List<String>, deck: Long): Long =
         mine(Lang.JAPANESE, fieldNames().zip(fields).toMap(), tags.joinToString(" "))
 
-    fun existing(lang: Lang, f: Map<String, String>): Long? = store(lang)?.cardId(text(f["Word"]))
+    fun existing(lang: Lang, f: Map<String, String>): Long? = own(lang).existing(f)
 
     fun mine(lang: Lang, f: Map<String, String>, tags: String): Long {
-        val ctx = CONTEXT.find(f["Context"].orEmpty())
-        val s = requireNotNull(store(lang)) { "no person on this device" }
+        val s = own(lang)
         check(existing(lang, f) == null) { io.github.pedrubik2000.kumapie.i18n.tr("Already in your reviews") }
         WordSync.refusal(lang.code, DeviceFile.wordKey(lang.code, text(f["Word"]), rest(f)))?.let { error(it) }
-        CardStorage.revive(s, text(f["Word"]))?.let { c ->
-            s.db.exec("UPDATE cards SET show = ?, episode = ?, scene = ? WHERE id = ?", arrayOf(ctx?.groupValues?.get(1)?.unescape(), ctx?.groupValues?.get(2)?.unescape(), ctx?.let(::place), c.id))
-            s.updateCard(c.id, text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), rest(f), (c.tags.split(' ') - CardStorage.REMOVED - Srs.DELETED + tags.split(' ')).filter { it.isNotEmpty() }.distinct().joinToString(" "))
+        CardStorage.revive(s.srs, text(f["Word"]))?.let { c ->
+            s.revived(c.id, f, (c.tags.split(' ') - CardStorage.REMOVED - Srs.DELETED + tags.split(' ')).filter { it.isNotEmpty() }.distinct().joinToString(" "))
             return c.id
         }
-        return s.addCard(text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), ctx?.groupValues?.get(1)?.unescape(),
-            ctx?.groupValues?.get(2)?.unescape(), ctx?.let(::place), rest(f), tags).id
+        return s.add(f, tags)
     }
 
     override fun updateNote(pkg: String, nid: Long, tags: Set<String>, fields: List<String>?) {
@@ -177,29 +176,19 @@ class SrsCards(private val context: Context) : Cards {
     private fun names(c: Srs.Card) = listOf("Word", "Sentence", KnownWords.DEF_BI) + JSONObject(c.fields).keys().asSequence().toList()
     private fun values(c: Srs.Card) = JSONObject(c.fields).let { o -> listOf(c.word, c.sentence, c.meaning) + o.keys().asSequence().map { o.getString(it) }.toList() }
 
-    private fun rest(f: Map<String, String>) = JSONObject().apply {
-        for ((k, v) in f) if (k !in setOf("Word", "Sentence", KnownWords.DEF_BI))
-            (if (k in MEDIA_FIELDS) MEDIA.findAll(v).joinToString("") { it.value } else text(v)).takeIf { it.isNotEmpty() }?.let { put(k, it) }
-    }.toString()
+    private fun rest(f: Map<String, String>) = OwnCards.rest(f)
 
     companion object {
         const val PKG = "kumapie"
         const val LOCAL = "me"
-        private val MEDIA = Regex("""<img[^>]*>|\[(?:sound|audio):[^\]]*\]""", RegexOption.IGNORE_CASE)
-        const val SENSE = "Sentence Meaning"
-        val MEDIA_FIELDS = setOf("Sentence Audio", "Video", "Image")
-        private val CONTEXT = Regex("""(?:Mined|Rated) in kumapie: (.*?) · (.*), (?:scene (\d+)|at (\d+):(\d\d))\.""")
+        const val SENSE = MinedCard.SENSE
+        val MEDIA_FIELDS = OwnCards.MEDIA_FIELDS
 
-        fun placeOf(context: String): Int? = CONTEXT.find(context)?.let(::place)
+        fun placeOf(context: String): Int? = OwnCards.placeOf(context)
 
-        internal fun place(ctx: MatchResult): Int? = ctx.groupValues[3].toIntOrNull()
-            ?: ctx.groupValues[4].toIntOrNull()?.let { m -> (m * 60 + ctx.groupValues[5].toInt()) * 1000 }
-
-        private fun text(v: String?) = MEDIA.replace(v.orEmpty(), "").trim()
-        private fun String.unescape() = replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        private fun text(v: String?) = OwnCards.text(v)
 
         private const val JAPANESE_ID = 1L
-        fun fieldNames() =
-            listOf("Sentence", "Sentence Audio", "Word", "Word Audio", KnownWords.DEF_BI, SENSE, KnownWords.DEF_MONO, "Definition Audio", "am-study-morphs", "Image", "Notes", "Context")
+        fun fieldNames() = OwnCards.fieldNames()
     }
 }

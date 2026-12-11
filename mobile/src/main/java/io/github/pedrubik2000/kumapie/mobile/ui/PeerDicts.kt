@@ -55,7 +55,7 @@ internal fun PeerDicts(dicts: YomitanDictionaries, settings: Settings) {
                 taking = d.folder; percent = 0; said = ""
                 scope.launch {
                     said = withContext(Dispatchers.IO) {
-                        runCatching { DictTake.take(dicts, address, me, peer.secret, d) { got, total -> percent = if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0 } }
+                        runCatching { DictTake.take(dicts, address, me, peer.secret, d, theirs) { got, total -> percent = if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0 } }
                             .fold({ tr("%s: taken", d.title) }, { tr("Couldn't take %1\$s: %2\$s", d.title, it.message) })
                     }
                     taking = null

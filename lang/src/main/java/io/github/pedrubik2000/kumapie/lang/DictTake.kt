@@ -10,9 +10,10 @@ object DictTake {
     fun missing(mine: List<YomitanDictionaries.Dict>, theirs: List<ShareClient.Dict>): List<ShareClient.Dict> =
         theirs.filter { t -> t.extra != null && mine.none { it.folder == t.folder || it.title == t.title } }
 
-    fun take(dicts: YomitanDictionaries, address: String, me: String, secret: String, d: ShareClient.Dict, progress: (Long, Long) -> Unit) {
+    fun take(dicts: YomitanDictionaries, address: String, me: String, secret: String, d: ShareClient.Dict, theirs: List<ShareClient.Dict>, progress: (Long, Long) -> Unit) {
         val meta = DictJson.fromJson(d.extra ?: throw IOException("no details for ${d.title}"))
-        val stage = File(dicts.base, ".take").apply { deleteRecursively(); mkdirs() }
+        if (d.folder.isEmpty() || d.folder == "." || d.folder == ".." || '/' in d.folder || '\\' in d.folder) throw IOException("bad folder ${d.folder}")
+        val stage = File(dicts.base, ".take-${d.folder}").apply { deleteRecursively(); mkdirs() }
         val c = PeerSync.open(address, "/share/dict?folder=${URLEncoder.encode(d.folder, "UTF-8")}", me, secret)
         try {
             if (c.responseCode != 200) throw IOException("answered ${c.responseCode}")
@@ -32,6 +33,15 @@ object DictTake {
             val dest = File(dicts.base, d.folder).apply { deleteRecursively() }
             if (!stage.renameTo(dest)) throw IOException("couldn't move ${d.folder} into place")
             dicts.addCopied(meta)
+            placeLikeThem(dicts, d, theirs)
         } finally { c.disconnect(); stage.deleteRecursively() }
+    }
+
+    private fun placeLikeThem(dicts: YomitanDictionaries, d: ShareClient.Dict, theirs: List<ShareClient.Dict>) {
+        val before = theirs.takeWhile { it.folder != d.folder }.map { it.title }.toSet()
+        val mine = dicts.all.value.firstOrNull { it.folder == d.folder } ?: return
+        val same = dicts.all.value.filter { it.lang == mine.lang && !it.hidden }
+        val by = same.indexOfLast { it.title in before } + 1 - same.indexOf(mine)
+        if (by != 0) dicts.move(d.folder, by)
     }
 }

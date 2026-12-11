@@ -54,7 +54,7 @@ internal fun PeerDicts() {
                     taking = d.folder; percent = 0; said = ""
                     scope.launch {
                         said = withContext(Dispatchers.IO) {
-                            runCatching { DictTake.take(dicts, peer.hub(), peer.deviceName(), secret, d) { got, total -> percent = if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0 } }
+                            runCatching { DictTake.take(dicts, peer.hub(), peer.deviceName(), secret, d, theirs) { got, total -> percent = if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0 } }
                                 .fold({ "${d.title}: taken" }, { "Couldn't take ${d.title}: ${it.message}" })
                         }
                         taking = null

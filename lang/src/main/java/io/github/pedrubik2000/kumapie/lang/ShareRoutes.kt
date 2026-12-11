@@ -48,6 +48,7 @@ object ShareRoutes {
         }
         out.delete()
         if (tmp.renameTo(out)) return out
-        return File(cache, "${dir.name}-${System.nanoTime()}.zip").also { tmp.renameTo(it) }
+        cache.listFiles { f -> f.name.startsWith("${dir.name}-") && f.name.endsWith(".zip") }?.forEach { it.delete() }
+        return File(cache, "${dir.name}-${System.nanoTime()}.zip").takeIf { tmp.renameTo(it) } ?: tmp
     }
 }

@@ -58,7 +58,7 @@ internal object TvMining {
 
     fun backend(context: Context, settings: Settings, lang: String) = io.github.pedrubik2000.kumapie.lang.NoPcBackend(
         io.github.pedrubik2000.kumapie.lang.Progress.of(context), lang, { languages(context, settings).of(lang) },
-        { surface, _ -> "tts:$surface" }, { languages(context, settings).japanese.say(it, "") })
+        { surface, _ -> "tts:$surface" }, { languages(context, settings).japanese.say(it, "", online = false) })
 
     fun languages(context: Context, settings: Settings): Languages {
         if (kit == null) {

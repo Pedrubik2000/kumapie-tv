@@ -64,10 +64,12 @@ internal object PcWordAudio {
         ), all)
     }
 
-    fun play(c: AudioSources.Candidate) {
+    @Synchronized fun play(hw: Headword, c: AudioSources.Candidate, i: Int = 0) {
         val bytes = runCatching { c.bytes() }.getOrNull() ?: return
-        val f = File.createTempFile("word", ".${c.ext}", File(Japanese.context.cacheDir, "ja-audio").apply { mkdirs() }).apply { deleteOnExit(); writeBytes(bytes) }
-        player.media().play(f.absolutePath)
+        val key = "${hw.expression}|${hw.reading}|$i".hashCode().toUInt().toString(16)
+        player.controls().stop()
+        val f = File(File(Japanese.context.cacheDir, "ja-audio").apply { mkdirs() }, "pc-$key.${c.ext}")
+        if (runCatching { f.writeBytes(bytes) }.isSuccess) player.media().play(f.absolutePath)
     }
 }
 
@@ -117,7 +119,7 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Line(hw.expression, Look.mincho(34.sp))
         Line("▶ say", Look.mono, Modifier.padding(bottom = 6.dp).pointerHoverIcon(PointerIcon.Hand).combinedClickable(onLongClick = { listing = true }) {
-            thread(isDaemon = true) { PcWordAudio.candidates(hw, all = false).firstOrNull()?.let(PcWordAudio::play) }
+            thread(isDaemon = true) { PcWordAudio.candidates(hw, all = false).firstOrNull()?.let { PcWordAudio.play(hw, it) } }
         })
     }
     if (listing) {
@@ -127,7 +129,7 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
             when {
                 got == null -> Line("Looking it up…", Look.mono)
                 got.isEmpty() -> Line("No recording found", Look.mono)
-                else -> got.forEach { c -> Line("▶ ${c.name}", Look.mono, Modifier.clicks { thread(isDaemon = true) { PcWordAudio.play(c) } }) }
+                else -> got.forEachIndexed { i, c -> Line("▶ ${c.name}", Look.mono, Modifier.clicks { thread(isDaemon = true) { PcWordAudio.play(hw, c, i) } }) }
             }
         }
     }

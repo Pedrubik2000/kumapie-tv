@@ -10,7 +10,6 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface Language {
@@ -166,9 +165,11 @@ class Japanese(context: Context, private val settings: Settings, val yomitan: Yo
 
     override fun say(hw: Headword) = say(hw.expression, hw.reading)
 
-    fun say(expression: String, reading: String) {
-        scope.launch {
-            if (!audio.play(expression, reading) && AudioSources.VOICEVOX in audio.order()) voice.speak(expression, reading.takeIf { it.isNotBlank() })
+    private val speaker = AudioSources.Speaker(scope)
+
+    fun say(expression: String, reading: String, online: Boolean = true) {
+        speaker.say {
+            if (!audio.play(expression, reading, online) && AudioSources.VOICEVOX in audio.order()) voice.speak(expression, reading.takeIf { it.isNotBlank() })
         }
     }
 }

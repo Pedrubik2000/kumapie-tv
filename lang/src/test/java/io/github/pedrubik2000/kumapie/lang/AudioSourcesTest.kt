@@ -14,6 +14,8 @@ import java.net.InetAddress
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.file.Files
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 
 class AudioSourcesTest {
     private val fixture = File(javaClass.classLoader!!.getResource("fastaudio/manifest.json")!!.toURI()).parentFile!!
@@ -29,6 +31,49 @@ class AudioSourcesTest {
         assertEquals("hub,pack,jpod,voicevox", AudioSources.move(null, "hub", -1))
         assertEquals("pack,hub,jpod,voicevox", AudioSources.move(null, "pack", -1))
         assertEquals("pack,hub,-jpod,voicevox", AudioSources.set(null, "jpod", false))
+    }
+
+    @Test fun unknownTokensSurviveButNeverShow() {
+        assertEquals("jpod,-x,hub,pack,voicevox", AudioSources.write(AudioSources.read("jpod,-x,hub")))
+        assertEquals("hub,-x,jpod,pack,voicevox", AudioSources.move("jpod,-x,hub", "hub", -1))
+        assertEquals(listOf("jpod", "hub", "pack", "voicevox"), AudioSources.on("jpod,-x,hub"))
+        assertEquals(listOf("jpod", "hub", "pack", "voicevox"), AudioSources.rows("jpod,y,hub").map { it.first })
+    }
+
+    @Test fun missesAreRememberedAndANewSayCancelsTheOld() = runBlocking {
+        val misses = AudioSources.Misses()
+        var looked = 0
+        repeat(2) { assertNull(misses.find("日本|") { looked++; null }) }
+        assertEquals(1, looked)
+        assertEquals("x", misses.find("other") { "x" })
+        val played = mutableListOf<Int>()
+        val speaker = AudioSources.Speaker(this)
+        speaker.say { delay(500); played += 1 }
+        speaker.say { played += 2 }.join()
+        delay(600)
+        assertEquals(listOf(2), played)
+    }
+
+    @Test fun aClosedPackAnswers500InsteadOfThrowing() {
+        val copy = File(root, "pack").also { fixture.copyRecursively(it) }
+        AudioSources.pack(copy)!!.close()
+        assertEquals(500, AudioSources.yomitan(copy, "/v/481492d40618feaa/audio/0").first)
+        assertEquals(500, AudioSources.hub(copy, mapOf("term" to "日本")).first)
+        File(copy, FastAudio.MANIFEST).setLastModified(System.currentTimeMillis() + 5_000)
+        assertEquals(200, AudioSources.hub(copy, mapOf("term" to "日本")).first)
+    }
+
+    @Test fun headAnswersHeadersOnlyAndLongLinesAreRefused() {
+        val port = AudioSources.serve(fixture, 0)!!
+        val q = "/?term=" + URLEncoder.encode("日本", "UTF-8")
+        val c = (URL("http://127.0.0.1:$port$q").openConnection() as HttpURLConnection).apply { requestMethod = "HEAD" }
+        assertEquals(200, c.responseCode)
+        assertEquals(true, c.contentLengthLong > 0)
+        assertEquals(0, c.inputStream.use { it.readBytes().size })
+        java.net.Socket("127.0.0.1", port).use { s ->
+            s.getOutputStream().write(("GET /" + "a".repeat(9000) + " HTTP/1.1\r\n\r\n").toByteArray())
+            assertEquals(true, s.getInputStream().bufferedReader().readLine().startsWith("HTTP/1.1 431"))
+        }
     }
 
     @Test fun gatherStopsAtTheFirstHitUnlessAll() {

@@ -12,6 +12,14 @@ import java.net.Socket
 import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.thread
 
 object AudioSources {
@@ -25,6 +33,9 @@ object AudioSources {
     const val PORT = 5050
     const val JPOD_NAME = "JapanesePod101"
     private const val HUB_WAIT_MS = 1_500
+    private const val JPOD_WAIT_MS = 2_000
+    private const val MAX_LINE = 8 shl 10
+    private const val REQUEST_MS = 5_000L
     private const val NO_JPOD_SIZE = 52288
     private const val MAX_CLIPS = 8
     private val none = ByteArray(0)
@@ -32,25 +43,39 @@ object AudioSources {
     class Candidate(val name: String, val ext: String, val bytes: () -> ByteArray?)
 
     fun read(value: String?): List<Pair<String, Boolean>> {
-        val got = value.orEmpty().split(',').map { it.trim() }.filter { it.removePrefix("-") in ALL }
+        val got = value.orEmpty().split(',').map { it.trim() }.filter { it.removePrefix("-").isNotEmpty() }
             .map { it.removePrefix("-") to !it.startsWith("-") }.distinctBy { it.first }
         return got + ALL.filter { id -> got.none { it.first == id } }.map { it to true }
     }
 
+    fun rows(value: String?): List<Pair<String, Boolean>> = read(value).filter { it.first in ALL }
+
     fun write(list: List<Pair<String, Boolean>>): String = list.joinToString(",") { (id, on) -> if (on) id else "-$id" }
 
-    fun on(value: String?): List<String> = read(value).filter { it.second }.map { it.first }
+    fun on(value: String?): List<String> = rows(value).filter { it.second }.map { it.first }
 
     fun move(value: String?, id: String, by: Int): String {
         val list = read(value).toMutableList()
-        val i = list.indexOfFirst { it.first == id }
-        if (i >= 0 && i + by in list.indices) java.util.Collections.swap(list, i, i + by)
+        val known = list.indices.filter { list[it].first in ALL }
+        val k = known.indexOfFirst { list[it].first == id }
+        if (k >= 0 && k + by in known.indices) java.util.Collections.swap(list, known[k], known[k + by])
         return write(list)
     }
 
     fun set(value: String?, id: String, on: Boolean): String = write(read(value).map { if (it.first == id) id to on else it })
 
+    class Misses {
+        private val keys = ConcurrentHashMap.newKeySet<String>()
+        fun <T> find(key: String, look: () -> T?): T? = if (key in keys) null else look().also { if (it == null) keys += key }
+    }
+
+    class Speaker(private val scope: CoroutineScope) {
+        private var job: Job? = null
+        @Synchronized fun say(block: suspend CoroutineScope.() -> Unit): Job { job?.cancel(); return scope.launch(block = block).also { job = it } }
+    }
+
     fun gather(order: List<String>, sources: Map<String, () -> List<Candidate>>, all: Boolean): List<Candidate> {
+        if (all) return runBlocking(Dispatchers.IO) { order.map { id -> async { runCatching { sources[id]?.invoke() }.getOrNull().orEmpty() } }.awaitAll().flatten() }
         val out = ArrayList<Candidate>()
         for (id in order) {
             out += runCatching { sources[id]?.invoke() }.getOrNull().orEmpty()
@@ -64,7 +89,6 @@ object AudioSources {
     @Synchronized fun pack(dir: File): FastAudio? {
         val stamp = File(dir, FastAudio.MANIFEST).lastModified()
         open?.takeIf { it.first == dir && it.second == stamp && stamp != 0L }?.let { return it.third }
-        open?.third?.close()
         open = null
         if (stamp == 0L) return null
         return runCatching { FastAudio(dir) }.getOrNull()?.also { open = Triple(dir, stamp, it) }
@@ -99,11 +123,11 @@ object AudioSources {
     fun packCandidates(f: FastAudio?, expression: String, reading: String): List<Candidate> =
         f?.let { pick(it, expression, reading).map { c -> Candidate(c.name, ext(c)) { f.bytes(c) } } }.orEmpty()
 
-    fun jpod(expression: String, reading: String): ByteArray? = runCatching {
+    fun jpod(expression: String, reading: String, waitMs: Int = JPOD_WAIT_MS): ByteArray? = runCatching {
         val url = "https://assets.languagepod101.com/dictionary/japanese/audiomp3.php?kanji=" + URLEncoder.encode(expression, "UTF-8") +
             if (reading.isNotBlank()) "&kana=" + URLEncoder.encode(reading, "UTF-8") else ""
         val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 8000; conn.readTimeout = 8000
+        conn.connectTimeout = waitMs / 2; conn.readTimeout = waitMs / 2
         try {
             if (conn.responseCode != 200) return@runCatching null
             conn.inputStream.use { it.readBytes() }.takeIf { it.size > 1000 && it.size != NO_JPOD_SIZE }
@@ -136,13 +160,15 @@ object AudioSources {
 
     fun hub(dir: File?, q: Map<String, String>): Pair<Int, ByteArray> {
         val f = dir?.let(::pack) ?: return 404 to none
-        q["id"]?.let { id ->
-            if (q["v"] != f.version) return 409 to none
-            return id.toIntOrNull()?.let(f::clip)?.let { 200 to f.bytes(it) } ?: (404 to none)
-        }
-        val clips = pick(f, q["term"].orEmpty(), q["reading"].orEmpty())
-        if (q["list"] == "1") return 200 to JSONArray(clips.map { JSONObject().put("name", it.name).put("ext", ext(it)).put("url", "$ROUTE?id=${it.id}&v=${f.version}") }).toString().toByteArray()
-        return clips.firstOrNull()?.let { 200 to f.bytes(it) } ?: (404 to none)
+        return runCatching {
+            q["id"]?.let { id ->
+                if (q["v"] != f.version) return 409 to none
+                return@runCatching id.toIntOrNull()?.let(f::clip)?.let { 200 to f.bytes(it) } ?: (404 to none)
+            }
+            val clips = pick(f, q["term"].orEmpty(), q["reading"].orEmpty())
+            if (q["list"] == "1") 200 to JSONArray(clips.map { JSONObject().put("name", it.name).put("ext", ext(it)).put("url", "$ROUTE?id=${it.id}&v=${f.version}") }).toString().toByteArray()
+            else clips.firstOrNull()?.let { 200 to f.bytes(it) } ?: (404 to none)
+        }.getOrElse { 500 to none }
     }
 
     fun yomitan(dir: File?, target: String, on: Boolean = true, base: String = "http://127.0.0.1:$PORT"): Triple<Int, String, ByteArray> {
@@ -153,7 +179,7 @@ object AudioSources {
         }.getOrElse { return Triple(400, "text/plain", none) }
         val f = dir?.takeIf { on }?.let(::pack)
         val clip = Regex("/v/([^/]+)/audio/(\\d+)").matchEntire(path)
-        return when {
+        return runCatching { when {
             clip != null -> f?.takeIf { it.version == clip.groupValues[1] }?.clip(clip.groupValues[2].toIntOrNull() ?: -1)
                 ?.let { Triple(200, mime(it), f.bytes(it)) } ?: Triple(404, "text/plain", none)
             path == "/" -> {
@@ -162,7 +188,7 @@ object AudioSources {
                 Triple(200, "application/json", JSONObject().put("type", "audioSourceList").put("audioSources", list).toString().toByteArray())
             }
             else -> Triple(404, "text/plain", none)
-        }
+        } }.getOrElse { Triple(500, "text/plain", none) }
     }
 
     private var server: ServerSocket? = null
@@ -175,7 +201,7 @@ object AudioSources {
         thread(isDaemon = true, name = "word-audio-$port") {
             while (!s.isClosed) {
                 val c = runCatching { s.accept() }.getOrNull() ?: break
-                thread(isDaemon = true) { c.use { runCatching { answer(it, dir, on()) } } }
+                thread(isDaemon = true) { try { runCatching { answer(c, dir, on()) } } finally { runCatching { c.close() } } }
             }
         }
         return s.localPort
@@ -183,15 +209,40 @@ object AudioSources {
 
     @Synchronized fun stop() { server?.close(); server = null }
 
+    private fun request(c: Socket): Pair<Int, String> {
+        val deadline = System.currentTimeMillis() + REQUEST_MS
+        val input = c.getInputStream().buffered()
+        val line = StringBuilder()
+        var first: String? = null
+        while (true) {
+            val left = deadline - System.currentTimeMillis()
+            if (left <= 0) return 408 to ""
+            c.soTimeout = left.toInt()
+            val b = input.read()
+            if (b < 0) return 400 to ""
+            if (b != '\n'.code) {
+                line.append(b.toChar())
+                if (line.length > MAX_LINE) return (if (first == null) 431 else 400) to ""
+                continue
+            }
+            val got = line.toString().trimEnd('\r')
+            line.clear()
+            if (first == null) first = got else if (got.isEmpty()) return 0 to first
+        }
+    }
+
     private fun answer(c: Socket, dir: File, on: Boolean) {
-        c.soTimeout = 5_000
-        val input = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-        val first = input.readLine().orEmpty().split(' ')
-        generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.count()
-        val (status, type, body) = if (first.size >= 2 && first[0] == "GET") yomitan(dir, first[1], on) else Triple(405, "text/plain", none)
+        val (bad, line) = request(c)
+        val first = line.split(' ')
+        val method = first[0]
+        val (status, type, body) = when {
+            bad != 0 -> Triple(bad, "text/plain", none)
+            first.size < 2 || method != "GET" && method != "HEAD" -> Triple(405, "text/plain", none)
+            else -> yomitan(dir, first[1], on)
+        }
         c.getOutputStream().apply {
             write("HTTP/1.1 $status X\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n".toByteArray())
-            write(body)
+            if (method != "HEAD") write(body)
             flush()
         }
     }

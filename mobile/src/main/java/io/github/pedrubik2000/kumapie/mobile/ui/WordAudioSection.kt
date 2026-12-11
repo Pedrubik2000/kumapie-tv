@@ -26,7 +26,7 @@ import io.github.pedrubik2000.kumapie.lang.AudioSources
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.block
 
-private val AUDIO_SOURCE_NAMES = mapOf("pack" to "Word audio pack on this device", "hub" to "The PC at home", "jpod" to "JapanesePod101 (online)", "voicevox" to "VOICEVOX voice")
+private val AUDIO_SOURCE_NAMES = mapOf("pack" to "Word audio pack on this device", "hub" to "The PC at home", "jpod" to "JapanesePod101 (online)", "voicevox" to "Phone voice (VOICEVOX or Android)")
 
 @Composable
 internal fun VoiceSection() {
@@ -41,7 +41,7 @@ internal fun VoiceSection() {
     val prefs = remember { Settings(context).prefs }
     var order by remember { mutableStateOf(prefs.getString(AudioSources.KEY, null)) }
     fun save(v: String) { order = v; prefs.edit().putString(AudioSources.KEY, v).apply() }
-    val sources = AudioSources.read(order)
+    val sources = AudioSources.rows(order)
     Text(tr("Tried from the top. Long press the speaker to hear every recording."), fontSize = 12.sp, color = Colors.dim)
     sources.forEachIndexed { i, (id, on) ->
         Row(Modifier.background(block(if (i % 2 == 0) 6 else 3)).padding(start = 12.dp),

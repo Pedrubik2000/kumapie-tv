@@ -15,23 +15,31 @@ class JapaneseAudio(private val context: Context) {
     private val fastDir = FastAudio.dir(context)
     private var db: SQLiteDatabase? = null
     private var player: MediaPlayer? = null
+    private val misses = AudioSources.Misses()
 
     fun order(): List<String> = AudioSources.on(Settings(context).prefs.getString(AudioSources.KEY, null))
 
-    suspend fun recording(expression: String, reading: String): File? = withContext(Dispatchers.IO) {
-        val order = order()
-        val key = key(expression, "$reading|$order")
+    suspend fun recording(expression: String, reading: String, online: Boolean = true): File? = withContext(Dispatchers.IO) {
+        val order = order().filter { online || it != AudioSources.JPOD }
+        val key = key(expression, "$reading|$order|${AudioSources.pack(fastDir)?.version}")
         cache.listFiles()?.firstOrNull { it.name.startsWith("$key.") && it.length() > 0 }?.let { return@withContext it }
-        AudioSources.gather(order, sources(expression, reading, order, all = false), all = false).firstNotNullOfOrNull { c -> c.bytes()?.let { c to it } }
-            ?.let { (c, bytes) -> File(cache, "$key.${c.ext}").apply { writeBytes(bytes) } }
+        misses.find(key) {
+            AudioSources.gather(order, sources(expression, reading, order, all = false), all = false)
+                .firstNotNullOfOrNull { c -> runCatching { c.bytes() }.getOrNull()?.let { c to it } }
+                ?.let { (c, bytes) -> File(cache, "$key.${c.ext}").apply { writeBytes(bytes) } }
+        }
     }
 
-    suspend fun recordings(expression: String, reading: String): List<Pair<String, File>> = withContext(Dispatchers.IO) {
-        val key = key(expression, reading)
+    suspend fun recordings(expression: String, reading: String): List<Candidate> = withContext(Dispatchers.IO) {
         val order = order()
-        AudioSources.gather(order, sources(expression, reading, order, all = true), all = true).mapIndexedNotNull { i, c ->
-            runCatching { c.bytes() }.getOrNull()?.let { c.name to File(cache, "$key-$i.${c.ext}").apply { writeBytes(it) } }
-        }
+        AudioSources.gather(order, sources(expression, reading, order, all = true), all = true)
+    }
+
+    suspend fun play(c: Candidate): Boolean {
+        val f = withContext(Dispatchers.IO) {
+            runCatching { c.bytes() }.getOrNull()?.let { File(cache, "pick.${c.ext}").apply { writeBytes(it) } }
+        } ?: return false
+        return play(f)
     }
 
     suspend fun play(f: File) = withContext(Dispatchers.Main) {
@@ -41,7 +49,7 @@ class JapaneseAudio(private val context: Context) {
         }.isSuccess
     }
 
-    suspend fun play(expression: String, reading: String): Boolean = recording(expression, reading)?.let { play(it) } ?: false
+    suspend fun play(expression: String, reading: String, online: Boolean = true): Boolean = recording(expression, reading, online)?.let { play(it) } ?: false
 
     private fun key(expression: String, reading: String) = (expression + "|" + reading).hashCode().toUInt().toString(16)
 
@@ -50,7 +58,7 @@ class JapaneseAudio(private val context: Context) {
         val local by lazy { if (pack != null) AudioSources.packCandidates(pack, expression, reading) else old(expression, reading) }
         return mapOf(
             AudioSources.PACK to { local },
-            AudioSources.HUB to { if (pack != null) emptyList() else hub(expression, reading, all) },
+            AudioSources.HUB to { if (pack != null && AudioSources.PACK in order) emptyList() else hub(expression, reading, all) },
             AudioSources.JPOD to {
                 if (all && AudioSources.PACK in order && local.any { it.name == AudioSources.JPOD_NAME }) emptyList() else AudioSources.jpodCandidates(expression, reading)
             },

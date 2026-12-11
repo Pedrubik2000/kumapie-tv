@@ -128,7 +128,7 @@ internal val esSettings: Map<String, String> = mapOf(
     "Word audio pack on this device" to "Paquete de audio en este dispositivo",
     "The PC at home" to "El PC de casa",
     "JapanesePod101 (online)" to "JapanesePod101 (en línea)",
-    "VOICEVOX voice" to "Voz de VOICEVOX",
+    "Phone voice (VOICEVOX or Android)" to "Voz del teléfono (VOICEVOX o Android)",
 
     "If the separate Unlock Cards app is still on, turn it off so only one opens." to
         "Si la app Unlock Cards sigue activada, desactívala para que solo se abra una.",

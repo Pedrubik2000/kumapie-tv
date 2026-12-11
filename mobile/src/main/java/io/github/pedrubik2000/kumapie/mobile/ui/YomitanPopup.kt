@@ -134,7 +134,7 @@ internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAu
 @Composable
 private fun SpeakButton(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAudio) {
     val scope = rememberCoroutineScope()
-    var list by remember(hw) { mutableStateOf<List<Pair<String, java.io.File>>?>(null) }
+    var list by remember(hw) { mutableStateOf<List<io.github.pedrubik2000.kumapie.lang.AudioSources.Candidate>?>(null) }
     var open by remember { mutableStateOf(false) }
     Box {
         Box(Modifier.size(48.dp).combinedClickable(onLongClick = {
@@ -146,7 +146,7 @@ private fun SpeakButton(hw: Headword, onSpeak: (Headword) -> Unit, audio: Japane
             when {
                 got == null -> DropdownMenuItem(text = { Text(tr("Looking it up…"), color = Colors.dim) }, onClick = {}, enabled = false)
                 got.isEmpty() -> DropdownMenuItem(text = { Text(tr("No recording found"), color = Colors.dim) }, onClick = {}, enabled = false)
-                else -> got.forEach { (name, f) -> DropdownMenuItem(text = { Text(name, color = Colors.text) }, onClick = { scope.launch { audio.play(f) } }) }
+                else -> got.forEach { c -> DropdownMenuItem(text = { Text(c.name, color = Colors.text) }, onClick = { scope.launch { audio.play(c) } }) }
             }
         }
     }

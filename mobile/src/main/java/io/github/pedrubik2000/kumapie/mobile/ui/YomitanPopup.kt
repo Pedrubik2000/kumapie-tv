@@ -13,7 +13,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import io.github.pedrubik2000.kumapie.lang.JapaneseAudio
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,7 +70,7 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
                 GlassChip(h.expression + if (h.reading.isNotBlank() && h.reading != h.expression) "  ${h.reading}" else "", i == selected) { selected = i }
             }
         }
-        Column { Header(hw, onSpeak); if (nested.isEmpty()) status?.invoke() }
+        Column { Header(hw, onSpeak, library.languages.japanese.audio); if (nested.isEmpty()) status?.invoke() }
         fitFor?.let { f -> remember(hw) { f(hw) } }?.let {
             Text(tr("In this line: %s", it), color = Colors.text, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -100,7 +107,7 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
 }
 
 @Composable
-internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit) {
+internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAudio) {
     val downsteps = hw.pitches.flatMap { it.second }.distinct()
     val badges = buildList {
         hw.terms.flatMap { it.ipa }.distinct().take(2).forEach { add(it) }
@@ -120,7 +127,28 @@ internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit) {
                     .padding(horizontal = 6.dp, vertical = 1.dp))
             }
         }
-        IconButton(onClick = { onSpeak(hw) }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, tr("Say it")) }
+        SpeakButton(hw, onSpeak, audio)
+    }
+}
+
+@Composable
+private fun SpeakButton(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAudio) {
+    val scope = rememberCoroutineScope()
+    var list by remember(hw) { mutableStateOf<List<Pair<String, java.io.File>>?>(null) }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(Modifier.size(48.dp).combinedClickable(onLongClick = {
+            open = true
+            if (list == null) scope.launch { list = audio.recordings(hw.expression, hw.reading) }
+        }) { onSpeak(hw) }, contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Filled.VolumeUp, tr("Say it")) }
+        DropdownMenu(open, { open = false }, containerColor = Color.Black) {
+            val got = list
+            when {
+                got == null -> DropdownMenuItem(text = { Text(tr("Looking it up…"), color = Colors.dim) }, onClick = {}, enabled = false)
+                got.isEmpty() -> DropdownMenuItem(text = { Text(tr("No recording found"), color = Colors.dim) }, onClick = {}, enabled = false)
+                else -> got.forEach { (name, f) -> DropdownMenuItem(text = { Text(name, color = Colors.text) }, onClick = { scope.launch { audio.play(f) } }) }
+            }
+        }
     }
 }
 

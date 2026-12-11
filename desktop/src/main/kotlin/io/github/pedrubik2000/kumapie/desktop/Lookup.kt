@@ -1,6 +1,18 @@
 package io.github.pedrubik2000.kumapie.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.lang.AudioSources
+import io.github.pedrubik2000.kumapie.lang.FastAudio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.concurrent.thread
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,6 +50,25 @@ import io.github.pedrubik2000.kumapie.ui.block
 internal object PcDicts {
     val yomitan: YomitanDictionaries by lazy { YomitanDictionaries.get(Japanese.context) }
     val finder by lazy { JapaneseLookup(Japanese.model, yomitan) }
+}
+
+internal object PcWordAudio {
+    private val player by lazy { Vlc.factory.mediaPlayers().newMediaPlayer() }
+
+    fun candidates(hw: Headword, all: Boolean): List<AudioSources.Candidate> {
+        val order = AudioSources.on(Settings(Japanese.context).prefs.getString(AudioSources.KEY, null))
+        val (e, r) = hw.expression to hw.reading
+        return AudioSources.gather(order, mapOf(
+            AudioSources.PACK to { AudioSources.packCandidates(AudioSources.pack(FastAudio.dir(Japanese.context)), e, r) },
+            AudioSources.JPOD to { AudioSources.jpodCandidates(e, r) },
+        ), all)
+    }
+
+    fun play(c: AudioSources.Candidate) {
+        val bytes = runCatching { c.bytes() }.getOrNull() ?: return
+        val f = File.createTempFile("word", ".${c.ext}", File(Japanese.context.cacheDir, "ja-audio").apply { mkdirs() }).apply { deleteOnExit(); writeBytes(bytes) }
+        player.media().play(f.absolutePath)
+    }
 }
 
 internal object PcLookup {
@@ -81,7 +112,25 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
     val downsteps = hw.pitches.flatMap { it.second }.distinct()
     val kana = hw.reading.ifBlank { hw.expression }
     if (kana != hw.expression || downsteps.isNotEmpty()) PitchReading(kana, downsteps.firstOrNull())
-    Line(hw.expression, Look.mincho(34.sp))
+    var heard by remember(hw) { mutableStateOf<List<AudioSources.Candidate>?>(null) }
+    var listing by remember(hw) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Line(hw.expression, Look.mincho(34.sp))
+        Line("▶ say", Look.mono, Modifier.padding(bottom = 6.dp).pointerHoverIcon(PointerIcon.Hand).combinedClickable(onLongClick = { listing = true }) {
+            thread(isDaemon = true) { PcWordAudio.candidates(hw, all = false).firstOrNull()?.let(PcWordAudio::play) }
+        })
+    }
+    if (listing) {
+        LaunchedEffect(hw) { heard = withContext(Dispatchers.IO) { PcWordAudio.candidates(hw, all = true) } }
+        Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val got = heard
+            when {
+                got == null -> Line("Looking it up…", Look.mono)
+                got.isEmpty() -> Line("No recording found", Look.mono)
+                else -> got.forEach { c -> Line("▶ ${c.name}", Look.mono, Modifier.clicks { thread(isDaemon = true) { PcWordAudio.play(c) } }) }
+            }
+        }
+    }
     FrequencyLine(hw.frequencies, "bar", hw.expression.any { it in '一'..'鿿' || it == '々' }, 12.sp)
     WordStatus(word, surface)
     var more by remember(entry) { mutableStateOf(false) }

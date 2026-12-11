@@ -275,28 +275,6 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
 }
 
 @Composable
-private fun VoiceSection() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val voices = remember { io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices(context) }
-    val lang = io.github.pedrubik2000.kumapie.data.Lang.JAPANESE
-    val spec = io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices.VOICES.getValue(lang)
-    val state by remember { voices.state(lang) }.collectAsState(initial = null)
-    var ready by remember { mutableStateOf(voices.isReady(lang)) }
-    LaunchedEffect(state) { ready = voices.isReady(lang) }
-    CapsLabel(tr("Word audio"), Modifier, Colors.dim)
-    when {
-        ready -> Text(tr("%1\$s words without a recording: %2\$s's voice, on this device.", lang.displayName, spec.name), fontSize = 14.sp)
-        state != null -> Text(tr("%1\$s voice: %2\$s", lang.displayName, state), fontSize = 14.sp, color = Colors.dim)
-        else -> LookButton(onClick = { voices.download(lang) }) {
-            CapsText(tr("Download %1\$s's %2\$s voice (about %3\$d MB, on Wi-Fi)", spec.name, lang.displayName, spec.mb))
-        }
-    }
-    LookButton(onClick = {
-        runCatching { context.startActivity(android.content.Intent("com.android.settings.TTS_SETTINGS")) }
-    }) { CapsText(tr("Speech settings")) }
-}
-
-@Composable
 private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     var rd by remember { mutableStateOf(library.settings.rdToken) }
     var jimaku by remember { mutableStateOf(library.settings.jimakuKey) }

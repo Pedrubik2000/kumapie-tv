@@ -9,7 +9,9 @@ import java.io.File
 import java.security.MessageDigest
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Word
+import io.github.pedrubik2000.kumapie.lang.AudioSources
 import io.github.pedrubik2000.kumapie.lang.CardIndex
+import io.github.pedrubik2000.kumapie.lang.FastAudio
 import io.github.pedrubik2000.kumapie.lang.Japanese
 import io.github.pedrubik2000.kumapie.lang.KnownWords
 import io.github.pedrubik2000.kumapie.lang.WordSync
@@ -39,7 +41,13 @@ class WordColours : ContentProvider() {
         runBlocking { known.reloadCards() }
     }
 
-    override fun onCreate() = true
+    override fun onCreate(): Boolean {
+        val app = context?.applicationContext ?: return true
+        kotlin.concurrent.thread(isDaemon = true) {
+            AudioSources.serve(FastAudio.dir(app)) { AudioSources.PACK in AudioSources.on(Settings(app).prefs.getString(AudioSources.KEY, null)) }
+        }
+        return true
+    }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor {
         if (uri.lastPathSegment == "settings") {

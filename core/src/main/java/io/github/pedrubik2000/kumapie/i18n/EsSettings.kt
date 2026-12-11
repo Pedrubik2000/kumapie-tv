@@ -124,6 +124,11 @@ internal val esSettings: Map<String, String> = mapOf(
 
     "Word audio" to "Audio de palabras",
     "Speech settings" to "Ajustes de voz",
+    "Tried from the top. Long press the speaker to hear every recording." to "Se prueban de arriba abajo. Mantén pulsado el altavoz para oír todas las grabaciones.",
+    "Word audio pack on this device" to "Paquete de audio en este dispositivo",
+    "The PC at home" to "El PC de casa",
+    "JapanesePod101 (online)" to "JapanesePod101 (en línea)",
+    "VOICEVOX voice" to "Voz de VOICEVOX",
 
     "If the separate Unlock Cards app is still on, turn it off so only one opens." to
         "Si la app Unlock Cards sigue activada, desactívala para que solo se abra una.",

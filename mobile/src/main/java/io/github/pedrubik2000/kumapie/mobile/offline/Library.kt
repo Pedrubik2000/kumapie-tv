@@ -136,6 +136,6 @@ class Library(context: Context, val settings: Settings) {
     private val episodeCache = java.util.concurrent.ConcurrentHashMap<String, EpisodeDetail>()
 
     fun backend(lang: String = "ja"): Backend =
-        NoPcBackend(progress, lang, { languages.ofWord(it, lang) }, { surface, _ -> "tts:$surface" }, { languages.of(lang).voice.speak(it) }, ::syncLater)
+        NoPcBackend(progress, lang, { languages.ofWord(it, lang) }, { surface, _ -> "tts:$surface" }, { languages.japanese.say(it, "") }, ::syncLater)
 
 }

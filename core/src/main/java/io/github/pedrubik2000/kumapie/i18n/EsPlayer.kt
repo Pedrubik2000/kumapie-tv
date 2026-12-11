@@ -96,6 +96,7 @@ internal val esPlayer: Map<String, String> = mapOf(
     "Reading" to "Lectura",
     "Meaning" to "Significado",
     "Looking it up…" to "Buscando…",
+    "No recording found" to "No se encontró ninguna grabación",
     "In this line: %s" to "En esta línea: %s",
     "Not in the dictionary." to "No está en el diccionario.",
     "Download the recommended %s dictionaries in Settings to see meanings here." to

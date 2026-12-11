@@ -46,6 +46,7 @@ object ShareRoutes {
                 else -> FastAudio.file(audio, name)?.let { Reply(200, none, file = it) } ?: Reply(404, none)
             }
         }
+        server.route(AudioSources.ROUTE) { call -> AudioSources.hub(audio, call.query).let { (code, body) -> Reply(code, body) } }
         server.route("/share/dict") { call ->
             folder(dictBase, call.query["folder"].orEmpty(), dicts())?.let { Reply(200, none, file = zip(it, cache)) } ?: Reply(404, none)
         }

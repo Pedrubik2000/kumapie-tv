@@ -164,8 +164,12 @@ class Japanese(context: Context, private val settings: Settings, val yomitan: Yo
     override fun markKey(word: String) = word
     override fun wordOfMark(key: String) = markWord(key)
 
-    override fun say(hw: Headword) {
-        scope.launch { if (!audio.play(hw.expression, hw.reading)) voice.speak(hw.expression, hw.reading.takeIf { it.isNotBlank() }) }
+    override fun say(hw: Headword) = say(hw.expression, hw.reading)
+
+    fun say(expression: String, reading: String) {
+        scope.launch {
+            if (!audio.play(expression, reading) && AudioSources.VOICEVOX in audio.order()) voice.speak(expression, reading.takeIf { it.isNotBlank() })
+        }
     }
 }
 

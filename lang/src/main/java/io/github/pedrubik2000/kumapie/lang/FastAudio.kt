@@ -17,11 +17,12 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicBoolean
 
 class FastAudio(dir: File) : Closeable {
-    class Clip(val source: String, val name: String, val reading: String?, val path: String, val mime: Int, val offset: Long, val length: Long)
+    class Clip(val source: String, val name: String, val reading: String?, val path: String, val mime: Int, val offset: Long, val length: Long, val id: Int = -1)
 
     private val manifest = JSONObject(File(dir, MANIFEST).readText())
     val version: String = manifest.getString("bundleVersion")
     private val sources = manifest.getJSONArray("sources").let { a -> List(a.length()) { a.getJSONObject(it).getString("id") } }
+    private val names = manifest.getJSONArray("sources").let { a -> List(a.length()) { a.getJSONObject(it).optString("display", sources[it]) } }
     private val index = RandomAccessFile(File(dir, manifest.getString("lookupFile")), "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }.order(ByteOrder.LITTLE_ENDIAN)
 
     init {
@@ -29,6 +30,7 @@ class FastAudio(dir: File) : Closeable {
     }
 
     private val terms = index.getLong(16)
+    private val clips = index.getLong(32)
     private val fanout = index.getLong(40).toInt()
     private val termsAt = index.getLong(48).toInt()
     private val recordsAt = index.getLong(56).toInt()
@@ -55,12 +57,20 @@ class FastAudio(dir: File) : Closeable {
                 val p = recordsAt + 32 * r.toInt()
                 val got = string(p)
                 if (!reading.isNullOrEmpty() && got != null && got != reading) continue
-                val a = audioAt + 40 * u32(p + 24).toInt()
+                val id = u32(p + 24).toInt()
+                val a = audioAt + 40 * id
                 out += Clip(sources[index.getShort(p + 28).toInt()], string(p + 16).orEmpty(), got, string(a + 16).orEmpty(),
-                    index.get(a + 34).toInt(), index.getLong(a), index.getLong(a + 8))
+                    index.get(a + 34).toInt(), index.getLong(a), index.getLong(a + 8), id)
             }
         }
         return out
+    }
+
+    fun clip(id: Int): Clip? {
+        if (id < 0 || id >= clips) return null
+        val a = audioAt + 40 * id
+        val s = index.getShort(a + 32).toInt()
+        return Clip(sources.getOrElse(s) { "" }, names.getOrElse(s) { "" }, null, string(a + 16).orEmpty(), index.get(a + 34).toInt(), index.getLong(a), index.getLong(a + 8), id)
     }
 
     fun bytes(c: Clip): ByteArray {

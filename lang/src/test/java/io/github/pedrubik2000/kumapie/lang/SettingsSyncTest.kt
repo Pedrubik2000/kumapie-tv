@@ -77,6 +77,23 @@ class SettingsSyncTest {
         assertEquals(order, p.map[DictOrder.KEY])
     }
 
+    @Test fun profilesFromTwoDevicesAreJoined() {
+        fun p(id: String, name: String) = Prefs(mapOf(DictProfiles.KEY to """[{"id":"main","name":"Main","order":[]},{"id":"$id","name":"$name","order":[]}]"""))
+        val tab = p("aaaaaaaaaaaa", "Novels")
+        val phone = p("bbbbbbbbbbbb", "Anime")
+        val ts = state()
+        val ps = state()
+        val tabOut = SettingsSync.outgoing(tab, ts, "tab", 1)
+        assertEquals(setOf(DictProfiles.KEY), SettingsSync.incoming(phone, ps, hub(tabOut, SettingsSync.outgoing(phone, ps, "phone", 1))))
+        val both = listOf("main", "aaaaaaaaaaaa", "bbbbbbbbbbbb")
+        assertEquals(both, DictProfiles.live(phone.map[DictProfiles.KEY] as String).map { it.id })
+        val phoneOut = SettingsSync.outgoing(phone, ps, "phone", 2)
+        assertEquals(2L, phoneOut.getJSONObject("shared.dict_profiles").getLong("t"))
+        SettingsSync.incoming(tab, ts, hub(tabOut, phoneOut))
+        assertEquals(both, DictProfiles.live(tab.map[DictProfiles.KEY] as String).map { it.id })
+        assertEquals(2L, SettingsSync.outgoing(tab, ts, "tab", 3).getJSONObject("shared.dict_profiles").getLong("t"))
+    }
+
     @Test fun wrongTypeIsNotWritten() {
         val p = Prefs(mapOf("seek_step" to 5))
         val s = state()

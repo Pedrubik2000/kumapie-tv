@@ -50,8 +50,8 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private val _shown = MutableStateFlow(_all.value.filterNot { it.hidden })
     val all: StateFlow<List<Dict>> = _shown
     val series get() = _all.value.filter { it.hidden }
-    private val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
-    init { if (!prefs.contains(DictOrder.KEY)) prefs.edit().putString(DictOrder.KEY, DictOrder.of(_all.value)).apply() }
+    internal val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
+    init { if (!prefs.contains(DictOrder.KEY) || !prefs.contains(DictProfiles.KEY)) saveOrders(_all.value) }
 
     fun of(lang: Lang): List<Dict> { if (stamp.changed()) reload(); return _shown.value.filter { it.lang == lang.code } }
 
@@ -158,7 +158,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
         }
     }
 
-    @Synchronized fun takeOrder(order: String?) = edit { DictOrder.apply(it, order) }
+    @Synchronized internal fun reorder(order: String?) = edit { DictOrder.apply(it, order) }
 
     @Synchronized fun delete(folder: String) {
         edit { l -> l.filter { it.folder != folder } }
@@ -282,7 +282,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private fun save(list: List<Dict>) {
         _all.value = list; _shown.value = list.filterNot { it.hidden }; version++
         stamp.write(JSONArray(list.map(DictJson::toJson)).toString())
-        prefs.edit().putString(DictOrder.KEY, DictOrder.outgoing(prefs.getString(DictOrder.KEY, null), list)).apply()
+        saveOrders(list)
     }
 
     fun addCopied(d: Dict, at: (List<Dict>) -> Int = { it.size }) = synchronized(this) { if (_all.value.none { it.folder == d.folder }) edit { l -> l.toMutableList().apply { add(at(l).coerceIn(0, l.size), d) } } }

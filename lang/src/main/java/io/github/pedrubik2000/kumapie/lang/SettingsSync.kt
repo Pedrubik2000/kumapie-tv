@@ -8,7 +8,7 @@ import java.io.File
 object SettingsSync {
     const val PART = "settings"
     private const val APP = "kumapie."
-    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order")
+    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order", DictProfiles.KEY to "shared.dict_profiles")
     private val MINE = setOf(
         "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key",
         "addons", "torrents_on", "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
@@ -49,7 +49,7 @@ object SettingsSync {
             val e = theirs.optJSONObject(n) ?: continue
             val m = mine.optJSONObject(n)
             if (m != null && !newer(e, m)) continue
-            val v = e.opt("v")
+            val v = e.opt("v").let { if (k == DictProfiles.KEY && it is String) DictProfiles.merge(all[k] as? String, it) else it }
             if (!same(json(all[k]), v)) { if (!put(edit, k, v, all[k])) continue; changed += k }
             mine.put(n, e)
         }

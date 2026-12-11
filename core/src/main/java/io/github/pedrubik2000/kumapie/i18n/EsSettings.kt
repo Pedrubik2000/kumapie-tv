@@ -211,4 +211,10 @@ internal val esSettings: Map<String, String> = mapOf(
     "Allow %1\$s (code %2\$s)" to "Permitir %1\$s (código %2\$s)",
     "Words with a card on another device" to "Palabras con tarjeta en otro dispositivo",
     "Already a card on %s. Mine it again to make one here too." to "Ya tiene tarjeta en %s. Vuelve a añadirla para tener una aquí también.",
+    "Profile" to "Perfil",
+    "Main" to "Principal",
+    "New profile" to "Nuevo perfil",
+    "Rename" to "Cambiar nombre",
+    "Name" to "Nombre",
+    "It goes away on every device. Devices using it go back to Main." to "Se borra en todos los dispositivos. Los que lo usan vuelven a Principal.",
 )

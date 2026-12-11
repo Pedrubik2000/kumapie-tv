@@ -216,6 +216,7 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
     }
 
     CapsLabel(tr("Dictionaries (Yomitan)"), Modifier, Colors.dim)
+    DictProfilesRow(dicts, all)
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (langs.size > 1) langs.forEach { l ->
             LookChip(selected = lang == l, onClick = { lang = l }, label = { Text(tr(l.name)) })

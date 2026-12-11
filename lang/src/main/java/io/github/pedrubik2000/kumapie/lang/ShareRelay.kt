@@ -1,26 +1,30 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kumahub.srs.PeerSync
 import kumahub.srs.hub.HubServer
 import kumahub.srs.hub.HubStore
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentLinkedQueue
 
-class ShareRelay(private val hub: HubStore, private val port: Int = HubServer.PORT, private val waitMs: Int = 2_000) {
+class ShareRelay(private val hub: HubStore, private val port: Int = HubServer.PORT, private val waitMs: Int = 1_200) {
     fun others(caller: String?): List<SavedEpisodes.Meta> {
         val asked = hub.peers().filter { it != caller && it != hub.hubName }.mapNotNull { name -> reach(name)?.let { name to it } }
-        return runBlocking(Dispatchers.IO) {
-            asked.map { (name, at) ->
-                async {
-                    runCatching { ShareClient.list(at.first, hub.hubName, at.second, "$LIST?$OWN=1", waitMs) }.getOrNull()
-                        ?.let { l -> l.episodes.map { it.copy(device = name, label = l.label.ifEmpty { name }) } }.orEmpty()
-                }
-            }.awaitAll().flatten()
+        val got = ConcurrentLinkedQueue<List<SavedEpisodes.Meta>>()
+        val jobs = asked.map { (name, at) ->
+            asking.launch {
+                runCatching { ShareClient.list(at.first, hub.hubName, at.second, "$LIST?$OWN=1", waitMs) }.getOrNull()
+                    ?.let { l -> got += l.episodes.map { it.copy(device = name, label = l.label.ifEmpty { name }) } }
+            }
         }
+        runBlocking { withTimeoutOrNull(waitMs.toLong()) { jobs.joinAll() } }
+        return got.flatten()
     }
 
     fun has(device: String) = reach(device) != null
@@ -43,6 +47,7 @@ class ShareRelay(private val hub: HubStore, private val port: Int = HubServer.PO
     companion object {
         const val LIST = "/share/list"
         const val OWN = "own"
+        private val asking = CoroutineScope(Dispatchers.IO)
 
         fun start(range: String?): Long = range?.substringAfter("bytes=", "")?.substringBefore('-')?.trim()?.toLongOrNull() ?: 0L
     }

@@ -225,6 +225,7 @@ internal val esSettings: Map<String, String> = mapOf(
     "%1\$s with %2\$s · took: %3\$s · gave: %4\$s" to "%1\$s con %2\$s · recibido: %3\$s · enviado: %4\$s",
     "%1\$s %2\$s synced · took: %3\$s" to "%1\$s %2\$s se sincronizó · recibido: %3\$s",
     "Answering your other devices" to "Respondiendo a tus otros dispositivos",
+    "This device isn't answering other devices: turn it on there first." to "Este dispositivo no responde a otros: actívalo allí primero.",
     "kumapie syncs them over the home Wi-Fi." to "kumapie los sincroniza por el Wi-Fi de casa.",
     "Sync with another device" to "Sincronizar con otro dispositivo",
     "Words known, marks, reviews, places and stats, over the home Wi-Fi. Each device keeps its own cards." to "Palabras conocidas, marcas, repasos, posiciones y estadísticas, por el Wi-Fi de casa. Cada dispositivo guarda sus propias tarjetas.",

@@ -24,12 +24,14 @@ import kumahub.srs.hub.HubServer
 object SyncListener {
     private var server: HubServer? = null
     private var registration: NsdManager.RegistrationListener? = null
+    @Volatile private var pairable = false
 
     val running: Boolean @Synchronized get() = server != null
 
     @Synchronized fun start(context: Context, announce: Boolean = true) {
         val app = context.applicationContext
-        val s = server ?: runCatching { KumapieHub.server(app).also { it.start() } }.getOrElse { KumapieHub.server(app, port = 0).also { it.start() } }.also {
+        if (announce) pairable = true
+        val s = server ?: runCatching { open(app, DeviceSync.PORT).also { it.start() } }.getOrElse { open(app, 0).also { it.start() } }.also {
             server = it
             ShareRoutes.add(it, app, android.provider.Settings.Global.getString(app.contentResolver, "device_name") ?: Build.MODEL.orEmpty())
             Log.i("kumapie", "sync: answering on port ${it.localPort}")
@@ -45,7 +47,20 @@ object SyncListener {
         runCatching { app.getSystemService(NsdManager::class.java).registerService(info, NsdManager.PROTOCOL_DNS_SD, reg); registration = reg }
     }
 
+    private fun open(app: Context, port: Int): HubServer {
+        val store = KumapieHub.store(app)
+        val refused = HubServer.Reply(403, tr("This device isn't answering other devices: turn it on there first.").toByteArray())
+        lateinit var s: HubServer
+        s = HubServer(store, port, null, log = { runCatching { Log.i("kumapie", it) } }, tr = { tr(it) }, onChange = { KumapieHub.mirror(s) },
+            gate = { if (it == "/pair" && !pairable) refused else KumapieHub.gate(app, it) },
+            setup = { d, secrets, sig, body -> if (d == SharePeer.hub(app)) refused else KumapieHub.setup(app, store, d, secrets, sig, body) },
+            merger = { req -> check(SharePeer.mayMerge(app, req)) { "share only" }; KumapieHub.merge(app, store, req) })
+        KumapieHub.current = s
+        return s
+    }
+
     @Synchronized fun stop(context: Context) {
+        pairable = false
         server?.let { s -> s.stop(wait = false); if (KumapieHub.current === s) KumapieHub.current = null }
         server = null
         registration?.let { r -> runCatching { context.applicationContext.getSystemService(NsdManager::class.java).unregisterService(r) } }

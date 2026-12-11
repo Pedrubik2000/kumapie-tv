@@ -58,6 +58,16 @@ class ShareRelayTest {
         assertEquals(listOf(onPc.id), ShareClient.list(address, "Phone", "secP", "/share/list?own=1").episodes.map { it.id })
     }
 
+    @Test fun aDeviceThatNeverAnswersCostsTheListAtMostTheDeadline() {
+        val (_, address) = setup()
+        java.net.ServerSocket(servers[0].localPort, 50, InetAddress.getByName("127.0.0.4")).use {
+            val t0 = System.nanoTime()
+            val got = ShareClient.list(address, "Tab", "secT").episodes.map { it.id }
+            assertTrue((System.nanoTime() - t0) / 1_000_000 < 2_000)
+            assertEquals(listOf(onPc.id, onPhone.id), got)
+        }
+    }
+
     @Test fun aFileFromAnotherDeviceStreamsThroughTheHubAndResumes() {
         val (_, address) = setup()
         val mine = SavedEpisodes(File(root, "tab-copy"))

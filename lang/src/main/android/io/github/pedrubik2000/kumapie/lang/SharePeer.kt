@@ -14,6 +14,26 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 object SharePeer {
     private const val LIST_WAIT_MS = 2_500L
+    private const val HUB = "share_hub"
+
+    fun hub(context: Context): String? = Settings(context).prefs.getString(HUB, null)
+
+    fun trustHub(context: Context, hub: String, secret: String) {
+        val store = KumapieHub.store(context)
+        val old = hub(context)
+        if (old == hub && store.secretOf(hub) == secret) return
+        if (old != null && old != hub) store.removePeer(old)
+        if (store.secretOf(hub) != secret) { store.removePeer(hub); store.addPeer(hub, secret) }
+        Settings(context).prefs.edit().putString(HUB, hub).apply()
+    }
+
+    fun forgetHub(context: Context) {
+        hub(context)?.let { KumapieHub.store(context).removePeer(it) }
+        Settings(context).prefs.edit().remove(HUB).apply()
+    }
+
+    fun mayMerge(context: Context, req: org.json.JSONObject): Boolean =
+        req.optString("device").let { it.isNotEmpty() && it != hub(context) && it in KumapieHub.store(context).peers() }
 
     fun peer(context: Context): DeviceSync.Peer? = DeviceSync.with(Settings(context))
 

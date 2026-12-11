@@ -42,9 +42,13 @@ object PcShare {
         return withContext(Dispatchers.IO) { relay.others(null).associateBy { it.id } }.also { last = System.currentTimeMillis() to it }
     }
 
+    private const val STREAMS = 4
+    private val token = kumahub.srs.PeerSync.newSecret()
+
     private val proxy by lazy {
-        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
-            executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+        System.setProperty("sun.net.httpserver.maxReqTime", "10")
+        HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
+            executor = Executors.newFixedThreadPool(STREAMS) { r -> Thread(r).apply { isDaemon = true } }
             createContext("/share/file") { x -> try { relayTo(x) } finally { x.close() } }
             start()
         }
@@ -52,6 +56,9 @@ object PcShare {
 
     private fun relayTo(x: HttpExchange) {
         val q = x.requestURI.rawQuery.orEmpty().split('&').associate { URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+        val known = x.requestHeaders.getFirst("Host") == "127.0.0.1:${x.localAddress.port}" &&
+            java.security.MessageDigest.isEqual(q["t"].orEmpty().toByteArray(), token.toByteArray())
+        if (!known) return x.sendResponseHeaders(403, -1)
         val up = runCatching { PcHub.relay?.open(q["from"].orEmpty(), q["id"].orEmpty(), x.requestHeaders.getFirst("Range")) }.getOrNull()
             ?: return x.sendResponseHeaders(502, -1)
         up.input.use { input ->
@@ -64,7 +71,7 @@ object PcShare {
     }
 
     private fun peerUrl(id: String): String? = last?.second?.get(id)?.let { m ->
-        "http://127.0.0.1:${proxy.address.port}/share/file?id=${URLEncoder.encode(id, "UTF-8")}&from=${URLEncoder.encode(m.device, "UTF-8")}"
+        "http://127.0.0.1:${proxy.address.port}/share/file?id=${URLEncoder.encode(id, "UTF-8")}&from=${URLEncoder.encode(m.device, "UTF-8")}&t=$token"
     }
 
     fun source(addons: Discovery, settings: Settings) = EpisodeSource(store, object : EpisodeSource.Peer {

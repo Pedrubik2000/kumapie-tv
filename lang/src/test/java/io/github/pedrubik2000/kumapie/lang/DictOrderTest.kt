@@ -14,6 +14,13 @@ class DictOrderTest {
         assertEquals(listOf("JPDB", "JMdict-", "Shinmeikai"), titles(DictOrder.apply(tablet, DictOrder.of(pc))))
     }
 
+    @Test fun anUpdatedDictionaryKeepsItsPlace() {
+        val tablet = listOf(d("JMdict [2026-12-09]"), d("Jitendex.org [2026-11-23]", on = false))
+        val pc = listOf(d("Jitendex.org [2026-10-03]"), d("JMdict [2026-12-08]"))
+        assertEquals(listOf("JMdict [2026-12-08]", "Jitendex.org [2026-10-03]-"), titles(DictOrder.apply(pc, DictOrder.of(tablet))))
+        assertEquals("A [x]", DictOrder.base("A [x] [2026-01-01] "))
+    }
+
     @Test fun aDictionaryOnlyHereKeepsItsPlace() {
         val tablet = listOf(d("JMdict"), d("Shinmeikai"), d("JPDB"))
         val pc = listOf(d("JMdict"))

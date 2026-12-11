@@ -118,6 +118,7 @@ object DeviceSync {
         forget(Settings(context))
         SharePeer.forgetHub(context)
         if (!Settings(context).prefs.getBoolean(ANSWERS, false)) SyncListener.stop(context)
+        if (!keepAnswering(Settings(context))) SyncService.stop(context)
         WorkManager.getInstance(context).run { cancelUniqueWork(WORK); cancelUniqueWork("$WORK-now") }
     }
 
@@ -138,8 +139,10 @@ object DeviceSync {
         last.value = settings.prefs.getString(LAST, "").orEmpty()
         val answers = settings.prefs.getBoolean(ANSWERS, false)
         if (answers || with(settings) != null) SyncListener.start(context, announce = answers)
-        if (answers && settings.prefs.getBoolean(BACKGROUND, false)) SyncService.start(context)
+        if (keepAnswering(settings)) SyncService.start(context)
     }
+
+    fun keepAnswering(settings: Settings) = with(settings) != null || settings.prefs.getBoolean(ANSWERS, false) && settings.prefs.getBoolean(BACKGROUND, false)
 
     fun schedule(context: Context) {
         val settings = Settings(context)

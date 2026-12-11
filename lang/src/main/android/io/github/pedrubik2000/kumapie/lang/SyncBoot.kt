@@ -9,6 +9,6 @@ class SyncBoot : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val settings = Settings(context)
-        if (settings.prefs.getBoolean(DeviceSync.ANSWERS, false) && settings.prefs.getBoolean(DeviceSync.BACKGROUND, false)) SyncService.start(context)
+        if (DeviceSync.keepAnswering(settings)) SyncService.start(context)
     }
 }

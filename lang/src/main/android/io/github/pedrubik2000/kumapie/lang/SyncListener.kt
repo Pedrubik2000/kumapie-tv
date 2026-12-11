@@ -87,7 +87,7 @@ class SyncService : Service() {
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
         val cm = getSystemService(ConnectivityManager::class.java)
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { synchronized(wifi) { wifi += network }; SyncListener.start(this@SyncService) }
+            override fun onAvailable(network: Network) { synchronized(wifi) { wifi += network }; SyncListener.start(this@SyncService, announce = io.github.pedrubik2000.kumapie.data.Settings(this@SyncService).prefs.getBoolean(DeviceSync.ANSWERS, false)) }
             override fun onLost(network: Network) { if (synchronized(wifi) { wifi -= network; wifi.isEmpty() }) SyncListener.stop(this@SyncService) }
         }
         cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), cb)
@@ -113,6 +113,6 @@ class SyncService : Service() {
                 .onFailure { Log.w("kumapie", "sync service: $it") }
         }
 
-        fun stop(context: Context) = context.stopService(Intent(context, SyncService::class.java))
+        fun stop(context: Context) { if (!DeviceSync.keepAnswering(io.github.pedrubik2000.kumapie.data.Settings(context))) context.stopService(Intent(context, SyncService::class.java)) }
     }
 }

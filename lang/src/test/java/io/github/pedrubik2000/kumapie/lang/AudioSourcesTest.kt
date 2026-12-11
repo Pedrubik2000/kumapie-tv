@@ -46,6 +46,12 @@ class AudioSourcesTest {
         repeat(2) { assertNull(misses.find("日本|") { looked++; null }) }
         assertEquals(1, looked)
         assertEquals("x", misses.find("other") { "x" })
+        var t = 0L
+        val timed = AudioSources.Misses(1000) { t }
+        assertNull(timed.find("k") { null })
+        assertNull(timed.find("k") { "too soon" })
+        t = 1001
+        assertEquals("again", timed.find("k") { "again" })
         val played = mutableListOf<Int>()
         val speaker = AudioSources.Speaker(this)
         speaker.say { delay(500); played += 1 }

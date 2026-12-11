@@ -64,9 +64,10 @@ object AudioSources {
 
     fun set(value: String?, id: String, on: Boolean): String = write(read(value).map { if (it.first == id) id to on else it })
 
-    class Misses {
-        private val keys = ConcurrentHashMap.newKeySet<String>()
-        fun <T> find(key: String, look: () -> T?): T? = if (key in keys) null else look().also { if (it == null) keys += key }
+    class Misses(private val forMs: Long = 10 * 60_000L, private val now: () -> Long = System::currentTimeMillis) {
+        private val since = ConcurrentHashMap<String, Long>()
+        fun <T> find(key: String, look: () -> T?): T? =
+            if ((since[key] ?: Long.MIN_VALUE / 2) > now() - forMs) null else look().also { if (it == null) since[key] = now() else since.remove(key) }
     }
 
     class Speaker(private val scope: CoroutineScope) {

@@ -153,10 +153,11 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
     LaunchedEffect(title.id, copied) { while (true) { here = SharePeer.here(context); kotlinx.coroutines.delay(5_000) } }
     fun from(e: JSONObject) = SharePick.from(e.getString("id"), here, peer.keys)
     fun play(e: JSONObject?) {
-        val base = e?.let { SharePeer.base(title, it.getString("id"), it.optInt("number")) }
+        val source = SharePeer.source(context)
+        val base = e?.let { source.query(title, it.getString("id"), "${title.name} ${it.optInt("number")}") }
         val q = when (e?.let(::from)) {
-            SharePick.From.HERE -> SharePeer.hereQuery(context, base!!)
-            SharePick.From.PEER -> SharePeer.peerQuery(context, base!!)
+            SharePick.From.HERE -> source.saved(base!!)
+            SharePick.From.PEER -> source.onPeer(base!!)
             else -> null
         }
         (q ?: page.play(e))?.let(onWatch)

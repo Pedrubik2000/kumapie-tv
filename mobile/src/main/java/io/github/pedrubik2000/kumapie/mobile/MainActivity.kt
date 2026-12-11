@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
-import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.ui.TabletRail
 import io.github.pedrubik2000.kumapie.mobile.ui.destinations
@@ -206,9 +205,8 @@ fun App(library: Library) {
                             looking = true
                             android.widget.Toast.makeText(context, tr("Looking for a file…"), android.widget.Toast.LENGTH_SHORT).show()
                             scope.launch {
-                                val q = io.github.pedrubik2000.kumapie.lang.SharePeer.pick(context, io.github.pedrubik2000.kumapie.lang.SharePeer.base(r.found, e.id, e.number ?: 0)
-                                    + ("title" to io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title"))) ?: settings.prefs.fileUsed(e.id) ?: runCatching {
-                                    io.github.pedrubik2000.kumapie.data.TitlePage(library.discovery, r.found).best(e.id, io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title")) }.getOrNull()
+                                val source = io.github.pedrubik2000.kumapie.lang.SharePeer.source(context, library.discovery)
+                                val q = source.find(r.found, source.query(r.found, e.id, io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title")))
                                 looking = false
                                 stack += q?.let { Screen.Watch(it) } ?: Screen.Discover(r.found)
                             }

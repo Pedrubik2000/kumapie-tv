@@ -80,7 +80,7 @@ class StreamBackend(private val addons: Addons, private val prefs: SharedPrefere
 
     fun opened(ok: Boolean, durationMs: Long) {
         lengthMs = durationMs
-        if (ok && !notAnEpisode(durationMs) && !PcShare.ours(query["url"])) prefs.rememberFile(query) else prefs.forgetFile(id)
+        if (ok && !notAnEpisode(durationMs) && !io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) prefs.rememberFile(query) else prefs.forgetFile(id)
     }
 
     private fun place(pos: Double, durationMs: Long) {

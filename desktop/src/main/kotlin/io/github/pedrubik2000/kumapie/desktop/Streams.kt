@@ -54,7 +54,6 @@ import io.github.pedrubik2000.kumapie.data.Jimaku
 import io.github.pedrubik2000.kumapie.data.Scene
 import io.github.pedrubik2000.kumapie.data.Segment
 import io.github.pedrubik2000.kumapie.data.StreamedEpisode
-import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.isLast
@@ -276,8 +275,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     var error by remember(pick) { mutableStateOf<String?>(null) }
     LaunchedEffect(pick) {
         runCatching {
-            val query = pick.query ?: PcShare.pick(pick.title, pick.episode, pick.name) ?: settings.prefs.fileUsed(pick.episode)
-                ?: TitlePage(addons, pick.title).run { loadKept(); best(pick.episode, pick.name) } ?: error("No file plays for this episode")
+            val query = pick.query ?: PcShare.source(addons, settings).let { it.find(pick.title, it.query(pick.title, pick.episode, pick.name)) } ?: error("No file plays for this episode")
             val start = StreamStart.of(query, settings.prefs) as? StreamStart.Alone ?: error("This file is a torrent: the PC app plays Real-Debrid links only")
             step = "Looking for subtitles…"
             streamEpisode(settings, pick, query, start) { step = it }.let { s ->

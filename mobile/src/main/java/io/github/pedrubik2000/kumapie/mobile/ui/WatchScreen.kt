@@ -106,7 +106,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) loaded = true
-                if (state == Player.STATE_READY && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.SharePeer.ours(query["url"])) library.settings.prefs.rememberFile(query)
+                if (state == Player.STATE_READY && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) library.settings.prefs.rememberFile(query)
                 if (state != Player.STATE_ENDED) return
                 io.github.pedrubik2000.kumapie.lang.SharePeer.deleteWatched(context.applicationContext, query["id"])
                 if (last) { s?.leave(); (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.finished(query["id"].orEmpty(), query["type"] ?: "series"); finished = true; return }
@@ -123,8 +123,8 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
                 if (io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(player, e)) return
                 val said = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
-                if (io.github.pedrubik2000.kumapie.lang.SharePeer.ours(query["url"])) {
-                    scope.launch { io.github.pedrubik2000.kumapie.lang.SharePeer.fallback(library.discovery, library.settings.prefs, query)?.let(onNext) ?: run { error = said; videoFailed = true } }
+                if (io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) {
+                    scope.launch { io.github.pedrubik2000.kumapie.lang.SharePeer.source(context.applicationContext, library.discovery).after(query)?.let(onNext) ?: run { error = said; videoFailed = true } }
                     return
                 }
                 error = said

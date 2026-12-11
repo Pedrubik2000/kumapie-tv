@@ -140,7 +140,7 @@ internal fun rememberPeerPlay(title: io.github.pedrubik2000.kumapie.data.Found, 
     var peer by remember(title.id) { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(title.id) { peer = io.github.pedrubik2000.kumapie.lang.SharePeer.listed(context).keys }
     return peer to { e ->
-        val shared = e?.takeIf { it.optString("id") in peer }?.let { io.github.pedrubik2000.kumapie.lang.SharePeer.peerQuery(context, io.github.pedrubik2000.kumapie.lang.SharePeer.base(title, it.getString("id"), it.optInt("number"))) }
+        val shared = e?.takeIf { it.optString("id") in peer }?.let { io.github.pedrubik2000.kumapie.lang.SharePeer.source(context).run { onPeer(query(title, it.getString("id"), "${title.name} ${it.optInt("number")}")) } }
         (shared ?: page.play(e))?.let { context.startActivity(io.github.pedrubik2000.kumapie.StreamActivity.intent(context, it)) }
     }
 }

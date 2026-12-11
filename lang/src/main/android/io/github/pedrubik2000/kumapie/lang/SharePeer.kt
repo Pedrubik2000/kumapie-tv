@@ -2,9 +2,10 @@ package io.github.pedrubik2000.kumapie.lang
 
 import android.content.Context
 import android.net.Uri
-import io.github.pedrubik2000.kumapie.data.Found
+import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.SeenMarks
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.fileUsed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,26 +43,10 @@ object SharePeer {
         return SharePick.signed(address(p), url, me(context), p.secret)
     }
 
-    fun ours(url: String?) = url != null && (url.startsWith("file:") || "/share/file?" in url)
-
-    fun base(title: Found, id: String, number: Int) =
-        mapOf("lang" to "ja", "type" to title.type, "id" to id, "title" to "${title.name} $number", "show" to title.name, "file" to "")
-
-    fun hereQuery(context: Context, base: Map<String, String>): Map<String, String>? =
-        SavedEpisodes.of(context).file(base.getValue("id"))?.let { base + ("url" to Uri.fromFile(it).toString()) }
-
-    fun peerQuery(context: Context, base: Map<String, String>): Map<String, String>? =
-        peer(context)?.let { base + ("url" to SharePick.fileUrl(address(it), base.getValue("id"))) }
-
-    suspend fun pick(context: Context, base: Map<String, String>): Map<String, String>? =
-        withContext(Dispatchers.IO) { hereQuery(context, base) } ?: base.getValue("id").takeIf { it in listed(context, fresh = false) }?.let { peerQuery(context, base) }
-
-    suspend fun fallback(d: io.github.pedrubik2000.kumapie.data.Discovery, prefs: android.content.SharedPreferences, query: Map<String, String>): Map<String, String>? {
-        val id = query["id"]?.takeIf { ours(query["url"]) } ?: return null
-        val title = Found(io.github.pedrubik2000.kumapie.data.Addons.titleOf(id), query["type"] ?: "series", query["show"].orEmpty(), "", "")
-        return prefs.fileUsed(id)?.takeIf { !ours(it["url"]) }
-            ?: runCatching { io.github.pedrubik2000.kumapie.data.TitlePage(d, title).best(id, query["title"].orEmpty()) }.getOrNull()
-    }
+    fun source(context: Context, d: Discovery? = null) = EpisodeSource(SavedEpisodes.of(context), object : EpisodeSource.Peer {
+        override suspend fun listed(fresh: Boolean) = SharePeer.listed(context, fresh)
+        override fun fileUrl(id: String) = peer(context)?.let { SharePick.fileUrl(address(it), id) }
+    }, Settings(context).prefs::fileUsed, { f, id, name -> d?.let { runCatching { TitlePage(it, f).best(id, name) }.getOrNull() } }) { Uri.fromFile(it).toString() }
 
     fun deleteWatched(context: Context, open: String? = null) {
         val prefs = Settings(context).prefs

@@ -119,15 +119,15 @@ class StreamActivity : ComponentActivity() {
                         note = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
                         if (!startedNow && s.keepsPlace) settings.prefs.forgetFile(id)
                         if (torrent && !startedNow) io.github.pedrubik2000.kumapie.torrent.TorrentEngine.playerFailed(note.orEmpty())
-                        if (io.github.pedrubik2000.kumapie.lang.SharePeer.ours(start.url)) scope.launch {
-                            io.github.pedrubik2000.kumapie.lang.SharePeer.fallback(io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs), settings.prefs, query(link))?.let { startActivity(intent(this@StreamActivity, it)); finish() }
+                        if (io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(start.url)) scope.launch {
+                            io.github.pedrubik2000.kumapie.lang.SharePeer.source(applicationContext, io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs)).after(query(link))?.let { startActivity(intent(this@StreamActivity, it)); finish() }
                         }
                     } else reconnecting = io.github.pedrubik2000.kumapie.player.DecodeRetry.reopening(e)
                 }
 
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY || state == Player.STATE_ENDED) reconnecting = false
-                    if (state == Player.STATE_READY && s.keepsPlace && !notAnEpisode(p.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.SharePeer.ours(link.getQueryParameter("url"))) settings.prefs.rememberFile(query(link))
+                    if (state == Player.STATE_READY && s.keepsPlace && !notAnEpisode(p.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(link.getQueryParameter("url"))) settings.prefs.rememberFile(query(link))
                     if (state == Player.STATE_ENDED && s.keepsPlace) if (finale.on) { s.leave(); finale.shown = true } else scope.launch { playNext(settings, query(link), p.duration) { note = it } }
                 }
             }

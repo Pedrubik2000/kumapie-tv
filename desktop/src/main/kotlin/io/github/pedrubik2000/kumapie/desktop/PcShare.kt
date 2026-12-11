@@ -8,7 +8,9 @@ import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.SeenMarks
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.TitlePage
+import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.lang.DeleteWatched
+import io.github.pedrubik2000.kumapie.lang.EpisodeSource
 import io.github.pedrubik2000.kumapie.lang.NotEnoughSpace
 import io.github.pedrubik2000.kumapie.lang.SavedEpisodes
 import io.github.pedrubik2000.kumapie.lang.ShareClient
@@ -31,11 +33,8 @@ object PcShare {
     val store by lazy { SavedEpisodes.of(Japanese.context) }
     var said by mutableStateOf("")
 
-    fun pick(title: Found, id: String, name: String): Map<String, String>? = store.file(id)?.let {
-        mapOf("lang" to "ja", "type" to title.type, "id" to id, "title" to name, "show" to title.name, "file" to "", "url" to it.toURI().toString())
-    }
-
-    fun ours(url: String?) = url?.startsWith("file:") == true
+    fun source(addons: Discovery, settings: Settings) =
+        EpisodeSource(store, null, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name) } })
 
     private fun copy(meta: SavedEpisodes.Meta, url: String) {
         if (!synchronized(queued) { queued.add(meta.id) }) return

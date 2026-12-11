@@ -67,6 +67,16 @@ class SettingsSyncTest {
         assertEquals("RD", fresh.map["rd_token"])
     }
 
+    @Test fun dictOrderIsSharedWithKumahon() {
+        val p = Prefs(mapOf(DictOrder.KEY to "[]"))
+        val s = state()
+        assertTrue(SettingsSync.outgoing(p, s, "zz", 1).has("shared.dict_order"))
+        val order = """[{"t":"JMdict","l":"ja","on":true}]"""
+        val theirs = JSONObject().put("shared.dict_order", JSONObject().put("v", order).put("t", -1).put("by", "a"))
+        assertEquals(setOf(DictOrder.KEY), SettingsSync.incoming(p, s, theirs))
+        assertEquals(order, p.map[DictOrder.KEY])
+    }
+
     @Test fun wrongTypeIsNotWritten() {
         val p = Prefs(mapOf("seek_step" to 5))
         val s = state()

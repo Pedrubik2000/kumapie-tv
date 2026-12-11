@@ -8,10 +8,10 @@ import java.io.File
 object SettingsSync {
     const val PART = "settings"
     private const val APP = "kumapie."
-    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token")
+    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order")
     private val MINE = setOf(
         "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key",
-        "addons", "torrents_on", DictOrder.KEY, "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
+        "addons", "torrents_on", "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
         "play_through_known", "pause_at_scene_start", "pause_at_scene_end", "slow", "seek_step", "subtitles", "plain_words",
         "frequency_style", "accent", "series_characters", "show_help", "blur_unwatched",
     )
@@ -67,7 +67,7 @@ object SettingsSync {
         return a.optString("by") > b.optString("by")
     }
 
-    private fun blank(v: Any?) = v == null || v == JSONObject.NULL || v == "" || (v is JSONArray && v.length() == 0)
+    private fun blank(v: Any?) = v == null || v == JSONObject.NULL || v == "" || v == "[]" || (v is JSONArray && v.length() == 0)
 
     private fun json(v: Any?): Any = when (v) {
         null -> JSONObject.NULL

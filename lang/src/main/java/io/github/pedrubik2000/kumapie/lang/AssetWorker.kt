@@ -17,12 +17,10 @@ import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 abstract class AssetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     abstract val what: String
@@ -41,38 +39,10 @@ abstract class AssetWorker(context: Context, params: WorkerParameters) : Corouti
         }
     }
 
-    protected suspend fun fetch(url: String, part: File, share: Float = 0.9f, quiet: Boolean = false) {
-        val have = if (part.exists()) part.length() else 0L
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 15_000
-        conn.readTimeout = 60_000
-        conn.setRequestProperty("User-Agent", USER_AGENT)
-        if (have > 0) conn.setRequestProperty("Range", "bytes=$have-")
-        try {
-            val code = conn.responseCode
-            if (code == 416 && have > 0) return
-            if (code != 200 && code != 206) throw IOException("HTTP $code")
-            val append = code == 206
-            val total = (if (append) have else 0L) + conn.contentLengthLong.coerceAtLeast(0)
-            var done = if (append) have else 0L
-            conn.inputStream.use { input ->
-                FileOutputStream(part, append).use { out ->
-                    val buf = ByteArray(256 * 1024)
-                    while (true) {
-                        if (isStopped) throw IOException("stopped")
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                        if (total > 0 && !quiet) report(tr("Downloading: %1\$d of %2\$d MB", done / 1_000_000, total / 1_000_000), share * done / total)
-                    }
-                }
-            }
-            if (total > 0 && done < total) throw IOException(tr("connection closed early"))
-        } finally {
-            conn.disconnect()
+    protected suspend fun fetch(url: String, part: File, share: Float = 0.9f, quiet: Boolean = false) =
+        fetchResumable(url, part, { isStopped }) { done, total ->
+            if (total > 0 && !quiet) runBlocking { report(tr("Downloading: %1\$d of %2\$d MB", done / 1_000_000, total / 1_000_000), share * done / total) }
         }
-    }
 
     private var lastReport = 0L
 

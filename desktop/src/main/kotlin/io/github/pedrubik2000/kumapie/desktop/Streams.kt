@@ -240,7 +240,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val lines = runCatching { Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics) }.getOrDefault(emptyList())
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
-        ?.let { PcFit(settings.jimakuKey, show, number, file, settings.songLyrics, it) }
+        ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }
     var words: EpisodeDetail? = null
     try {
         fit?.let { step("Matching the subtitles to the video…"); it.fit(start.url) }

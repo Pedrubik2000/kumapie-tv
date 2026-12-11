@@ -12,7 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 
 class LiveLines(
-    private val player: ExoPlayer,
+    private val player: ExoPlayer?,
     private val others: suspend (Int) -> List<Triple<Double, Double, String>> = { emptyList() },
     private val switched: (List<Triple<Double, Double, String>>) -> Unit = {},
     private val jimaku: suspend () -> List<Triple<Double, Double, String>>,
@@ -60,7 +60,7 @@ class LiveLines(
     private var shown = emptyList<androidx.media3.common.text.Cue>()
     private var tried = 0
     private var seeded = false
-    private var pending: List<Long>? = null
+    @Volatile private var pending: List<Long>? = null
 
     fun seed(startsMs: List<Long>) {
         if (startsMs.isNotEmpty()) pending = startsMs
@@ -76,9 +76,19 @@ class LiveLines(
     private var triedOthers = false
 
     init {
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguages("ja", "en").setSelectUndeterminedTextLanguage(true).build()
-        player.addListener(this)
+        player?.let {
+            it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredTextLanguages("ja", "en").setSelectUndeterminedTextLanguage(true).build()
+            it.addListener(this)
+        }
+    }
+
+    private val position get() = player?.currentPosition ?: 0L
+
+    fun withoutPlayer() {
+        needJimaku = true
+        canFit = true
+        tracksKnown = true
     }
 
     override fun onTracksChanged(tracks: Tracks) {
@@ -88,8 +98,8 @@ class LiveLines(
         }
         if (ja) source = "file" else needJimaku = true
         canFit = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.length > 0 }
-        dialogue(tracks)?.let { (g, i) -> if (!g.isTrackSelected(i)) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup, i)).build() }
+        dialogue(tracks)?.let { (g, i) -> if (!g.isTrackSelected(i)) player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup, i)).build() } }
         android.util.Log.i("LiveLines", "text tracks: " + tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.joinToString { g ->
             (0 until g.length).joinToString { "${g.getTrackFormat(it).language} '${g.getTrackFormat(it).label.orEmpty()}'" } } +
             "; fit listens to " + dialogue(tracks)?.let { (g, i) -> "'${g.getTrackFormat(i).label.orEmpty()}'" })
@@ -114,12 +124,12 @@ class LiveLines(
     }
 
     override fun onCues(cueGroup: CueGroup) {
-        if (cueGroup.cues.any { it !in shown }) addRef(refs, heard, cueGroup.presentationTimeUs.takeIf { it != C.TIME_UNSET }?.div(1000) ?: player.currentPosition, player.currentPosition / 1000.0)
+        if (cueGroup.cues.any { it !in shown }) addRef(refs, heard, cueGroup.presentationTimeUs.takeIf { it != C.TIME_UNSET }?.div(1000) ?: position, position / 1000.0)
         shown = cueGroup.cues
         if (englishTrack) {
             val texts = cueGroup.cues.filterNot(::top).map { io.github.pedrubik2000.kumapie.data.Jimaku.notes(io.github.pedrubik2000.kumapie.data.Jimaku.plain(it.text?.toString().orEmpty())) }
                 .filter { it.isNotEmpty() }.distinct()
-            val (grown, open) = grow(english, englishOpen, texts, player.currentPosition / 1000.0)
+            val (grown, open) = grow(english, englishOpen, texts, position / 1000.0)
             if (grown != english) english = grown
             englishOpen = open
         }
@@ -173,7 +183,7 @@ class LiveLines(
                 val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LineFit.pieces(heard, starts) }
                 if (got == null) otherCut = true else pieces = got
             }
-            val at = player.currentPosition / 1000.0
+            val at = position / 1000.0
             unfitted = otherCut || pieces.lastOrNull { it.first <= at }?.let { it.second == null } == true
             if (source == "jimaku") {
                 val t = at - offset - LineFit.pieceShift(pieces, fitted, at)
@@ -233,8 +243,10 @@ class LiveLines(
     }
 
     fun stop() {
-        player.removeListener(this)
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        player?.let {
+            it.removeListener(this)
+            it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        }
         line = null
     }
 }

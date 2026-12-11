@@ -18,16 +18,9 @@ class AloneStream(
     val keepsPlace: Boolean = true,
     onError: (String?) -> Unit,
 ) {
-    private var startNudge = 0.0
-    private var lent = false
-    private var borrowed = false
-
-    @Volatile private var closed = false
     private val fileRemembered = java.util.concurrent.atomic.AtomicBoolean()
 
     fun firstFile() = !fileRemembered.getAndSet(true)
-    @Volatile private var seeded = false
-    private val indexDone = kotlinx.coroutines.CompletableDeferred<kotlinx.coroutines.Job?>()
     private val t0 = android.os.SystemClock.elapsedRealtime()
     private val sync = io.github.pedrubik2000.kumapie.data.AniListSync(prefs)
 
@@ -38,57 +31,27 @@ class AloneStream(
             .onFailure { onError(it.message) }.getOrDefault(emptyList()).map { Triple(it.start, it.end, it.text) }
     }, others = { skip ->
         Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, skip, songs = songs).map { Triple(it.start, it.end, it.text) }
-    }, switched = { l -> Jimaku.keep(show, null, episodeNumber(id), file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true, songs = songs) }).also {
-        cleanOffsets(prefs)
-        if (keepsPlace) prefs.edit().putString(fileKey(id), file).apply()
-        startNudge = nudge(prefs, id)
-        lent = ownOffset(prefs.all, id, file) == null
-        val start = startOffset(prefs.all, id, file)
-        borrowed = lent && start != 0.0
-        it.offset = start + startNudge
-        it.guess = it.offset
-        it.hand = { handed(prefs, id) }
-    }
+    }, switched = { l -> Jimaku.keep(show, null, episodeNumber(id), file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true, songs = songs) })
+
+    private val fit = Fitter(prefs, id, file, keepsPlace, live)
 
     init {
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            val index = MkvIndex.read(video)
+        fit.start(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO), video) { index ->
             android.util.Log.i("kumapie", "mkv index: " + index.starts.size + " line starts, " + index.frameRate + " fps, " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms after open")
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { live.seed(index.starts); frameRate.value = index.frameRate }
-            val settled = isTrue(prefs.all[offKey(id, file) + FIT]) || handed(prefs, id)
-            val ahead = index.ahead?.takeIf { !settled && !closed }?.let { a ->
-                launch { MkvAhead.run(video, a, live::addAhead) { closed || live.fitted != null || live.noLines || !isActive } }
-            }
-            seeded = index.starts.isNotEmpty()
-            indexDone.complete(ahead)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { frameRate.value = index.frameRate }
         }
     }
 
-    fun close() {
-        closed = true
-    }
+    fun close() = fit.close()
 
-    private suspend fun waitForFit() {
-        val cap = fitWait(!lent, borrowed, true)
-        if (cap == 0L) return
-        kotlinx.coroutines.withTimeoutOrNull(cap) {
-            val reading = kotlinx.coroutines.withTimeoutOrNull(INDEX_WAIT) { indexDone.await() }
-            if (reading == null) { if (seeded) kotlinx.coroutines.withTimeoutOrNull(LANDING) { while (live.fitted == null) delay(50) }; return@withTimeoutOrNull }
-            live.waitingFit = true
-            try {
-                while (live.fitted == null && reading.isActive && !live.noLines) delay(100)
-                kotlinx.coroutines.withTimeoutOrNull(LANDING) { while (live.fitted == null && !live.noLines) delay(50) }
-            } finally { live.waitingFit = false }
-        }
-    }
+    private suspend fun waitForFit() = fit.waitForFit()
 
     val frameRate = androidx.compose.runtime.mutableStateOf<Float?>(null)
 
     private var lastMs = 0L
     private var lastDurationMs = 0L
 
-    var built: Double? = null
-        private set
+    val built get() = fit.built
 
     private val englishFiles = addons?.let { a ->
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async { runCatching { a.englishFiles(type, id) }.getOrDefault(emptyList()) }
@@ -131,8 +94,8 @@ class AloneStream(
         laps("saved wait") { wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved) }
         val readBefore = reading?.isCompleted == true
         ep = laps("due+paint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } } }
-        built = live.offset - startNudge
-        saveOffset()
+        fit.built = live.offset - fit.startNudge
+        fit.save()
         live.stopUnlessFitting()
         val warm = laps("lookup warm") { LookupWarm.run(languages, ep) }
         laps("font wait") { wait(tr("Loading the subtitle font…"), CAP_FONT_MS, font) }
@@ -153,8 +116,8 @@ class AloneStream(
         if (by != 0.0) shift(by)
         android.util.Log.i("kumapie", "late fit: $fitted s from ${live.refCount} lines, lines moved $by s")
         live.offset = fitted + nudge(prefs, id)
-        built = fitted
-        saveOffset()
+        fit.built = fitted
+        fit.save()
         fitApplied = true
         return true
     }
@@ -173,12 +136,6 @@ class AloneStream(
     fun piecesLanded(shift: (Double, Double) -> Unit) {
         if (!fitApplied || handed(prefs, id)) return
         moved = moves(live.pieces, moved, shift)
-    }
-
-    private fun saveOffset() {
-        if (lent && live.fitted == null) return
-        prefs.edit().putFloat(offKey(id, file), (built ?: (live.offset - startNudge)).toFloat())
-            .apply { if (live.fitted != null) putBoolean(offKey(id, file) + FIT, true) }.apply()
     }
 
     private suspend fun duration(): Double? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -206,10 +163,10 @@ class AloneStream(
     fun leave() {
         savePlace(player.currentPosition, player.duration)
         if (keepsPlace) addons?.left(id, type, lastMs, lastDurationMs)
-        if (built == null) saveOffset()
+        if (built == null) fit.save()
     }
 
-    companion object {
+    companion object : FitKeys() {
         const val PLACE_EVERY = 30_000L
 
         const val CAP_SAVED_MS = 5_000L
@@ -219,18 +176,6 @@ class AloneStream(
         const val CAP_READ_MS = 10_000L
 
         const val DURATION_WAIT = 3_000L
-
-        const val FIT_WAIT = 20_000L
-
-        const val BORROWED_WAIT = 6_000L
-
-        const val INDEX_WAIT = 3_000L
-
-        const val LANDING = 600L
-
-        fun fitWait(own: Boolean, borrowed: Boolean, reading: Boolean): Long = if (!reading || own) 0 else if (borrowed) BORROWED_WAIT else FIT_WAIT
-
-        fun offKey(id: String, file: String = "") = "alone_off_" + io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id) + if (file.isEmpty()) "" else "|$file"
 
         fun fitNote(live: LiveLines): String? = if (live.source == "jimaku" && (live.fitted == null || live.unfitted)) tr("not fitted to this video") else null
 
@@ -256,38 +201,11 @@ class AloneStream(
             return was
         }
 
+        fun isHand(total: Double) = kotlin.math.abs(total) > 1.0
+
         fun reset(ctl: io.github.pedrubik2000.kumapie.player.SceneController, prefs: SharedPreferences) {
             ctl.shift(-clearNudge(prefs, ctl.episode.id))
         }
-
-        fun isHand(total: Double) = kotlin.math.abs(total) > 1.0
-
-        fun isTrue(v: Any?) = v == true || v == "true"
-
-        fun flag(prefs: SharedPreferences, key: String) = isTrue(prefs.all[key])
-
-        fun staleOffsets(all: Map<String, *>): List<String> = all.filter { (k, v) ->
-            k.startsWith("alone_off_") && !k.endsWith("|hand") && !k.endsWith("|nudge") && v is Float && kotlin.math.abs(v) > 30f && !isTrue(all[k + "|hand"])
-        }.keys.toList()
-
-        fun cleanOffsets(prefs: SharedPreferences) {
-            if (prefs.all["alone_off_clean"] == true) return
-            prefs.edit().apply { staleOffsets(prefs.all).forEach(::remove) }.putBoolean("alone_off_clean", true).apply()
-        }
-
-        private fun handKey(prefs: SharedPreferences, id: String) = keptKey(prefs, id) + "|hand"
-
-        private fun nudgeKey(prefs: SharedPreferences, id: String) = keptKey(prefs, id) + "|nudge"
-
-        fun handed(prefs: SharedPreferences, id: String) = flag(prefs, handKey(prefs, id))
-
-        private fun keptKey(prefs: SharedPreferences, id: String) = offKey(id, prefs.getString(fileKey(id), "").orEmpty())
-
-        fun nudge(prefs: SharedPreferences, id: String): Double = prefs.getFloat(nudgeKey(prefs, id), 0f).toDouble()
-
-        fun kept(prefs: SharedPreferences, id: String): Double = nudge(prefs, id)
-
-        fun fileKey(id: String) = "alone_file_" + io.github.pedrubik2000.kumapie.data.Addons.titleOf(io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id))
 
         fun prefetch(context: android.content.Context, prefs: SharedPreferences, going: List<Pair<io.github.pedrubik2000.kumapie.data.Show, io.github.pedrubik2000.kumapie.data.Episode>>, max: Int = 5) {
             val key = prefs.getString("jimaku_key", "").orEmpty()
@@ -311,34 +229,9 @@ class AloneStream(
             }
         }
 
-        fun episodeNumber(id: String) = id.substringAfterLast(':').toIntOrNull()
-
         fun place(at: Double, length: Double) = if (at > length - 120) 0.0 else at
 
         fun worthSaving(positionMs: Long, durationMs: Long) = positionMs > 0 && durationMs > 0 && !io.github.pedrubik2000.kumapie.data.notAnEpisode(durationMs)
-
-        fun ownOffset(all: Map<String, *>, id: String, file: String): Double? =
-            (all[offKey(id, file)] as? Float)?.takeIf { it != 0f || isTrue(all[offKey(id, file) + FIT]) }?.toDouble()
-
-        fun startOffset(all: Map<String, *>, id: String, file: String): Double {
-            ownOffset(all, id, file)?.let { return it }
-            val bare = io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id)
-            if (bare.count { it == ':' } < 2 || file.isEmpty()) return 0.0
-            val episode = episodeNumber(bare) ?: return 0.0
-            val show = bare.substringBeforeLast(':')
-            return all.entries.mapNotNull { (k, v) ->
-                val rest = k.removePrefix("alone_off_$show:").takeIf { it != k } ?: return@mapNotNull null
-                val n = rest.substringBefore('|').toIntOrNull() ?: return@mapNotNull null
-                if (n == episode || v !is Float || shape(rest.substringAfter('|', "")) != shape(file)) return@mapNotNull null
-                if (v == 0f && !isTrue(all[k + FIT])) null else n to v.toDouble()
-            }.minWithOrNull(compareBy({ kotlin.math.abs(it.first - episode) }, { it.first }))?.second ?: 0.0
-        }
-
-        private const val FIT = "|fit"
-
-        private val CHECKSUM = Regex("""[\[(][0-9A-Fa-f]{8}[\])]""")
-
-        private fun shape(file: String) = file.replace(CHECKSUM, "").filterNot(Char::isDigit)
 
         fun lateShift(built: Double?, offset: Double, fitted: Double?): Double? =
             if (built == null || fitted == null) null else offset - built

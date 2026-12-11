@@ -44,7 +44,7 @@ object AndroidImages {
         try {
             c.connectTimeout = 10_000
             c.readTimeout = 15_000
-            c.setRequestProperty("User-Agent", AssetWorker.USER_AGENT)
+            c.setRequestProperty("User-Agent", USER_AGENT)
             if (c.responseCode != 200 || c.contentLengthLong > MAX_BYTES) return@runCatching null
             val out = ByteArrayOutputStream()
             c.inputStream.use { input ->

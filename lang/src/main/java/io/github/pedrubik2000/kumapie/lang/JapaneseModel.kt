@@ -4,11 +4,6 @@ import kumahub.jiten.SudachiSystem
 
 import android.content.Context
 import io.github.pedrubik2000.kumapie.i18n.tr
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import com.worksap.nlp.sudachi.Config
 import com.worksap.nlp.sudachi.Dictionary
 import com.worksap.nlp.sudachi.Tokenizer
@@ -25,16 +20,9 @@ class JapaneseModel(private val context: Context) : Model {
     override val isReady: Boolean get() = dic.exists()
     val splitterFiles = SPLITTER_FILES.map { File(base, it) }
     val splitterReady: Boolean get() = isReady && splitterFiles.all { it.exists() }
-    private val work get() = WorkManager.getInstance(context)
+    override fun download() = downloadJapaneseModel(context, WORK)
 
-    override fun download() {
-        val request = OneTimeWorkRequestBuilder<JapaneseModelWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        work.enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)
-    }
-
-    override fun state(): Flow<String?> = AssetWorker.state(work, WORK)
+    override fun state(): Flow<String?> = japaneseModelState(context, WORK)
 
     data class Token(val surface: String, val base: String, val reading: String, val pos: String, val begin: Int, val sub: String = "") {
         val isWord: Boolean get() = pos != "補助記号" && pos != "空白"

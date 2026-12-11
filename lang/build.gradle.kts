@@ -17,6 +17,8 @@ android {
     }
 }
 
+extensions.configure<com.android.build.api.dsl.LibraryExtension> { sourceSets.getByName("main").kotlin.directories.add("src/main/android") }
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

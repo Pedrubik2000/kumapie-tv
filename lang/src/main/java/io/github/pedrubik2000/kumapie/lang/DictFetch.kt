@@ -27,7 +27,7 @@ internal object DictFetch {
         val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 60_000
-        conn.setRequestProperty("User-Agent", AssetWorker.USER_AGENT)
+        conn.setRequestProperty("User-Agent", USER_AGENT)
         if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
         return conn.inputStream
     }

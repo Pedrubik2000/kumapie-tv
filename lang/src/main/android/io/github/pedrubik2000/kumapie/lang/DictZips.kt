@@ -2,6 +2,13 @@ package io.github.pedrubik2000.kumapie.lang
 
 import android.content.Context
 import android.net.Uri
+import java.io.InputStream
+
+internal fun pickedName(context: Context, uri: Uri): String? =
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+
+internal fun openPicked(context: Context, uri: Uri): InputStream? = context.contentResolver.openInputStream(uri)
 
 internal fun zipsInTree(context: Context, tree: Uri): List<Uri> {
     val out = ArrayList<Pair<String, Uri>>()

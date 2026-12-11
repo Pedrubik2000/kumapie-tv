@@ -10,12 +10,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipInputStream
 
+const val USER_AGENT = "kumapie/1 (https://github.com/Pedrubik2000/kumapie-tv)"
+
 fun fetchResumable(url: String, part: File, stopped: () -> Boolean = { false }, progress: (Long, Long) -> Unit = { _, _ -> }) {
     val have = if (part.exists()) part.length() else 0L
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 15_000
     conn.readTimeout = 60_000
-    conn.setRequestProperty("User-Agent", AssetWorker.USER_AGENT)
+    conn.setRequestProperty("User-Agent", USER_AGENT)
     if (have > 0) conn.setRequestProperty("Range", "bytes=$have-")
     try {
         val code = conn.responseCode

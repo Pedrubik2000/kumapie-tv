@@ -77,7 +77,6 @@ abstract class AssetWorker(context: Context, params: WorkerParameters) : Corouti
         const val STAGE = "stage"
         const val ERROR = "error"
         private const val CHANNEL = "downloads"
-        const val USER_AGENT = "kumapie/1 (https://github.com/Pedrubik2000/kumapie-tv)"
 
         fun state(work: WorkManager, name: String): Flow<String?> = work.getWorkInfosForUniqueWorkFlow(name).map { infos ->
             val info = infos.firstOrNull() ?: return@map null

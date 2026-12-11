@@ -64,14 +64,11 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     suspend fun import(uris: List<Uri>, lang: Lang, progress: (String) -> Unit): List<String> = work.withLock { withContext(Dispatchers.IO) {
         uris.map { uri ->
-            val name = runCatching {
-                context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
-            }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "dictionary.zip"
+            val name = runCatching { pickedName(context, uri) }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "dictionary.zip"
             runCatching {
                 progress(tr("Importing %s…", name))
                 val zip = File(context.cacheDir, "yomitan-import.zip")
-                context.contentResolver.openInputStream(uri)?.use { input -> zip.outputStream().use { input.copyTo(it) } }
+                openPicked(context, uri)?.use { input -> zip.outputStream().use { input.copyTo(it) } }
                     ?: throw IOException(tr("can't read %s", name))
                 importFile(zip, lang, null, groupOf(name))
             }.getOrElse { "$name: ${it.message}" }

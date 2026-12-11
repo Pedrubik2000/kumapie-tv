@@ -7,8 +7,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 fun lastPlayedIds(prefs: Map<String, *>): Map<String, String> = prefs.mapNotNull { (k, v) ->
-    if (!k.startsWith("alone_last_") || v !is String) null
-    else runCatching { k.removePrefix("alone_last_") to JSONObject(v).getString("id") }.getOrNull()
+    if (!k.startsWith(StreamKeys.LAST) || v !is String) null
+    else runCatching { k.removePrefix(StreamKeys.LAST) to JSONObject(v).getString("id") }.getOrNull()
 }.toMap()
 
 fun savedEpisodeIds(context: Context, streams: List<Pair<Show, Episode>>): Map<String, Set<String>> =

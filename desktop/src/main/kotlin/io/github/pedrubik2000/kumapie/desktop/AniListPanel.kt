@@ -28,9 +28,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.github.pedrubik2000.kumapie.data.AniList
+import io.github.pedrubik2000.kumapie.data.AniListSync
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.block
+import io.github.pedrubik2000.kumapie.ui.statusLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -38,12 +41,7 @@ import kotlinx.coroutines.launch
 
 internal var aniListOpen by mutableStateOf(false)
 
-fun statusName(status: String?) = when (status) {
-    "CURRENT" -> "Watching"; "PLANNING" -> "Planning"; "COMPLETED" -> "Completed"
-    "REPEATING" -> "Rewatching"; "PAUSED" -> "Paused"; "DROPPED" -> "Dropped"; else -> "Not on your list"
-}
-
-internal fun entryLine(e: AniList.Entry, format: String) = listOfNotNull(statusName(e.status),
+internal fun entryLine(e: AniList.Entry, format: String) = listOfNotNull(statusLabel(e.status),
     e.status?.let { "Ep ${e.progress}" + e.episodes?.let { n -> " / $n" }.orEmpty() },
     e.score.takeIf { it > 0 }?.let { "★ " + AniList.showScore(it, format) }).joinToString(" · ")
 
@@ -100,6 +98,7 @@ fun AniListEditor(settings: Settings, media: Int, entry: AniList.Entry? = null, 
 private fun Fields(settings: Settings, media: Int, first: AniList.Entry, scoreOnly: Boolean, onSaved: (AniList.Entry) -> Unit) {
     val format = settings.anilistFormat
     var base by remember { mutableStateOf(first) }
+    val sync = remember { AniListSync(settings.prefs) }
     var status by remember { mutableStateOf(first.status) }
     var progress by remember { mutableStateOf(first.progress) }
     var score by remember { mutableStateOf(first.score) }
@@ -109,8 +108,8 @@ private fun Fields(settings: Settings, media: Int, first: AniList.Entry, scoreOn
         val next = base.copy(status = status ?: "CURRENT", progress = progress, score = score,
             completed = if (status == "COMPLETED" && base.completed.isEmpty()) java.time.LocalDate.now().toString() else base.completed)
         said = "Saving…"
-        runCatching { settings.withAniList { AniList.save(it, media, next, base) } }
-            .onSuccess { r -> if (r != null) { base = r; said = "Saved"; onSaved(r) } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; said = it.message ?: "$it" }
+        runCatching { if (!sync.edit("al:$media", next)) null to tr("Log in to AniList first") else sync.flushNow() to (sync.refusal("al:$media") ?: tr("Log in to AniList again").takeIf { sync.expired() }) }
+            .onSuccess { (left, problem) -> said = problem ?: if ((left ?: 0) > 0) tr("Will send when online") else tr("Saved"); if (left != null && problem == null) { base = next; onSaved(next) } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; said = it.message ?: "$it" }
     }
     LaunchedEffect(status, progress, score) {
         if (!dirty()) return@LaunchedEffect
@@ -124,7 +123,7 @@ private fun Fields(settings: Settings, media: Int, first: AniList.Entry, scoreOn
         Caps("Status")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AniList.STATUSES.forEach { s ->
-                Chip(statusName(s), status == s) { status = s; if (s == "COMPLETED") first.episodes?.let { progress = it } }
+                Chip(statusLabel(s), status == s) { status = s; if (s == "COMPLETED") first.episodes?.let { progress = it } }
             }
         }
         Caps("Progress")
@@ -143,5 +142,5 @@ private fun Fields(settings: Settings, media: Int, first: AniList.Entry, scoreOn
         Line(if (score > 0) AniList.showScore(score, format) else "–", Look.mono.copy(color = Look.ink, fontSize = 14.sp))
         Chip("+", false) { score = (score + 5).coerceAtMost(max.toDouble()); touch() }
     }
-    said?.let { Line(it, Look.mono.copy(color = if (it == "Saved" || it == "Saving…") Look.accent else Colors.unknown), maxLines = 2) }
+    said?.let { Line(it, Look.mono.copy(color = if (it == tr("Saved") || it == "Saving…") Look.accent else Colors.unknown), maxLines = 2) }
 }

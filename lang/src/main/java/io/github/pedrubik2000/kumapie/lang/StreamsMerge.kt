@@ -3,17 +3,18 @@ package io.github.pedrubik2000.kumapie.lang
 import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.SeenMarks
+import io.github.pedrubik2000.kumapie.data.StreamKeys
 import org.json.JSONArray
 import org.json.JSONObject
 
 object StreamsMerge {
-    const val SAVED = "alone_saved"
-    const val SEEN = "alone_seen"
-    const val DONE = "alone_off_clean"
-    const val LAST = "alone_last_"
+    const val SAVED = StreamKeys.SAVED
+    const val SEEN = StreamKeys.SEEN
+    const val DONE = StreamKeys.DONE
+    const val LAST = StreamKeys.LAST
     const val MARKS = SeenMarks.KEY
 
-    fun mine(prefs: SharedPreferences): Map<String, Any?> = prefs.all.filterKeys { it.startsWith("alone_") && it != DONE }
+    fun mine(prefs: SharedPreferences): Map<String, Any?> = prefs.all.filterKeys { it.startsWith(StreamKeys.PREFIX) && it != DONE }
 
     fun json(streams: Map<String, Any?>): JSONObject = JSONObject().apply { streams.forEach { (k, v) -> put(k, if (v is Set<*>) JSONArray(v) else v) } }
 

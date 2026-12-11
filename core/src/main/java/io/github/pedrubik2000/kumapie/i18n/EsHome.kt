@@ -110,6 +110,8 @@ internal val esHome: Map<String, String> = mapOf(
     "OK on a title puts it back in your picks." to "OK en un título lo devuelve a tus sugerencias.",
     "Saved to AniList" to "Guardado en AniList",
     "Will send when online" to "Se enviará cuando haya conexión",
+    "Log in to AniList first" to "Primero inicia sesión en AniList",
+    "Log in to AniList again" to "Vuelve a iniciar sesión en AniList",
     "Find something to watch" to "Buscar algo para ver",
     "Addons in Settings" to "Addons en Ajustes",
     "Add or fix an addon in Settings, then try again." to "Agrega o arregla un addon en Ajustes y vuelve a intentarlo.",

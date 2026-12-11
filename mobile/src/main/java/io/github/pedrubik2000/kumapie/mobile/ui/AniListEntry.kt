@@ -35,14 +35,10 @@ import io.github.pedrubik2000.kumapie.data.AniListSync
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
+import io.github.pedrubik2000.kumapie.ui.statusLabel
 import kotlinx.coroutines.launch
 
 val aniListLogins = mutableIntStateOf(0)
-
-fun statusName(status: String?) = when (status) {
-    "CURRENT" -> tr("Currently watching"); "PLANNING" -> tr("Planning"); "COMPLETED" -> tr("Completed")
-    "REPEATING" -> tr("Rewatching"); "PAUSED" -> tr("Paused"); "DROPPED" -> tr("Dropped"); else -> tr("Not on your list")
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +58,7 @@ fun AniListPill(settings: Settings, media: Int?, titleId: String? = null, sync: 
     Column(Modifier.clickable { editing = true }) {
         CapsLabel("AniList", color = Colors.dim)
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(statusName(e.status), color = Colors.text, fontSize = 15.sp)
+            Text(statusLabel(e.status, tr("Currently watching")), color = Colors.text, fontSize = 15.sp)
             if (numbers.isNotEmpty()) Text(numbers, color = Colors.text, fontSize = 14.sp, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Edit, tr("Edit"), tint = Colors.dim, modifier = Modifier.size(18.dp))
         }
@@ -94,6 +90,7 @@ fun AniListLogin(settings: Settings) {
 @Composable
 fun EntryEditor(settings: Settings, media: Int, e: AniList.Entry, title: String? = null, onDone: (AniList.Entry?) -> Unit) {
     val format = settings.anilistFormat
+    val sync = remember { AniListSync(settings.prefs) }
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf(e.status ?: "CURRENT") }
     var score by remember { mutableStateOf(if (e.score > 0) AniList.showScore(e.score, format) else "") }
@@ -108,7 +105,7 @@ fun EntryEditor(settings: Settings, media: Int, e: AniList.Entry, title: String?
         CapsLabel(title ?: "AniList")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AniList.STATUSES.forEach { s ->
-                GlassChip(statusName(s), status == s) {
+                GlassChip(statusLabel(s, tr("Currently watching")), status == s) {
                     status = s
                     if (s == "COMPLETED") { e.episodes?.let { progress = it.toString() }; if (completed.isEmpty()) completed = today }
                 }
@@ -141,8 +138,8 @@ fun EntryEditor(settings: Settings, media: Int, e: AniList.Entry, title: String?
             said = tr("Saving…")
             val next = AniList.Entry(status, sc!!, p!!, r!!, started.trim(), completed.trim(), e.episodes)
             scope.launch {
-                runCatching { settings.withAniList { AniList.save(it, media, next) } }
-                    .onSuccess { onDone(it) }.onFailure { said = it.message ?: it.toString() }
+                runCatching { if (!sync.edit("al:$media", next)) tr("Log in to AniList first") else { sync.flushNow(); sync.refusal("al:$media") ?: tr("Log in to AniList again").takeIf { sync.expired() } } }
+                    .onSuccess { if (it == null) onDone(next) else said = it }.onFailure { said = it.message ?: it.toString() }
             }
         }, primary = true, modifier = Modifier.align(androidx.compose.ui.Alignment.End))
     }

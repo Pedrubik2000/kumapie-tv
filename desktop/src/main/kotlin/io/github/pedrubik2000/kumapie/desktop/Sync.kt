@@ -13,8 +13,8 @@ import kumahub.srs.FilePeerPrefs
 import kumahub.srs.HubScan
 import kumahub.srs.PeerSync
 import kumahub.srs.SyncProtocol
-import io.github.pedrubik2000.kumapie.lang.SettingsSync
-import io.github.pedrubik2000.kumapie.lang.StreamsMerge
+import io.github.pedrubik2000.kumapie.data.AniListSync
+import io.github.pedrubik2000.kumapie.lang.SyncParts
 import org.json.JSONObject
 import java.io.File
 
@@ -43,33 +43,17 @@ object PcSync {
         try { return block() } finally { running.decrementAndGet() }
     }
 
-    private val settings by lazy { io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()) }
-    private val settingsState = File(android.content.Context.dataDir, "sync/settings.json")
+    private val parts by lazy { SyncParts(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() }) }
 
-    private fun addProgress(req: JSONObject) {
-        req.put(SettingsSync.PART, SettingsSync.outgoing(settings.prefs, settingsState, peer.deviceName(), System.currentTimeMillis()))
-        req.put("streams", StreamsMerge.json(StreamsMerge.mine(settings.prefs)))
-        val p = Store.progress
-        p.parts().optJSONObject(p.device)?.let { req.put("progress", JSONObject().put(p.device, it)) }
-    }
+    private fun addProgress(req: JSONObject) { parts.putAll(req, own = true) }
 
-    private fun took(answer: JSONObject) {
-        SettingsSync.incoming(settings.prefs, settingsState, answer.optJSONObject(SettingsSync.PART))
-        answer.optJSONObject("streams")?.let { StreamsMerge.write(settings.prefs, StreamsMerge.streams(StreamsMerge.mine(settings.prefs), it)) }
-        val p = Store.progress
-        answer.optJSONObject("progress")?.takeIf { it.length() > 0 }?.let { theirs ->
-            val parts = p.parts()
-            val others = JSONObject()
-            for (k in parts.keys()) if (k != p.device) others.put(k, parts.get(k))
-            for (k in theirs.keys()) if (k != p.device) theirs.optJSONObject(k)?.let { others.put(k, it) }
-            p.useOthers(others)
-        }
-    }
+    private fun took(answer: JSONObject) { parts.takeAll(answer) }
 
     private fun said(): String = peer.status()
         .replace("tap to pair", "use Pair below").replace("tap Allow", "allow").replace("then tap here again", "then click Pair again")
 
     fun start() {
+        AniListSync(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs).retry()
         scope.launch { while (true) { if (peer.paired()) sync(); delay(EVERY_MS) } }
     }
 

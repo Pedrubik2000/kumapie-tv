@@ -91,7 +91,7 @@ internal fun WaitPanel(library: Library, query: Map<String, String>, step: Strin
     val context = LocalContext.current
     val id = query["id"].orEmpty()
     val show = query["show"].orEmpty().ifEmpty { query["title"].orEmpty() }
-    val hide = remember(id) { WaitPick.hideTitle(library.settings.blurUnwatched, library.settings.prefs.getStringSet("alone_seen", emptySet()).orEmpty(), id) }
+    val hide = remember(id) { WaitPick.hideTitle(library.settings.blurUnwatched, library.settings.prefs.getStringSet(io.github.pedrubik2000.kumapie.data.StreamKeys.SEEN, emptySet()).orEmpty(), id) }
     val episode = listOfNotNull(AloneStream.episodeNumber(id)?.let { tr("Episode %d", it) },
         query["title"]?.takeIf { it != show && it.isNotBlank() && !hide }).joinToString(" · ")
     val backdrop = remember(id) { Backdrops.saved(context, Addons.titleOf(id)) }

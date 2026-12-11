@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.lang
 import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.StreamedEpisode
+import io.github.pedrubik2000.kumapie.data.StreamKeys
 import io.github.pedrubik2000.kumapie.player.LiveLines
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -35,8 +36,8 @@ open class FitKeys {
     }.keys.toList()
 
     fun cleanOffsets(prefs: SharedPreferences) {
-        if (prefs.all["alone_off_clean"] == true) return
-        prefs.edit().apply { staleOffsets(prefs.all).forEach(::remove) }.putBoolean("alone_off_clean", true).apply()
+        if (prefs.all[StreamKeys.DONE] == true) return
+        prefs.edit().apply { staleOffsets(prefs.all).forEach(::remove) }.putBoolean(StreamKeys.DONE, true).apply()
     }
 
     protected fun handKey(prefs: SharedPreferences, id: String) = keptKey(prefs, id) + "|hand"

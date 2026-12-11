@@ -41,7 +41,7 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
     private val manifests = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
 
     fun done(id: String, type: String) {
-        store.edit().putStringSet(SEEN, store.getStringSet(SEEN, emptySet()).orEmpty() + id).apply()
+        store.edit().putStringSet(StreamKeys.SEEN, store.getStringSet(StreamKeys.SEEN, emptySet()).orEmpty() + id).apply()
         SeenMarks.set(store, id, true)
         if (store.getString("alone_lastep_${titleOf(id)}", null) == id) store.edit().putString("alone_final_${titleOf(id)}", id).apply()
         sync.episodeDone(id, type)
@@ -104,7 +104,7 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
     }
 
     override suspend fun discoverMeta(type: String, id: String): JSONObject = withContext(Dispatchers.Default) {
-        val seen = store.getStringSet(SEEN, emptySet()).orEmpty()
+        val seen = store.getStringSet(StreamKeys.SEEN, emptySet()).orEmpty()
         for ((b, m) in manifests()) {
             if (!gives(m, "meta", type, id)) continue
             val meta = runCatching { JSONObject(get("$b/meta/$type/${enc(id)}.json")).optJSONObject("meta") }.getOrNull() ?: continue
@@ -154,7 +154,7 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
         return null
     }
 
-    override suspend fun saved(): List<Found> = JSONArray(store.getString(SAVED, "[]")).objects().map { found(it) }
+    override suspend fun saved(): List<Found> = JSONArray(store.getString(StreamKeys.SAVED, "[]")).objects().map { found(it) }
         .map { f -> if (f.nameJa.isNotEmpty()) f else f.copy(nameJa = nameJa(f.id)) }
 
     private suspend fun nameJa(id: String): String {
@@ -182,15 +182,15 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
 
     private suspend fun keep(title: Found, on: Boolean): List<Found> {
         val kept = saved().filter { it.id != title.id } + if (on) listOf(title) else emptyList()
-        store.edit().putString(SAVED, JSONArray().also { a ->
+        store.edit().putString(StreamKeys.SAVED, JSONArray().also { a ->
             kept.forEach { a.put(JSONObject().put("id", it.id).put("type", it.type).put("name", it.name).put("poster", it.poster).put("year", it.year).put("name_ja", it.nameJa)) }
         }.toString()).apply()
         return kept
     }
 
     override suspend fun seen(id: String, on: Boolean) {
-        val now = store.getStringSet(SEEN, emptySet()).orEmpty()
-        store.edit().putStringSet(SEEN, if (on) now + id else now - id).apply()
+        val now = store.getStringSet(StreamKeys.SEEN, emptySet()).orEmpty()
+        store.edit().putStringSet(StreamKeys.SEEN, if (on) now + id else now - id).apply()
         SeenMarks.set(store, id, on)
     }
 
@@ -198,15 +198,15 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
 
     override suspend fun playedAt(): Map<String, Long> = lastPlays(store.all)
 
-    override fun goingNow(): List<Pair<Show, Episode>> = going(JSONArray(store.getString(SAVED, "[]")).objects().map { found(it) }
+    override fun goingNow(): List<Pair<Show, Episode>> = going(JSONArray(store.getString(StreamKeys.SAVED, "[]")).objects().map { found(it) }
         .map { f -> if (f.nameJa.isNotEmpty()) f else f.copy(nameJa = store.getString("alone_ja_${f.id}", null).orEmpty()) })
 
     private fun going(saved: List<Found>): List<Pair<Show, Episode>> {
-        val seen = store.getStringSet(SEEN, emptySet()).orEmpty()
+        val seen = store.getStringSet(StreamKeys.SEEN, emptySet()).orEmpty()
         val keys = store.all.keys
         fun n(id: String) = id.substringAfterLast(':').toIntOrNull() ?: 0
         return saved.mapNotNull { t ->
-            val last = store.getString("alone_last_${t.id}", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val last = store.getString("${StreamKeys.LAST}${t.id}", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
             var id = last?.optString("id")?.takeIf { it.isNotEmpty() }
                 ?: keys.filter { it.startsWith("alone_pos_${t.id}:") }.map { it.removePrefix("alone_pos_") }.maxByOrNull(::n)
                 ?: seen.filter { it.startsWith("${t.id}:") }.maxByOrNull(::n)
@@ -228,7 +228,7 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
 
     fun played(id: String, at: Double, length: Double) {
         store.edit().putFloat("alone_pos_$id", at.toFloat()).putFloat("alone_len_$id", length.toFloat())
-            .putString("alone_last_${titleOf(id)}", JSONObject().put("id", id).put("at", System.currentTimeMillis() / 1000).toString()).apply()
+            .putString("${StreamKeys.LAST}${titleOf(id)}", JSONObject().put("id", id).put("at", System.currentTimeMillis() / 1000).toString()).apply()
     }
 
     private fun metas(json: String): List<Found> = JSONObject(json).optJSONArray("metas").objects().map { found(title(it, emptySet())) }
@@ -269,15 +269,13 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
         }
         private const val MAX_ROWS = 8
         private const val MAX_ENGLISH = 5
-        private const val SAVED = "alone_saved"
-        private const val SEEN = "alone_seen"
         private const val BOARD = "discover_board"
 
         fun titleOf(id: String) = id.split(':').take(if (id.startsWith("kitsu:")) 2 else 1).joinToString(":")
 
         fun lastPlays(all: Map<String, *>): Map<String, Long> = all.mapNotNull { (k, v) ->
-            if (!k.startsWith("alone_last_") || v !is String) null
-            else runCatching { k.removePrefix("alone_last_") to JSONObject(v).getLong("at") }.getOrNull()
+            if (!k.startsWith(StreamKeys.LAST) || v !is String) null
+            else runCatching { k.removePrefix(StreamKeys.LAST) to JSONObject(v).getLong("at") }.getOrNull()
         }.toMap()
 
         fun nextId(type: String, id: String, delta: Int = 1): String? {

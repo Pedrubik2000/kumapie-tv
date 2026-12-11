@@ -172,7 +172,7 @@ class StreamActivity : ComponentActivity() {
 
     private fun waitInfo(link: Uri, id: String, show: String): io.github.pedrubik2000.kumapie.ui.WaitInfo {
         val settings = Settings(this)
-        val hide = io.github.pedrubik2000.kumapie.lang.WaitPick.hideTitle(settings.blurUnwatched, settings.prefs.getStringSet("alone_seen", emptySet()).orEmpty(), id)
+        val hide = io.github.pedrubik2000.kumapie.lang.WaitPick.hideTitle(settings.blurUnwatched, settings.prefs.getStringSet(io.github.pedrubik2000.kumapie.data.StreamKeys.SEEN, emptySet()).orEmpty(), id)
         return io.github.pedrubik2000.kumapie.ui.WaitInfo(
             id, show.ifEmpty { link.getQueryParameter("title").orEmpty() }, io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(id),
             if (hide) "" else link.getQueryParameter("title")?.takeIf { it != show }.orEmpty(), link.getQueryParameter("file").orEmpty(),

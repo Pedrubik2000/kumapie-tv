@@ -22,11 +22,7 @@ fun episodeStrip(number: Int?, left: String, total: Int?): List<StripChip> {
     return before + StripChip(tr("Ep %d", n) + " · " + left, true) + after
 }
 
-fun Mine.statusName(): String = when (status) {
-    "REPEATING" -> tr("Rewatching")
-    "PLANNING" -> tr("Planning")
-    else -> tr("Watching")
-}
+fun Mine.statusName(): String = statusLabel(status)
 
 fun ListTarget.chips(): List<String> = listOfNotNull(
     if (mine.watching) tr("On AniList: %s", mine.statusName()) else null,

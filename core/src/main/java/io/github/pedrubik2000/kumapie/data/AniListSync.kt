@@ -70,6 +70,12 @@ class AniListSync(
 
     fun status(id: String, status: String) = queue(id) { it.remove(ADDED); it.remove(WATCHING); it.put(STATUS, status) }
 
+    fun edit(id: String, e: AniList.Entry) = queue(id) {
+        listOf(ADDED, WATCHING, FINISHED, STATUS, SCORE).forEach(it::remove)
+        it.put(EDIT, JSONObject().put(STATUS, e.status ?: "CURRENT").put(SCORE, e.score).put("progress", e.progress).put("repeat", e.repeat)
+            .put("started", e.started).put("completed", e.completed))
+    }
+
     fun score(id: String, score: Double) {
         if (score.isFinite() && score >= 0) queue(id) { it.put(SCORE, score) }
     }
@@ -102,6 +108,8 @@ class AniListSync(
 
     fun expired(): Boolean = token().isEmpty() && prefs.getBoolean("anilist_logged_out", false)
 
+    fun refusal(id: String): String? = keyOf(id)?.let { k -> synchronized(store) { refused.remove(k) } }
+
     fun waiting(): Int = synchronized(store) { pending().length() }
 
     fun retry() { if (token().isNotEmpty()) scope.launch { lock.withLock { flush() } } }
@@ -113,7 +121,8 @@ class AniListSync(
     private fun clock() = now() + (offset() ?: 0)
 
     private fun queue(id: String, change: (JSONObject) -> Unit): Boolean {
-        val title = titleOf(id) ?: return false
+        val title = keyOf(id) ?: return false
+        synchronized(store) { refused.remove(title) }
         if (token().isEmpty()) return false
         synchronized(store) {
             val all = pending()
@@ -176,6 +185,7 @@ class AniListSync(
     }
 
     private fun dropped(title: String, why: String): Outcome {
+        synchronized(store) { refused[title] = why }
         android.util.Log.w("kumapie", "AniList sync $title dropped: $why")
         return Outcome.DROPPED
     }
@@ -183,7 +193,7 @@ class AniListSync(
     private suspend fun send(token: String, title: String, want: JSONObject): Outcome {
         val server = want.optBoolean(SRV)
         if ((if (server) clock() else now()) - want.optLong(AT) > DAY) return dropped(title, "older than 24 hours")
-        val media = try { api.lookup(title) } catch (e: java.io.IOException) { if (gone(e)) null else throw e }
+        val media = (if (title.startsWith(DIRECT)) title.drop(DIRECT.length).toIntOrNull() else try { api.lookup(title) } catch (e: java.io.IOException) { if (gone(e)) null else throw e })
             ?: return dropped(title, "no AniList mapping")
         val before = api.entry(token, media)
         offset()?.let { prefs.edit().putLong(OFFSET, it).apply() }
@@ -212,6 +222,7 @@ class AniListSync(
         private val sent = HashSet<String>()
         private val stuck = HashSet<String>()
         private val completed = HashSet<String>()
+        private val refused = HashMap<String, String>()
         private val version = MutableStateFlow(0)
 
         fun resetState() {
@@ -230,6 +241,8 @@ class AniListSync(
         private const val OWN = "anilist_own"
         private const val OFFSET = "anilist_offset"
         private const val DAY = 24 * 3600 * 1000L
+        private const val EDIT = "edit"
+        private const val DIRECT = "al:"
         private const val ADDED = "added"
         private const val WATCHING = "watching"
         private const val FINISHED = "finished"
@@ -242,6 +255,8 @@ class AniListSync(
         private val STARTABLE = setOf(null, "PLANNING", "PAUSED", "DROPPED")
 
         fun titleOf(id: String): String? = Regex("""^kitsu:\d+""").find(id)?.value
+
+        private fun keyOf(id: String): String? = titleOf(id) ?: Regex("""^al:\d+""").find(id)?.value
 
         fun episodeOf(id: String, movie: Boolean): Int? {
             val p = id.split(':')
@@ -262,6 +277,10 @@ class AniListSync(
 
         fun apply(e: AniList.Entry, want: JSONObject, today: String): AniList.Entry {
             var n = e
+            want.optJSONObject(EDIT)?.let { d ->
+                n = n.copy(status = d.getString(STATUS), score = d.getDouble(SCORE), progress = d.getInt("progress"), repeat = d.getInt("repeat"),
+                    started = d.getString("started"), completed = d.getString("completed"))
+            }
             if (want.optBoolean(ADDED) && n.status == null) n = n.copy(status = "PLANNING")
             if (want.has(WATCHING) && number(want.getInt(WATCHING), e) != null) {
                 if (n.status in STARTABLE) n = n.copy(status = "CURRENT")

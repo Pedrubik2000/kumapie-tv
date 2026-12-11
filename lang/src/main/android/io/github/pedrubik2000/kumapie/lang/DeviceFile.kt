@@ -64,11 +64,7 @@ object DeviceFile {
         val person = file.optString("person", mine.person)
         require(person == mine.person) { tr("This file is %1\$s's and this device is %2\$s's: not merged.", person, mine.person) }
         val theirs = file.optJSONObject("progress") ?: JSONObject()
-        val others = JSONObject().apply { for (k in mine.parts.keys()) if (k != mine.device) put(k, mine.parts.get(k)) }
-        for (k in theirs.keys()) {
-            val t = theirs.getJSONObject(k)
-            if (k != mine.device && others.optJSONObject(k)?.let { newer(t, it) } != false) others.put(k, t)
-        }
+        val others = SyncParts.others(mine.parts, mine.device, theirs)
         val before = Progress.merge(listOfNotNull(mine.parts.optJSONObject(mine.device)) + values(mine.parts).filter { it !== mine.parts.opt(mine.device) })
         val after = Progress.merge(listOfNotNull(mine.parts.optJSONObject(mine.device)) + values(others))
 
@@ -118,22 +114,6 @@ object DeviceFile {
         ), others, known, personal, streams, events, backup, carded)
     }
 
-    private fun newer(a: JSONObject, b: JSONObject) = age(a).let { x -> age(b).let { y -> x.first > y.first || (x.first == y.first && x.second > y.second) } }
-
-    private fun age(p: JSONObject): Pair<Long, Double> {
-        var t = 0L
-        fun each(name: String, time: (Any) -> Long) { p.optJSONObject(name)?.let { o -> for (k in o.keys()) t = maxOf(t, runCatching { SyncProtocol.toMs(time(o.get(k))) }.getOrDefault(0)) } }
-        each("pos") { (it as JSONArray).optLong(1) }
-        each("marked") { (it as JSONArray).optLong(1) }
-        each("ranges") { (it as JSONArray).optLong(0) }
-        each("done") { (it as Number).toLong() }
-        each("unwatched") { (it as Number).toLong() }
-        each("read") { (it as JSONObject).optLong("at") }
-        each("books") { (it as JSONObject).optLong("at") }
-        val watch = p.optJSONObject("watch")?.let { o -> o.keys().asSequence().sumOf { o.optDouble(it, 0.0) } } ?: 0.0
-        return t to watch
-    }
-
     private fun sets(what: String, before: Set<String>, after: Set<String>) =
         Count(what, (after - before).size, (before - after).size, (before intersect after).size)
 
@@ -159,6 +139,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     private val labelsFile = File(context.filesDir, LABELS)
     private val shared: File? get() = context.getExternalFilesDir(null)
     internal val steps = Steps()
+    internal val parts = SyncParts(settings.prefs, progress, File(dir, "settings.json"), { progress.device })
 
     class Exported(val file: File, val cards: Int, val reviews: Int, val mediaFiles: Int, val mediaBytes: Long) {
         fun line() = tr("Saved %1\$s: %2\$d cards, %3\$d reviews. Card pictures and audio: %4\$d files, %5\$.1f MB (not in the file).",
@@ -206,10 +187,10 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
             .put("label", android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: android.os.Build.MODEL)
             .put("person", SrsCards.LOCAL).put("made", System.currentTimeMillis())
             .put("app", SyncProtocol.KUMAPIE).put("caps", JSONArray(SyncProtocol.CAPS))
-            .put("progress", progress.parts())
+            .put("progress", parts.progressPart.out(false))
             .put("known", known)
             .put("personal", personal.entries())
-            .put("streams", StreamsMerge.json(streams()))
+            .put("streams", parts.streams.out(false))
             .put("events", events)
             .put("carded", carded).put("fsrs", fsrs())
             .put("media", JSONObject().put("files", media.size).put("bytes", media.sumOf { it.length() }))

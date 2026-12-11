@@ -1,6 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
 import android.content.SharedPreferences
+import kumahub.srs.ReviewLimits
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -8,7 +9,11 @@ import java.io.File
 object SettingsSync {
     const val PART = "settings"
     private const val APP = "kumapie."
-    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order", DictProfiles.KEY to "shared.dict_profiles")
+    const val NEW_PER_DAY = "review_new_per_day"
+    const val MAX_PER_DAY = "review_max_per_day"
+    const val NEW_ORDER = "review_new_order"
+    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order", DictProfiles.KEY to "shared.dict_profiles",
+        NEW_PER_DAY to ReviewLimits.NEW, MAX_PER_DAY to ReviewLimits.MAX, NEW_ORDER to ReviewLimits.ORDER)
     private val MINE = setOf(
         "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key",
         "addons", "torrents_on", "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
@@ -21,6 +26,8 @@ object SettingsSync {
 
     fun key(name: String): String? =
         SHARED.entries.firstOrNull { it.value == name }?.key ?: name.removePrefix(APP).takeIf { name.startsWith(APP) && name(it) == name }
+
+    fun limits(prefs: SharedPreferences): ReviewLimits = ReviewLimits.from { n -> key(n)?.let { prefs.all[it]?.toString() } }
 
     fun outgoing(prefs: SharedPreferences, state: File, device: String, now: Long): JSONObject {
         val first = !state.exists()

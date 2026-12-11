@@ -108,4 +108,13 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "kumapie's popup" to "Ventana de kumapie",
     "What opens when you tap a word. Hachidori is Yomitan's popup and can link to Anki on your computer. You can change it later in Settings › Hachidori." to
         "Lo que se abre al tocar una palabra. Hachidori es la ventana de Yomitan y puede conectarse a Anki en tu computadora. Puedes cambiarlo luego en Ajustes › Hachidori.",
+    "Cards a day" to "Tarjetas al día",
+    "Reviews" to "Repasos",
+    "Counted across all your devices." to "Se cuentan en todos tus dispositivos.",
+    "New cards order" to "Orden de las tarjetas nuevas",
+    "Follow Hachidori" to "Como Hachidori",
+    "Harmonic mean" to "Media armónica",
+    "Average rank" to "Rango promedio",
+    "Oldest mined first" to "Las más antiguas primero",
+    "Words without a frequency come last." to "Las palabras sin frecuencia van al final.",
 )

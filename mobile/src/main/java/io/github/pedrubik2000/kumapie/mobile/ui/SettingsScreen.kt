@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val SECTIONS = listOf(
-    "anilist" to "AniList", "episodes" to "Video sources", "words" to "Known words", "dicts" to "Dictionaries & word audio",
+    "anilist" to "AniList", "episodes" to "Video sources", "words" to "Known words", "review" to "Review", "dicts" to "Dictionaries & word audio",
     "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
 )
 
@@ -165,7 +165,7 @@ private fun SectionContent(library: Library, key: String, onUpdate: (Updater.Rel
             LookGap(Modifier.padding(vertical = 8.dp)); DeviceFileSection(library); LookGap(Modifier.padding(vertical = 8.dp)); SyncSection(settings); LookGap(Modifier.padding(vertical = 8.dp))
             CheckSetupSection(settings)
         }
-        "storage" -> StorageSection(library, onUpdate); "hachidori" -> HachidoriSection(library)
+        "storage" -> StorageSection(library, onUpdate); "hachidori" -> HachidoriSection(library); "review" -> ReviewLimitsSection(library)
     }
 }
 

@@ -24,7 +24,7 @@ import java.io.File
 object Store {
     private val context = android.content.Context()
     val dbFile = File(android.content.Context.dataDir, "srs/pedro/${Srs.LANG}.db")
-    val own: OwnCards by lazy { OwnCards(Srs(JdbcSqlDb(dbFile.apply { parentFile.mkdirs() }), "PC")) }
+    val own: OwnCards by lazy { OwnCards(Srs(JdbcSqlDb(dbFile.apply { parentFile.mkdirs() }), "PC")) { io.github.pedrubik2000.kumapie.lang.SettingsSync.limits(Settings(context).prefs) } }
     val srs: Srs get() = own.srs
 
     val mediaDir = File(android.content.Context.dataDir, "media")

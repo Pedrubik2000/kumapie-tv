@@ -5,6 +5,7 @@ import io.github.pedrubik2000.kumapie.data.SrsCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kumahub.srs.dayCounts
 
 class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsCard, Int) -> Unit, val audioUrl: (String) -> String = { it },
                    val details: suspend (SrsCard) -> SrsCard = { it })
@@ -44,7 +45,9 @@ suspend fun ownDueCount(context: android.content.Context, lang: String, reviewed
     val counts = dueInFlight.compute(lang) { _, old ->
         old?.takeIf { it.isActive } ?: srs.background.async { srs.store(Lang.of(lang))?.dueCounts(System.currentTimeMillis(), withMedia = true) ?: kumahub.srs.DueCounts(0, 0) }
     }!!.await()
-    return if (reviewedOnly) counts.reviewed else counts.all
+    val own = srs.own(Lang.of(lang))
+    val left = withContext(Dispatchers.IO) { own.srs.dayCounts(System.currentTimeMillis(), own.limits()) }
+    return if (reviewedOnly) minOf(counts.reviewed, left.reviewsLeft) else minOf(counts.all, left.reviewsLeft + left.newLeft)
 }
 
 private val dueInFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<kumahub.srs.DueCounts>>()

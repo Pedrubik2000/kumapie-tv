@@ -227,6 +227,7 @@ class Miner(
         fields[KnownWords.DEF_BI] = (CardDefinition.find(japanese.yomitan, expression, w.reading)
             ?: w.formOf?.let { CardDefinition.find(japanese.yomitan, it, null) })?.second ?: esc(w.gloss)
         w.mono?.takeIf { it.isNotBlank() }?.let { fields[KnownWords.DEF_MONO] = esc(it) }
+        fields += CardFrequency.fields(japanese.yomitan, expression, reading ?: w.reading, CardFrequency.order(io.github.pedrubik2000.kumapie.data.Settings(context).prefs))
         val recorded = w.audio ?: japanese.audio.recording(expression, w.reading.orEmpty())
         val wav = File(dir, "word.wav").apply { delete() }
         val audio = if (pkg == SrsCards.PKG) null else recorded ?: wav.takeIf { japanese.voice.toFile(expression, it, w.reading) }

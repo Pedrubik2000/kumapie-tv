@@ -1,16 +1,17 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.ReviewLimits
 import kumahub.srs.Srs
+import kumahub.srs.queue
 import org.json.JSONObject
 
-class OwnCards(val srs: Srs) {
+class OwnCards(val srs: Srs, val limits: () -> ReviewLimits = { ReviewLimits() }) {
     data class Counts(val cards: Int, val due: Int, val reviewedToday: Int)
 
     private val rated = ArrayList<Long>()
 
     fun due(now: Long = System.currentTimeMillis(), reviewedOnly: Boolean = false): List<Srs.Card> =
-        srs.cards().filter { (it.due ?: 0L) <= now && (!reviewedOnly || it.due != null) }
-            .sortedWith(compareBy({ it.due == null }, { it.due ?: it.created }))
+        srs.queue(now, limits()).filter { !reviewedOnly || it.due != null }
 
     fun rate(id: Long, rating: Int) {
         srs.rate(id, rating)
@@ -65,6 +66,6 @@ class OwnCards(val srs: Srs) {
         private fun String.unescape() = replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
         fun fieldNames() =
-            listOf("Sentence", "Sentence Audio", "Word", "Word Audio", MinedCard.DEF_BI, MinedCard.SENSE, MinedCard.DEF_MONO, "Definition Audio", "am-study-morphs", "Image", "Notes", "Context")
+            listOf("Sentence", "Sentence Audio", "Word", "Word Audio", MinedCard.DEF_BI, MinedCard.SENSE, MinedCard.DEF_MONO, "Definition Audio", "am-study-morphs", "Image", "Notes", "Context", CardFrequency.RANK, CardFrequency.BY)
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.next
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.SharePeer
 import io.github.pedrubik2000.kumapie.lang.SharePick
 import io.github.pedrubik2000.kumapie.mobile.local.Share
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
@@ -148,14 +149,14 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
     var peer by remember(title.id) { mutableStateOf<Map<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>>(emptyMap()) }
     var here by remember(title.id) { mutableStateOf(emptySet<String>()) }
     var copied by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(title.id) { peer = Share.listed(context) }
-    LaunchedEffect(title.id, copied) { here = Share.here(context) }
+    LaunchedEffect(title.id) { peer = SharePeer.listed(context) }
+    LaunchedEffect(title.id, copied) { here = SharePeer.here(context) }
     fun from(e: JSONObject) = SharePick.from(e.getString("id"), here, peer.keys)
     fun play(e: JSONObject?) {
-        val base = e?.let { Share.base(title, it.getString("id"), it.optInt("number")) }
+        val base = e?.let { SharePeer.base(title, it.getString("id"), it.optInt("number")) }
         val q = when (e?.let(::from)) {
-            SharePick.From.HERE -> Share.hereQuery(context, base!!)
-            SharePick.From.PEER -> Share.peerQuery(context, base!!)
+            SharePick.From.HERE -> SharePeer.hereQuery(context, base!!)
+            SharePick.From.PEER -> SharePeer.peerQuery(context, base!!)
             else -> null
         }
         (q ?: page.play(e))?.let(onWatch)

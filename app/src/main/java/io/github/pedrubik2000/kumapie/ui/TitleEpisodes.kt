@@ -58,12 +58,12 @@ private val TILE_WIDTH = 200.dp
 private val STILL_ORIGIN = TransformOrigin(0f, 0f)
 private val LENGTH = Regex("""^\s*(\d+)(?:\s*min\w*)?\s*$""", RegexOption.IGNORE_CASE)
 
-private class TileLook(val watched: Boolean, val fraction: Float?, val tag: Boolean, val blurred: Boolean, val index: Int? = null, val sub: String = "")
+private class TileLook(val watched: Boolean, val fraction: Float?, val tag: Boolean, val blurred: Boolean, val index: Int? = null, val sub: String = "", val badge: String? = null)
 
 private fun lengthText(runtime: String): String? = LENGTH.find(runtime)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..600 }?.let { tr("%d min", it) }
 
 @Composable
-internal fun EpisodeRow(page: TitlePage, blur: Boolean, focus: TitleFocus, onPlay: (JSONObject?) -> Unit, onMark: (JSONObject) -> Unit, modifier: Modifier) {
+internal fun EpisodeRow(page: TitlePage, blur: Boolean, focus: TitleFocus, onPlay: (JSONObject?) -> Unit, onMark: (JSONObject) -> Unit, modifier: Modifier, peer: Set<String> = emptySet()) {
     val eps = page.episodes
     val next = page.next
     val at = remember(eps, next?.optString("id")) { eps.indexOf(next).coerceAtLeast(0) }
@@ -92,7 +92,7 @@ internal fun EpisodeRow(page: TitlePage, blur: Boolean, focus: TitleFocus, onPla
                 val left = going?.let { leftText(it) }
                 val blurred = blur && !watched && going == null
                 val look = TileLook(watched, going?.let { ((it.resume ?: 0.0) / it.duration).toFloat() }, next?.optString("id") == e.optString("id") && !watched, blurred,
-                    e.optInt("number"), if (showsEpisodeTitle(blur, watched)) e.optString("title") else "")
+                    e.optInt("number"), if (showsEpisodeTitle(blur, watched)) e.optString("title") else "", tr("Main kumapie").takeIf { e.optString("id") in peer })
                 val caption = factLine(tr("Ep %d", e.optInt("number")), if (watched) tr("Watched") else left ?: length)
                 val ready = e.optBoolean("ready")
                 EpisodeTile(e.optString("thumb"), tr("Episode %1\$d", e.optInt("number")), caption, look, dim,
@@ -125,10 +125,22 @@ private fun EpisodeTile(thumb: String, name: String, caption: String, look: Tile
                 if (look.watched) Text("✓", color = Colors.text, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.TopEnd).clearAndSetSemantics {}.background(Color.Black).padding(horizontal = 8.dp, vertical = 3.dp))
                 look.fraction?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
+                look.badge?.let { Caps(it, Modifier.align(Alignment.BottomEnd).background(Color.Black).padding(horizontal = 8.dp, vertical = 3.dp), Colors.text, 11.sp, mono = true) }
             }
         }
         Text(caption, color = if (on) Color.Black else Colors.text, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 10.dp).background(if (on) Arcade.accent else Color.Transparent).padding(horizontal = 6.dp, vertical = 2.dp))
         if (look.sub.isNotEmpty()) Text(look.sub, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun rememberPeerPlay(title: io.github.pedrubik2000.kumapie.data.Found, page: TitlePage): Pair<Set<String>, (JSONObject?) -> Unit> {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var peer by remember(title.id) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(title.id) { peer = io.github.pedrubik2000.kumapie.lang.SharePeer.listed(context).keys }
+    return peer to { e ->
+        val shared = e?.takeIf { it.optString("id") in peer }?.let { io.github.pedrubik2000.kumapie.lang.SharePeer.peerQuery(context, io.github.pedrubik2000.kumapie.lang.SharePeer.base(title, it.getString("id"), it.optInt("number"))) }
+        (shared ?: page.play(e))?.let { context.startActivity(io.github.pedrubik2000.kumapie.StreamActivity.intent(context, it)) }
     }
 }

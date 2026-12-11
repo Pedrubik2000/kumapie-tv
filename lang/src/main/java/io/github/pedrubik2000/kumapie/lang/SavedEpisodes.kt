@@ -60,8 +60,8 @@ object DeleteWatched {
     const val KEY = "delete_watched"
     const val AFTER_MS = 24 * 60 * 60_000L
 
-    fun run(store: SavedEpisodes, seenMarksJson: String?, now: Long): List<String> {
+    fun run(store: SavedEpisodes, seenMarksJson: String?, now: Long, except: Set<String> = emptySet()): List<String> {
         val marks = SeenMarks.read(seenMarksJson)
-        return store.list().filter { m -> marks[m.id]?.let { it.on && it.at > m.savedAt && it.at + AFTER_MS < now } == true }.map { it.id }.filter { store.remove(it) }
+        return store.list().filter { m -> m.id !in except && marks[m.id]?.let { it.on && it.at > m.savedAt && it.at + AFTER_MS < now } == true }.map { it.id }.filter { store.remove(it) }
     }
 }

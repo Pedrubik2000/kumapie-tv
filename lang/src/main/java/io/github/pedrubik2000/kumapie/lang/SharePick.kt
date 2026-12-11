@@ -13,7 +13,7 @@ object SharePick {
     }
 
     fun series(ids: List<String>, next: String?, here: Set<String>): List<String> =
-        ids.drop(ids.indexOf(next).coerceAtLeast(0)).filter { it !in here }
+        ids.indexOf(next).takeIf { it >= 0 }?.let { at -> ids.drop(at).filter { it !in here } }.orEmpty()
 
     fun filePath(id: String) = "/share/file?id=${URLEncoder.encode(id, "UTF-8")}"
 

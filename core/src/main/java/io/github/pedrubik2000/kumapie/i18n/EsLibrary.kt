@@ -17,4 +17,5 @@ internal val esLibrary: Map<String, String> = mapOf(
     "Downloading %d episodes" to "Descargando %d episodios",
     "Copying %s" to "Copiando %s",
     "Not enough space" to "No hay espacio suficiente",
+    "Couldn't copy %s" to "No se pudo copiar %s",
 )

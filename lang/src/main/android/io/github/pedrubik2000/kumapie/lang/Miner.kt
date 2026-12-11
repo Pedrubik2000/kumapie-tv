@@ -253,10 +253,11 @@ class Miner(
     }
 
     @OptIn(UnstableApi::class)
-    private fun Transformer.Builder.audioOf(lang: String?): Transformer.Builder = if (lang == null) this else setAssetLoaderFactory(
-        DefaultAssetLoaderFactory(context, DefaultDecoderFactory.Builder(context).build(), Clock.DEFAULT, DefaultMediaSourceFactory(context),
+    private fun Transformer.Builder.audioOf(lang: String?): Transformer.Builder = setAssetLoaderFactory(
+        DefaultAssetLoaderFactory(context, DefaultDecoderFactory.Builder(context).build(), Clock.DEFAULT,
+            DefaultMediaSourceFactory(io.github.pedrubik2000.kumapie.torrent.torrentAware(context, this@Miner)),
             DataSourceBitmapLoader(context)) { c ->
-            DefaultTrackSelector(c, DefaultTrackSelector.Parameters.Builder().setConstrainAudioChannelCountToDeviceCapabilities(false)
+            if (lang == null) DefaultTrackSelector(c) else DefaultTrackSelector(c, DefaultTrackSelector.Parameters.Builder().setConstrainAudioChannelCountToDeviceCapabilities(false)
                 .setForceHighestSupportedBitrate(true).setPreferredAudioLanguage(lang).build())
         },
     )
@@ -297,7 +298,7 @@ class Miner(
         android.media.MediaMetadataRetriever().use { r ->
             val local = io.github.pedrubik2000.kumapie.torrent.TorrentEngine.local(source); when {
                 local.startsWith("/") -> r.setDataSource(local)
-                local.startsWith("http") -> r.setDataSource(local, HashMap())
+                local.startsWith("http") -> r.setDataSource(local, HashMap(io.github.pedrubik2000.kumapie.data.UrlHeaders.of(local)))
                 else -> r.setDataSource(context, Uri.parse(local))
             }
             val sync = android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC

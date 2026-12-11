@@ -12,6 +12,7 @@ import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.data.streamFound
 import io.github.pedrubik2000.kumapie.data.streamQuery
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.SharePeer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -20,7 +21,7 @@ private var startedAt = -BUSY_MS
 private var looking = false
 
 internal fun playOrPick(context: Context, prefs: SharedPreferences, api: Discovery, s: Show, e: Episode, scope: CoroutineScope, open: () -> Unit) =
-    playOrOpen(context, prefs, e) {
+    playOrOpen(context, prefs, s, e, scope) {
         if (s.kind != "stream") return@playOrOpen open()
         if (looking) return@playOrOpen
         looking = true
@@ -32,12 +33,15 @@ internal fun playOrPick(context: Context, prefs: SharedPreferences, api: Discove
         }
     }
 
-internal fun playOrOpen(context: Context, prefs: SharedPreferences, e: Episode, open: () -> Unit) {
+internal fun playOrOpen(context: Context, prefs: SharedPreferences, s: Show, e: Episode, scope: CoroutineScope, open: () -> Unit) {
     val now = SystemClock.uptimeMillis()
     if (now - startedAt < BUSY_MS) return
-    val query = prefs.fileUsed(e.id) ?: return open()
     startedAt = now
-    context.startActivity(StreamActivity.intent(context, query))
+    scope.launch {
+        val shared = if (s.kind == "stream") SharePeer.pick(context, SharePeer.base(streamFound(s, e), e.id, e.number ?: 0) + ("title" to streamQuery(s, e).getValue("title"))) else null
+        val query = shared ?: prefs.fileUsed(e.id)
+        if (query == null) { startedAt = -BUSY_MS; open() } else context.startActivity(StreamActivity.intent(context, query))
+    }
 }
 
 internal fun streamStart(query: Map<String, String>, prefs: SharedPreferences, replayAt: Double?): io.github.pedrubik2000.kumapie.data.StreamStart.Alone? {

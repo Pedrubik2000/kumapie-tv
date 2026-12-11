@@ -115,6 +115,7 @@ internal sealed interface Screen {
 internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     val context = remember { android.content.Context() }
     val settings = remember { Settings(context).also { Jimaku.cache = context.cacheDir } }
+    LaunchedEffect(Unit) { PcShare.deleteWatched(settings) }
     val urls = settings.addons
     val addons = remember(urls) { Addons(urls, settings.prefs) }
     var streams by remember { mutableStateOf<List<Pair<Show, Episode>>>(emptyList()) }

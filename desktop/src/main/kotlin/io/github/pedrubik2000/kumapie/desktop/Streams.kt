@@ -101,6 +101,8 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
     var menu by remember(title.id) { mutableStateOf<String?>(null) }
     var failed by remember(title.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(title.id) { page.load(); page.loadKept() }
+    var peer by remember(title.id) { mutableStateOf<Map<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>>(emptyMap()) }
+    LaunchedEffect(title.id) { peer = PcShare.listed() }
     LaunchedEffect(page.picking) { if (page.picking != null) page.loadFiles() }
     DisposableEffect(Unit) {
         keys = { e ->
@@ -138,9 +140,10 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                             Button("Play ${e.label()}", primary = true, icon = "▶") { auto(e) }
                             Button("Choose a file") { page.others(e) }
                         }
+                        if (title.type == "series" && page.episodes.size > 1) Button("Download series") { PcShare.series(addons, title, next) }
                     }
                     AniListLine(settings, title.id, Modifier.padding(top = 12.dp))
-                    (failed ?: page.error)?.let { Line(it, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 12.dp)) }
+                    (failed ?: page.error ?: PcShare.said.ifEmpty { null })?.let { Line(it, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 12.dp)) }
                     if (shown.description.isNotBlank()) Line(shown.description, Look.body.copy(lineHeight = 21.sp), Modifier.padding(top = 18.dp), maxLines = 5)
                     if (page.meta == null && page.error == null) Caps("Loading episodes…", Modifier.padding(top = 18.dp))
                     if (page.episodes.isNotEmpty()) Row(Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -154,6 +157,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
             items(page.episodes, key = { it.getString("id") }) { e ->
                 val id = e.getString("id")
                 val hide = NoSpoilers.hides(e.optBoolean("watched"), page.resuming?.id == id)
+                val shared = id in peer && (id in PcShare.copying || PcShare.store.get(id) == null)
                 Box {
                     Column(Modifier.onClick { page.others(e) }.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = id }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
@@ -166,10 +170,12 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                                 id == next -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
                                 e.optBoolean("watched") -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
                             }
+                            if (shared) Tag(PcShare.peerName(), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink)
                         }
                         Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
                         Line(listOf(if (hide) "" else e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))
                     }
+                    if (shared) SharedRow(peer.getValue(id)) { play(StreamPick(title, id, name(e), PcShare.base(title, id, name(e)) + ("url" to PcShare.peerUrl(id)))) }
                     if (menu == id) EpisodeMenu(e.optBoolean("watched"), onDismiss = { menu = null }) {
                         menu = null
                         val was = e.optBoolean("watched")
@@ -267,7 +273,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     var error by remember(pick) { mutableStateOf<String?>(null) }
     LaunchedEffect(pick) {
         runCatching {
-            val query = pick.query ?: settings.prefs.fileUsed(pick.episode)
+            val query = pick.query ?: PcShare.pick(pick.title, pick.episode, pick.name) ?: settings.prefs.fileUsed(pick.episode)
                 ?: TitlePage(addons, pick.title).run { loadKept(); best(pick.episode, pick.name) } ?: error("No file plays for this episode")
             val start = StreamStart.of(query, settings.prefs) as? StreamStart.Alone ?: error("This file is a torrent: the PC app plays Real-Debrid links only")
             step = "Looking for subtitles…"
@@ -278,7 +284,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     }
     DisposableEffect(pick) {
         keys = { e -> if (started == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
-        onDispose { keys = null }
+        onDispose { keys = null; PcShare.deleteWatched(settings, pick.episode) }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val s = started

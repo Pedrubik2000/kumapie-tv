@@ -23,8 +23,20 @@ class SharePickTest {
     @Test fun seriesRunsFromTheNextEpisodeToTheEndSkippingSavedOnes() {
         val ids = listOf("s:1:1", "s:1:2", "s:1:3", "s:1:4")
         assertEquals(listOf("s:1:2", "s:1:4"), SharePick.series(ids, "s:1:2", setOf("s:1:3")))
-        assertEquals(ids, SharePick.series(ids, null, emptySet()))
-        assertEquals(ids, SharePick.series(ids, "gone", emptySet()))
+        assertEquals(ids, SharePick.series(ids, "s:1:1", emptySet()))
+        assertTrue(SharePick.series(ids, null, emptySet()).isEmpty())
+        assertTrue(SharePick.series(ids, "gone", emptySet()).isEmpty())
+    }
+
+    @Test fun deleteWatchedSkipsTheOpenEpisode() {
+        val root = Files.createTempDirectory("open").toFile()
+        val store = SavedEpisodes(root)
+        val now = 10 * DeleteWatched.AFTER_MS
+        val ids = listOf("s:1:1", "s:1:2")
+        ids.forEach { id -> store.part(id, "mkv").writeText("x"); store.finish(SavedEpisodes.Meta(id, "s", "S", 1, 0, 1L, "mkv"), store.part(id, "mkv")) }
+        val marks = io.github.pedrubik2000.kumapie.data.SeenMarks.write(ids.associateWith { io.github.pedrubik2000.kumapie.data.SeenMarks.Mark(true, 2L) })
+        assertEquals(listOf("s:1:2"), DeleteWatched.run(store, marks, now, setOf("s:1:1")))
+        root.deleteRecursively()
     }
 
     @Test fun fixedSignedHeadersServeEveryRange() {

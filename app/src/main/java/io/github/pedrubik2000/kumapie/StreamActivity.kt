@@ -65,6 +65,7 @@ class StreamActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); io.github.pedrubik2000.kumapie.ui.installPictures()
+        io.github.pedrubik2000.kumapie.data.UrlHeaders.of = { io.github.pedrubik2000.kumapie.lang.SharePeer.headers(applicationContext, it) }
         val settings = Settings(this)
         if (savedInstanceState?.getBoolean(LEAVING) == true) return restart(settings)
         if (intent.hasExtra(RESTART)) return if (intent.getStringExtra(RESTART) == token && Restart.wanted(settings)) restart(settings) else finish()
@@ -123,7 +124,7 @@ class StreamActivity : ComponentActivity() {
 
                 override fun onPlaybackStateChanged(state: Int) {
                     if (state == Player.STATE_READY || state == Player.STATE_ENDED) reconnecting = false
-                    if (state == Player.STATE_READY && s.keepsPlace && !notAnEpisode(p.duration) && s.firstFile()) settings.prefs.rememberFile(query(link))
+                    if (state == Player.STATE_READY && s.keepsPlace && !notAnEpisode(p.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.SharePeer.ours(link.getQueryParameter("url"))) settings.prefs.rememberFile(query(link))
                     if (state == Player.STATE_ENDED && s.keepsPlace) if (finale.on) { s.leave(); finale.shown = true } else scope.launch { playNext(settings, query(link), p.duration) { note = it } }
                 }
             }

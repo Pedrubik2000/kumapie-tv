@@ -59,8 +59,9 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
     var menu by remember { mutableStateOf<String?>(null) }
     var removed by remember { mutableStateOf<Show?>(null) }
     LaunchedEffect(removed) { if (removed != null) { kotlinx.coroutines.delay(5_000); removed = null } }
-    fun actions(s: Show, e: Episode) = listOf("Open title page" to { openFound(s.found()) },
-        "Remove from Continue watching" to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, "", s, e)) })
+    fun actions(s: Show, e: Episode) = listOfNotNull("Open title page" to { openFound(s.found()) },
+        "Remove from Continue watching" to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, "", s, e)) },
+        ("Download series" to { PcShare.series(addons, s.found(), e.id) }).takeIf { s.kind == "stream" && e.number != null })
     val lists = listOf("Watching on AniList" to mines.filter { it.watching }, "Planning" to mines.filter { it.status == "PLANNING" }).map { (name, list) ->
         name to list.mapNotNull { m -> m.found()?.let { m to it } }.distinctBy { it.second.id }
     }.filter { it.second.isNotEmpty() }

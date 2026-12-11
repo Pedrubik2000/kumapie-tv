@@ -2,13 +2,13 @@ package io.github.pedrubik2000.kumapie.mobile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,8 +40,8 @@ internal fun ShareStrip(id: String, onPlay: () -> Unit, onCopy: () -> Unit, onDo
     val at by remember(id) { CopyWorker.progress(context, id) }.collectAsState(null)
     var was by remember(id) { mutableStateOf(false) }
     LaunchedEffect(at) { if (at != null) was = true else if (was) { was = false; onDone() } }
-    Column(modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier) {
+        Row {
             StripButton("▶ " + tr("Play"), onPlay)
             if (at == null) StripButton("↓ " + tr("Copy"), onCopy) else StripButton(tr("Cancel")) { CopyWorker.cancel(context, id) }
         }
@@ -52,4 +52,4 @@ internal fun ShareStrip(id: String, onPlay: () -> Unit, onCopy: () -> Unit, onDo
 @Composable
 private fun StripButton(label: String, onClick: () -> Unit) =
     Text(label.uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.08.em, maxLines = 1,
-        modifier = Modifier.background(block(14)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
+        modifier = Modifier.clickable(onClick = onClick).minimumInteractiveComponentSize().background(block(14)).padding(horizontal = 12.dp, vertical = 8.dp))

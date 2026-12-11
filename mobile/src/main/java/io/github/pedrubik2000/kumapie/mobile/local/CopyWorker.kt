@@ -54,14 +54,15 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             Result.success()
         } catch (_: NotEnoughSpace) {
-            WorkManager.getInstance(applicationContext).cancelAllWorkByTag(TAG)
-            manager().notify(SPACE_ID, NotificationCompat.Builder(applicationContext, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_error)
-                .setContentTitle(tr("Not enough space")).setContentText(name).build())
-            Result.failure()
+            note(SPACE_ID, tr("Not enough space"), name)
+            Result.retry()
         } catch (_: IOException) {
-            if (runAttemptCount < RETRIES) Result.retry() else Result.failure()
+            if (runAttemptCount < RETRIES) Result.retry() else Result.failure().also { note(FAILED_ID + meta.id.hashCode() % NOTES, tr("Couldn't copy %s", name), "") }
         }
     }
+
+    private fun note(id: Int, title: String, text: String) = manager().notify(id, NotificationCompat.Builder(applicationContext, CHANNEL)
+        .setSmallIcon(android.R.drawable.stat_notify_error).setContentTitle(title).setContentText(text).build())
 
     private fun manager(): NotificationManager = applicationContext.getSystemService(NotificationManager::class.java).also {
         if (it.getNotificationChannel(CHANNEL) == null) it.createNotificationChannel(NotificationChannel(CHANNEL, tr("Downloads"), NotificationManager.IMPORTANCE_LOW))
@@ -83,6 +84,8 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         private const val CHANNEL = "downloads"
         private const val NOTE_ID = 996
         private const val SPACE_ID = 995
+        private const val FAILED_ID = 2000
+        private const val NOTES = 500
         private const val REPORT_MS = 700L
         private const val RETRIES = 5
         private val one = Mutex()
@@ -92,7 +95,7 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         fun copy(context: Context, meta: SavedEpisodes.Meta, url: String?) {
             WorkManager.getInstance(context).enqueueUniqueWork(name(meta.id), ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<CopyWorker>()
                 .setInputData(workDataOf(META to meta.json().toString(), URL to url))
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).addTag(TAG).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresStorageNotLow(true).build()).addTag(TAG).build())
         }
 
         fun cancel(context: Context, id: String) = WorkManager.getInstance(context).cancelUniqueWork(name(id))

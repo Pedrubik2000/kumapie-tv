@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.StreamActivity
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.AniListLists
 import io.github.pedrubik2000.kumapie.data.AniListSync
@@ -182,7 +181,7 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
     LaunchedEffect(side, ani.phase) {
         if (!side && !touched && ani.phase == AniPhase.READY && finished && ani.data?.status != null && edits.scoreOn && ani.data.score <= 0.0) focus.score.focusSoon()
     }
-    val play: (JSONObject?) -> Unit = { e -> page.play(e)?.let { context.startActivity(StreamActivity.intent(context, it)) } }
+    val (peer, play) = rememberPeerPlay(title, page)
     Box(Modifier.fillMaxSize().recoverFocus(canAdd, focus.main).onPreviewKeyEvent { touched = true; if (it.type == KeyEventType.KeyDown && it.key != androidx.compose.ui.input.key.Key.DirectionCenter) focus.retried = false; false }.onBackKey(page.picking != null) { page.closeFiles() }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp)) {
@@ -195,7 +194,7 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
             if (side) TitleSide(api, page, focus, onSettings, Modifier.weight(1f).padding(top = 28.dp))
         }
         if (page.meta != null && !side) EpisodeRow(page, settings.blurUnwatched, focus, play, { e -> scope.launch { page.mark(e); io.github.pedrubik2000.kumapie.lang.DeviceSync.soon(context.applicationContext) } },
-            Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp + if (settings.showHelp) HINT_ROOM else 0.dp))
+            Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp + if (settings.showHelp) HINT_ROOM else 0.dp), peer)
         }
         if (!side) CompletedRows(settings, title, ani.data?.status == "COMPLETED", Modifier.padding(start = RAIL, bottom = 40.dp))
         }

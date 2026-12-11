@@ -172,7 +172,7 @@ private fun AloneScreens(settings: Settings, stack: androidx.compose.runtime.sna
         Screen.Buttons -> ButtonsScreen(settings)
         Screen.Stats -> StatsScreen({ io.github.pedrubik2000.kumapie.lang.Progress.of(context).stats() }, onSettings = { stack.goTop(Screen.Settings) }, aloneApi, stack.railNav())
         is Screen.Review -> (stack.last() as Screen.Review).let { r -> io.github.pedrubik2000.kumapie.ui.ReviewScreen(io.github.pedrubik2000.kumapie.lang.ownReview(context, r.lang, reviewedOnly = r.then != null), aloneApi, stack.railNav(r.lang), r.lang,
-            then = r.then?.let { (s, e) -> io.github.pedrubik2000.kumapie.ui.ReviewThen(e.number) { stack.pop(); playOrOpen(context, settings.prefs, e) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } } }) }
+            then = r.then?.let { (s, e) -> io.github.pedrubik2000.kumapie.ui.ReviewThen(e.number) { stack.pop(); playOrOpen(context, settings.prefs, s, e, scope) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } } }) }
         is Screen.Discover -> {
             val addons = aloneApi
             io.github.pedrubik2000.kumapie.ui.DiscoverScreen(addons, settings, (stack.last() as Screen.Discover).open, onHome = { while (stack.size > 1) stack.removeAt(stack.lastIndex) },
@@ -183,7 +183,7 @@ private fun AloneScreens(settings: Settings, stack: androidx.compose.runtime.sna
             onSettings = { stack.goTop(Screen.Settings) }, onOpen = { stack.add(Screen.Discover(it)) }, onStats = { stack.goTop(Screen.Stats) })
         else -> HomeScreen(aloneApi, settings,
             onShow = { s -> stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, s.episodes.first()))) },
-            onPlay = { s, e -> playOrOpen(context, settings.prefs, e) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } },
+            onPlay = { s, e -> playOrOpen(context, settings.prefs, s, e, scope) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } },
             onPlayNow = { s, e -> playOrPick(context, settings.prefs, aloneApi, s, e, scope) { stack.add(Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e))) } },
             onSettings = { stack.goTop(Screen.Settings) }, onStats = { stack.goTop(Screen.Stats) }, onReview = { stack.goTop(Screen.Review(it)) },
             onDiscover = { stack.goTop(Screen.Discover()) }, onDiscovered = { stack.add(Screen.Discover(it)) }, onLibrary = { stack.goTop(Screen.Library) }, memory = homeMemory, reviewFirst = { s, e -> stack.goTop(Screen.Review("ja", s to e)) })

@@ -25,13 +25,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 
 class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = one.withLock { withContext(Dispatchers.IO) { copy() } }
+    override suspend fun doWork(): Result {
+        val turn = inputData.getLong(TURN, 0)
+        synchronized(waiting) { waiting.add(turn) }
+        try {
+            while (synchronized(waiting) { waiting.first() } != turn || !one.tryLock()) kotlinx.coroutines.delay(WAIT_MS)
+            return try { withContext(Dispatchers.IO) { copy() } } finally { one.unlock() }
+        } finally { synchronized(waiting) { waiting.remove(turn) } }
+    }
 
     private suspend fun copy(): Result {
         val meta = SavedEpisodes.Meta.of(JSONObject(inputData.getString(META) ?: return Result.failure()))
@@ -94,13 +100,16 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         private const val NOTES = 500
         private const val REPORT_MS = 700L
         private const val RETRIES = 5
+        private const val TURN = "turn"
+        private const val WAIT_MS = 500L
         private val one = Mutex()
+        private val waiting = java.util.TreeSet<Long>()
 
         private fun name(id: String) = "copy-$id"
 
         fun copy(context: Context, meta: SavedEpisodes.Meta, url: String?) {
             WorkManager.getInstance(context).enqueueUniqueWork(name(meta.id), ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<CopyWorker>()
-                .setInputData(workDataOf(META to meta.json().toString(), URL to url))
+                .setInputData(workDataOf(META to meta.json().toString(), URL to url, TURN to System.nanoTime()))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresStorageNotLow(true).build()).addTag(TAG).build())
         }
 

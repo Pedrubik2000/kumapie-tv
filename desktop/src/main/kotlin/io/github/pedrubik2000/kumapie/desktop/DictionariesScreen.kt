@@ -95,6 +95,7 @@ fun DictionariesPage(onBack: () -> Unit) = SubtitlePage("Dictionaries", onBack) 
         }
     }
     if (said.isNotEmpty()) Line(said, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp), maxLines = 6)
+    PeerDicts()
 }
 
 @Composable

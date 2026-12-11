@@ -69,6 +69,17 @@ class ShareTest {
         assertArrayEquals(bytes, mine.file(meta.id)!!.readBytes())
     }
 
+    @Test fun aPartOfAnotherFileIsDroppedAndTheCopyRestarts() {
+        val address = hub(saved("pc"), File(root, "none"))
+        val mine = SavedEpisodes(File(root, "tab"))
+        val part = mine.part(meta.id, meta.ext)
+        part.writeBytes(ByteArray(1000) { 9 })
+        File(part.path + ".size").writeText("12345")
+        val got = ShareClient.download(mine, meta, ShareClient.fromPeer(address, "Tab", "sec", meta.id), minFree = 0)
+        assertEquals(bytes.size.toLong(), got?.size)
+        assertArrayEquals(bytes, mine.file(meta.id)!!.readBytes())
+    }
+
     @Test fun cancelKeepsThePartAndNoSpaceStops() {
         val address = hub(saved("pc"), File(root, "none"))
         val mine = SavedEpisodes(File(root, "tab"))
@@ -101,5 +112,20 @@ class ShareTest {
         assertEquals(listOf(meta.id), DeleteWatched.run(s, marks, now))
         assertEquals(listOf(other.id), s.list().map { it.id })
         assertTrue(DeleteWatched.run(s, SeenMarks.write(mapOf(other.id to SeenMarks.Mark(false, 0))), now).isEmpty())
+        val again = other.copy(savedAt = now)
+        s.part(again.id, again.ext).writeBytes(bytes)
+        s.finish(again, s.part(again.id, again.ext))
+        assertTrue(DeleteWatched.run(s, SeenMarks.write(mapOf(other.id to SeenMarks.Mark(true, 1L))), now + DeleteWatched.AFTER_MS * 2).isEmpty())
+    }
+
+    @Test fun anUpperCaseExtStillListsAndCopyingAgainReplacesTheVideo() {
+        val s = SavedEpisodes(File(root, "x"))
+        val upper = meta.copy(ext = "MKV")
+        s.part(upper.id, upper.ext).writeBytes(bytes)
+        s.finish(upper, s.part(upper.id, upper.ext))
+        s.part(upper.id, upper.ext).writeBytes(bytes.copyOf(10))
+        s.finish(upper, s.part(upper.id, upper.ext))
+        assertEquals(10L, s.file(meta.id)!!.length())
+        assertTrue(s.remove(meta.id))
     }
 }

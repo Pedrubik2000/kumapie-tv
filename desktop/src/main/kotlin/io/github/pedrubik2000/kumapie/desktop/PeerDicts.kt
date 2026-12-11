@@ -1,0 +1,67 @@
+package io.github.pedrubik2000.kumapie.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.lang.DictTake
+import io.github.pedrubik2000.kumapie.lang.ShareClient
+import io.github.pedrubik2000.kumapie.ui.block
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kumahub.srs.PeerSync
+
+@Composable
+internal fun PeerDicts() {
+    val peer = PcSync.peer
+    val secret = PcSync.prefsForHub.get(PeerSync.SECRET)
+    if (!peer.paired() || secret.isNullOrBlank()) return
+    val dicts = PcDicts.yomitan
+    val scope = rememberCoroutineScope()
+    val mine by dicts.all.collectAsState()
+    var theirs by remember { mutableStateOf(emptyList<ShareClient.Dict>()) }
+    var taking by remember { mutableStateOf<String?>(null) }
+    var percent by remember { mutableStateOf(0) }
+    var said by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { theirs = withContext(Dispatchers.IO) { runCatching { ShareClient.list(peer.hub(), peer.deviceName(), secret).dicts }.getOrDefault(emptyList()) } }
+    val todo = DictTake.missing(mine, theirs)
+    if (todo.isEmpty() && said.isEmpty()) return
+    Line("On ${PcSync.prefsForHub.get(PeerSync.NAME) ?: "Main kumapie"}", Look.mincho(16.sp), Modifier.padding(top = 18.dp, bottom = 6.dp))
+    todo.forEachIndexed { i, d ->
+        Row(Modifier.fillMaxWidth().background(block(if (i % 2 == 0) 6 else 3)).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f)) {
+                Line(d.title, Look.body.copy(fontSize = 16.sp))
+                Line("%.1f MB".format(d.size / 1e6), Look.body.copy(color = Look.muted, fontSize = 12.sp))
+            }
+            Button(if (taking == d.folder) "$percent%" else "Take") {
+                if (taking == null) {
+                    taking = d.folder; percent = 0; said = ""
+                    scope.launch {
+                        said = withContext(Dispatchers.IO) {
+                            runCatching { DictTake.take(dicts, peer.hub(), peer.deviceName(), secret, d) { got, total -> percent = if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0 } }
+                                .fold({ "${d.title}: taken" }, { "Couldn't take ${d.title}: ${it.message}" })
+                        }
+                        taking = null
+                    }
+                }
+            }
+        }
+    }
+    if (said.isNotEmpty()) Line(said, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp), maxLines = 3)
+}

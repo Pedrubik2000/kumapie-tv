@@ -14,20 +14,20 @@ object ShareRoutes {
 
     fun add(server: HubServer, context: Context) {
         val y = YomitanDictionaries.get(context)
-        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share")) { y.all.value.map { it.folder to it.title } }
+        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }) { y.all.value.map { it.folder to it.title } }
     }
 
-    fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, dicts: () -> List<Pair<String, String>>) {
-        server.route("/share/list") { Reply(200, list(store, dictBase, dicts()).toString().toByteArray()) }
+    fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, meta: (String) -> JSONObject? = { null }, dicts: () -> List<Pair<String, String>>) {
+        server.route("/share/list") { Reply(200, list(store, dictBase, dicts(), meta).toString().toByteArray()) }
         server.route("/share/file") { call -> store.file(call.query["id"].orEmpty())?.let { Reply(200, none, file = it) } ?: Reply(404, none) }
         server.route("/share/dict") { call ->
             folder(dictBase, call.query["folder"].orEmpty(), dicts())?.let { Reply(200, none, file = zip(it, cache)) } ?: Reply(404, none)
         }
     }
 
-    fun list(store: SavedEpisodes, dictBase: File, dicts: List<Pair<String, String>>): JSONObject = JSONObject()
+    fun list(store: SavedEpisodes, dictBase: File, dicts: List<Pair<String, String>>, meta: (String) -> JSONObject? = { null }): JSONObject = JSONObject()
         .put("episodes", JSONArray(store.list().map { it.json() }))
-        .put("dicts", JSONArray(dicts.mapNotNull { (f, t) -> folder(dictBase, f, dicts)?.let { JSONObject().put("folder", f).put("title", t).put("size", it.walk().filter(File::isFile).sumOf(File::length)) } }))
+        .put("dicts", JSONArray(dicts.mapNotNull { (f, t) -> folder(dictBase, f, dicts)?.let { JSONObject().put("folder", f).put("title", t).put("size", it.walk().filter(File::isFile).sumOf(File::length)).put("extra", meta(f)) } }))
 
     fun folder(base: File, name: String, dicts: List<Pair<String, String>>): File? {
         if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name || dicts.none { it.first == name }) return null
@@ -39,6 +39,7 @@ object ShareRoutes {
         if (out.isFile && out.lastModified() >= dir.walk().maxOf { it.lastModified() }) return out
         val tmp = File(cache, "${dir.name}.zip.part")
         ZipOutputStream(tmp.outputStream().buffered()).use { z ->
+            z.setLevel(java.util.zip.Deflater.BEST_SPEED)
             dir.walk().filter { it.isFile }.forEach { f ->
                 z.putNextEntry(ZipEntry(f.relativeTo(dir).invariantSeparatorsPath))
                 f.inputStream().use { it.copyTo(z) }
@@ -46,7 +47,7 @@ object ShareRoutes {
             }
         }
         out.delete()
-        tmp.renameTo(out)
-        return out
+        if (tmp.renameTo(out)) return out
+        return File(cache, "${dir.name}-${System.nanoTime()}.zip").also { tmp.renameTo(it) }
     }
 }

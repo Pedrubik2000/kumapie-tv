@@ -39,6 +39,7 @@ fun SettingsScreen() {
     val settings = remember { Settings(android.content.Context()) }
     var subtitles by remember { mutableStateOf(settings.subtitles) }
     var skip by remember { mutableStateOf(settings.skipSongs) }
+    var deleteWatched by remember { mutableStateOf(settings.prefs.getBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, true)) }
     val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }
     var page by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -60,6 +61,11 @@ fun SettingsScreen() {
             Choice("Subtitles", "Click to cycle", subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }
             Choice("Skip songs", "Openings and endings", skip.replaceFirstChar(Char::uppercase)) {
                 skip = when (skip) { SKIP_OFF -> SKIP_OPENING; SKIP_OPENING -> SKIP_BOTH; else -> SKIP_OFF }; settings.skipSongs = skip
+            }
+        }
+        Section("Storage") {
+            Choice("Delete watched episodes a day after", "Saved episodes you finished", if (deleteWatched) "On" else "Off") {
+                deleteWatched = !deleteWatched; settings.prefs.edit().putBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, deleteWatched).apply()
             }
         }
         Section("Accounts") {

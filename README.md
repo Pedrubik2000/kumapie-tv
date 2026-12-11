@@ -124,7 +124,7 @@ sections below describe the apps with all of that.
 - **No spoilers**: episode pictures stay blurred until you've watched the episode; the feed only shows scenes
   you've already seen. Long-press an episode for "Mark as (not) watched".
 - **Also**: a feed of seen scenes, condensed audio, novels (pictures, voices and music, one line per scene), a
-  dictionary/search screen, stats, Improve (fix a card that doesn't stick), and a Wi-Fi transfer between two
+  dictionary/search screen, stats, Improve (fix a card that doesn't stick), and sharing episodes and dictionaries between
   devices.
 - **Offline**: everything a device does (progress, lookups, marks) waits on it and syncs when the PC answers.
   Progress lives in the Anki collection, so it follows the collection.
@@ -185,7 +185,7 @@ Four modules. Paths are under `src/main/java/io/github/pedrubik2000/kumapie/`.
 |---|---|
 | `core` | shared by both apps: episode model (`data/Episodes.kt`, `data/Backend.kt`), settings, scene controller and word picker, subtitles, meaning card, colours, Spanish strings (`i18n/`), self-update |
 | `lang` | the language layer: `Language.kt` (`Languages` registry; `Spaced` for German/English, `Japanese`), `KnownWords.kt`, `CardIndex.kt` and `AnkiCards.kt` (reading kuma3), `Miner.kt` and `WebmMuxer.kt` (mining), `MinedCard.kt` (the fields of a mined card) and `OwnCards.kt` (own cards: due, rate, undo, counts; the PC uses both), `Dictionary.kt` / `Hoshidicts.kt` (Yomitan), `JitenSplitter.kt` + `jiten/` (Japanese splitting). `src/main/java` is plain JVM (the desktop compiles it whole); what needs Android lives in `src/main/android`, and each platform gives the few functions a JVM file calls there (`DictZips.kt` / `desktop/.../lang/PcDictFiles.kt`) |
-| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, processing queue, subtitle sync, Wi-Fi transfer, Parakeet, word voices), `offline/` (`Library`). Python (spaCy, metadata) runs through Chaquopy from `src/main/python` |
+| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, processing queue, subtitle sync, Parakeet, word voices), `offline/` (`Library`). Python (spaCy, metadata) runs through Chaquopy from `src/main/python` |
 | `app` | the TV app: screens, player, button mapping, help, stats, profiles; `ui/Arcade.kt` = its look (slabs, hint bar, PS5 glyphs), `ui/TvMining.kt` = mining and ratings |
 
 Compose (Material 3 on mobile, Compose for TV), Media3 ExoPlayer, Coil, WorkManager. JSON is parsed with

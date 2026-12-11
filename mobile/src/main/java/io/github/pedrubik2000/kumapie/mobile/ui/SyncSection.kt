@@ -21,7 +21,6 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.DeviceSync
 import io.github.pedrubik2000.kumapie.lang.SyncListener
 import io.github.pedrubik2000.kumapie.lang.SyncService
-import io.github.pedrubik2000.kumapie.mobile.local.Transfer
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.launch
 
@@ -87,7 +86,7 @@ internal fun SyncSection(settings: Settings) {
         LookSwitch(answers, null)
     }
     if (answers) {
-        Text(tr("Its address: %1\$s:%2\$d", Transfer.address() ?: "?", DeviceSync.PORT), color = Colors.dim, fontSize = 14.sp)
+        Text(tr("Its address: %1\$s:%2\$d", localAddress() ?: "?", DeviceSync.PORT), color = Colors.dim, fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().toggleable(background, role = androidx.compose.ui.semantics.Role.Switch) { keep(it) }, verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Also while kumapie is closed (a notification; Wi-Fi only)"), Modifier.weight(1f))
             LookSwitch(background, null)
@@ -95,3 +94,9 @@ internal fun SyncSection(settings: Settings) {
         asking.forEach { a -> LookButton(onClick = { DeviceSync.allow(context, a) }) { CapsText(tr("Allow %1\$s (code %2\$s)", a.device, a.code)) } }
     }
 }
+
+private fun localAddress(): String? = runCatching {
+    java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+        .sortedByDescending { it.name.startsWith("wlan") }
+        .flatMap { it.inetAddresses.toList() }.firstOrNull { it is java.net.Inet4Address && it.isSiteLocalAddress }?.hostAddress
+}.getOrNull()

@@ -1,0 +1,52 @@
+package io.github.pedrubik2000.kumapie.lang
+
+import android.content.Context
+import kumahub.srs.hub.HubServer
+import kumahub.srs.hub.HubServer.Reply
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+object ShareRoutes {
+    private val none = ByteArray(0)
+
+    fun add(server: HubServer, context: Context) {
+        val y = YomitanDictionaries.get(context)
+        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share")) { y.all.value.map { it.folder to it.title } }
+    }
+
+    fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, dicts: () -> List<Pair<String, String>>) {
+        server.route("/share/list") { Reply(200, list(store, dictBase, dicts()).toString().toByteArray()) }
+        server.route("/share/file") { call -> store.file(call.query["id"].orEmpty())?.let { Reply(200, none, file = it) } ?: Reply(404, none) }
+        server.route("/share/dict") { call ->
+            folder(dictBase, call.query["folder"].orEmpty(), dicts())?.let { Reply(200, none, file = zip(it, cache)) } ?: Reply(404, none)
+        }
+    }
+
+    fun list(store: SavedEpisodes, dictBase: File, dicts: List<Pair<String, String>>): JSONObject = JSONObject()
+        .put("episodes", JSONArray(store.list().map { it.json() }))
+        .put("dicts", JSONArray(dicts.mapNotNull { (f, t) -> folder(dictBase, f, dicts)?.let { JSONObject().put("folder", f).put("title", t).put("size", it.walk().filter(File::isFile).sumOf(File::length)) } }))
+
+    fun folder(base: File, name: String, dicts: List<Pair<String, String>>): File? {
+        if (name.isEmpty() || name == "." || name == ".." || '/' in name || '\\' in name || dicts.none { it.first == name }) return null
+        return File(base, name).takeIf { it.isDirectory && it.canonicalFile.parentFile == base.canonicalFile }
+    }
+
+    @Synchronized fun zip(dir: File, cache: File): File {
+        val out = File(cache.apply { mkdirs() }, "${dir.name}.zip")
+        if (out.isFile && out.lastModified() >= dir.walk().maxOf { it.lastModified() }) return out
+        val tmp = File(cache, "${dir.name}.zip.part")
+        ZipOutputStream(tmp.outputStream().buffered()).use { z ->
+            dir.walk().filter { it.isFile }.forEach { f ->
+                z.putNextEntry(ZipEntry(f.relativeTo(dir).invariantSeparatorsPath))
+                f.inputStream().use { it.copyTo(z) }
+                z.closeEntry()
+            }
+        }
+        out.delete()
+        tmp.renameTo(out)
+        return out
+    }
+}

@@ -14,6 +14,7 @@ import kumahub.srs.HubScan
 import kumahub.srs.PeerSync
 import kumahub.srs.SyncProtocol
 import io.github.pedrubik2000.kumapie.data.AniListSync
+import io.github.pedrubik2000.kumapie.lang.ShareRoutes
 import io.github.pedrubik2000.kumapie.lang.SyncParts
 import org.json.JSONObject
 import java.io.File
@@ -118,6 +119,7 @@ object PcHub {
         if (hub != null) return
         val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() })
+        ShareRoutes.add(h.server, Japanese.context)
         h.start()
         hub = h
         if (!(PcSync.peer.paired() && PcSync.peer.hub() == loopback && h.store.secretOf(PcSync.peer.deviceName()) == PcSync.prefsForHub.get(PeerSync.SECRET))) h.join(PcSync.peer)

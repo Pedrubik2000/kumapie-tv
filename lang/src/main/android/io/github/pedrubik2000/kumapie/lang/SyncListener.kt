@@ -32,6 +32,7 @@ object SyncListener {
         val app = context.applicationContext
         val s = runCatching { KumapieHub.server(app).also { it.start() } }.getOrElse { KumapieHub.server(app, port = 0).also { it.start() } }
         server = s
+        ShareRoutes.add(s, app)
         val reg = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(i: NsdServiceInfo) {}
             override fun onRegistrationFailed(i: NsdServiceInfo, e: Int) { Log.w("kumapie", "sync: nsd $e") }

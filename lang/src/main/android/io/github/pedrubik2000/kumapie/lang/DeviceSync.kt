@@ -47,6 +47,7 @@ import javax.crypto.spec.SecretKeySpec
 
 object DeviceSync {
     const val PORT = 47823
+    private const val CARD_ROUNDS = 40
     const val SERVICE = "_kumapiesync._tcp."
     const val PC_SERVICE = "_kumapiepc._tcp."
     const val ANSWERS = "sync_answers"
@@ -301,12 +302,16 @@ object DeviceSync {
     }
 
     private fun exchange(context: Context, peer: Peer): String {
-        val r = Exchange(FilesSide(context), java.io.File(context.filesDir, SINCE)) { body ->
+        val side = FilesSide(context, peer.name)
+        fun once() = Exchange(side, java.io.File(context.filesDir, SINCE)) { body ->
             val a = post("http://${peer.address}/sync", body, mapOf("X-Device" to Progress.of(context).device, "X-Sig" to sign(peer.secret, body)))
             if (a.status != 200) error(BodyText.text(a.body))
             check(verify(peer.secret, a.body, a.sig)) { tr("Wrong signature: pair the devices again.") }
             JSONObject(BodyText.text(a.body))
         }.run(peer.name)
+        var r = once()
+        repeat(CARD_ROUNDS) { if (side.cards?.more == true) r = once() }
+        runCatching { side.cards?.move(peer.address, Progress.of(context).device, peer.secret) }.onFailure { Log.w("kumapie", "card media: $it") }
         r.answer.optString("device").takeIf { it.isNotEmpty() }?.let { SharePeer.trustHub(context, it, peer.secret) }
         Log.i("kumapie", "device sync upload: ${r.sent} of ${r.all} events")
         return tr("%1\$s with %2\$s · took: %3\$s · gave: %4\$s", now(), peer.name, moved(r.plan.counts), gave(r.answer))

@@ -15,6 +15,7 @@ class Exchange(private val side: Side, private val bookmark: File, private val s
         fun plan(answer: JSONObject): DeviceFile.Plan
         fun apply(plan: DeviceFile.Plan, answer: JSONObject)
         fun settle(answer: JSONObject) {}
+        fun outgoing(pay: JSONObject) {}
     }
 
     class Result(val plan: DeviceFile.Plan, val answer: JSONObject, val sent: Int, val all: Int)
@@ -40,7 +41,7 @@ class Exchange(private val side: Side, private val bookmark: File, private val s
         }
         val digests = DeviceSince.digests(pay, me)
         val dropped = since != null && DeviceSince.dropSame(pay, me, digests, saved?.optJSONObject("sent"))
-        val answer = send(pay.put("events", sent).apply { since?.let { put("since", it) } }.toString().toByteArray())
+        val answer = send(pay.put("events", sent).apply { since?.let { put("since", it) } }.also(side::outgoing).toString().toByteArray())
         val plan = side.plan(answer).also { side.apply(it, answer) }
         side.settle(answer)
         val whole = (sent === all && !dropped) || answer.optJSONObject("seq")?.optString("epoch") == since?.optString("epoch")
@@ -50,7 +51,8 @@ class Exchange(private val side: Side, private val bookmark: File, private val s
     }
 }
 
-internal class FilesSide(private val context: Context) : Exchange.Side {
+internal class FilesSide(private val context: Context, hub: String? = null) : Exchange.Side {
+    val cards = hub?.let { CardSide(context, it) }
     private val files = DeviceSync.files(context)
     private val progress = Progress.of(context)
     override val device: String get() = progress.device
@@ -60,7 +62,8 @@ internal class FilesSide(private val context: Context) : Exchange.Side {
     private val settings = io.github.pedrubik2000.kumapie.data.Settings(context)
     override fun payload(): JSONObject = files.payload().put(SettingsSync.PART, files.parts.settings.out(false))
     override fun plan(answer: JSONObject): DeviceFile.Plan = files.plan(answer)
-    override fun apply(plan: DeviceFile.Plan, answer: JSONObject) { files.apply(plan, answer, files.isNew(plan.from)) }
+    override fun outgoing(pay: JSONObject) { cards?.put(pay) }
+    override fun apply(plan: DeviceFile.Plan, answer: JSONObject) { cards?.take(answer); files.apply(plan, answer, files.isNew(plan.from)) }
     override fun settle(answer: JSONObject) {
         files.takeFsrs(answer.optJSONObject("fsrs"))
         val changed = files.parts.settings.take(answer.optJSONObject(SettingsSync.PART))

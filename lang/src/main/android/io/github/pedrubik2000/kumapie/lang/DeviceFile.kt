@@ -118,7 +118,7 @@ object DeviceFile {
         Count(what, (after - before).size, (before - after).size, (before intersect after).size)
 
     private fun cardTimes(cards: JSONObject): Map<String, Long> = cards.keys().asSequence().flatMap { l ->
-        cards.getJSONObject(l).optJSONArray("cards").objects().map { "$l/${it.getLong("id")}" to it.optLong("modified") }
+        cards.optJSONObject(l)?.optJSONArray("cards").objects().map { "$l/${it.getLong("id")}" to it.optLong("modified") }
     }.toMap()
 
     private fun values(o: JSONObject) = o.keys().asSequence().mapNotNull { o.optJSONObject(it) }.toList()

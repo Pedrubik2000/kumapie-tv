@@ -40,7 +40,9 @@ object KumapieHub {
     ): HubServer {
         lateinit var s: HubServer
         s = HubServer(store, port, bind, log = { runCatching { Log.i("kumapie", it) } }, gate = gateRule, setup = setupRule,
-            tr = { tr(it) }, onChange = { mirror(s) }, merger = mergeRule)
+            tr = { tr(it) }, onChange = { mirror(s) }, merger = mergeRule,
+            cards = kumahub.srs.hub.CardHub({ Cards.get(context).srs.own(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).srs }, { CardMedia.dir(context) },
+                { runCatching { Log.i("kumapie", it) } }) { SettingsSync.limits(Settings(context).prefs) })
         current = s
         return s
     }
@@ -80,6 +82,7 @@ object KumapieHub {
         val plan = side.plan(req)
         store.merge(req)
         side.apply(plan, req)
+        if (req.optJSONObject("cards")?.has("up") != true) req.remove("cards")
         say(tr("%1\$s %2\$s synced · took: %3\$s", DeviceSync.now(), plan.from, DeviceSync.moved(plan.counts)))
         val own = side.payload()
         return store.merge(own, since = req.optJSONObject("since")).put("moved", DeviceSync.counts(plan)).put("label", own.opt("label"))

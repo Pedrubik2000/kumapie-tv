@@ -55,7 +55,7 @@ private fun label(s: Show, e: Episode) = "Episode ${e.number ?: (s.episodes.inde
 @Composable
 internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: List<Mine>, hidden: Map<String, Long>,
                   onHidden: (Map<String, Long>) -> Unit, settings: Settings, openFound: (Found) -> Unit, play: (Show, Episode) -> Unit) {
-    val going = ContinueHidden.shown(continueRow(emptyList(), streams), hidden)
+    val going = ContinueHidden.row(emptyList(), streams, hidden, mines)
     var menu by remember { mutableStateOf<String?>(null) }
     var removed by remember { mutableStateOf<Show?>(null) }
     LaunchedEffect(removed) { if (removed != null) { kotlinx.coroutines.delay(5_000); removed = null } }

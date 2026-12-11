@@ -37,6 +37,10 @@ object ContinueHidden {
     fun soonLast(row: List<Pair<Show, Episode>>, byKitsu: Map<String, Mine>, now: Long): List<Pair<Show, Episode>> =
         row.partition { (s, e) -> airsAt(mineOf(byKitsu, s), s, e, now) == null }.let { it.first + it.second }
 
+    fun row(shows: List<Show>, streams: List<Pair<Show, Episode>>, hidden: Map<String, Long>, mines: List<Mine>,
+            now: Long = System.currentTimeMillis() / 1000): List<Pair<Show, Episode>> =
+        soonLast(shown(continueRow(shows, streams), hidden), mines.associateBy { it.kitsuId }, now)
+
     fun airsText(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Tr.locale): String =
         DateTimeFormatter.ofPattern(if (at - now < WEEK_S) "EEE HH:mm" else "d MMM HH:mm", locale).format(Instant.ofEpochSecond(at).atZone(zone))
 }

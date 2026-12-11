@@ -251,7 +251,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
                  onShow: (Show) -> Unit, onPlay: (Show, Episode) -> Unit,
                  hidden: Map<String, Long>, onHold: (ContinuePick) -> Unit,
                  mines: List<Mine>, onMine: (io.github.pedrubik2000.kumapie.data.Found) -> Unit, top: @Composable () -> Unit = {}, phoneTop: @Composable () -> Unit = {}, header: @Composable () -> Unit) {
-    val going = ContinueHidden.shown(io.github.pedrubik2000.kumapie.data.continueRow(shows, streams), hidden)
+    val going = ContinueHidden.row(shows, streams, hidden, mines)
     val split = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
     val shelves = @Composable { inset: Dp, width: Dp -> AniListRows(mines, inset, width, onMine) }
     val resume = @Composable {

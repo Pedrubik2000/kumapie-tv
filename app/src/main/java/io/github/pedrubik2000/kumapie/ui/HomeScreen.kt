@@ -296,9 +296,9 @@ private fun rememberHomeData(settings: Settings, lists: suspend (Settings) -> Li
     if (shows == null || streams == null || lang == null || everyone == null || known == null) return null
     return remember(shows, streams, lang, everyone, loggedIn, known, hidden) {
         val mine = shows.filter { it.lang == lang }
-        val row = ContinueHidden.shown(continueRow(mine, streamsThatExist(streams, everyone, known.metaIds, known.lastPlayed)), hidden)
         val now = System.currentTimeMillis() / 1000
-        HomeData(ContinueHidden.soonLast(row, everyone.associateBy { it.kitsuId }, now), everyone, loggedIn,
+        val row = ContinueHidden.row(mine, streamsThatExist(streams, everyone, known.metaIds, known.lastPlayed), hidden, everyone, now)
+        HomeData(row, everyone, loggedIn,
             libraryRows(mine).map { (l, list) -> tr(l) to list }, known.metaIds, now)
     }
 }

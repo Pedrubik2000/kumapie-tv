@@ -28,6 +28,16 @@ class SharePickTest {
         assertTrue(SharePick.series(ids, "gone", emptySet()).isEmpty())
     }
 
+    @Test fun aTakenDictionaryLandsAfterTheOnesTheOtherDeviceHasBeforeIt() {
+        fun d(t: String, lang: String = "ja") = YomitanDictionaries.Dict("f$t", t, lang, "", 1, 0, 0, 0)
+        fun s(t: String) = ShareClient.Dict("f$t", t, 0)
+        val mine = listOf(d("A"), d("E", "en"), d("C"))
+        val theirs = listOf(s("A"), s("B"), s("C"))
+        assertEquals(1, DictTake.placeLikeThem(mine, d("B"), s("B"), theirs))
+        assertEquals(0, DictTake.placeLikeThem(mine, d("Z"), s("Z"), listOf(s("Z"), s("A"))))
+        assertEquals(3, DictTake.placeLikeThem(mine, d("X", "de"), s("X"), theirs))
+    }
+
     @Test fun deleteWatchedSkipsTheOpenEpisode() {
         val root = Files.createTempDirectory("open").toFile()
         val store = SavedEpisodes(root)

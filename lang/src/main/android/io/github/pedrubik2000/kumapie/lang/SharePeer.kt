@@ -5,6 +5,7 @@ import android.net.Uri
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.SeenMarks
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.data.fileUsed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,13 +22,16 @@ object SharePeer {
 
     private fun me(context: Context) = Progress.of(context).device
 
-    @Volatile private var last: Map<String, SavedEpisodes.Meta>? = null
+    private const val KEEP_MS = 60_000L
+    @Volatile private var last: Pair<Long, Map<String, SavedEpisodes.Meta>>? = null
 
     suspend fun listed(context: Context, fresh: Boolean = true): Map<String, SavedEpisodes.Meta> {
-        if (!fresh) last?.let { return it }
+        if (!fresh) last?.takeIf { System.currentTimeMillis() - it.first < KEEP_MS }?.let { return it.second }
         val p = peer(context) ?: return emptyMap()
         val ask = CoroutineScope(Dispatchers.IO).async { runCatching { ShareClient.list(address(p), me(context), p.secret).episodes.associateBy { it.id } }.getOrNull() }
-        return withTimeoutOrNull(LIST_WAIT_MS) { ask.await() }.orEmpty().also { last = it }
+        val got = withTimeoutOrNull(LIST_WAIT_MS) { ask.await() } ?: return emptyMap()
+        last = System.currentTimeMillis() to got
+        return got
     }
 
     suspend fun here(context: Context): Set<String> = withContext(Dispatchers.IO) { SavedEpisodes.of(context).list().map { it.id }.toSet() }
@@ -51,6 +55,13 @@ object SharePeer {
 
     suspend fun pick(context: Context, base: Map<String, String>): Map<String, String>? =
         withContext(Dispatchers.IO) { hereQuery(context, base) } ?: base.getValue("id").takeIf { it in listed(context, fresh = false) }?.let { peerQuery(context, base) }
+
+    suspend fun fallback(d: io.github.pedrubik2000.kumapie.data.Discovery, prefs: android.content.SharedPreferences, query: Map<String, String>): Map<String, String>? {
+        val id = query["id"]?.takeIf { ours(query["url"]) } ?: return null
+        val title = Found(io.github.pedrubik2000.kumapie.data.Addons.titleOf(id), query["type"] ?: "series", query["show"].orEmpty(), "", "")
+        return prefs.fileUsed(id)?.takeIf { !ours(it["url"]) }
+            ?: runCatching { io.github.pedrubik2000.kumapie.data.TitlePage(d, title).best(id, query["title"].orEmpty()) }.getOrNull()
+    }
 
     fun deleteWatched(context: Context, open: String? = null) {
         val prefs = Settings(context).prefs

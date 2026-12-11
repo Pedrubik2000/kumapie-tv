@@ -32,16 +32,13 @@ object DictTake {
             if (got == 0L) throw IOException("empty answer")
             val dest = File(dicts.base, d.folder).apply { deleteRecursively() }
             if (!stage.renameTo(dest)) throw IOException("couldn't move ${d.folder} into place")
-            dicts.addCopied(meta)
-            placeLikeThem(dicts, d, theirs)
+            dicts.addCopied(meta) { l -> placeLikeThem(l, meta, d, theirs) }
         } finally { c.disconnect(); stage.deleteRecursively() }
     }
 
-    private fun placeLikeThem(dicts: YomitanDictionaries, d: ShareClient.Dict, theirs: List<ShareClient.Dict>) {
+    fun placeLikeThem(l: List<YomitanDictionaries.Dict>, mine: YomitanDictionaries.Dict, d: ShareClient.Dict, theirs: List<ShareClient.Dict>): Int {
         val before = theirs.takeWhile { it.folder != d.folder }.map { it.title }.toSet()
-        val mine = dicts.all.value.firstOrNull { it.folder == d.folder } ?: return
-        val same = dicts.all.value.filter { it.lang == mine.lang && !it.hidden }
-        val by = same.indexOfLast { it.title in before } + 1 - same.indexOf(mine)
-        if (by != 0) dicts.move(d.folder, by)
+        val same = l.filter { it.lang == mine.lang && !it.hidden }
+        return same.lastOrNull { it.title in before }?.let { l.indexOf(it) + 1 } ?: same.firstOrNull()?.let(l::indexOf) ?: l.size
     }
 }

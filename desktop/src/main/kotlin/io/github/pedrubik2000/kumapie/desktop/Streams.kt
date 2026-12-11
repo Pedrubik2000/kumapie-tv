@@ -101,8 +101,6 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
     var menu by remember(title.id) { mutableStateOf<String?>(null) }
     var failed by remember(title.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(title.id) { page.load(); page.loadKept() }
-    var peer by remember(title.id) { mutableStateOf<Map<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>>(emptyMap()) }
-    LaunchedEffect(title.id) { peer = PcShare.listed() }
     LaunchedEffect(page.picking) { if (page.picking != null) page.loadFiles() }
     DisposableEffect(Unit) {
         keys = { e ->
@@ -157,7 +155,6 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
             items(page.episodes, key = { it.getString("id") }) { e ->
                 val id = e.getString("id")
                 val hide = NoSpoilers.hides(e.optBoolean("watched"), page.resuming?.id == id)
-                val shared = id in peer && (id in PcShare.copying || PcShare.store.get(id) == null)
                 Box {
                     Column(Modifier.onClick { page.others(e) }.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = id }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
@@ -170,12 +167,10 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                                 id == next -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
                                 e.optBoolean("watched") -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
                             }
-                            if (shared) Tag(PcShare.peerName(), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink)
                         }
                         Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
                         Line(listOf(if (hide) "" else e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))
                     }
-                    if (shared) SharedRow(peer.getValue(id)) { play(StreamPick(title, id, name(e), PcShare.base(title, id, name(e)) + ("url" to PcShare.peerUrl(id)))) }
                     if (menu == id) EpisodeMenu(e.optBoolean("watched"), onDismiss = { menu = null }) {
                         menu = null
                         val was = e.optBoolean("watched")

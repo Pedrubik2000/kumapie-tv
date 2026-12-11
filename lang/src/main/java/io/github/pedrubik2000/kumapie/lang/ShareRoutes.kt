@@ -37,7 +37,7 @@ object ShareRoutes {
     @Synchronized fun zip(dir: File, cache: File): File {
         val out = File(cache.apply { mkdirs() }, "${dir.name}.zip")
         if (out.isFile && out.lastModified() >= dir.walk().maxOf { it.lastModified() }) return out
-        val tmp = File(cache, "${dir.name}.zip.part")
+        val tmp = File(cache, "${dir.name}-${System.nanoTime()}.zip.part")
         ZipOutputStream(tmp.outputStream().buffered()).use { z ->
             z.setLevel(java.util.zip.Deflater.BEST_SPEED)
             dir.walk().filter { it.isFile }.forEach { f ->

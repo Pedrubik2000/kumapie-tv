@@ -52,14 +52,20 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     runCatching { setForegroundAsync(info(name, f)) }
                 }
             }
+            fails().edit().remove(meta.id).apply()
+            manager().cancel(SPACE_ID)
             Result.success()
         } catch (_: NotEnoughSpace) {
             note(SPACE_ID, tr("Not enough space"), name)
             Result.retry()
         } catch (_: IOException) {
-            if (runAttemptCount < RETRIES) Result.retry() else Result.failure().also { note(FAILED_ID + meta.id.hashCode() % NOTES, tr("Couldn't copy %s", name), "") }
+            val n = fails().getInt(meta.id, 0) + 1
+            if (n < RETRIES) { fails().edit().putInt(meta.id, n).apply(); Result.retry() }
+            else Result.failure().also { fails().edit().remove(meta.id).apply(); note(FAILED_ID + meta.id.hashCode() % NOTES, tr("Couldn't copy %s", name), "") }
         }
     }
+
+    private fun fails() = applicationContext.getSharedPreferences("copy_fails", Context.MODE_PRIVATE)
 
     private fun note(id: Int, title: String, text: String) = manager().notify(id, NotificationCompat.Builder(applicationContext, CHANNEL)
         .setSmallIcon(android.R.drawable.stat_notify_error).setContentTitle(title).setContentText(text).build())

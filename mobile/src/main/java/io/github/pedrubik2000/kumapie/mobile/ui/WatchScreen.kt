@@ -122,7 +122,12 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
 
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
                 if (io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(player, e)) return
-                error = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
+                val said = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
+                if (io.github.pedrubik2000.kumapie.lang.SharePeer.ours(query["url"])) {
+                    scope.launch { io.github.pedrubik2000.kumapie.lang.SharePeer.fallback(library.discovery, library.settings.prefs, query)?.let(onNext) ?: run { error = said; videoFailed = true } }
+                    return
+                }
+                error = said
                 videoFailed = true
                 if (!ready && s?.keepsPlace == true) library.settings.prefs.forgetFile(query["id"].orEmpty())
             }

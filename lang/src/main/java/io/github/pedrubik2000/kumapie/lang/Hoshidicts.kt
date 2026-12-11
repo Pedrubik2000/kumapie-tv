@@ -285,7 +285,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
         prefs.edit().putString(DictOrder.KEY, DictOrder.of(list)).apply()
     }
 
-    fun addCopied(d: Dict) = synchronized(this) { if (_all.value.none { it.folder == d.folder }) edit { it + d } }
+    fun addCopied(d: Dict, at: (List<Dict>) -> Int = { it.size }) = synchronized(this) { if (_all.value.none { it.folder == d.folder }) edit { l -> l.toMutableList().apply { add(at(l).coerceIn(0, l.size), d) } } }
 
     private fun load(): List<Dict> = runCatching {
         val a = JSONArray(listFile.readText())

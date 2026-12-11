@@ -257,8 +257,8 @@ class Miner(
         DefaultAssetLoaderFactory(context, DefaultDecoderFactory.Builder(context).build(), Clock.DEFAULT,
             DefaultMediaSourceFactory(io.github.pedrubik2000.kumapie.torrent.torrentAware(context, this@Miner)),
             DataSourceBitmapLoader(context)) { c ->
-            if (lang == null) DefaultTrackSelector(c) else DefaultTrackSelector(c, DefaultTrackSelector.Parameters.Builder().setConstrainAudioChannelCountToDeviceCapabilities(false)
-                .setForceHighestSupportedBitrate(true).setPreferredAudioLanguage(lang).build())
+            DefaultTrackSelector(c, DefaultTrackSelector.Parameters.Builder().setConstrainAudioChannelCountToDeviceCapabilities(false)
+                .setForceHighestSupportedBitrate(true).apply { if (lang != null) setPreferredAudioLanguage(lang) }.build())
         },
     )
 

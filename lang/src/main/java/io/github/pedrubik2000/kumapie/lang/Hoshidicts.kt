@@ -282,7 +282,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private fun save(list: List<Dict>) {
         _all.value = list; _shown.value = list.filterNot { it.hidden }; version++
         stamp.write(JSONArray(list.map(DictJson::toJson)).toString())
-        prefs.edit().putString(DictOrder.KEY, DictOrder.of(list)).apply()
+        prefs.edit().putString(DictOrder.KEY, DictOrder.outgoing(prefs.getString(DictOrder.KEY, null), list)).apply()
     }
 
     fun addCopied(d: Dict, at: (List<Dict>) -> Int = { it.size }) = synchronized(this) { if (_all.value.none { it.folder == d.folder }) edit { l -> l.toMutableList().apply { add(at(l).coerceIn(0, l.size), d) } } }

@@ -21,6 +21,23 @@ class DictOrderTest {
         assertEquals("A [x]", DictOrder.base("A [x] [2026-01-01] "))
     }
 
+    @Test fun aTakenOrderIsSentBackUnchangedEvenWithoutTheOthersDictionaries() {
+        val recorded = DictOrder.of(listOf(d("JPDB"), d("Kumahon only"), d("JMdict", on = false)))
+        val here = DictOrder.apply(listOf(d("JMdict"), d("JPDB")), recorded)
+        assertEquals(recorded, DictOrder.outgoing(recorded, here))
+    }
+
+    @Test fun aLocalChangeKeepsTheOthersEntries() {
+        val recorded = DictOrder.of(listOf(d("JPDB"), d("Kumahon only"), d("JMdict")))
+        val sent = DictOrder.outgoing(recorded, listOf(d("JMdict"), d("JPDB", on = false), d("New")))
+        assertEquals(DictOrder.of(listOf(d("JMdict"), d("Kumahon only"), d("JPDB", on = false), d("New"))), sent)
+    }
+
+    @Test fun twoVersionsOfOneDictionaryOnlyTheFirstTakesTheSwitch() {
+        val out = DictOrder.apply(listOf(d("JMdict [1]"), d("JMdict [2]")), DictOrder.of(listOf(d("JMdict [3]", on = false))))
+        assertEquals(listOf("JMdict [1]-", "JMdict [2]"), titles(out))
+    }
+
     @Test fun aDictionaryOnlyHereKeepsItsPlace() {
         val tablet = listOf(d("JMdict"), d("Shinmeikai"), d("JPDB"))
         val pc = listOf(d("JMdict"))

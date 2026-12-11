@@ -12,6 +12,7 @@ internal val esLibrary: Map<String, String> = mapOf(
     "Nothing played yet" to "Todavía no has visto nada",
     "Shows you start in kumapie land here." to "Las series que empiezas en kumapie aparecen aquí.",
     "Main kumapie" to "Kumapie principal",
+    "Downloaded" to "Descargado",
     "Download series" to "Descargar serie",
     "Nothing to download" to "Nada que descargar",
     "Downloading %d episodes" to "Descargando %d episodios",

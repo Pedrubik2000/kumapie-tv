@@ -150,7 +150,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
     var here by remember(title.id) { mutableStateOf(emptySet<String>()) }
     var copied by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(title.id) { peer = SharePeer.listed(context) }
-    LaunchedEffect(title.id, copied) { here = SharePeer.here(context) }
+    LaunchedEffect(title.id, copied) { while (true) { here = SharePeer.here(context); kotlinx.coroutines.delay(5_000) } }
     fun from(e: JSONObject) = SharePick.from(e.getString("id"), here, peer.keys)
     fun play(e: JSONObject?) {
         val base = e?.let { SharePeer.base(title, it.getString("id"), it.optInt("number")) }
@@ -193,7 +193,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 val mark = if (watched) "✓" else if (ready) "▶" else ""
                 val blur = library.settings.blurUnwatched && !watched
                 val shared = peer[e.getString("id")]?.takeIf { from(e) == SharePick.From.PEER }
-                val badge = shared?.let { tr("Main kumapie") }
+                val badge = if (from(e) == SharePick.From.HERE) tr("Downloaded") else shared?.let { tr("Main kumapie") }
                 val strip = @Composable { if (shared != null) ShareStrip(shared.id, { play(e) }, { Share.copy(context.applicationContext, shared) }, { copied++ }) }
                 Box {
                     if (row == null) Column(Modifier.width(if (wide) 296.dp else 240.dp)) {

@@ -38,7 +38,7 @@ internal fun hintOf(kind: HintKind): List<Pair<String, String>> = when (kind) {
     HintKind.ROW -> listOf("OK" to tr("Select"), "▶" to tr("Titles"))
     HintKind.CHECK -> listOf("OK" to tr("On / off"))
     HintKind.COVER -> listOf("OK" to tr("Open"))
-    HintKind.CONTINUE -> listOf("OK" to tr("Open"), tr("Hold") + " OK" to tr("More"))
+    HintKind.CONTINUE -> listOf("OK" to tr("Play"), tr("Hold") + " OK" to tr("More"))
     HintKind.DUEL -> listOf("◀▶" to tr("Choose"), "OK" to tr("Keep"))
     HintKind.PICK -> listOf("OK" to tr("Choose"), "▲" to tr("Title"))
     HintKind.CHOOSE -> listOf("OK" to tr("Choose"))

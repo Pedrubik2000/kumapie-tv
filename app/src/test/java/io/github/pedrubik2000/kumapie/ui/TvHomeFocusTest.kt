@@ -312,7 +312,7 @@ class TvHomeFocusTest : TvHomeFixture() {
         openHome()
         assertEquals("OK Choose · ▼ Rows", Hints.line())
         press(DOWN)
-        assertEquals("OK Open · Hold OK More", Hints.line())
+        assertEquals("OK Play · Hold OK More", Hints.line())
     }
 
     private fun openEmptyHome() {

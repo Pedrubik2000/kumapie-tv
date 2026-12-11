@@ -77,7 +77,7 @@ var Settings.videoHeight: Int
     set(value) = prefs.edit().putInt("video_height", value).apply()
 
 var Settings.englishSource: String
-    get() = (prefs.getString("english_source", "device") ?: "device").let { if (it == "gemma") "device" else it }
+    get() = (prefs.getString("english_source", "device") ?: "device").let { if (it == "gemma" || it == "soniox") "device" else it }
     set(value) = prefs.edit().putString("english_source", value).apply()
 
 class ProcessWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

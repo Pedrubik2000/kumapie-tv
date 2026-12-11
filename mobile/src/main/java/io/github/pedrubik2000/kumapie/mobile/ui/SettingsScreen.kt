@@ -48,9 +48,7 @@ import io.github.pedrubik2000.kumapie.mobile.BuildConfig
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.mobile.local.subFrom
 import io.github.pedrubik2000.kumapie.mobile.local.subTo
-import io.github.pedrubik2000.kumapie.mobile.local.sonioxKey
 import io.github.pedrubik2000.kumapie.mobile.local.englishSource
-import io.github.pedrubik2000.kumapie.mobile.local.transcriber
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.update.Updater
 import kotlinx.coroutines.Dispatchers
@@ -135,11 +133,11 @@ private fun rememberSummaries(library: Library): Map<String, String> {
     }
     val followed = remember { io.github.pedrubik2000.kumapie.mobile.local.Subscriptions(context).all().size }
     val english = when (settings.englishSource) {
-        "soniox" -> tr("Soniox translation"); "device" -> tr("Google translation"); else -> tr("no translation")
+        "device" -> tr("Google translation"); else -> tr("no translation")
     }
     val learning = remember { settings.learning() }
     return slow + mapOf("hachidori" to if (io.github.pedrubik2000.hachidori.Hachidori.get(context).enabled) tr("On") else tr("Off"), "anilist" to aniListLogins.intValue.let { AniListAccount.summary(settings) },
-        "episodes" to listOfNotNull(if (settings.transcriber == "parakeet") "Parakeet" else "Soniox", english,
+        "episodes" to listOfNotNull(english,
             followed.takeIf { it > 0 }?.let { tr("%d followed", it) }).joinToString(" · "),
         "dicts" to io.github.pedrubik2000.kumapie.data.Lang.ALL.filter { it.code in learning }
             .map { l -> "${tr(l.name)} ${dicts.count { it.lang == l.code && it.enabled }}" }.joinToString(" · "),
@@ -309,34 +307,14 @@ private fun VoiceSection() {
 
 @Composable
 private fun NewEpisodesSection(library: Library, learning: Set<String>) {
-    var key by remember { mutableStateOf(library.settings.sonioxKey) }
     var rd by remember { mutableStateOf(library.settings.rdToken) }
     var jimaku by remember { mutableStateOf(library.settings.jimakuKey) }
     var english by remember { mutableStateOf(library.settings.englishSource) }
-    var transcriber by remember { mutableStateOf(library.settings.transcriber) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val parakeet = remember { io.github.pedrubik2000.kumapie.mobile.local.Parakeet(context) }
-    val parakeetState by remember { parakeet.state() }.collectAsState(initial = null)
-    var parakeetReady by remember { mutableStateOf(parakeet.isReady) }
-    LaunchedEffect(parakeetState) { parakeetReady = parakeet.isReady }
     val parakeetJa = remember { io.github.pedrubik2000.kumapie.mobile.local.Parakeet(context, japanese = true) }
     val parakeetJaState by remember { parakeetJa.state() }.collectAsState(initial = null)
     var parakeetJaReady by remember { mutableStateOf(parakeetJa.isReady) }
     LaunchedEffect(parakeetJaState) { parakeetJaReady = parakeetJa.isReady }
-    CapsLabel(tr("Transcription"), Modifier, Colors.dim)
-    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LookChip(selected = transcriber == "soniox", label = { Text(tr("Soniox (best, paid)")) },
-            onClick = { transcriber = "soniox"; library.settings.transcriber = "soniox" })
-        LookChip(selected = transcriber == "parakeet", label = { Text(tr("Parakeet on this device (free, offline)")) },
-            onClick = { transcriber = "parakeet"; library.settings.transcriber = "parakeet" })
-    }
-    if (transcriber == "parakeet") when {
-        parakeetReady -> Text(tr("Parakeet: ready. More mistakes than Soniox (about 1 word in 9 differed in a test)."),
-            fontSize = 13.sp, color = Colors.dim)
-        parakeetState != null -> Text(tr("Parakeet: %s", parakeetState), fontSize = 13.sp, color = Colors.dim)
-        else -> LookButton(onClick = { parakeet.download() }) { CapsText(tr("Download Parakeet (about 640 MB, once)")) }
-    }
-    KeyField(key, { key = it; library.settings.sonioxKey = it }, tr("Soniox API key"), KeyService.SONIOX)
     KeyField(rd, { rd = it; library.settings.rdToken = it }, tr("Real-Debrid token (real-debrid.com/apitoken)"), KeyService.REAL_DEBRID)
     TorrentsSwitch(library.settings)
     if ("ja" in learning) KeyField(jimaku, { jimaku = it; library.settings.jimakuKey = it }, tr("Jimaku API key (jimaku.cc > Account), Japanese subtitles"), KeyService.JIMAKU)
@@ -350,16 +328,10 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     Text(tr("%s subtitles", tr(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE.translationName)), fontSize = 15.sp)
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LookChip(selected = english == "soniox", label = { Text(tr("Soniox (best, no extra cost)")) },
-            onClick = { english = "soniox"; library.settings.englishSource = "soniox" })
         LookChip(selected = english == "device", label = { Text(tr("Google's translator (instant, rough)")) },
             onClick = { english = "device"; library.settings.englishSource = "device" })
         LookChip(selected = english == "none", label = { Text(tr("None (no translation, fastest)")) },
             onClick = { english = "none"; library.settings.englishSource = "none" })
-    }
-    if (english == "soniox" && transcriber == "parakeet") {
-        Text(tr("With Parakeet there is no Soniox: the %s then comes from Google's translator.",
-            io.github.pedrubik2000.kumapie.data.Lang.JAPANESE.translationDisplayName), fontSize = 13.sp, color = Colors.dim)
     }
     Text(tr("Add episodes with + on the home screen (YouTube, magnets, Real-Debrid links, video files), or share a link to kumapie."), fontSize = 13.sp, color = Colors.dim)
     FollowedChannels(library)

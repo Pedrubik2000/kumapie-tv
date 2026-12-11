@@ -178,6 +178,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
             FinishScreen(settings, titleId, "${label.ifEmpty { "Episode" }} finished", onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
         }
+        if (!last && onNext != null && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) LaunchedEffect(Unit) { onNext() }
     }
 }
 

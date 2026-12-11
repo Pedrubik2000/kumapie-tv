@@ -266,9 +266,11 @@ private fun plainScene(start: Double, end: Double, text: String) =
     Scene("", 0, start, end, true, null, false, listOf(Cue(start, end, listOf(Segment(text, null)))), emptyList(), emptyMap())
 
 @Composable
-fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: () -> Unit, onOpen: (Found) -> Unit) {
+fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: () -> Unit, onOpen: (Found) -> Unit, onPlay: (StreamPick) -> Unit) {
     var last by remember(pick) { mutableStateOf(false) }
     LaunchedEffect(pick) { last = addons.isLast(pick.title.type, pick.episode) }
+    var next by remember(pick) { mutableStateOf<StreamPick?>(null) }
+    LaunchedEffect(pick) { next = runCatching { nextPick(addons, pick) }.getOrNull() }
     var started by remember(pick) { mutableStateOf<Started?>(null) }
     var step by remember(pick) { mutableStateOf("Looking for a file…") }
     var error by remember(pick) { mutableStateOf<String?>(null) }
@@ -299,7 +301,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
                 Line(pick.title.shownName, Look.mincho(28.sp))
                 Caps(step, Modifier.padding(top = 12.dp))
             }
-            else -> ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, null, onClose,
+            else -> ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, next?.let { n -> { onPlay(n) } }, onClose,
                 remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
         }
     }
@@ -313,4 +315,10 @@ internal fun EpisodeMenu(watched: Boolean, onDismiss: () -> Unit, toggle: () -> 
                 Modifier.fillMaxWidth().clicks(toggle).padding(horizontal = 16.dp, vertical = 9.dp))
         }
     })
+}
+
+private suspend fun nextPick(addons: Addons, pick: StreamPick): StreamPick? = TitlePage(addons, pick.title).run {
+    load()
+    val i = episodes.indexOfFirst { it.getString("id") == pick.episode }
+    episodes.getOrNull(i + 1)?.takeIf { i >= 0 }?.let { StreamPick(pick.title, it.getString("id"), pickName(pick.title.name, it.optInt("number"))) }
 }

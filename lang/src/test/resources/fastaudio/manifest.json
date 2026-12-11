@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "bundleVersion": "de8c656b87c419bc",
+  "lookupFile": "versions/de8c656b87c419bc/lookup.bin",
+  "packFile": "versions/de8c656b87c419bc/audio.pack",
+  "lookupBlake3": "5692a0f7f9f7345a328ad18310eb5f3c616d76f54d37b97a01f2673f8ecf4f70",
+  "packBlake3": "73e573b72fe8f32182602305d885eca335699b941c6386849edb911eac1a6fed",
+  "createdUtc": "2026-12-11T18:32:30Z",
+  "termCount": 2,
+  "recordCount": 5,
+  "audioCount": 4,
+  "packBytes": 19,
+  "sources": [
+    {
+      "id": "nhk16",
+      "display": "NHK 2016"
+    },
+    {
+      "id": "shinmeikai8",
+      "display": "Shinmeikai 8"
+    },
+    {
+      "id": "jpod",
+      "display": "JapanesePod101"
+    },
+    {
+      "id": "forvo",
+      "display": "Forvo"
+    }
+  ]
+}

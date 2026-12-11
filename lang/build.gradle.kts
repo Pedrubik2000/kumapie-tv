@@ -30,6 +30,7 @@ dependencies {
     implementation("androidx.media3:media3-muxer:1.11.1")
     api(project(":kumahub"))
     implementation("com.worksap.nlp:sudachi:0.8.2")
+    implementation("net.openhft:zero-allocation-hashing:0.16")
     implementation("androidx.work:work-runtime-ktx:2.11.0")
 }
 

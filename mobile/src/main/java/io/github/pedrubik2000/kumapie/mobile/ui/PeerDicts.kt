@@ -21,6 +21,7 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.DeviceSync
 import io.github.pedrubik2000.kumapie.lang.DictTake
+import io.github.pedrubik2000.kumapie.lang.FastAudio
 import io.github.pedrubik2000.kumapie.lang.Progress
 import io.github.pedrubik2000.kumapie.lang.ShareClient
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
@@ -37,13 +38,22 @@ internal fun PeerDicts(dicts: YomitanDictionaries, settings: Settings) {
     val address = DeviceSync.withPort(peer.address)
     val scope = rememberCoroutineScope()
     val mine by dicts.all.collectAsState()
-    var theirs by remember { mutableStateOf(emptyList<ShareClient.Dict>()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var listing by remember { mutableStateOf(ShareClient.Listing(emptyList(), emptyList())) }
+    val theirs = listing.dicts
     var taking by remember { mutableStateOf<String?>(null) }
     var percent by remember { mutableStateOf(0) }
     var said by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { theirs = withContext(Dispatchers.IO) { runCatching { ShareClient.list(address, me, peer.secret).dicts }.getOrDefault(emptyList()) } }
+    var haveAudio by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            haveAudio = FastAudio.manifest(FastAudio.dir(context))?.optString("bundleVersion")
+            listing = runCatching { ShareClient.list(address, me, peer.secret) }.getOrDefault(listing)
+        }
+    }
     val todo = DictTake.missing(mine, theirs)
-    if (todo.isEmpty() && said.isEmpty()) return
+    val audio = listing.audio?.takeIf { it.optString("version") != haveAudio }
+    if (todo.isEmpty() && audio == null && said.isEmpty()) return
     CapsLabel(tr("On %s", peer.name), Modifier.padding(top = 8.dp), Colors.dim)
     todo.forEachIndexed { i, d ->
         Row(Modifier.background(block(if (i % 2 == 0) 6 else 3)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -61,6 +71,27 @@ internal fun PeerDicts(dicts: YomitanDictionaries, settings: Settings) {
                     taking = null
                 }
             }) { CapsText(if (taking == d.folder) "$percent%" else tr("Take")) }
+        }
+    }
+    if (audio != null) {
+        val size = audio.optLong("size")
+        Row(Modifier.background(block(if (todo.size % 2 == 0) 6 else 3)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Word audio"), fontSize = 15.sp, color = Colors.text)
+                Text("%.1f MB".format(size / 1e6), fontSize = 12.sp, color = Colors.dim)
+            }
+            LookButton(enabled = taking == null, onClick = {
+                taking = FastAudio.ROUTE; percent = 0; said = ""
+                scope.launch {
+                    said = withContext(Dispatchers.IO) {
+                        val dir = FastAudio.dir(context)
+                        runCatching { FastAudio.take(dir, address, me, peer.secret, size) { got, total -> percent = if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0 } }
+                            .onSuccess { haveAudio = FastAudio.manifest(dir)?.optString("bundleVersion") }
+                            .fold({ tr("%s: taken", tr("Word audio")) }, { tr("Couldn't take %1\$s: %2\$s", tr("Word audio"), it.message) })
+                    }
+                    taking = null
+                }
+            }) { CapsText(if (taking == FastAudio.ROUTE) "$percent%" else tr("Take")) }
         }
     }
     if (said.isNotEmpty()) Text(said, fontSize = 14.sp, color = Colors.dim)

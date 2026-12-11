@@ -14,13 +14,14 @@ object ShareRoutes {
 
     fun add(server: HubServer, context: Context, label: String) {
         val y = YomitanDictionaries.get(context)
-        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label) { y.all.value.map { it.folder to it.title } }
+        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label, audio = FastAudio.dir(context)) { y.all.value.map { it.folder to it.title } }
     }
 
     fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, meta: (String) -> JSONObject? = { null }, label: String = "",
-            relay: ShareRelay = ShareRelay(server.store), dicts: () -> List<Pair<String, String>>) {
+            relay: ShareRelay = ShareRelay(server.store), audio: File? = null, dicts: () -> List<Pair<String, String>>) {
         server.route(ShareRelay.LIST) { call ->
             val o = list(store, dictBase, dicts(), meta).put("label", label)
+            audio?.let(FastAudio::manifest)?.let { o.put("audio", JSONObject().put("version", it.getString("bundleVersion")).put("size", FastAudio.size(audio))) }
             if (ShareRelay.OWN !in call.query) {
                 val here = store.list().map { it.id }.toSet()
                 relay.others(call.device).filter { it.id !in here }.distinctBy { it.id }.forEach { o.getJSONArray("episodes").put(it.json()) }
@@ -34,6 +35,15 @@ object ShareRoutes {
                 from.isEmpty() -> store.file(id)?.let { Reply(200, none, file = it) } ?: Reply(404, none)
                 from != call.device && relay.has(from) -> Reply(200, none, open = { relay.open(from, id, it) })
                 else -> Reply(404, none)
+            }
+        }
+        server.route(FastAudio.ROUTE) { call ->
+            val name = call.query["file"].orEmpty()
+            val current = audio?.let(FastAudio::manifest)?.optString("bundleVersion")
+            when {
+                audio == null || current == null -> Reply(404, none)
+                name != FastAudio.MANIFEST && call.query["v"] != current -> Reply(409, none)
+                else -> FastAudio.file(audio, name)?.let { Reply(200, none, file = it) } ?: Reply(404, none)
             }
         }
         server.route("/share/dict") { call ->

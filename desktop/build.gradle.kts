@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":kumahub"))
     implementation("org.xerial:sqlite-jdbc:3.46.1.3")
     implementation("com.worksap.nlp:sudachi:0.8.2")
+    implementation("net.openhft:zero-allocation-hashing:0.16")
     implementation("uk.co.caprica:vlcj:4.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
 }

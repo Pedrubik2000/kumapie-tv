@@ -13,7 +13,9 @@ import java.net.URLEncoder
 class JapaneseAudio(private val context: Context) {
     val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "models/ja-audio.sqlite")
     private val cache get() = File(context.cacheDir, "ja-audio").apply { mkdirs() }
+    private val fastDir = FastAudio.dir(context)
     private var db: SQLiteDatabase? = null
+    private var fast: Pair<Long, FastAudio>? = null
     private var player: MediaPlayer? = null
 
     suspend fun recording(expression: String, reading: String): File? = withContext(Dispatchers.IO) {
@@ -44,15 +46,34 @@ class JapaneseAudio(private val context: Context) {
 
     private fun key(expression: String, reading: String) = (expression + "|" + reading).hashCode().toUInt().toString(16)
 
+    private fun fast(): FastAudio? {
+        val stamp = File(fastDir, FastAudio.MANIFEST).lastModified()
+        if (stamp == 0L) return null
+        fast?.takeIf { it.first == stamp }?.let { return it.second }
+        fast?.second?.close()
+        return runCatching { FastAudio(fastDir) }.getOrNull()?.also { fast = stamp to it }
+    }
+
+    private fun tries(expression: String, reading: String) = buildList {
+        if (reading.isNotBlank()) add(expression to reading)
+        add(expression to "")
+        if (reading.isNotBlank() && reading != expression) add(reading to "")
+    }
+
     private fun local(expression: String, reading: String): List<Triple<String, String, ByteArray>> {
+        fast()?.let { f ->
+            runCatching {
+                val out = LinkedHashMap<String, Triple<String, String, ByteArray>>()
+                for ((t, r) in tries(expression, reading)) for (c in f.lookup(t, r)) {
+                    if (out.size < 8) out.getOrPut(c.source + "/" + c.path) { Triple(c.source, c.path.substringAfterLast('.', "opus"), f.bytes(c)) }
+                }
+                return out.values.toList()
+            }
+        }
         if (!file.exists()) return emptyList()
         val d = db ?: runCatching { SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) }.getOrNull()?.also { db = it } ?: return emptyList()
         val order = "CASE w.source WHEN 'nhk16' THEN 0 WHEN 'shinmeikai8' THEN 1 WHEN 'jpod' THEN 2 ELSE 3 END"
-        val tries = buildList {
-            if (reading.isNotBlank()) add("w.term = ? AND w.reading = ?" to arrayOf(expression, reading))
-            add("w.term = ?" to arrayOf(expression))
-            if (reading.isNotBlank() && reading != expression) add("w.term = ?" to arrayOf(reading))
-        }
+        val tries = tries(expression, reading).map { (t, r) -> if (r.isEmpty()) "w.term = ?" to arrayOf(t) else "w.term = ? AND w.reading = ?" to arrayOf(t, r) }
         val out = LinkedHashMap<String, Triple<String, String, ByteArray>>()
         for ((where, args) in tries) {
             d.rawQuery("SELECT a.data, w.file, w.source FROM words w JOIN audio a ON a.source = w.source AND a.file = w.file WHERE $where ORDER BY $order LIMIT 8", args).use { c ->

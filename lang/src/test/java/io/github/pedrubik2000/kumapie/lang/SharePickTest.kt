@@ -1,0 +1,55 @@
+package io.github.pedrubik2000.kumapie.lang
+
+import io.github.pedrubik2000.kumapie.lang.SharePick.From
+import kumahub.srs.hub.HubServer
+import kumahub.srs.hub.HubStore
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URL
+import java.nio.file.Files
+
+class SharePickTest {
+    @Test fun thisDeviceWinsThenThePeerThenDebrid() {
+        assertEquals(From.HERE, SharePick.from("a", setOf("a"), setOf("a")))
+        assertEquals(From.PEER, SharePick.from("b", setOf("a"), setOf("b")))
+        assertEquals(From.ELSEWHERE, SharePick.from("c", setOf("a"), setOf("b")))
+    }
+
+    @Test fun seriesRunsFromTheNextEpisodeToTheEndSkippingSavedOnes() {
+        val ids = listOf("s:1:1", "s:1:2", "s:1:3", "s:1:4")
+        assertEquals(listOf("s:1:2", "s:1:4"), SharePick.series(ids, "s:1:2", setOf("s:1:3")))
+        assertEquals(ids, SharePick.series(ids, null, emptySet()))
+        assertEquals(ids, SharePick.series(ids, "gone", emptySet()))
+    }
+
+    @Test fun fixedSignedHeadersServeEveryRange() {
+        val root = Files.createTempDirectory("pick").toFile()
+        val bytes = ByteArray(100_000) { (it % 251).toByte() }
+        val store = SavedEpisodes(File(root, "pc"))
+        val meta = SavedEpisodes.Meta("kitsu:7:3", "kitsu:7", "Show", 3, 0, 1L, "mkv")
+        store.part(meta.id, meta.ext).writeBytes(bytes)
+        store.finish(meta, store.part(meta.id, meta.ext))
+        val hub = HubServer(HubStore(File(root, "hub.json"), "PC"), 0, InetAddress.getLoopbackAddress())
+        hub.store.addPeer("Tab", "sec")
+        ShareRoutes.add(hub, store, File(root, "none"), File(root, "cache")) { emptyList() }
+        hub.start()
+        try {
+            val address = "127.0.0.1:${hub.localPort}"
+            val url = SharePick.fileUrl(address, meta.id)
+            val headers = SharePick.signed(address, url, "Tab", "sec")
+            assertTrue(SharePick.signed(address, "http://other:1/share/file?id=x", "Tab", "sec").isEmpty())
+            for (from in listOf(0, 5000, 99_000)) {
+                val c = URL(url).openConnection() as HttpURLConnection
+                headers.forEach(c::setRequestProperty)
+                c.setRequestProperty("Range", "bytes=$from-")
+                assertTrue(c.responseCode in 200..206)
+                assertArrayEquals(bytes.copyOfRange(from, bytes.size), c.inputStream.use { it.readBytes() })
+            }
+        } finally { hub.stop(); root.deleteRecursively() }
+    }
+}

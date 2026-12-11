@@ -56,7 +56,7 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.NeutralPoster
 
 @Composable
-internal fun WideTile(image: Any?, name: String, line: String, progress: Float?, width: Dp = 296.dp, mark: String = "", onLongClick: (() -> Unit)? = null, blur: Boolean = false, inside: String? = null, logo: String? = null, onPlay: () -> Unit) {
+internal fun WideTile(image: Any?, name: String, line: String, progress: Float?, width: Dp = 296.dp, mark: String = "", onLongClick: (() -> Unit)? = null, blur: Boolean = false, inside: String? = null, logo: String? = null, badge: String? = null, onPlay: () -> Unit) {
     Column(Modifier.width(width).combinedClickable(onLongClick = onLongClick, onClick = onPlay)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Glass.solid)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().then(if (blur) Modifier.blur(16.dp) else Modifier))
@@ -70,6 +70,7 @@ internal fun WideTile(image: Any?, name: String, line: String, progress: Float?,
                 }
             }
             if (progress != null) ProgressBar(progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
+            badge?.let { DeviceBadge(it, Modifier.align(Alignment.BottomEnd)) }
         }
         if (inside == null) Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(line, color = Glass.dim, style = MaterialTheme.typography.bodySmall, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -97,17 +98,19 @@ internal fun episodeName(e: org.json.JSONObject): String {
 }
 
 @Composable
-internal fun EpisodeRow(image: Any?, name: String, line: String, mark: String, zebra: Boolean, blur: Boolean, onLongClick: () -> Unit, onPlay: () -> Unit) {
+internal fun EpisodeRow(image: Any?, name: String, line: String, mark: String, zebra: Boolean, blur: Boolean, onLongClick: () -> Unit, badge: String? = null, below: @Composable () -> Unit = {}, onPlay: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(if (zebra) io.github.pedrubik2000.kumapie.ui.block(6) else Color.Transparent).combinedClickable(onLongClick = onLongClick, onClick = onPlay)
         .padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(160.dp).aspectRatio(16f / 9f).background(Glass.solid)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().then(if (blur) Modifier.blur(16.dp) else Modifier))
             if (mark.isNotEmpty()) Text(mark, color = if (mark == "▶") Color.Black else Color.White, fontSize = 12.sp,
                 modifier = Modifier.background(if (mark == "▶") Colors.accent else Glass.page.copy(alpha = 0.75f)).padding(horizontal = 6.dp, vertical = 1.dp))
+            badge?.let { DeviceBadge(it, Modifier.align(Alignment.BottomEnd)) }
         }
         Column(Modifier.weight(1f)) {
             Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (line.isNotEmpty()) Text(line, color = Glass.dim, style = MaterialTheme.typography.bodySmall, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            below()
         }
     }
 }

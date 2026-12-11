@@ -1,0 +1,27 @@
+package io.github.pedrubik2000.kumapie.lang
+
+import kumahub.srs.PeerSync
+import java.net.URLEncoder
+
+object SharePick {
+    enum class From { HERE, PEER, ELSEWHERE }
+
+    fun from(id: String, here: Set<String>, peer: Set<String>): From = when (id) {
+        in here -> From.HERE
+        in peer -> From.PEER
+        else -> From.ELSEWHERE
+    }
+
+    fun series(ids: List<String>, next: String?, here: Set<String>): List<String> =
+        ids.drop(ids.indexOf(next).coerceAtLeast(0)).filter { it !in here }
+
+    fun filePath(id: String) = "/share/file?id=${URLEncoder.encode(id, "UTF-8")}"
+
+    fun fileUrl(address: String, id: String) = "http://${address.trim()}${filePath(id)}"
+
+    fun signed(address: String, url: String, me: String, secret: String): Map<String, String> {
+        val base = "http://${address.trim()}"
+        if (!url.startsWith("$base/share/")) return emptyMap()
+        return mapOf("X-Device" to me, "X-Sig" to PeerSync.sign(secret, PeerSync.routeBytes(url.removePrefix(base), ByteArray(0))))
+    }
+}

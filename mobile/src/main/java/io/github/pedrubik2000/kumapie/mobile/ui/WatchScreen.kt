@@ -106,8 +106,9 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) loaded = true
-                if (state == Player.STATE_READY && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile()) library.settings.prefs.rememberFile(query)
+                if (state == Player.STATE_READY && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.mobile.local.Share.ours(query["url"])) library.settings.prefs.rememberFile(query)
                 if (state != Player.STATE_ENDED) return
+                io.github.pedrubik2000.kumapie.mobile.local.Share.deleteWatched(context.applicationContext, query["id"])
                 if (last) { s?.leave(); (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.finished(query["id"].orEmpty(), query["type"] ?: "series"); finished = true; return }
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
                 if (alone == null) return

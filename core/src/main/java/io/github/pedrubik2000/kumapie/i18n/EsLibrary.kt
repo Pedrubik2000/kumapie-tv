@@ -11,4 +11,10 @@ internal val esLibrary: Map<String, String> = mapOf(
     "Log in for your AniList lists" to "Inicia sesión para tus listas de AniList",
     "Nothing played yet" to "Todavía no has visto nada",
     "Shows you start in kumapie land here." to "Las series que empiezas en kumapie aparecen aquí.",
+    "Main kumapie" to "Kumapie principal",
+    "Download series" to "Descargar serie",
+    "Nothing to download" to "Nada que descargar",
+    "Downloading %d episodes" to "Descargando %d episodios",
+    "Copying %s" to "Copiando %s",
+    "Not enough space" to "No hay espacio suficiente",
 )

@@ -223,7 +223,9 @@ fun HomeScreen(
 
     menu?.let { m ->
         ContinueMenu(m, wide, onOpen = { menu = null; onShow(m.show) }, onRemove = { menu = null; removed = m; hidden = ContinueHidden.hide(library.settings.prefs, "", m.show, m.episode) },
-            onClose = { menu = null }, onPicture = { menu = null; picking = m })
+            onClose = { menu = null }, onPicture = { menu = null; picking = m },
+            onSeries = { menu = null; io.github.pedrubik2000.kumapie.mobile.local.Share.series(context.applicationContext, library.discovery, io.github.pedrubik2000.kumapie.data.streamFound(m.show, m.episode), m.episode.id) }
+                .takeIf { m.show.kind == "stream" && m.episode.number != null })
     }
     picking?.let { PictureBand(it, library) { picking = null } }
     removed?.let { m ->

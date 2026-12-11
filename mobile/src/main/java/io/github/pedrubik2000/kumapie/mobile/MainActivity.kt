@@ -80,6 +80,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val library = Library(applicationContext, settings)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.start(applicationContext) }, 5000)
+        io.github.pedrubik2000.kumapie.data.UrlHeaders.of = { io.github.pedrubik2000.kumapie.mobile.local.Share.headers(applicationContext, it) }
+        if (savedInstanceState == null) io.github.pedrubik2000.kumapie.mobile.local.Share.deleteWatched(applicationContext)
         intent?.getStringExtra("say_to_file")?.let { spec ->
             val parts = spec.split("|")
             val l = library.languages.of(parts[0])
@@ -199,12 +201,14 @@ fun App(library: Library) {
                 onPlay = { s, e ->
                     when (val r = io.github.pedrubik2000.kumapie.data.route(s, e)) {
                         io.github.pedrubik2000.kumapie.data.Route.Player -> stack += Screen.Player(s, e)
-                        is io.github.pedrubik2000.kumapie.data.Route.Discover -> settings.prefs.fileUsed(e.id)?.let { stack += Screen.Watch(it) } ?: run {
+                        is io.github.pedrubik2000.kumapie.data.Route.Discover -> run {
                             if (looking) return@run
                             looking = true
-                            android.widget.Toast.makeText(context, tr("Looking for a file…"), android.widget.Toast.LENGTH_SHORT).show()
                             scope.launch {
-                                val q = runCatching { io.github.pedrubik2000.kumapie.data.TitlePage(library.discovery, r.found).best(e.id, io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title")) }.getOrNull()
+                                val q = io.github.pedrubik2000.kumapie.mobile.local.Share.pick(context, io.github.pedrubik2000.kumapie.mobile.local.Share.base(r.found, e.id, e.number ?: 0)
+                                    + ("title" to io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title"))) ?: settings.prefs.fileUsed(e.id) ?: runCatching {
+                                    android.widget.Toast.makeText(context, tr("Looking for a file…"), android.widget.Toast.LENGTH_SHORT).show()
+                                    io.github.pedrubik2000.kumapie.data.TitlePage(library.discovery, r.found).best(e.id, io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title")) }.getOrNull()
                                 looking = false
                                 stack += q?.let { Screen.Watch(it) } ?: Screen.Discover(r.found)
                             }

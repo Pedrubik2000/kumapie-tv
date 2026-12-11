@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
@@ -76,9 +77,10 @@ private class Above(val a: Rect, val minX: Int) : PopupPositionProvider {
 }
 
 @Composable
-internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit, onPicture: () -> Unit = {}) {
+internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit, onPicture: () -> Unit = {}, onSeries: (() -> Unit)? = null) {
     val sub = p.episode.number?.let { tr("Episode %d", it) } ?: p.episode.title
-    if (!wide) return PhoneMoreSheet(listOf(Dest(Icons.Default.Info, tr("Open title page"), onOpen), Dest(Icons.Default.Delete, tr("Remove from Continue watching"), onRemove)),
+    if (!wide) return PhoneMoreSheet(listOfNotNull(Dest(Icons.Default.Info, tr("Open title page"), onOpen), Dest(Icons.Default.Delete, tr("Remove from Continue watching"), onRemove),
+        onSeries?.let { Dest(Icons.Default.Download, tr("Download series"), it) }),
         onClose, p.show.shown + " · " + sub)
     val origin = remember { arrayOf(Offset.Zero) }
     Canvas(Modifier.fillMaxSize().onGloballyPositioned { origin[0] = it.positionInWindow() }) {
@@ -95,6 +97,7 @@ internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, on
             MenuRow(Icons.Default.Info, tr("Open title page"), onOpen)
             MenuRow(Icons.Default.Delete, tr("Remove from Continue watching"), onRemove)
             MenuRow(Icons.Default.Edit, tr("Change picture"), onPicture)
+            onSeries?.let { MenuRow(Icons.Default.Download, tr("Download series"), it) }
             Box(Modifier.fillMaxWidth().height(2.dp).background(Colors.accent))
         }
     }

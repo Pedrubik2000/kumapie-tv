@@ -165,6 +165,7 @@ object MkvIndex {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT; readTimeout = TIMEOUT
             setRequestProperty("Range", "bytes=$at-" + (n?.let { at + it - 1 } ?: ""))
+            io.github.pedrubik2000.kumapie.data.UrlHeaders.of(url).forEach(::setRequestProperty)
         }
         val code = runCatching { c.responseCode }.getOrElse { c.disconnect(); throw it }
         if (code != HttpURLConnection.HTTP_PARTIAL && !(code == HttpURLConnection.HTTP_OK && at == 0L)) { c.disconnect(); return null }

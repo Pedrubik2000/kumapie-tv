@@ -23,7 +23,8 @@ private class Router(private val http: DataSource, private val torrent: DataSour
     override fun open(dataSpec: DataSpec): Long {
         val next = if (dataSpec.uri.scheme == TorrentRef.SCHEME) torrent else http
         active = next
-        return next.open(dataSpec)
+        val headers = io.github.pedrubik2000.kumapie.data.UrlHeaders.of(dataSpec.uri.toString())
+        return next.open(if (headers.isEmpty()) dataSpec else dataSpec.withAdditionalHeaders(headers))
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int = (active ?: throw IOException("not open")).read(buffer, offset, length)

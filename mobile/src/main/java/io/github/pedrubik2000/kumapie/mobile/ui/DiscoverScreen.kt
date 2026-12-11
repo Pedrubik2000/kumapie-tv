@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.next
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.SharePick
+import io.github.pedrubik2000.kumapie.mobile.local.Share
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.DiscoverMode
@@ -143,7 +145,21 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
         completed = media != null && runCatching { library.settings.withAniList { io.github.pedrubik2000.kumapie.data.AniListSync(library.settings.prefs).read(it, title.id).entry.status } }.getOrNull() == "COMPLETED"
     }
     val related = io.github.pedrubik2000.kumapie.data.rememberRelated(library.settings, title.id.takeIf { completed })
-    fun play(e: JSONObject?) { page.play(e)?.let(onWatch) }
+    var peer by remember(title.id) { mutableStateOf<Map<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>>(emptyMap()) }
+    var here by remember(title.id) { mutableStateOf(emptySet<String>()) }
+    var copied by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(title.id) { peer = Share.listed(context) }
+    LaunchedEffect(title.id, copied) { here = Share.here(context) }
+    fun from(e: JSONObject) = SharePick.from(e.getString("id"), here, peer.keys)
+    fun play(e: JSONObject?) {
+        val base = e?.let { Share.base(title, it.getString("id"), it.optInt("number")) }
+        val q = when (e?.let(::from)) {
+            SharePick.From.HERE -> Share.hereQuery(context, base!!)
+            SharePick.From.PEER -> Share.peerQuery(context, base!!)
+            else -> null
+        }
+        (q ?: page.play(e))?.let(onWatch)
+    }
     Box(Modifier.fillMaxSize().background(Colors.background)) {
         val m = page.meta
         val error = page.error
@@ -160,6 +176,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                         { play(first) }, primary = true, icon = Icons.Default.PlayArrow)
                 }
                 AniListPill(library.settings, media, title.id)
+                if (m != null && title.type == "series" && eps.size > 1) Pill(tr("Download series"), { Share.series(context.applicationContext, library.discovery, title, page.next?.optString("id")) })
             }
             Text(t.description, color = Colors.text, fontSize = 15.sp, maxLines = if (more) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { more = !more }.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -174,10 +191,16 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 val source = if (ready) e.optString("source") else ""
                 val mark = if (watched) "✓" else if (ready) "▶" else ""
                 val blur = library.settings.blurUnwatched && !watched
+                val shared = peer[e.getString("id")]?.takeIf { from(e) == SharePick.From.PEER }
+                val badge = shared?.let { tr("Main kumapie") }
+                val strip = @Composable { if (shared != null) ShareStrip(shared.id, { play(e) }, { Share.copy(context.applicationContext, shared) }, { copied++ }) }
                 Box {
-                    if (row == null) WideTile(e.optString("thumb"), episodeName(e), source,
-                        null, if (wide) 296.dp else 240.dp, mark, onLongClick = { menu = e.getString("id") }, blur = blur) { play(e) }
-                    else EpisodeRow(e.optString("thumb"), episodeName(e), source, mark, row % 2 == 0, blur, onLongClick = { menu = e.getString("id") }) { play(e) }
+                    if (row == null) Column(Modifier.width(if (wide) 296.dp else 240.dp)) {
+                        WideTile(e.optString("thumb"), episodeName(e), source,
+                            null, if (wide) 296.dp else 240.dp, mark, onLongClick = { menu = e.getString("id") }, blur = blur, badge = badge) { play(e) }
+                        strip()
+                    }
+                    else EpisodeRow(e.optString("thumb"), episodeName(e), source, mark, row % 2 == 0, blur, onLongClick = { menu = e.getString("id") }, badge, strip) { play(e) }
                 if (menu == e.getString("id")) AccentSheet({ menu = null }) {
                     CapsLabel(tr("Episode %1\$d", e.optInt("number")), Modifier.padding(bottom = 6.dp), Colors.dim)
                     SheetAction(tr("Other files")) { menu = null; page.others(e) }

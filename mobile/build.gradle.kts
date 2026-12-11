@@ -23,6 +23,7 @@ android {
         buildConfigField("String", "UPDATE_REPO", "\"Pedrubik2000/kumapie-tv\"")
         ndk { abiFilters += "arm64-v8a" }
         manifestPlaceholders["prepareScheme"] = "kumapie"
+        manifestPlaceholders["dictsAuthority"] = "io.github.pedrubik2000.kumapie.dicts"
     }
 
     val keystore = System.getenv("KUMAPIE_KEYSTORE")
@@ -48,6 +49,7 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             manifestPlaceholders["prepareScheme"] = "kumapie-debug"
+            manifestPlaceholders["dictsAuthority"] = "io.github.pedrubik2000.kumapie.dicts.debug"
         }
         create("dev") {
             initWith(getByName("release"))

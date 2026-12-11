@@ -44,6 +44,11 @@
             android:exported="true" />
 
         <provider
+            android:name=".DictsProvider"
+            android:authorities="${dictsAuthority}"
+            android:exported="true" />
+
+        <provider
             android:name=".WordColours"
             android:authorities="${applicationId}.words"
             android:exported="true"

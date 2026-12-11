@@ -50,13 +50,10 @@ object SyncListener {
     private fun open(app: Context, port: Int): HubServer {
         val store = KumapieHub.store(app)
         val refused = HubServer.Reply(403, tr("This device isn't answering other devices: turn it on there first.").toByteArray())
-        lateinit var s: HubServer
-        s = HubServer(store, port, null, log = { runCatching { Log.i("kumapie", it) } }, tr = { tr(it) }, onChange = { KumapieHub.mirror(s) },
-            gate = { if (it == "/pair" && !pairable) refused else KumapieHub.gate(app, it) },
-            setup = { d, secrets, sig, body -> if (d != null && d == SharePeer.hub(app)) refused else KumapieHub.setup(app, store, d, secrets, sig, body) },
-            merger = { req -> check(SharePeer.mayMerge(app, req)) { "share only" }; KumapieHub.merge(app, store, req) })
-        KumapieHub.current = s
-        return s
+        return KumapieHub.newServer(app, store, port, null,
+            gateRule = { if (it == "/pair" && !pairable) refused else KumapieHub.gate(app, it) },
+            setupRule = { d, secrets, sig, body -> if (d != null && d == SharePeer.hub(app)) refused else KumapieHub.setup(app, store, d, secrets, sig, body) },
+            mergeRule = { req -> check(SharePeer.mayMerge(app, req)) { "share only" }; KumapieHub.merge(app, store, req) })
     }
 
     @Synchronized fun quiet(context: Context) {

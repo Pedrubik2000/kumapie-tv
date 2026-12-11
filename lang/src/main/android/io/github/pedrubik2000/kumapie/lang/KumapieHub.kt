@@ -32,12 +32,15 @@ object KumapieHub {
         return all.keys().asSequence().filter { into.secretOf(it) == null && all.optString(it).isNotEmpty() }.onEach { into.addPeer(it, all.getString(it)) }.count()
     }
 
-    fun server(context: Context, port: Int = DeviceSync.PORT, bind: InetAddress? = null): HubServer = newServer(context.applicationContext, store(context), port, bind)
-
-    fun newServer(context: Context, store: HubStore, port: Int, bind: InetAddress?): HubServer {
+    fun newServer(
+        context: Context, store: HubStore, port: Int, bind: InetAddress?,
+        gateRule: (String) -> HubServer.Reply? = { gate(context, it) },
+        setupRule: (String?, List<String>, String?, ByteArray) -> HubServer.Reply = { d, secrets, sig, body -> setup(context, store, d, secrets, sig, body) },
+        mergeRule: (JSONObject) -> JSONObject = { merge(context, store, it) },
+    ): HubServer {
         lateinit var s: HubServer
-        s = HubServer(store, port, bind, log = { runCatching { Log.i("kumapie", it) } }, gate = { gate(context, it) }, setup = { d, secrets, sig, body -> setup(context, store, d, secrets, sig, body) },
-            tr = { tr(it) }, onChange = { mirror(s) }, merger = { merge(context, store, it) })
+        s = HubServer(store, port, bind, log = { runCatching { Log.i("kumapie", it) } }, gate = gateRule, setup = setupRule,
+            tr = { tr(it) }, onChange = { mirror(s) }, merger = mergeRule)
         current = s
         return s
     }

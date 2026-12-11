@@ -8,26 +8,21 @@ import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.fileUsed
+import io.github.pedrubik2000.kumapie.lang.CopyQueue
 import io.github.pedrubik2000.kumapie.lang.EpisodeSource
-import io.github.pedrubik2000.kumapie.lang.NotEnoughSpace
 import io.github.pedrubik2000.kumapie.lang.SavedEpisodes
+import io.github.pedrubik2000.kumapie.lang.SeriesDownload
 import io.github.pedrubik2000.kumapie.lang.ShareClient
-import io.github.pedrubik2000.kumapie.lang.SharePick
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 
 object PcShare {
-    private const val COPY_TRIES = 5
     private const val SPACE_CHECK_MS = 60_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val one = Mutex()
-    private val queued = HashSet<String>()
+    private val queue = CopyQueue()
     val store by lazy { SavedEpisodes.of(Japanese.context) }
     var said by mutableStateOf("")
 
@@ -35,39 +30,24 @@ object PcShare {
         EpisodeSource(store, null, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name) } })
 
     private fun copy(meta: SavedEpisodes.Meta, url: String) {
-        if (!synchronized(queued) { queued.add(meta.id) }) return
-        scope.launch { one.withLock { try { run(meta, url) } finally { synchronized(queued) { queued.remove(meta.id) } } } }
+        val turn = queue.add(meta.id) ?: return
+        scope.launch { queue.inTurn(turn) { try { run(meta, url) } finally { queue.drop(meta.id) } } }
     }
 
     private suspend fun run(meta: SavedEpisodes.Meta, url: String) {
-        var tries = 0
-        while (tries < COPY_TRIES) {
-            try {
-                ShareClient.download(store, meta, ShareClient.fromUrl(url))
-                return
-            } catch (_: NotEnoughSpace) {
-                said = "Not enough space: copies wait for free space"
-                while (store.freeBytes() < ShareClient.MIN_FREE) delay(SPACE_CHECK_MS)
-                said = ""
-            } catch (_: IOException) {
-                delay(2_000L shl tries++)
-            }
+        var fails = 0
+        while (true) when (val end = CopyQueue.attempt(fails) { ShareClient.download(store, meta, ShareClient.fromUrl(url)) }) {
+            CopyQueue.Done -> return
+            CopyQueue.NoSpace -> { said = "Not enough space: copies wait for free space"; CopyQueue.waitForSpace(store, SPACE_CHECK_MS); said = "" }
+            else -> { delay(2_000L shl fails++); if (end == CopyQueue.Failed) { said = "Couldn't copy ${meta.show} ${meta.number}"; return } }
         }
-        said = "Couldn't copy ${meta.show} ${meta.number}"
     }
 
     fun series(d: Discovery, title: Found, from: String?) { scope.launch {
         val page = TitlePage(d, title)
         page.load()
-        val eps = page.episodes
-        var count = 0
-        SharePick.series(eps.map { it.getString("id") }, from ?: page.next?.optString("id"), store.list().map { it.id }.toSet()).forEach { id ->
-            val n = eps.firstOrNull { it.getString("id") == id }?.optInt("number") ?: 0
-            val q = runCatching { page.best(id, pickName(title.name, n)) }.getOrNull() ?: return@forEach
-            val url = q["url"]?.takeIf { it.startsWith("http") } ?: return@forEach
-            copy(SavedEpisodes.Meta(id, title.id, title.name, n, 0, System.currentTimeMillis(), SavedEpisodes.safeExt(q["file"].orEmpty().substringAfterLast('.', "mkv"))), url)
-            count++
-        }
+        val items = SeriesDownload.plan(page.episodes, from ?: page.next?.optString("id"), store.list().map { it.id }.toSet(), emptyMap())
+        val count = SeriesDownload.queue(title, items, { id, n -> page.best(id, pickName(title.name, n)) }) { m, url -> url?.let { copy(m, it) } }
         said = if (count == 0) "Nothing to download" else "Downloading $count episodes"
     } }
 }

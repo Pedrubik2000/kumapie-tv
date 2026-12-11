@@ -16,28 +16,19 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.CopyQueue
 import io.github.pedrubik2000.kumapie.lang.DeviceSync
-import io.github.pedrubik2000.kumapie.lang.NotEnoughSpace
 import io.github.pedrubik2000.kumapie.lang.Progress
 import io.github.pedrubik2000.kumapie.lang.SavedEpisodes
 import io.github.pedrubik2000.kumapie.lang.ShareClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.IOException
 
 class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val turn = inputData.getLong(TURN, 0)
-        synchronized(waiting) { waiting.add(turn) }
-        try {
-            while (synchronized(waiting) { waiting.first() } != turn || !one.tryLock()) kotlinx.coroutines.delay(WAIT_MS)
-            return try { withContext(Dispatchers.IO) { copy() } } finally { one.unlock() }
-        } finally { synchronized(waiting) { waiting.remove(turn) } }
-    }
+    override suspend fun doWork(): Result = queue.inTurn(inputData.getLong(TURN, 0)) { withContext(Dispatchers.IO) { copy() } }
 
     private suspend fun copy(): Result {
         val meta = SavedEpisodes.Meta.of(JSONObject(inputData.getString(META) ?: return Result.failure()))
@@ -48,7 +39,7 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val name = "${meta.show} ${meta.number}"
         runCatching { setForeground(info(name, 0f)) }
         var last = 0L
-        return try {
+        val end = CopyQueue.attempt(fails().getInt(meta.id, 0)) {
             ShareClient.download(store, meta, open, { isStopped }) { have, total ->
                 val now = System.currentTimeMillis()
                 if (total > 0 && now - last > REPORT_MS) {
@@ -58,16 +49,12 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     runCatching { setForegroundAsync(info(name, f)) }
                 }
             }
-            fails().edit().remove(meta.id).apply()
-            manager().cancel(SPACE_ID)
-            Result.success()
-        } catch (_: NotEnoughSpace) {
-            note(SPACE_ID, tr("Not enough space"), name)
-            Result.retry()
-        } catch (_: IOException) {
-            val n = fails().getInt(meta.id, 0) + 1
-            if (n < RETRIES) { fails().edit().putInt(meta.id, n).apply(); Result.retry() }
-            else Result.failure().also { fails().edit().remove(meta.id).apply(); note(FAILED_ID + meta.id.hashCode() % NOTES, tr("Couldn't copy %s", name), "") }
+        }
+        return when (end) {
+            CopyQueue.Done -> { fails().edit().remove(meta.id).apply(); manager().cancel(SPACE_ID); Result.success() }
+            CopyQueue.NoSpace -> { note(SPACE_ID, tr("Not enough space"), name); Result.retry() }
+            is CopyQueue.Again -> { fails().edit().putInt(meta.id, end.fails).apply(); Result.retry() }
+            CopyQueue.Failed -> Result.failure().also { fails().edit().remove(meta.id).apply(); note(FAILED_ID + meta.id.hashCode() % NOTES, tr("Couldn't copy %s", name), "") }
         }
     }
 
@@ -99,11 +86,8 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         private const val FAILED_ID = 2000
         private const val NOTES = 500
         private const val REPORT_MS = 700L
-        private const val RETRIES = 5
         private const val TURN = "turn"
-        private const val WAIT_MS = 500L
-        private val one = Mutex()
-        private val waiting = java.util.TreeSet<Long>()
+        private val queue = CopyQueue()
 
         private fun name(id: String) = "copy-$id"
 

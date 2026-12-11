@@ -17,7 +17,7 @@ class SyncPartsTest {
     @Test fun theWholeListGoesOutAsTheOldPayloadDid() {
         val req = parts.putAll(JSONObject())
         assertEquals(setOf("settings", "streams", "progress"), req.keys().asSequence().toSet())
-        same("""{"kumapie.seek_step":{"v":5,"t":0,"by":"pc"}}""", req.get("settings"))
+        same("""{"kumapie.seek_step":{"v":5,"t":-1,"by":"pc"}}""", req.get("settings"))
         same("""{"alone_saved":"[]","alone_seen":["a"]}""", req.get("streams"))
         assertEquals(setOf("test"), req.getJSONObject("progress").keys().asSequence().toSet())
     }

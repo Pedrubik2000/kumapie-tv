@@ -30,6 +30,7 @@ internal val esTv: Map<String, String> = mapOf(
     "Buttons" to "Botones",
     "While watching" to "Mientras ves",
     "In the word picker" to "Al elegir una palabra",
+    "%s subtitles" to "Subtítulos en %s",
     "Replay line" to "Repetir la línea",
     "Replay line and play on" to "Repetir la línea y seguir",
     "Dictionaries can't run on this device: %s" to "Los diccionarios no funcionan en este dispositivo: %s",

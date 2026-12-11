@@ -10,8 +10,8 @@ object SettingsSync {
     private const val APP = "kumapie."
     private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token")
     private val MINE = setOf(
-        "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key", "soniox_key",
-        "addons", "torrents_on", "english_source", DictOrder.KEY, "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
+        "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key",
+        "addons", "torrents_on", DictOrder.KEY, "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
         "play_through_known", "pause_at_scene_start", "pause_at_scene_end", "slow", "seek_step", "subtitles", "plain_words",
         "frequency_style", "accent", "series_characters", "show_help", "blur_unwatched",
     )
@@ -31,7 +31,7 @@ object SettingsSync {
         for ((n, k) in names) {
             val v = json(all[k])
             val was = old.optJSONObject(n)
-            out.put(n, if (was != null && same(was.opt("v"), v)) was else JSONObject().put("v", v).put("t", if (first) 0L else now).put("by", device))
+            out.put(n, if (was != null && same(was.opt("v"), v)) was else JSONObject().put("v", v).put("t", if (first) -1L else now).put("by", device))
         }
         state.parentFile?.mkdirs()
         state.replaceText(out.toString())
@@ -61,7 +61,13 @@ object SettingsSync {
 
     private fun read(state: File) = runCatching { JSONObject(state.readText()) }.getOrDefault(JSONObject())
 
-    private fun newer(a: JSONObject, b: JSONObject) = a.optLong("t").let { t -> t > b.optLong("t") || (t == b.optLong("t") && a.optString("by") > b.optString("by")) }
+    private fun newer(a: JSONObject, b: JSONObject): Boolean {
+        if (a.optLong("t") != b.optLong("t")) return a.optLong("t") > b.optLong("t")
+        if (blank(a.opt("v")) != blank(b.opt("v"))) return blank(b.opt("v"))
+        return a.optString("by") > b.optString("by")
+    }
+
+    private fun blank(v: Any?) = v == null || v == JSONObject.NULL || v == "" || (v is JSONArray && v.length() == 0)
 
     private fun json(v: Any?): Any = when (v) {
         null -> JSONObject.NULL

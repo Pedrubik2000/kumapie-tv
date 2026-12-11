@@ -24,7 +24,7 @@ class SettingsSyncTest {
         val p = Prefs(mapOf("rd_token" to "RD", "seek_step" to 5, "learning" to setOf("ja"), "anki_decks_ja" to "Core", "popup_height" to 300, "server" to "x", "alone_saved" to "[]"))
         val out = SettingsSync.outgoing(p, state(), "tab", 1000)
         assertEquals(setOf("shared.rd_token", "kumapie.seek_step", "kumapie.learning", "kumapie.anki_decks_ja"), out.keys().asSequence().toSet())
-        assertEquals(0L, out.getJSONObject("shared.rd_token").getLong("t"))
+        assertEquals(-1L, out.getJSONObject("shared.rd_token").getLong("t"))
     }
 
     @Test fun freshDeviceTakesTheOldOnesValues() {
@@ -56,6 +56,15 @@ class SettingsSyncTest {
         assertFalse(a.map.containsKey("slow"))
         assertTrue(SettingsSync.incoming(a, sa, merged).isEmpty())
         assertEquals(JSONObject.NULL, SettingsSync.outgoing(a, sa, "a", 700).getJSONObject("kumapie.slow").get("v"))
+    }
+
+    @Test fun reinstalledBlankNeverBeatsARealValue() {
+        val fresh = Prefs(mapOf("rd_token" to ""))
+        val s = state()
+        SettingsSync.outgoing(fresh, s, "zz", 1)
+        val theirs = JSONObject().put("shared.rd_token", JSONObject().put("v", "RD").put("t", -1).put("by", "a"))
+        assertEquals(setOf("rd_token"), SettingsSync.incoming(fresh, s, theirs))
+        assertEquals("RD", fresh.map["rd_token"])
     }
 
     @Test fun wrongTypeIsNotWritten() {

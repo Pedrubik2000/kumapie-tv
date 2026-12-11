@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,8 +28,9 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 @Composable
 internal fun DictProfilesRow(dicts: YomitanDictionaries, all: List<YomitanDictionaries.Dict>) {
     var tick by remember { mutableIntStateOf(0) }
-    val profiles = remember(all, tick) { dicts.profiles() }
-    val active = remember(all, tick) { dicts.activeProfile() }
+    val stored by DictProfiles.version.collectAsState()
+    val profiles = remember(all, tick, stored) { dicts.profiles() }
+    val active = remember(all, tick, stored) { dicts.activeProfile() }
     var naming by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }

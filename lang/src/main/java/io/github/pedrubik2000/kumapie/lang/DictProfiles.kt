@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -9,6 +11,14 @@ object DictProfiles {
     const val MAIN = "main"
 
     data class Profile(val id: String, val name: String, val order: String)
+
+    val LOCK = Any()
+    val version = MutableStateFlow(0)
+
+    fun write(prefs: SharedPreferences, change: (String?) -> String?) = synchronized(LOCK) {
+        prefs.edit().putString(KEY, change(prefs.getString(KEY, null))).apply()
+        version.value++
+    }
 
     private fun entries(text: String?): List<JSONObject> =
         runCatching { JSONArray(text) }.getOrNull()?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
@@ -69,8 +79,9 @@ object DictProfiles {
     }
 
     fun merge(mine: String?, theirs: String): String {
-        if (runCatching { JSONArray(theirs) }.isFailure) return theirs
         val they = entries(theirs)
+        val whole = runCatching { JSONArray(theirs).length() }.getOrNull()
+        if (whole == null || whole != they.size || they.any { it.id.isBlank() }) return mine ?: "[]"
         val m = entries(mine)
         val gone = (they + m).filter { it.gone }.map { it.id }.toSet()
         val ids = they.map { it.id }.toSet()
@@ -82,17 +93,18 @@ object DictProfiles {
 
 private val YomitanDictionaries.profilesText get() = prefs.getString(DictProfiles.KEY, null)
 
-private fun YomitanDictionaries.putProfiles(text: String?) = prefs.edit().putString(DictProfiles.KEY, text).apply()
+private fun YomitanDictionaries.putProfiles(change: (String?) -> String?) = DictProfiles.write(prefs, change)
 
 fun YomitanDictionaries.profiles() = DictProfiles.live(profilesText)
 
 fun YomitanDictionaries.activeProfile() = DictProfiles.active(profilesText, prefs.getString(DictProfiles.ACTIVE, null))
 
-internal fun YomitanDictionaries.saveOrders(list: List<YomitanDictionaries.Dict>) {
+internal fun YomitanDictionaries.saveOrders(list: List<YomitanDictionaries.Dict>) = synchronized(DictProfiles.LOCK) {
     val active = activeProfile()
     val profiles = DictProfiles.outgoing(profilesText, prefs.getString(DictOrder.KEY, null), list, active)
     val main = if (active == DictProfiles.MAIN) list else DictOrder.apply(list, DictProfiles.order(profiles, DictProfiles.MAIN))
     prefs.edit().putString(DictProfiles.KEY, profiles).putString(DictOrder.KEY, DictOrder.outgoing(prefs.getString(DictOrder.KEY, null), main)).apply()
+    DictProfiles.version.value++
 }
 
 fun YomitanDictionaries.useProfile(id: String) = synchronized(this) {
@@ -102,23 +114,23 @@ fun YomitanDictionaries.useProfile(id: String) = synchronized(this) {
 
 fun YomitanDictionaries.newProfile(name: String) = synchronized(this) {
     val id = DictProfiles.newId()
-    putProfiles(DictProfiles.create(profilesText, id, name, DictOrder.of(all.value)))
+    putProfiles { DictProfiles.create(it, id, name, DictOrder.of(all.value)) }
     useProfile(id)
 }
 
-fun YomitanDictionaries.renameProfile(id: String, name: String) = synchronized(this) { putProfiles(DictProfiles.rename(profilesText, id, name)) }
+fun YomitanDictionaries.renameProfile(id: String, name: String) = synchronized(this) { putProfiles { DictProfiles.rename(it, id, name) } }
 
 fun YomitanDictionaries.deleteProfile(id: String) = synchronized(this) {
-    putProfiles(DictProfiles.delete(profilesText, id))
+    putProfiles { DictProfiles.delete(it, id) }
     useProfile(activeProfile())
 }
 
 fun YomitanDictionaries.takeSynced(changed: Set<String>): Unit = synchronized(this) {
     if (DictOrder.KEY !in changed && DictProfiles.KEY !in changed) return
-    val text = profilesText
     val order = prefs.getString(DictOrder.KEY, null)
-    val fromOrder = (DictOrder.KEY in changed && DictProfiles.KEY !in changed) || DictProfiles.order(text, DictProfiles.MAIN) == null
-    val took = if (order != null && fromOrder) DictProfiles.takeMain(text, order) else text
-    if (took != text) putProfiles(took)
-    reorder(DictProfiles.order(took, activeProfile()) ?: order)
+    putProfiles { text ->
+        val fromOrder = (DictOrder.KEY in changed && DictProfiles.KEY !in changed) || DictProfiles.order(text, DictProfiles.MAIN) == null
+        if (order != null && fromOrder) DictProfiles.takeMain(text, order) else text
+    }
+    reorder(DictProfiles.order(profilesText, activeProfile()) ?: order)
 }

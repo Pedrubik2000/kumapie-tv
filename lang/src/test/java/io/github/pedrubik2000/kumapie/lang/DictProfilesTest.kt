@@ -68,5 +68,11 @@ class DictProfilesTest {
         assertEquals(listOf("main"), ids(DictProfiles.takeMain(null, kumahon)).map { it.first })
     }
 
+    @Test fun aBrokenIncomingValueKeepsMine() {
+        val mine = DictProfiles.create(DictProfiles.outgoing(null, null, listOf(d("JMdict")), "main"), "aaaaaaaaaaaa", "Novels", "[]")
+        listOf("garbage", "{}", """[{"name":"x"}]""", """[{"id":"main","name":"Main"},7]""").forEach { assertSame(it, mine, DictProfiles.merge(mine, it)) }
+        assertEquals("[]", DictProfiles.merge(null, "garbage"))
+    }
+
     @Test fun anIdIsTwelveHex() = assertTrue(DictProfiles.newId().matches(Regex("[0-9a-f]{12}")))
 }

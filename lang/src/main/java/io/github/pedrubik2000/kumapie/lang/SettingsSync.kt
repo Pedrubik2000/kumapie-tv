@@ -38,7 +38,7 @@ object SettingsSync {
         return out
     }
 
-    fun incoming(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> {
+    fun incoming(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> = synchronized(DictProfiles.LOCK) {
         if (theirs == null || theirs.length() == 0) return emptySet()
         val mine = read(state)
         val all = prefs.all
@@ -56,6 +56,7 @@ object SettingsSync {
         edit.commit()
         state.parentFile?.mkdirs()
         state.replaceText(mine.toString())
+        if (DictProfiles.KEY in changed) DictProfiles.version.value++
         return changed
     }
 

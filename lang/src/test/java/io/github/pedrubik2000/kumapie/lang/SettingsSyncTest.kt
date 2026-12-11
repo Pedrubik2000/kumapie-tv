@@ -94,6 +94,24 @@ class SettingsSyncTest {
         assertEquals(2L, SettingsSync.outgoing(tab, ts, "tab", 3).getJSONObject("shared.dict_profiles").getLong("t"))
     }
 
+    @Test fun aProfileMadeDuringAnIncomingSyncIsKept() {
+        val start = """[{"id":"main","name":"Main","order":[]}]"""
+        val p = Prefs(mapOf(DictProfiles.KEY to start))
+        val s = state()
+        SettingsSync.outgoing(p, s, "tab", 1)
+        val them = """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Novels","order":[]}]"""
+        var edit: Thread? = null
+        val theirs = object : JSONObject() {
+            override fun keys(): MutableIterator<String> {
+                edit = Thread { DictProfiles.write(p) { DictProfiles.create(it, "cccccccccccc", "Anime", "[]") } }.apply { start(); join(300) }
+                return super.keys()
+            }
+        }.put("shared.dict_profiles", JSONObject().put("v", them).put("t", 5).put("by", "phone"))
+        SettingsSync.incoming(p, s, theirs)
+        edit!!.join()
+        assertEquals(listOf("main", "aaaaaaaaaaaa", "cccccccccccc"), DictProfiles.live(p.map[DictProfiles.KEY] as String).map { it.id })
+    }
+
     @Test fun wrongTypeIsNotWritten() {
         val p = Prefs(mapOf("seek_step" to 5))
         val s = state()

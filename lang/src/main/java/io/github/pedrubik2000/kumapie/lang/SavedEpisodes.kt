@@ -4,8 +4,9 @@ import android.content.Context
 import io.github.pedrubik2000.kumapie.data.SeenMarks
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
 import java.net.URLEncoder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 class SavedEpisodes(files: File) {
     val dir = File(files, "saved")
@@ -24,13 +25,14 @@ class SavedEpisodes(files: File) {
 
     fun file(id: String): File? = get(id)?.let { File(folder(id), "video.${it.ext}") }
 
-    @Synchronized fun finish(meta: Meta, part: File): Meta {
+    @Synchronized fun finish(given: Meta, part: File): Meta {
+        val meta = given.copy(ext = safeExt(given.ext))
         val f = folder(meta.id)
         val video = File(f, "video.${meta.ext}")
-        if (!part.renameTo(video)) throw IOException("couldn't move ${part.name} into place")
+        Files.move(part.toPath(), video.toPath(), StandardCopyOption.REPLACE_EXISTING)
         val tmp = File(f, "meta.json.part")
         tmp.writeText(meta.json().toString())
-        if (!tmp.renameTo(File(f, "meta.json"))) throw IOException("couldn't save meta.json")
+        Files.move(tmp.toPath(), File(f, "meta.json").toPath(), StandardCopyOption.REPLACE_EXISTING)
         return meta
     }
 
@@ -38,7 +40,7 @@ class SavedEpisodes(files: File) {
 
     fun list(): List<Meta> = dir.listFiles().orEmpty().mapNotNull { read(it) }.sortedBy { it.savedAt }
 
-    @Synchronized fun remove(id: String): Boolean = get(id) != null && folder(id).deleteRecursively()
+    @Synchronized fun remove(id: String): Boolean = get(id)?.let { File(folder(id), "video.${it.ext}").delete() && folder(id).deleteRecursively() } == true
 
     fun freeBytes(): Long = dir.apply { mkdirs() }.usableSpace
 
@@ -60,6 +62,6 @@ object DeleteWatched {
 
     fun run(store: SavedEpisodes, seenMarksJson: String?, now: Long): List<String> {
         val marks = SeenMarks.read(seenMarksJson)
-        return store.list().map { it.id }.filter { id -> marks[id]?.let { it.on && it.at + AFTER_MS < now } == true }.filter { store.remove(it) }
+        return store.list().filter { m -> marks[m.id]?.let { it.on && it.at > m.savedAt && it.at + AFTER_MS < now } == true }.map { it.id }.filter { store.remove(it) }
     }
 }

@@ -49,7 +49,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private val _all = MutableStateFlow(load())
     private val _shown = MutableStateFlow(_all.value.filterNot { it.hidden })
     val all: StateFlow<List<Dict>> = _shown
-    val series get() = _all.value.filter { it.hidden }
+    val series get() = _all.value.filter { it.hidden && it.owner.isEmpty() }
     internal val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
     init { if (!prefs.contains(DictOrder.KEY) || !prefs.contains(DictProfiles.KEY)) saveOrders(_all.value) }
 

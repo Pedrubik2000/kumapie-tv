@@ -51,6 +51,7 @@ class JapaneseAudio(private val context: Context) {
         if (stamp == 0L) return null
         fast?.takeIf { it.first == stamp }?.let { return it.second }
         fast?.second?.close()
+        fast = null
         return runCatching { FastAudio(fastDir) }.getOrNull()?.also { fast = stamp to it }
     }
 
@@ -60,16 +61,19 @@ class JapaneseAudio(private val context: Context) {
         if (reading.isNotBlank() && reading != expression) add(reading to "")
     }
 
-    private fun local(expression: String, reading: String): List<Triple<String, String, ByteArray>> {
-        fast()?.let { f ->
-            runCatching {
-                val out = LinkedHashMap<String, Triple<String, String, ByteArray>>()
-                for ((t, r) in tries(expression, reading)) for (c in f.lookup(t, r)) {
-                    if (out.size < 8) out.getOrPut(c.source + "/" + c.path) { Triple(c.source, c.path.substringAfterLast('.', "opus"), f.bytes(c)) }
-                }
-                return out.values.toList()
+    private fun fastLocal(expression: String, reading: String): List<Triple<String, String, ByteArray>>? = synchronized(this) {
+        val f = fast() ?: return null
+        runCatching {
+            val out = LinkedHashMap<String, Triple<String, String, ByteArray>>()
+            for ((t, r) in tries(expression, reading)) for (c in f.lookup(t, r)) {
+                if (out.size < 8 && (r.isEmpty() || c.reading != null)) out.getOrPut(c.source + "/" + c.path) { Triple(c.source, c.path.substringAfterLast('.', "opus"), f.bytes(c)) }
             }
-        }
+            out.values.toList()
+        }.getOrNull()
+    }
+
+    private fun local(expression: String, reading: String): List<Triple<String, String, ByteArray>> {
+        fastLocal(expression, reading)?.let { return it }
         if (!file.exists()) return emptyList()
         val d = db ?: runCatching { SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) }.getOrNull()?.also { db = it } ?: return emptyList()
         val order = "CASE w.source WHEN 'nhk16' THEN 0 WHEN 'shinmeikai8' THEN 1 WHEN 'jpod' THEN 2 ELSE 3 END"

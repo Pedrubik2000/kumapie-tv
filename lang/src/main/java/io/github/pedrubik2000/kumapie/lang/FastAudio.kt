@@ -2,7 +2,6 @@ package io.github.pedrubik2000.kumapie.lang
 
 import android.content.Context
 import kumahub.srs.PeerSync
-import net.openhft.hashing.LongHashFunction
 import org.json.JSONObject
 import java.io.Closeable
 import java.io.EOFException
@@ -13,6 +12,9 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.concurrent.atomic.AtomicBoolean
 
 class FastAudio(dir: File) : Closeable {
     class Clip(val source: String, val name: String, val reading: String?, val path: String, val mime: Int, val offset: Long, val length: Long)
@@ -21,17 +23,18 @@ class FastAudio(dir: File) : Closeable {
     val version: String = manifest.getString("bundleVersion")
     private val sources = manifest.getJSONArray("sources").let { a -> List(a.length()) { a.getJSONObject(it).getString("id") } }
     private val index = RandomAccessFile(File(dir, manifest.getString("lookupFile")), "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }.order(ByteOrder.LITTLE_ENDIAN)
-    private val pack = RandomAccessFile(File(dir, manifest.getString("packFile")), "r")
+
+    init {
+        if (String(ByteArray(8).also { index.duplicate().get(it) }, Charsets.US_ASCII) != "YAFIDX1\u0000" || index.getInt(8) != 1) throw IOException("not a fast audio index")
+    }
+
     private val terms = index.getLong(16)
     private val fanout = index.getLong(40).toInt()
     private val termsAt = index.getLong(48).toInt()
     private val recordsAt = index.getLong(56).toInt()
     private val audioAt = index.getLong(64).toInt()
     private val stringsAt = index.getLong(72).toInt()
-
-    init {
-        if (String(ByteArray(8).also { index.duplicate().get(it) }, Charsets.US_ASCII) != "YAFIDX1\u0000" || index.getInt(8) != 1) { pack.close(); throw IOException("not a fast audio index") }
-    }
+    private val pack = RandomAccessFile(File(dir, manifest.getString("packFile")), "r")
 
     fun lookup(term: String, reading: String? = null): List<Clip> {
         val key = term.toByteArray()
@@ -77,9 +80,9 @@ class FastAudio(dir: File) : Closeable {
         const val MANIFEST = "manifest.json"
         const val ROUTE = "/share/audio"
         val FILES = listOf("lookup.bin", "audio.pack")
-        private val xx3 = LongHashFunction.xx3()
+        private val taking = AtomicBoolean()
 
-        fun hash(b: ByteArray): Long = xx3.hashBytes(b)
+        fun hash(b: ByteArray): Long = TermHash.hash(b)
 
         fun dir(context: Context) = File(context.getExternalFilesDir(null) ?: context.filesDir, "models/ja-audio-fast")
 
@@ -98,12 +101,18 @@ class FastAudio(dir: File) : Closeable {
         fun size(dir: File): Long = FILES.sumOf { file(dir, it)?.length() ?: 0L }
 
         fun take(dir: File, address: String, me: String, secret: String, size: Long, progress: (Long, Long) -> Unit) {
+            if (!taking.compareAndSet(false, true)) throw IOException("already taking the word audio")
+            try { takeNow(dir, address, me, secret, size, progress) } finally { taking.set(false) }
+        }
+
+        private fun takeNow(dir: File, address: String, me: String, secret: String, size: Long, progress: (Long, Long) -> Unit) {
             fun open(name: String, version: String, from: Long) = PeerSync.open(address, "$ROUTE?file=$name&v=$version", me, secret, from = from)
             val text = open(MANIFEST, "", 0).let { c -> try { if (c.responseCode != 200) throw IOException("answered ${c.responseCode}"); c.inputStream.use { String(it.readBytes()) } } finally { c.disconnect() } }
             val version = JSONObject(text).getString("bundleVersion")
             if (!Regex("[0-9a-f]{16}").matches(version)) throw IOException("bad version $version")
             val stage = File(dir.parentFile, "${dir.name}.take/$version").apply { mkdirs() }
             stage.parentFile!!.listFiles()?.filter { it.name != version }?.forEach { it.deleteRecursively() }
+            dir.mkdirs()
             if (dir.usableSpace < size - FILES.sumOf { File(stage, it).length() } + ShareClient.MIN_FREE) throw NotEnoughSpace()
             var done = 0L
             for (name in FILES) {
@@ -124,10 +133,13 @@ class FastAudio(dir: File) : Closeable {
                     done += have
                 } finally { c.disconnect() }
             }
+            val want = JSONObject(text).let { listOf(it.optLong("lookupBytes", -1), it.optLong("packBytes", -1)) }
+            if (FILES.zip(want).any { (f, n) -> n < 0 || File(stage, f).length() != n }) { stage.deleteRecursively(); throw IOException("the word audio arrived with the wrong size") }
             val m = JSONObject(text).put("lookupFile", "versions/$version/${FILES[0]}").put("packFile", "versions/$version/${FILES[1]}")
             val into = File(dir, "versions/$version").apply { deleteRecursively(); mkdirs() }
             FILES.forEach { if (!File(stage, it).renameTo(File(into, it))) throw IOException("couldn't move $it into place") }
-            File(dir, "$MANIFEST.tmp").apply { writeText(m.toString()) }.let { if (!it.renameTo(File(dir, MANIFEST).apply { delete() })) throw IOException("couldn't write the manifest") }
+            val tmp = File(dir, "$MANIFEST.tmp").apply { writeText(m.toString()) }
+            Files.move(tmp.toPath(), File(dir, MANIFEST).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             File(dir, "versions").listFiles()?.filter { it.name != version }?.forEach { it.deleteRecursively() }
             stage.parentFile!!.deleteRecursively()
         }

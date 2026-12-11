@@ -38,17 +38,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 class Miner(
     private val context: Context,
     private val languages: Languages,
-    private val serverNow: () -> String = { "" },
 ) {
-    private val server get() = serverNow()
     private val anki: Cards = Cards.get(context)
     private val dir = File(context.cacheDir, "mining")
     private val lock = Mutex()
@@ -131,7 +127,7 @@ class Miner(
         else {
         progress(tr("Cutting the line's audio…"))
         val lineFile = File(dir, if (opus) "line.ogg" else "line.m4a").apply { delete() }
-        cutOnPc(r, startMs, endMs, lineFile) { audioClip(r.episode.video, startMs, endMs, lineFile, r.episode.lang) }
+        audioClip(r.episode.video, startMs, endMs, lineFile, r.episode.lang)
         val line = addAudio(pkg, lineFile, "${slug}_$startMs-$endMs")
         lineFile.delete()
         if ("Video" in fieldNames) {
@@ -139,7 +135,7 @@ class Miner(
             val clipFile = File(dir, "clip.webm").apply { delete() }
             val start = (r.scene.start * 1000).toLong()
             val end = (r.scene.end * 1000).toLong()
-            cutOnPc(r, start, end, clipFile) { clip(r.episode.video, start, end, clipFile, r.episode.lang) }
+            clip(r.episode.video, start, end, clipFile, r.episode.lang)
             fields["Video"] = "[audio:$line][audio:${anki.addMedia(pkg, clipFile, "${slug}_$start-$end")}]"
             clipFile.delete()
         } else {
@@ -161,11 +157,9 @@ class Miner(
         fields
     }
 
-    private suspend fun ownMedia(asked: Request, fieldNames: Collection<String>, slug: String, startMs: Long, endMs: Long,
+    private suspend fun ownMedia(r: Request, fieldNames: Collection<String>, slug: String, startMs: Long, endMs: Long,
                                  progress: (String) -> Unit, fields: HashMap<String, String>) {
         val pkg = SrsCards.PKG
-        val v = asked.episode.video
-        val r = if (v.startsWith("/") && !File(v).exists() && server.isNotEmpty()) asked.copy(episode = asked.episode.copy(video = server.trimEnd('/') + v)) else asked
         progress(tr("Cutting the line's audio…"))
         val t0 = android.os.SystemClock.elapsedRealtime()
         val lineFile = File(dir, "line.ogg").apply { delete() }
@@ -173,10 +167,10 @@ class Miner(
             runCatching { audioClip(wav.path, 0, C.TIME_END_OF_SOURCE, lineFile, null, CardMedia.AUDIO_BITRATE) }.onFailure { Log.w("kumapie", "played audio: $it") }.isSuccess
         } == true
         runCatching {
-            if (!played) cutOnPc(r, startMs, endMs, lineFile) { audioClip(r.episode.video, startMs, endMs, lineFile, r.episode.lang, CardMedia.AUDIO_BITRATE) }
+            if (!played) audioClip(r.episode.video, startMs, endMs, lineFile, r.episode.lang, CardMedia.AUDIO_BITRATE)
             val name = anki.addMedia(pkg, lineFile, "${slug}_$startMs-$endMs")
             fields[if ("Sentence Audio" in fieldNames) "Sentence Audio" else "Video"] = "[audio:$name]"
-        }.onFailure { Log.w("kumapie", "card audio: $it"); lineFile.delete(); if (asked.strict) throw it }
+        }.onFailure { Log.w("kumapie", "card audio: $it"); lineFile.delete(); if (r.strict) throw it }
         lineFile.delete()
         val tAudio = android.os.SystemClock.elapsedRealtime()
         val shot = runCatching {
@@ -265,24 +259,6 @@ class Miner(
             anki.addMedia(pkg, file, name)
         } finally {
             ogg.delete()
-        }
-    }
-
-    private suspend fun cutOnPc(r: Request, startMs: Long, endMs: Long, out: File, onDevice: suspend () -> Unit) {
-        try {
-            onDevice()
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException || server.isEmpty() || !r.episode.video.startsWith("http")) throw e
-            Log.w("kumapie", "cut on the PC: ${e.cause ?: e}")
-            val q = "src=${java.net.URLEncoder.encode(r.episode.video, "UTF-8")}&start=$startMs&end=$endMs&lang=${r.episode.lang}&kind=${out.extension}"
-            val conn = URL("${server.trimEnd('/')}/api/tv/cut?$q").openConnection() as HttpURLConnection
-            conn.readTimeout = 180_000
-            try {
-                if (conn.responseCode != 200) throw e
-                conn.inputStream.use { i -> out.outputStream().use { i.copyTo(it) } }
-            } finally {
-                conn.disconnect()
-            }
         }
     }
 

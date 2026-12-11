@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 
 internal object SettingsFocus { var returning = false; var group = 0; var reopen = false }
 
-internal class SettingsActions(val onSaved: () -> Unit, val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit, val onStyle: () -> Unit)
+internal class SettingsActions(val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit, val onStyle: () -> Unit)
 
 internal enum class SettingsCat {
     SUBTITLES, WORDS, SHOWS, SOURCES, REMOTE, LANGUAGE, SYNC, THIS_TV;
@@ -73,13 +73,13 @@ internal enum class SettingsCat {
     }
 }
 
-internal fun settingsCats(settings: Settings): List<SettingsCat> = SettingsCat.entries.filter { it != SettingsCat.SOURCES || settings.server.isEmpty() }
+internal fun settingsCats(): List<SettingsCat> = SettingsCat.entries
 
 @Composable
-internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kumapie.data.Discovery, nav: RailNav, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit,
+internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kumapie.data.Discovery, nav: RailNav, onUpdate: (Updater.Release) -> Unit,
                    onButtons: () -> Unit = {}) {
     val back = remember { SettingsFocus.returning.also { SettingsFocus.returning = false } }
-    val cats = settingsCats(settings)
+    val cats = settingsCats()
     var catAt by remember { mutableIntStateOf(if (back) SettingsFocus.group else 0) }
     val group = cats.indexOfFirst { it.ordinal == catAt }.coerceAtLeast(0)
     SettingsFocus.group = cats[group].ordinal
@@ -99,7 +99,7 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
         colouring = false
         fromColouring = true
     })
-    val actions = SettingsActions(onSaved, onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.group = cats[group].ordinal; onButtons() }, { styling = true })
+    val actions = SettingsActions(onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.group = cats[group].ordinal; onButtons() }, { styling = true })
     TvPage(api, RailAt.SETTINGS, nav, toContent = groups[group]) {
         CompositionLocalProvider(LocalToGroups provides { runCatching { groups[group].requestFocus() } },
             LocalRowHint provides { hint.value = it }) {
@@ -192,7 +192,7 @@ private fun SettingsPage(cat: SettingsCat, settings: Settings, t: FocusTargets, 
                 SettingsCat.SOURCES -> SourcesGroup(settings, t.first)
                 SettingsCat.REMOTE -> RemoteGroup(settings, t.first, t.buttons, help, actions.onButtons)
                 SettingsCat.LANGUAGE -> LanguageGroup(settings, t.first)
-                SettingsCat.SYNC -> SyncGroup(settings, t.first, actions.onSaved)
+                SettingsCat.SYNC -> SyncGroup(settings, t.first)
                 SettingsCat.THIS_TV -> ThisTvGroup(settings, t.first, actions.onUpdate)
             }
         }

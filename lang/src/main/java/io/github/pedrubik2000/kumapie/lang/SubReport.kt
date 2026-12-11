@@ -2,8 +2,6 @@ package io.github.pedrubik2000.kumapie.lang
 
 import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.player.SceneController
-import org.json.JSONArray
-import org.json.JSONObject
 import java.net.URLEncoder
 
 data class ReportCue(val start: Double, val end: Double, val text: String)
@@ -49,13 +47,6 @@ object SubReports {
             ctl.position, now, next, mediaName(ctl.episode.video))
     }
 
-    private fun cue(c: ReportCue) = JSONObject().put("start", c.start).put("end", c.end).put("text", c.text)
-
-    fun json(r: SubReport, e: CrashEnv): String = JSONObject().put("title", r.title).put("title_id", r.titleId).put("anilist", r.anilist ?: JSONObject.NULL)
-        .put("episode", r.episode ?: JSONObject.NULL).put("source", r.source).put("video_file", r.videoFile).put("shift", r.shift)
-        .put("nudge", r.nudge).put("saved_key", r.savedKey).put("position", r.position)
-        .put("cue_now", r.now?.let(::cue) ?: JSONObject.NULL).put("cues_next", JSONArray(r.next.map(::cue)))
-        .put("media", r.media).put("device", e.device).put("model", e.model).put("app", e.app).put("version", e.version).toString()
 
     fun name(r: SubReport) = r.title + " ep " + (r.episode ?: "?")
 
@@ -76,6 +67,6 @@ object SubReports {
         return tries.firstNotNullOfOrNull { (cues, n, extra) -> url(cues, n, extra).takeIf { it.length <= cap } } ?: url(false, 0, false)
     }
 
-    suspend fun send(context: android.content.Context, r: SubReport, e: CrashEnv, qrCap: Int = 0): Delivery =
-        ReportSender.deliver(context, "/api/report", json(r, e), qrCap) { cap -> issueUrl(r, e, cap) }
+    fun send(r: SubReport, e: CrashEnv, qrCap: Int = 0): Delivery =
+        ReportSender.deliver(qrCap) { cap -> issueUrl(r, e, cap) }
 }

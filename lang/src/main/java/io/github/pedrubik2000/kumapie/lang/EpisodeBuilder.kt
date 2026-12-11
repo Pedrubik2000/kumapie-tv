@@ -75,7 +75,7 @@ object EpisodeBuilder {
             if (!model.isReady) { model.download(); return@withContext null }
             val cues = lines.map { Cue(it.first + offset, it.second + offset, it.third) }
             val json = build(id, show, title, duration, video, cues, english.map { Cue(it.start, it.end, it.text) }, model.words(cues.map { it.text }))
-            io.github.pedrubik2000.kumapie.data.Api("").parseEpisode(json.put("resume", resume).toString())
+            io.github.pedrubik2000.kumapie.data.parseEpisode(json.put("resume", resume).toString())
         }
 
     private fun round3(x: Double) = Math.round(x * 1000) / 1000.0

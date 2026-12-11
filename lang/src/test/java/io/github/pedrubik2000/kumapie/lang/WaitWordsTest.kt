@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.lang
 
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Word
 import io.github.pedrubik2000.kumapie.lang.EpisodeBuilder.Cue
@@ -24,7 +23,7 @@ class WaitWordsTest {
         )
         val cues = texts.mapIndexed { i, t -> Cue(i * 3.0, i * 3.0 + 2, t) }
         val json = EpisodeBuilder.build("ep", "Show", "1", 30.0, "", cues, emptyList(), words)
-        val ep = Api("").parseEpisode(json.toString())
+        val ep = io.github.pedrubik2000.kumapie.data.parseEpisode(json.toString())
         return ep.copy(words = ep.words.mapValues { (k, w) -> cardWord(w, states[k] ?: "k") })
     }
 
@@ -83,7 +82,7 @@ class WaitNamesAndTitleTest {
             listOf(token("告白", 0), token("守る", 3)),
         )
         val cues = texts.mapIndexed { i, t -> EpisodeBuilder.Cue(starts[i], starts[i] + 2, t) }
-        val ep = io.github.pedrubik2000.kumapie.data.Api("").parseEpisode(EpisodeBuilder.build("ep", "S", "1", 1000.0, "", cues, emptyList(), words).toString())
+        val ep = io.github.pedrubik2000.kumapie.data.parseEpisode(EpisodeBuilder.build("ep", "S", "1", 1000.0, "", cues, emptyList(), words).toString())
         return ep.copy(words = ep.words.mapValues { (_, w) -> w.copy(card = "u") })
     }
 

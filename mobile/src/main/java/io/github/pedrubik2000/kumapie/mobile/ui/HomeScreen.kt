@@ -195,7 +195,7 @@ fun HomeScreen(
                 val edge = if (wide) Modifier.statusBarsPadding().padding(start = GUTTER) else Modifier
                 when {
                     shows == null -> CircularProgressIndicator(Modifier.align(Alignment.Center).then(edge))
-                    all.isEmpty() && library.settings.server.isEmpty() && streams.isEmpty() && library.settings.anilistToken.isEmpty() -> Column(Modifier.fillMaxSize().then(edge)) {
+                    all.isEmpty() && streams.isEmpty() && library.settings.anilistToken.isEmpty() -> Column(Modifier.fillMaxSize().then(edge)) {
                         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Bottom) {
                             PhoneAniListCard(onLogIn = { onSettings("anilist") }, onDiscover = onDiscover, modifier = Modifier.padding(bottom = 24.dp))
                         }

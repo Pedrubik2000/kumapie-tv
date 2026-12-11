@@ -45,7 +45,6 @@ object SetupBundle {
     sealed interface Got {
         class Ok(val parts: Map<String, JSONObject>, val summary: Map<String, String>) : Got
         data object Old : Got
-        data object Pc : Got
         class Failed(val message: String) : Got
     }
 
@@ -118,8 +117,8 @@ object SetupBundle {
         return entry.optString("pub").takeIf { it.isNotEmpty() && now - entry.optLong("at") in 0..WINDOW_MS }
     }
 
-    fun serve(server: String, secret: String?, device: String?, prefs: SharedPreferences, body: ByteArray, sig: String?, now: Long): DeviceSync.Answer {
-        DeviceSync.refusal(server, secret, signed(body), sig)?.let { return it }
+    fun serve(secret: String?, device: String?, prefs: SharedPreferences, body: ByteArray, sig: String?, now: Long): DeviceSync.Answer {
+        DeviceSync.refusal(secret, signed(body), sig)?.let { return it }
         val pub = device?.let { take(prefs, it, now) } ?: return DeviceSync.Answer(403, GONE.toByteArray())
         return runCatching {
             val out = seal(requireNotNull(secret), un64(pub), build(prefs).toString().toByteArray())
@@ -137,7 +136,6 @@ object SetupBundle {
             when (a.status) {
                 200 -> if (!DeviceSync.verify(peer.secret, signed(a.body), a.sig)) Got.Failed(tr(FAILED)) else read(JSONObject(String(open(peer.secret, mine, a.body)))).also { key = null }
                 404 -> Got.Old
-                409 -> Got.Pc
                 else -> Got.Failed(tr(GONE))
             }
         }.onFailure { if (it is CancellationException) throw it }.getOrElse { Got.Failed(tr(FAILED)) }

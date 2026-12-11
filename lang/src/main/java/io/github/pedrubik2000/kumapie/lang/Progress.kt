@@ -7,8 +7,6 @@ import android.util.Log
 import io.github.pedrubik2000.kumapie.data.Ranges
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Span
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -18,7 +16,6 @@ import java.util.UUID
 class Progress internal constructor(dir: File, private val settings: Settings?) {
     private val mine = File(dir, "progress.json")
     private val othersFile = File(dir, "progress-others.json")
-    private val lock = Mutex()
     @Volatile private var data: JSONObject = runCatching { JSONObject(mine.readText()) }.getOrDefault(empty())
     @Volatile private var others: JSONObject = runCatching { JSONObject(othersFile.readText()) }.getOrDefault(JSONObject())
     @Volatile var merged: View = merge()
@@ -87,34 +84,6 @@ class Progress internal constructor(dir: File, private val settings: Settings?) 
         mine.replaceText(d.toString())
         merged = merge()
     }
-
-
-    suspend fun sync(api: io.github.pedrubik2000.kumapie.data.Api?) = lock.withLock {
-        runCatching {
-            val settings = settings?.takeIf { it.server.isNotEmpty() } ?: return@withLock
-            val fromPc = api?.let { runCatching { it.devicesProgress(device, data) }.onFailure { Log.w("kumapie", "progress to the PC: $it") }.getOrNull() }
-                ?: return@withLock
-            val pcText = runCatching { api.history() }.getOrNull()?.let { JSONObject(it).toString() }
-            val o = JSONObject()
-            fromPc.keys().forEach { dev -> if (dev != device) o.put(dev, fromPc.getJSONObject(dev)) }
-            (pcText?.let(::JSONObject) ?: others.optJSONObject("pc"))?.let { o.put("pc", it) }
-            Log.i("kumapie", "progress: ${fromPc.length()} devices from the PC")
-            others = o
-            othersFile.writeText(o.toString())
-            File(othersFile.parentFile, SINCE).delete()
-
-            merged = merge()
-            if (api != null) {
-                val sent = merged.unwatched.hashCode() * 31 + merged.ranges.hashCode()
-                if (settings.prefs.getInt("device_seen_sent", 0) != sent) {
-                    runCatching { api.deviceSeen(merged.unwatched, merged.ranges) }
-                        .onSuccess { settings.prefs.edit().putInt("device_seen_sent", sent).apply() }
-                        .onFailure { Log.w("kumapie", "device seen not sent: $it") }
-                }
-            }
-        }.onFailure { Log.w("kumapie", "progress sync: $it") }
-    }
-
 
 
     fun stats(shows: List<io.github.pedrubik2000.kumapie.data.Show> = emptyList()): io.github.pedrubik2000.kumapie.data.Stats =

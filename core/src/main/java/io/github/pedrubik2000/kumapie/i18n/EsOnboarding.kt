@@ -12,18 +12,12 @@ internal val esOnboarding: Map<String, String> = mapOf(
     "copied" to "copiado",
     "Step %1\$d of %2\$d" to "Paso %1\$d de %2\$d",
     "Optional · saves %d steps" to "Opcional · ahorra %d pasos",
-    "Set up from your main device or PC?" to "¿Configurar desde tu dispositivo principal o el PC?",
-    "A kumapie or a kumapie PC on the home Wi-Fi already has your AniList, keys and known words." to
-        "Un kumapie o un PC kumapie en el Wi-Fi de casa ya tiene tu AniList, tus claves y tus palabras conocidas.",
-    "kumapie PC at %s" to "PC kumapie en %s",
-    "everything comes from the PC · found on this network" to "todo viene del PC · encontrado en esta red",
-    "AniList, keys, word colouring and downloads all come from the PC: setup ends here." to
-        "AniList, claves, colores de palabras y descargas vienen del PC: la configuración termina aquí.",
-    "Use this PC" to "Usar este PC",
+    "Set up from your main device?" to "¿Configurar desde tu dispositivo principal?",
+    "A kumapie on the home Wi-Fi already has your AniList, keys and known words." to
+        "Un kumapie en el Wi-Fi de casa ya tiene tu AniList, tus claves y tus palabras conocidas.",
     "Searching…" to "Buscando…",
     "Connect" to "Conectar",
     "Nothing answered at %s: not a kumapie PC, not a kumapie device." to "Nadie respondió en %s: ni un PC kumapie ni un dispositivo kumapie.",
-    "from the PC" to "del PC",
     "kumapie on %s" to "kumapie en %s",
     "%1\$s · main server · found on this network" to "%1\$s · servidor principal · encontrado en esta red",
     "Pair code: tap Allow on %1\$s when it shows %2\$s." to "Código de emparejamiento: toca Permitir en %1\$s cuando muestre %2\$s.",
@@ -43,8 +37,6 @@ internal val esOnboarding: Map<String, String> = mapOf(
     "Looking for kumapie on this network…" to "Buscando kumapie en esta red…",
     "Waiting for you to tap Allow on %s…" to "Esperando que toques Permitir en %s…",
     "Update kumapie on %s to copy this" to "Actualiza kumapie en %s para copiar esto",
-    "This hub uses a PC: there is nothing to copy from it. Set this device up here." to
-        "Este dispositivo principal usa la PC: no hay nada que copiar de él. Configura este dispositivo aquí.",
     "Allow shows in Settings > Sync with another device on %s" to "Permitir aparece en Ajustes > Sincronizar con otro dispositivo en %s",
     "Home, Library and Discover come from your AniList anime list." to "Inicio, Biblioteca y Descubrir salen de tu lista de anime de AniList.",
     "%s · copied from %s" to "%1\$s · copiado de %2\$s",

@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.ui.PlayerView
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
@@ -64,23 +63,6 @@ fun rateWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     rating.open = false
     val (form, state) = pickedCard(ctl, picker) ?: return
     if (state !in RATEABLE) return say(tr("This word has no card to rate"))
-    if (ctl.episode.srs) {
-        if (!picker.cardOpen) return say(tr("See its meaning first"))
-        if (rating.busy) return
-        rating.busy = true
-        scope.launch {
-            runCatching { (api as Api).srsRate(form, ease, scene = ctl.scene.source) }.onSuccess { c ->
-                setCard(ctl, form, c)
-                rating.last = form to KnownWords.Rated(emptyList(), 1, PC_CARDS)
-                rating.said = tr(RATINGS[ease - 1])
-                rating.fresh = true
-                rating.count(settings, 1)
-                picker.right(coloured = true)
-            }.onFailure { say(it.message ?: it.toString()) }
-            rating.busy = false
-        }
-        return
-    }
     if (TvMining.reading) return say(tr("Still reading your cards: try again in a moment"))
     if (!picker.cardOpen) return say(tr("See its meaning first"))
     if (rating.busy) return
@@ -126,20 +108,6 @@ fun undoRating(context: Context, api: io.github.pedrubik2000.kumapie.data.Backen
     val last = rating.last
     if (last == null && !rating.writes.isLocked) return say(tr("Nothing to undo"))
     if (rating.busy) return
-    if (last?.second?.undoLabel == PC_CARDS) {
-        rating.busy = true
-        scope.launch {
-            runCatching { (api as Api).srsUndo(scene = ctl.scene.source) }.onSuccess { (word, c) ->
-                setCard(ctl, word, c)
-                rating.last = null
-                rating.fresh = false
-                rating.count(settings, -1)
-                say(tr("Undone: %s is due again", word))
-            }.onFailure { say(it.message ?: it.toString()) }
-            rating.busy = false
-        }
-        return
-    }
     val language = TvMining.languages(context, settings).of(ctl.lang)
     rating.busy = true
     scope.launch {
@@ -162,29 +130,10 @@ fun undoRating(context: Context, api: io.github.pedrubik2000.kumapie.data.Backen
     }
 }
 
-private const val PC_CARDS = "pc"
 
 private fun showRated(rating: TvRating, ctl: SceneController, picker: WordPicker, ease: Int, key: String, form: String) {
     rating.said = tr(RATINGS[ease - 1])
     rating.fresh = true
     ctl.words[key]?.let { w -> ctl.words[key] = if (form == key) w.copy(card = "k", status = "k") else w.copy(forms = w.forms.orEmpty() + (form to "k")) }
     picker.right(coloured = true)
-}
-
-private fun setCard(ctl: SceneController, word: String, c: String) {
-    ctl.words[word]?.let { w -> ctl.words[word] = w.copy(card = c, status = if (c == "k" || c == "d" || w.marked) "k" else "u") }
-}
-
-internal fun mineOnPc(context: Context, api: Api, ctl: SceneController, picker: WordPicker, scope: CoroutineScope, key: String) {
-    fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-    val w = ctl.words[key]
-    if (w?.card != null && w.card != "u") return say(tr("Already in your reviews"))
-    val scene = ctl.scene
-    val line = picker.line
-    val meaning = scene.def(line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
-    scope.launch {
-        runCatching { api.srsAdd(scene.source, scene.sourceLineOf(line), key, meaning) }
-            .onSuccess { c -> setCard(ctl, key, c); say(tr("Added to your reviews")) }
-            .onFailure { say(it.message ?: it.toString()) }
-    }
 }

@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Discovery
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +50,7 @@ internal fun startIfResumed(lifecycle: Lifecycle, start: () -> Unit) { if (lifec
 internal fun rememberReviewDue(api: Discovery, lang: String?): Int? {
     val context = LocalContext.current
     val due by produceState<Int?>(null, api, lang, DueTick.n) { value = lang?.let { runCatching {
-        if (api is Api) api.srsDue(it).due else io.github.pedrubik2000.kumapie.lang.ownDueCount(context, it, reviewedOnly = true) }.getOrNull() } ?: value ?: 0; startMark("due $value") }
+        io.github.pedrubik2000.kumapie.lang.ownDueCount(context, it, reviewedOnly = true) }.getOrNull() } ?: value ?: 0; startMark("due $value") }
     return due
 }
 

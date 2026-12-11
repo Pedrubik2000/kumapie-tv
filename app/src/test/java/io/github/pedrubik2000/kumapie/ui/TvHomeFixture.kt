@@ -15,9 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
-import com.sun.net.httpserver.HttpServer
 import io.github.pedrubik2000.kumapie.data.AniListLists
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.JitenApi
 import io.github.pedrubik2000.kumapie.lang.JitenHttp
@@ -26,32 +24,17 @@ import io.github.pedrubik2000.kumapie.lang.JitenStore
 import io.github.pedrubik2000.kumapie.lang.TitleDifficulty
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.robolectric.RuntimeEnvironment
 import java.io.File
-import java.net.InetSocketAddress
 
 @OptIn(ExperimentalTestApi::class)
 abstract class TvHomeFixture {
     @get:Rule val rule = createComposeRule()
 
-    lateinit var server: HttpServer
-
-    @Before fun startServer() {
-        takeRailLast()
-        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/") { x ->
-            val body = if (x.requestURI.path == "/api/tv/shows") showsBody.toByteArray() else ByteArray(0)
-            x.sendResponseHeaders(if (body.isEmpty()) 404 else 200, if (body.isEmpty()) -1 else body.size.toLong())
-            x.responseBody.use { it.write(body) }
-        }
-        server.start()
-    }
-
-    @After fun stopServer() = server.stop(0)
+    @Before fun rail() { takeRailLast() }
 
     var showsBody = SHOWS
 
@@ -66,8 +49,8 @@ abstract class TvHomeFixture {
     fun openHome(queue: JitenQueue? = null, settle: Boolean = true) {
         rule.setContent {
             val settings = Settings(LocalContext.current)
-            if (screen == "library") LibraryScreen(Api("http://127.0.0.1:${server.address.port}"), settings, onHome = { screen = "home" }, onDiscover = {}, onReview = {}, onSettings = {}, onOpen = {})
-            else if (home) HomeScreen(Api("http://127.0.0.1:${server.address.port}"), settings, "p",
+            if (screen == "library") LibraryScreen(ShowsFake { showsBody }, settings, onHome = { screen = "home" }, onDiscover = {}, onReview = {}, onSettings = {}, onOpen = {})
+            else if (home) HomeScreen(ShowsFake { showsBody }, settings,
                 onShow = {}, onPlay = { _, _ -> }, onSettings = {}, onStats = { home = false },
                 onLibrary = { screen = "library" }, onDiscover = { discoverCalls++ }, jiten = queue, lists = { null })
         }
@@ -104,7 +87,7 @@ abstract class TvHomeFixture {
         rule.setContent {
             val settings = Settings(LocalContext.current)
             val t = tick
-            if (home) HomeScreen(Api("http://127.0.0.1:${server.address.port}"), settings, "p", onShow = { opened = "show:" + it.id }, onPlay = { _, _ -> home = false },
+            if (home) HomeScreen(ShowsFake { showsBody }, settings, onShow = { opened = "show:" + it.id }, onPlay = { _, _ -> home = false },
                 onSettings = {}, onStats = {}, onLibrary = {}, onDiscover = {}, onDiscovered = { home = false },
                 lists = { if (t < 0) emptyList() else null }, memory = memory)
         }

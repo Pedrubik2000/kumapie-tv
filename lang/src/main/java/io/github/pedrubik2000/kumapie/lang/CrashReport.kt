@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.lang
 
-import org.json.JSONObject
 import java.net.URLEncoder
 
 data class CrashEnv(val device: String, val model: String, val android: String, val abi: String, val app: String, val version: String)
@@ -57,10 +56,6 @@ object CrashReports {
     fun fromBytes(kind: String, time: Long, note: String, bytes: ByteArray): CrashReport =
         (if (kind == "native") Tombstone.parse(bytes) else null)?.let { build(kind, time, note, it.all, it.crashing, true) }
             ?: build(kind, time, note, readable(bytes))
-
-    fun json(r: CrashReport, e: CrashEnv): String = JSONObject().put("device", e.device).put("model", e.model).put("android", e.android)
-        .put("abi", e.abi).put("app", e.app).put("version", e.version).put("kind", r.kind).put("time", r.time)
-        .put("summary", r.summary).put("trace", r.trace).toString()
 
     fun newest(exits: List<CrashExit>, last: Long, now: Long): CrashExit? =
         exits.filter { it.time > last && now - it.time < MAX_AGE_MS }.maxByOrNull { it.time }

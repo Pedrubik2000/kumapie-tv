@@ -148,7 +148,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     }
 
     fun knownList(): List<String> {
-        if (settings.server.isEmpty()) WordSync.ensure { DeviceFiles(context, listOf(language)).elsewhere() }
+        WordSync.ensure { DeviceFiles(context, listOf(language)).elsewhere() }
         if (cardIndex.due == null) kotlinx.coroutines.runBlocking { loadCards() }
         if (pkgNow() == SrsCards.PKG) runCatching { cardIndex.update(anki.cards(SrsCards.PKG, search), anki.due(SrsCards.PKG)) }
         return cardIndex.known(snapshot?.words?.keys.orEmpty() + imported + ankiKnown.words, marked, { it in imported }, ::status)
@@ -198,7 +198,6 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     private suspend fun readNow(): Boolean = withContext(Dispatchers.IO) {
         val laps = Laps()
-        laps("sync") { srs.sync(lang) }
         if (settings.plainWords) return@withContext false
         srs.background.launch { ankiKnown.read() }
         val pkg = ankiApp()?.takeIf { hasPermission(it) } ?: return@withContext false
@@ -305,7 +304,6 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         saveIndex()
         val label = anki.undoLabel(pkg)
         Log.i("kumapie", "rate: $form ease $ease, ${answered.size} of ${answer.size} cards answered, kuma3 Undo: '$label'")
-        if (pkg == SrsCards.PKG && answered.isNotEmpty()) srs.syncSoon(lang)
         if (answered.isEmpty()) null else Rated(notes, answered.size, label)
     }
 
@@ -321,7 +319,6 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         saveIndex()
         val undone = after.count { it.reps < (before[it.id] ?: 0) }
         Log.i("kumapie", "undo: $undone of ${r.cards} reviews taken back, kuma3 now says '${anki.undoLabel(pkg)}'")
-        if (pkg == SrsCards.PKG && undone > 0) srs.syncSoon(lang)
         undone > 0
     }
 
@@ -400,7 +397,6 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         withContext(Dispatchers.IO) {
             runCatching {
                 check(force || !settings.plainWords) { "word colours are off" }
-                srs.sync(lang)
                 srs.background.launch { ankiKnown.read(force) }
                 val pkg = ankiApp() ?: error(tr("No AnkiDroid found on this device."))
                 if (!hasPermission(pkg)) error(tr("kumapie may not read Anki yet: allow it in Settings."))

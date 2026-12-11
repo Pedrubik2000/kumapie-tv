@@ -38,12 +38,12 @@ class TvCrashPromptTest {
 
     private fun focused(): String? = rule.onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString(" ")
     private fun press(vararg keys: Long) = keys.map(::Key).forEach { k -> rule.onAllNodes(isRoot()).onLast().performKeyInput { pressKey(k) }; rule.waitForIdle() }
-    private fun show(answer: String?, guardMs: Long = 0) = rule.setContent {
+    private fun show(answer: String = ISSUE, guardMs: Long = 0) = rule.setContent {
         TvCrashDialog(send = { sends++; Delivery(answer) }, mark = { marked++ }, close = { closed++ }, guardMs = guardMs)
     }
 
     @Test fun asksWithWhatIsSentAndFocusesSend() {
-        show(null)
+        show()
         rule.waitForIdle()
         rule.onNodeWithText("kumapie closed unexpectedly last time. Send the crash report?").assertIsDisplayed()
         rule.onNodeWithText("Sends the error, the device model and the app version — nothing else.").assertIsDisplayed()
@@ -51,7 +51,7 @@ class TvCrashPromptTest {
     }
 
     @Test fun dpadRightReachesNotNowAndNotNowMarksAndCloses() {
-        show(null)
+        show()
         rule.waitForIdle()
         press(Key.DirectionRight.keyCode)
         assertEquals("Not now", focused())
@@ -62,25 +62,12 @@ class TvCrashPromptTest {
     }
 
     @Test fun backIsNotNow() {
-        show(null)
+        show()
         rule.waitForIdle()
         press(Key.Back.keyCode)
         assertEquals(1, marked)
         assertEquals(1, closed)
         assertEquals(0, sends)
-    }
-
-    @Test fun sendThatReachedThePcSaysSoAndMarksOnce() {
-        show(null)
-        rule.waitForIdle()
-        press(Key.DirectionCenter.keyCode)
-        rule.waitForIdle()
-        rule.onNodeWithText("Sent to your kumapie PC.").assertIsDisplayed()
-        assertEquals("OK", focused())
-        assertEquals(1, sends)
-        assertEquals(1, marked)
-        press(Key.DirectionCenter.keyCode)
-        assertEquals(1, closed)
     }
 
     @Test fun sendThatFindsNoPcShowsTheQrAndCloseIsFocused() {
@@ -93,17 +80,8 @@ class TvCrashPromptTest {
         assertEquals(1, marked)
     }
 
-    @Test fun aRefusedReportSaysSoBeforeTheQr() {
-        rule.setContent { TvCrashDialog(send = { Delivery("https://github.com/x/y/issues/new?title=a", refused = true) }, mark = {}, close = {}, guardMs = 0) }
-        rule.waitForIdle()
-        press(Key.DirectionCenter.keyCode)
-        rule.waitForIdle()
-        rule.onNodeWithText("Your kumapie PC refused the report.").assertIsDisplayed()
-        rule.onNodeWithText("Scan with your phone to open a ready-filled GitHub issue.").assertIsDisplayed()
-    }
-
     @Test fun aQuickOkRightAfterItOpensDoesNothing() {
-        show(null, guardMs = 60_000)
+        show(guardMs = 60_000)
         rule.waitForIdle()
         press(Key.DirectionCenter.keyCode, Key.Enter.keyCode)
         rule.onNodeWithText("Send").assertIsDisplayed()
@@ -113,7 +91,7 @@ class TvCrashPromptTest {
     @Test fun focusReturnsToTheScreenBehindAfterNotNow() {
         var open by mutableStateOf(true)
         rule.setContent {
-            Column { Button(onClick = {}) { Text("Behind") }; if (open) TvCrashDialog(send = { Delivery() }, mark = {}, close = { open = false }, guardMs = 0) }
+            Column { Button(onClick = {}) { Text("Behind") }; if (open) TvCrashDialog(send = { Delivery(ISSUE) }, mark = {}, close = { open = false }, guardMs = 0) }
         }
         rule.onNodeWithText("Behind").requestFocus()
         rule.waitForIdle()
@@ -122,3 +100,5 @@ class TvCrashPromptTest {
         assertEquals("Behind", focused())
     }
 }
+
+private const val ISSUE = "https://github.com/x/y/issues/new?title=a"

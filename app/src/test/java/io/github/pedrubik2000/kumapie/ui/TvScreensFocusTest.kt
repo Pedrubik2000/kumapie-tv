@@ -19,15 +19,12 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import com.sun.net.httpserver.HttpServer
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Settings
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -35,7 +32,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.net.InetSocketAddress
 
 private fun ComposeContentTestRule.focusedTitle(): String? = onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()?.config?.let { c ->
     c.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text ?: c.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
@@ -43,64 +39,6 @@ private fun ComposeContentTestRule.focusedTitle(): String? = onAllNodes(isFocuse
 
 @OptIn(ExperimentalTestApi::class)
 private fun ComposeContentTestRule.press(k: Key) { onRoot().performKeyInput { pressKey(k) }; waitForIdle() }
-
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
-class TvShowFocusTest {
-    @get:Rule val rule = createComposeRule()
-    private lateinit var server: HttpServer
-    private var shows = ""
-
-    @Before fun startServer() {
-        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/") { x ->
-            val body = if (x.requestURI.path == "/api/tv/shows") shows.toByteArray() else ByteArray(0)
-            x.sendResponseHeaders(if (body.isEmpty()) 404 else 200, if (body.isEmpty()) -1 else body.size.toLong())
-            x.responseBody.use { it.write(body) }
-        }
-        server.start()
-    }
-
-    @After fun stopServer() = server.stop(0)
-
-    private fun open(vararg resumed: Pair<Int, Long>) {
-        val left = resumed.toMap()
-        shows = """{"shows":[{"id":"s","title":"Show","kind":"anime","poster":"/p/s.jpg","lang":"ja","episodes":[${(1..15).joinToString(",") { n ->
-            """{"id":"e$n","title":"Episode $n","season":1,"episode":$n,"duration":1400,"thumb":"/t/$n.jpg","scenes":10,"seen":0,
-               "easy":0,"resume":${if (n in left) "300.0" else "null"},"resumed_at":${left[n] ?: 0},"watched":false}"""
-        }}]}]}"""
-        val api = Api("http://127.0.0.1:${server.address.port}")
-        val show = runBlocking { api.shows() }.single()
-        rule.setContent { ShowScreen(api, Settings(LocalContext.current), show) { _, _ -> played++ } }
-    }
-
-    private var played = 0
-
-    @Test fun holdingOkOpensTheMarkMenuOnReleaseAndAfterBackTheNextOkPlays() {
-        open()
-        rule.waitUntil(5_000) { rule.focusedTitle() == "Episode 1" }
-        rule.onRoot().performKeyInput { keyDown(Key.DirectionCenter); advanceEventTime(1000); keyUp(Key.DirectionCenter) }
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Mark as watched").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(0, played)
-        rule.press(Key.Back)
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Mark as watched").fetchSemanticsNodes().isEmpty() }
-        rule.waitUntil(5_000) { rule.focusedTitle() == "Episode 1" }
-        rule.press(Key.DirectionCenter)
-        assertEquals(1, played)
-    }
-
-    @Test fun opensOnTheFirstEpisodeWhenNoneWasPlayed() {
-        open()
-        rule.waitUntil(5_000) { rule.focusedTitle() == "Episode 1" }
-    }
-
-    @Test fun opensOnTheEpisodePlayedLastFarDownTheList() {
-        open(3 to 100L, 12 to 200L)
-        rule.waitUntil(5_000) { rule.focusedTitle() == "Episode 12" }
-        rule.press(Key.DirectionDown)
-        assertEquals("Episode 13", rule.focusedTitle())
-    }
-}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-television-xhdpi")
@@ -133,7 +71,7 @@ class TvOnboardingTest {
     @Test fun settingsHaveTheDictionariesEntryUnderTheFont() {
         SettingsFocus.returning = true
         SettingsFocus.group = SettingsCat.WORDS.ordinal
-        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
+        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
         rule.onNodeWithText("JAPANESE DICTIONARIES").assertExists()
         rule.onNodeWithText("Free on this TV:", substring = true).assertExists()
         rule.onNodeWithText("Word colouring").requestFocus()
@@ -155,7 +93,7 @@ class TvOnboardingTest {
 
     @Test fun everyDownloadFailingShowsTheErrorsAndRetries() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
-        val settings = Settings(context).apply { server = "" }
+        val settings = Settings(context)
         TvMining.languages(context, settings)
         TvMining.unsupported = null
         TvMining.fetching = null
@@ -197,7 +135,7 @@ class TvReviewTest {
         val card = io.github.pedrubik2000.kumapie.data.SrsCard("師匠", "フランメ「師匠」", "", "ししょう · master ".repeat(120), "new", "", 1,
             android.net.Uri.fromFile(picture).toString())
         val rated = mutableListOf<Int>()
-        rule.setContent { ReviewScreen(io.github.pedrubik2000.kumapie.lang.ReviewSource({ listOf(card) }, { _, r -> rated += r }), testApi(Settings(LocalContext.current)), NO_NAV, "ja", server = false) }
+        rule.setContent { ReviewScreen(io.github.pedrubik2000.kumapie.lang.ReviewSource({ listOf(card) }, { _, r -> rated += r }), testApi(Settings(LocalContext.current)), NO_NAV, "ja") }
         rule.waitUntil(5_000) { rule.focusedTitle() == "Show" }
         rule.onNodeWithText("Show").assertIsDisplayed()
         rule.press(Key.DirectionCenter)

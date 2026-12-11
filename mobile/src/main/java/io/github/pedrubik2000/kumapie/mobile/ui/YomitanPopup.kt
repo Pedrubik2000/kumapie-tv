@@ -55,15 +55,6 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
     var group by remember(hw) { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val language = library.languages.of(lang)
-    var ai by remember(hw, sentence) { mutableStateOf<Ai?>(null) }
-    if (sentence != null) androidx.compose.runtime.LaunchedEffect(hw, sentence) {
-        val api = runCatching { library.api }.getOrNull() ?: return@LaunchedEffect
-        val wanted = runCatching { api.sense(hw.expression, hw.reading, sentence, true).optBoolean("pick") }.getOrDefault(false)
-        if (!wanted) return@LaunchedEffect
-        ai = Ai(loading = true)
-        val r = runCatching { api.sense(hw.expression, hw.reading, sentence, false) }.getOrNull()
-        ai = Ai(r?.optJSONObject("sense"), failed = r == null)
-    }
 
     val top = @Composable {
         if (shown.size > 1 || nested.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -94,7 +85,7 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
             }
             Unit
         }
-        NativeEntry(library, lang, hw, group, ai, modifier, height,
+        NativeEntry(library, lang, hw, group, modifier, height,
             onOpen = { w -> shown.indexOfFirst { it.expression == w }.takeIf { it >= 0 }?.let { selected = it } ?: tap(w, 0) },
             onTapText = tap)
     }

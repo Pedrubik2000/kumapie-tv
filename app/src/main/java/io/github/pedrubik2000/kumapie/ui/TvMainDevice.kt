@@ -55,7 +55,7 @@ private fun available(phase: Phase, part: String): Boolean = when (val p = phase
 }
 
 @Composable
-internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pairing, steps: Int, onPcSelected: (Boolean) -> Unit, onPc: () -> Unit, onAdvance: () -> Unit) {
+internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pairing, steps: Int, onAdvance: () -> Unit) {
     val flow = remember { MainDeviceFlow(prefs, pairing) }
     val phase by flow.phase.collectAsState()
     val scope = rememberCoroutineScope()
@@ -63,7 +63,7 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
     var ticked by remember { mutableStateOf(ROWS.toSet()) }
     var address by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<String?>(null) }
-    (phase as? Phase.Pick)?.let { p -> LaunchedEffect(p.hubs, p.pcs) { if (p.hubs.none { it.address == picked } && p.pcs.none { it.address == picked }) picked = p.auto } }
+    (phase as? Phase.Pick)?.let { p -> LaunchedEffect(p.hubs) { if (p.hubs.none { it.address == picked }) picked = p.auto } }
     val card = remember { FocusRequester() }
     val field = remember { FocusRequester() }
     val pairButton = remember { FocusRequester() }
@@ -71,7 +71,7 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
     var note by remember { mutableStateOf("") }
     fun run(block: suspend () -> Unit) { job?.cancel(); job = scope.launch { block() } }
     fun pair() {
-        if (phase is Phase.Waiting || phase is Phase.Connecting) return
+        if (phase is Phase.Waiting) return
         val hubs = (phase as? Phase.Pick)?.hubs.orEmpty()
         val to = address.trim().ifEmpty { picked }
         if (to == null) {
@@ -82,22 +82,18 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
         note = ""
         run { flow.pair(hubs.firstOrNull { it.address == to } ?: Hub("", to)) }
     }
-    val pcChosen = if (address.isBlank()) (phase as? Phase.Pick)?.pcs?.firstOrNull { it.address == picked } else null
-    val pcPicked = pcChosen != null
     val deviceChosen = address.isBlank() && (phase as? Phase.Pick)?.hubs?.any { it.address == picked } == true
-    DisposableEffect(pcPicked) { onPcSelected(pcPicked); onDispose { onPcSelected(false) } }
-    LaunchedEffect(phase is Phase.PcDone) { if (phase is Phase.PcDone) onPc() }
     LaunchedEffect(Unit) { run { flow.start() } }
     LaunchedEffect(phase == Phase.Looking) { if (phase == Phase.Looking && !inside) runCatching { pairButton.requestFocus() } }
     LaunchedEffect(phase is Phase.Pick) {
         val p = phase as? Phase.Pick
-        if (p != null && !inside) runCatching { (if (p.hubs.isNotEmpty() || p.pcs.isNotEmpty()) card else field).requestFocus() }
+        if (p != null && !inside) runCatching { (if (p.hubs.isNotEmpty()) card else field).requestFocus() }
     }
-    val found = (phase as? Phase.Pick)?.let { it.hubs.isNotEmpty() || it.pcs.isNotEmpty() } ?: (phase is Phase.Ready || phase is Phase.Waiting)
-    val saves = if (!found) 0 else if (pcPicked) Onboarding.FROM_PC.size else ROWS.take(3).count { it in ticked && available(phase, it) }
+    val found = (phase as? Phase.Pick)?.let { it.hubs.isNotEmpty() } ?: (phase is Phase.Ready || phase is Phase.Waiting)
+    val saves = if (!found) 0 else ROWS.take(3).count { it in ticked && available(phase, it) }
     Column(Modifier.fillMaxWidth().onFocusChanged { inside = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TvStepHeader(tr("Step %1\$d of %2\$d", 1, steps) + " · " + if (saves > 0) tr("Optional · saves %d steps", saves) else tr("Optional"),tr("Set up from your main device or PC?"),
-            tr("A kumapie or a kumapie PC on the home Wi-Fi already has your AniList, keys and known words."))
+        TvStepHeader(tr("Step %1\$d of %2\$d", 1, steps) + " · " + if (saves > 0) tr("Optional · saves %d steps", saves) else tr("Optional"),tr("Set up from your main device?"),
+            tr("A kumapie on the home Wi-Fi already has your AniList, keys and known words."))
         MainHubs(phase, picked.takeIf { address.isBlank() }, card) { picked = it; address = ""; note = "" }
         MainStatus(phase)
         if (note.isNotEmpty()) Text(note, color = Colors.accent, fontSize = 18.sp)
@@ -112,11 +108,10 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
             val ready = phase as? Phase.Ready
             val looking = phase is Phase.Looking
-            val nothing = ready == null && phase is Phase.Pick && !pcPicked && !deviceChosen && address.isBlank()
-            TvContinue(if (ready != null) tr("Continue") + " ›" else if (pcPicked) tr("Use this PC") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("Start fresh") else if (address.isNotBlank()) tr("Connect") else tr("Pair and copy"), Modifier.focusRequester(pairButton)) {
+            val nothing = ready == null && phase is Phase.Pick && !deviceChosen && address.isBlank()
+            TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("Start fresh") else if (address.isNotBlank()) tr("Connect") else tr("Pair and copy"), Modifier.focusRequester(pairButton)) {
                 if (looking) Unit
                 else if (nothing) { job?.cancel(); flow.fresh(); onAdvance() }
-                else if (pcChosen != null) run { flow.usePc(pcChosen, wan = false) }
                 else if (ready != null) { flow.finish(ready.hub, ready.got, ticked.filter { available(phase, it) }.toSet()); onAdvance() } else pair()
             }
             if (nothing) Text(tr("this is my first device"), color = Colors.dim, fontSize = 16.sp) else {
@@ -135,15 +130,10 @@ private fun MainHubs(phase: Phase, picked: String?, card: FocusRequester, onPick
             phase.hubs.forEachIndexed { i, h ->
                 HubCard(tr("kumapie on %s", h.name), hubSub(h), h.address == picked, null, if (i == 0) Modifier.focusRequester(card) else Modifier) { onPick(h.address) }
             }
-            phase.pcs.forEachIndexed { i, (a) ->
-                HubCard(tr("kumapie PC at %s", a), tr("everything comes from the PC · found on this network"), a == picked, null,
-                    if (i == 0 && phase.hubs.isEmpty()) Modifier.focusRequester(card) else Modifier) { onPick(a) }
-                if (a == picked) Text(tr("AniList, keys, word colouring and downloads all come from the PC: setup ends here."), color = Colors.dim, fontSize = 16.sp)
-            }
         }
         is Phase.Waiting -> HubCard(tr("kumapie on %s", phase.hub.name), hubSub(phase.hub), true, phase.code.ifEmpty { null }) {}
         is Phase.Ready -> HubCard(tr("kumapie on %s", phase.hub.name), hubSub(phase.hub), true, null) {}
-        Phase.Looking, is Phase.Done, is Phase.PcDone, is Phase.Connecting -> Unit
+        Phase.Looking, is Phase.Done -> Unit
     }
 }
 
@@ -153,16 +143,14 @@ private fun MainStatus(phase: Phase) {
         Phase.Looking -> Text(tr("Looking for kumapie on this network…"), color = Colors.text, fontSize = 18.sp)
         is Phase.Pick -> {
             if (phase.notice.isNotEmpty()) Text(phase.notice, color = Colors.accent, fontSize = 18.sp)
-            if (phase.hubs.isEmpty() && phase.pcs.isEmpty()) Text(tr("No other kumapie found: type its address below, or start fresh."), color = Colors.text, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
+            if (phase.hubs.isEmpty()) Text(tr("No other kumapie found: type its address below, or start fresh."), color = Colors.text, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
         }
         is Phase.Waiting -> if (phase.code.isEmpty()) Text(tr("Pairing…"), color = Colors.text, fontSize = 18.sp) else {
             Text(tr("Pair code: tap Allow on %1\$s when it shows %2\$s.", phase.hub.name, phase.code), color = Colors.text, fontSize = 18.sp)
             Text(tr("Waiting for you to tap Allow on %s…", phase.hub.name), color = Colors.dim, fontSize = 16.sp)
             if (phase.old) Text(tr("Allow shows in Settings > Sync with another device on %s", phase.hub.name), color = Colors.dim, fontSize = 14.sp)
         }
-        is Phase.Done, is Phase.PcDone -> Unit
-        is Phase.Connecting -> Text(tr("Connecting…"), color = Colors.text, fontSize = 18.sp)
-        is Phase.Ready -> if (phase.got == SetupBundle.Got.Pc) Text(tr("This hub uses a PC: there is nothing to copy from it. Set this device up here."), color = Colors.accent, fontSize = 18.sp)
+        is Phase.Done, is Phase.Ready -> Unit
     }
 }
 

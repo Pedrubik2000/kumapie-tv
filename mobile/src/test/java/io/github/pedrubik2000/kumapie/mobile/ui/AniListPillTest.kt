@@ -33,8 +33,8 @@ class AniListPillTest {
         val sync = AniListSync(settings.prefs, api = api, scope = CoroutineScope(Dispatchers.Unconfined))
         sync.finished("kitsu:5:1", 1)
         rule.setContent { AniListPill(settings, 5, "kitsu:5", sync) }
-        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("AniList · Currently watching · 1/3") == 1 }
-        rule.onNodeWithText("AniList · Currently watching · 1/3").assertExists()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("1/3") == 1 }
+        rule.onNodeWithText("1/3").assertExists()
     }
 }
 

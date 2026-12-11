@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.ui
 
-import io.github.pedrubik2000.kumapie.profile
 import io.github.pedrubik2000.kumapie.i18n.tr
 import android.os.SystemClock
 import android.view.ViewGroup
@@ -43,7 +42,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Lang
@@ -61,31 +59,6 @@ import io.github.pedrubik2000.kumapie.player.cuesNow
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-@Composable
-fun PlayerScreen(api: Api, settings: Settings, show: Show, episode: Episode, onClose: () -> Unit) {
-    val player = rememberPlayer(api.videoUrl(episode.id), episode.resume)
-    var detail by remember { mutableStateOf<EpisodeDetail?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    val context = LocalContext.current
-    val personal = io.github.pedrubik2000.kumapie.lang.PersonalDictionary.get(context)
-    LaunchedEffect(attempt) {
-        error = null
-        personal.sync(api::personalDictionary)
-        runCatching { api.episode(episode.id) }.onSuccess { e ->
-            detail = personal.join(joinNames(context, settings, e))
-        }.onFailure { error = it.message ?: it.toString() }
-    }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        when {
-            error != null -> ErrorBox(error!!, onRetry = { attempt++ }, onSettings = onClose)
-            detail == null -> Text("${show.title} · ${episode.title}", color = Colors.dim, fontSize = 22.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.Center))
-            else -> ScenePlayer(api, settings, detail!!.copy(show = show.title), onClose, player = player)
-        }
-    }
-}
 
 @Composable
 fun rememberPlayer(video: String, resume: Double?, lang: String? = null): ExoPlayer {
@@ -130,7 +103,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     fun openPicker() {
         if (!picker.open() && ctl.cuesNow().isNotEmpty()) Toast.makeText(context, tr("No words in this line"), Toast.LENGTH_SHORT).show()
     }
-    val seenKey = "help_seen_${settings.profile}"
+    val seenKey = "help_seen_" + settings.prefs.getString("profile", "").orEmpty()
     var help by remember { mutableStateOf(settings.showHelp && !settings.prefs.getBoolean(seenKey, false)) }
     LaunchedEffect(help) { if (help) settings.prefs.edit().putBoolean(seenKey, true).apply() }
     var helpKey by remember { mutableStateOf<Int?>(null) }

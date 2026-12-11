@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.StreamActivity
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.StreamFacts
 import io.github.pedrubik2000.kumapie.data.TitlePage
@@ -53,7 +52,7 @@ internal fun TitleSide(api: Discovery, page: TitlePage, focus: TitleFocus, onSet
         onExit = { if (requestedFocusDirection == FocusDirection.Left && page.meta != null) { cancelFocusChange(); focus.main.requestFocus() } }
     }.focusGroup()) {
         when {
-            page.error != null -> TitleError(page.error.orEmpty(), onRetry = { scope.launch { page.retry() } }, onSettings = onSettings, server = api is Api,
+            page.error != null -> TitleError(page.error.orEmpty(), onRetry = { scope.launch { page.retry() } }, onSettings = onSettings,
                 settingsLabel = tr("Addons in Settings"), hint = tr("Add or fix an addon in Settings, then try again.").takeIf { page.error == tr("None of your addons knows this title") })
             page.meta == null -> Text(tr("Loading…"), color = Colors.dim, fontFamily = LookFonts.ui)
             pick != null -> PickFiles(api, page, pick)
@@ -62,16 +61,15 @@ internal fun TitleSide(api: Discovery, page: TitlePage, focus: TitleFocus, onSet
 }
 
 @Composable
-private fun TitleError(message: String, onRetry: () -> Unit, onSettings: (() -> Unit)?, server: Boolean, settingsLabel: String, hint: String?) {
+private fun TitleError(message: String, onRetry: () -> Unit, onSettings: (() -> Unit)?, settingsLabel: String, hint: String?) {
     val retry = remember { FocusRequester() }
     Column(Modifier.widthIn(max = 620.dp).background(block(6)).padding(horizontal = 24.dp, vertical = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("✕", color = Colors.unknown, fontFamily = LookFonts.mono, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.padding(end = 12.dp).clearAndSetSemantics {})
-            Text(if (hint != null) message else if (server) tr("Can't reach the dojo server") else tr("That didn't work"), color = Colors.text, fontSize = 22.sp,
+            Text(if (hint != null) message else tr("That didn't work"), color = Colors.text, fontSize = 22.sp,
                 fontWeight = FontWeight.Bold, fontFamily = LookFonts.ui, maxLines = 2)
         }
-        Text(hint ?: if (server) plainError(message) else message, color = Colors.dim, fontSize = 15.sp, fontFamily = LookFonts.ui, modifier = Modifier.padding(top = 8.dp))
-        if (server) Text(tr("Is the PC on, and Tailscale connected on the TV?"), color = Colors.dim, fontSize = 15.sp, fontFamily = LookFonts.ui)
+        Text(hint ?: message, color = Colors.dim, fontSize = 15.sp, fontFamily = LookFonts.ui, modifier = Modifier.padding(top = 8.dp))
         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Caps(tr("Try again")) }
             if (onSettings != null) Button(onClick = onSettings) { Caps(settingsLabel) }
@@ -96,7 +94,7 @@ private fun PickFiles(api: Discovery, page: TitlePage, pick: Pair<String, String
             val count = rows?.size ?: 0
             if (count > 0) Text(if (count == 1) tr("1 file") else tr("%1\$d files", count), color = Arcade.accent, fontFamily = LookFonts.mono, fontSize = 14.sp)
             val status = when {
-                rows == null -> if (api is Api) tr("Asking Torrentio…") else tr("Asking your addons…")
+                rows == null -> tr("Asking your addons…")
                 rows.isEmpty() -> tr("No files found for this")
                 else -> null
             }

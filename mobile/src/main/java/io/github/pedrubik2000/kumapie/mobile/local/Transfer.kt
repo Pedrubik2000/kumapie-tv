@@ -150,7 +150,6 @@ class Transfer(private val context: Context) {
                 when (item.getString("path").substringBefore('/')) {
                     "local" -> {
                         LocalEpisodes(context).add(LocalEpisodes.fromJson(extra))
-                        Sync(context).markOnPc(extra.getString("id"))
                     }
                     "yomitan" -> YomitanDictionaries.get(context).addCopied(YomitanDictionaries.fromJson(extra))
                 }
@@ -207,7 +206,7 @@ class Transfer(private val context: Context) {
     companion object {
         const val SERVICE = "_kumapie._tcp."
         val CATEGORIES = listOf("episodes", "dictionaries", "models", "keys")
-        private val KEYS = listOf("server", "soniox_key", "rd_token", "jimaku_key")
+        private val KEYS = listOf("soniox_key", "rd_token", "jimaku_key")
 
         fun address(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }

@@ -44,13 +44,14 @@ class TvHomeWideTest : TvHomeFixture() {
 
     @Test fun downAfterTwoRightsLandsOnTheCardStraightBelow() {
         showsBody = """{"shows":[${listOf("Alpha", "Beta", "Delta", "Epsilon", "Gamma").mapIndexed { i, n -> show("s$i", n, "anime", episode("e$i", 300.0, 500L - i)) }.joinToString(",")}]}"""
-        logIn()
+        logIn(mine("1", "Kappa", "CURRENT", progress = 0, episodes = 12), mine("2", "Lambda", "CURRENT", progress = 0, episodes = 12),
+            mine("3", "Mu", "CURRENT", progress = 0, episodes = 12), mine("4", "Nu", "CURRENT", progress = 0, episodes = 12))
         openReturning()
         press(DOWN, RIGHT, RIGHT)
         val above = rule.onAllNodes(isFocused()).fetchSemanticsNodes().first().boundsInRoot
         press(DOWN)
         val below = rule.onAllNodes(isFocused()).fetchSemanticsNodes().first().boundsInRoot
-        assertEquals("Alpha", focused())
+        assertEquals("Kappa", focused())
         assertEquals(above.left, below.left, 2f)
     }
 

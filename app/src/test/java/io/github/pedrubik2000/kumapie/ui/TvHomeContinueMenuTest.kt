@@ -44,14 +44,14 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         press(BACK)
         rule.waitUntil(5_000) { focused() == "Beta" }
         rule.onAllNodesWithText("Cancel").fetchSemanticsNodes().let { assertEquals(0, it.size) }
-        assertEquals(false, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_p"))
+        assertEquals(false, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_"))
     }
 
     @Test fun cancelInTheMenuLeavesTheCardInTheRow() {
         openRemoveMenu(DOWN, card = "Alpha")
         press(DOWN, DOWN, DOWN, OK)
         rule.waitUntil(5_000) { focused() == "Alpha" }
-        rule.onAllNodesWithContentDescription("Beta").fetchSemanticsNodes().let { assertEquals(2, it.size) }
+        rule.onAllNodesWithContentDescription("Beta").fetchSemanticsNodes().let { assertEquals(1, it.size) }
     }
 
     @Test fun changePictureOpensTheBandAndBackLeavesThePictureAlone() {
@@ -68,9 +68,9 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         openRemoveMenu(DOWN, card = "Alpha")
         press(OK)
         rule.waitUntil(5_000) { focused() == "Beta" }
-        rule.onAllNodesWithContentDescription("Alpha").fetchSemanticsNodes().let { assertEquals(1, it.size) }
+        rule.onAllNodesWithContentDescription("Alpha").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         rule.onNodeWithText("Alpha removed from Continue watching").assertExists()
-        assertEquals(true, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_p"))
+        assertEquals(true, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_"))
     }
 
     @Test fun removingTheLastCardFocusesThePreviousOne() {
@@ -89,8 +89,8 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         rule.waitForIdle()
         assertEquals("Alpha", focused())
         rule.onAllNodesWithText("Alpha removed from Continue watching").fetchSemanticsNodes().let { assertEquals(0, it.size) }
-        assertEquals(2, rule.onAllNodesWithContentDescription("Beta").fetchSemanticsNodes().size)
-        assertEquals("{}", Settings(RuntimeEnvironment.getApplication()).prefs.getString("continue_hidden_p", null))
+        assertEquals(1, rule.onAllNodesWithContentDescription("Beta").fetchSemanticsNodes().size)
+        assertEquals("{}", Settings(RuntimeEnvironment.getApplication()).prefs.getString("continue_hidden_", null))
     }
 
     @Test fun afterHoldThenBackTheFirstOkOnTheCardPlaysIt() {
@@ -109,7 +109,7 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         rule.onRoot().performKeyInput { keyDown(Key(OK)); advanceEventTime(1000); keyUp(Key(OK)) }
         rule.waitForIdle()
         rule.waitUntil(5_000) { focusedIsRemove() }
-        assertEquals(false, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_p"))
+        assertEquals(false, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_"))
     }
 
     @Test fun theUndoKeysReleaseDoesNotPlayTheCardEvenWithTheToastGone() {

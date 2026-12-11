@@ -179,7 +179,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     }
 
     private fun dumps(): JSONObject = JSONObject().apply { snaps().forEach { (l, s) -> put(l.code, s.dump) } }
-    private fun dbOf(l: Lang) = File(context.filesDir, "srs/${srs.person()}/${l.code}.db")
+    private fun dbOf(l: Lang) = File(context.filesDir, "srs/${SrsCards.LOCAL}/${l.code}.db")
     private fun snaps(): List<Pair<Lang, DeviceCache.Snap>> = Lang.ALL.mapNotNull { l ->
         dbOf(l).takeIf { it.exists() }?.let { db ->
             DeviceCache.snap(db) { srs.store(l)?.let { s -> s.dump().let { d -> DeviceCache.Snap(d, DeviceFile.events(l.code, d),
@@ -204,7 +204,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     private fun payloadOf(events: JSONArray, carded: JSONObject, known: JSONObject, media: List<File>): JSONObject {
         return JSONObject().put("format", DeviceFile.FORMAT).put("device", progress.device).put("model", android.os.Build.MODEL)
             .put("label", android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: android.os.Build.MODEL)
-            .put("person", srs.person()).put("made", System.currentTimeMillis())
+            .put("person", SrsCards.LOCAL).put("made", System.currentTimeMillis())
             .put("app", SyncProtocol.KUMAPIE).put("caps", JSONArray(SyncProtocol.CAPS))
             .put("progress", progress.parts())
             .put("known", known)
@@ -229,7 +229,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         val own = t.time("plan.ownEvents") { snaps().map { it.second } }
         val events = t.time("plan.events") { DeviceCache.union(storedEvents(), own) }
         val carded = t.time("plan.carded") { carded() }
-        val mine = DeviceFile.Mine(progress.device, parts, known, pers, streams(), events, previous, carded, srs.person())
+        val mine = DeviceFile.Mine(progress.device, parts, known, pers, streams(), events, previous, carded, SrsCards.LOCAL)
         return t.time("plan.build") { DeviceFile.plan(mine, o) }
     }
 
@@ -318,7 +318,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
         for ((l, s) in stores()) o?.optJSONObject(l.code)?.let { s.useFsrs(it.optString("params").ifEmpty { null }, it.optString("retention").ifEmpty { null }) }
     }
 
-    private fun stores(): List<Pair<Lang, Srs>> = Lang.ALL.filter { File(context.filesDir, "srs/${srs.person()}/${it.code}.db").exists() }.mapNotNull { l -> srs.store(l)?.let { l to it } }
+    private fun stores(): List<Pair<Lang, Srs>> = Lang.ALL.filter { File(context.filesDir, "srs/${SrsCards.LOCAL}/${it.code}.db").exists() }.mapNotNull { l -> srs.store(l)?.let { l to it } }
 
     private fun storedEvents(): JSONArray = runCatching { DeviceCache.text(eventsFile)?.array }.getOrNull() ?: JSONArray()
 

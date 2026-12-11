@@ -90,8 +90,7 @@ object DeviceSync {
 
     private fun mac(secret: String, data: ByteArray) = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret.toByteArray(), "HmacSHA256")) }.doFinal(data)
 
-    fun refusal(server: String, secret: String?, body: ByteArray, sig: String?): Answer? = when {
-        server.isNotEmpty() -> Answer(409, tr("This device syncs with its PC.").toByteArray())
+    fun refusal(secret: String?, body: ByteArray, sig: String?): Answer? = when {
         secret == null -> Answer(403, tr("Not paired: allow this device on the other one first.").toByteArray())
         !verify(secret, body, sig) -> Answer(403, tr("Wrong signature: pair the devices again.").toByteArray())
         else -> null
@@ -135,7 +134,6 @@ object DeviceSync {
     fun listen(context: Context) {
         val settings = Settings(context)
         last.value = settings.prefs.getString(LAST, "").orEmpty()
-        if (settings.server.isNotEmpty()) return
         if (!settings.prefs.getBoolean(ANSWERS, false)) return
         SyncListener.start(context)
         if (settings.prefs.getBoolean(BACKGROUND, false)) SyncService.start(context)
@@ -143,7 +141,6 @@ object DeviceSync {
 
     fun schedule(context: Context) {
         val settings = Settings(context)
-        if (settings.server.isNotEmpty()) return
         if (with(settings) != null) WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<DeviceSyncWorker>(1, TimeUnit.HOURS).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()).build())
         enqueueNow(context)
@@ -151,14 +148,12 @@ object DeviceSync {
     }
 
     fun soon(context: Context) {
-        val settings = Settings(context)
-        if (settings.server.isNotEmpty()) return
-        if (with(settings) != null) requested(context) else enqueueNow(context)
+        if (with(Settings(context)) != null) requested(context) else enqueueNow(context)
     }
 
     fun rated(context: Context) {
         val settings = Settings(context)
-        if (settings.server.isEmpty() && with(settings) != null && allowed(unmetered(context), failedAt, System.currentTimeMillis())) requested(context)
+        if (with(settings) != null && allowed(unmetered(context), failedAt, System.currentTimeMillis())) requested(context)
     }
 
     internal fun allowed(unmetered: Boolean, failedAt: Long, now: Long): Boolean = unmetered && now - failedAt > EVERY_MS
@@ -175,8 +170,7 @@ object DeviceSync {
     }.getOrDefault(true)
 
     private fun paired(context: Context) {
-        val settings = Settings(context)
-        if (settings.server.isEmpty() && with(settings) != null) requested(context)
+        if (with(Settings(context)) != null) requested(context)
     }
 
     internal fun quietLeft(uptimeMs: Long): Long = (QUIET_MS - uptimeMs).coerceAtLeast(0)
@@ -226,7 +220,6 @@ object DeviceSync {
 
     @Synchronized private fun foreground(context: Context) {
         val settings = Settings(context)
-        if (settings.server.isNotEmpty()) return
         if (due(settings.prefs.getLong(OK, 0L), System.currentTimeMillis()) && unmetered(context)) paired(context)
         ticker?.cancel()
         ticker = ticks.launch { while (true) { delay(EVERY_MS); if (unmetered(context)) paired(context) } }
@@ -237,7 +230,6 @@ object DeviceSync {
     }
 
     suspend fun pair(context: Context, address: String): String {
-        if (Settings(context).server.isNotEmpty()) return tr("This device syncs with its PC.")
         val code = ask(context, "", address).code
         start(context)
         val name = with(Settings(context))?.name.orEmpty()
@@ -247,7 +239,6 @@ object DeviceSync {
     suspend fun ask(context: Context, name: String, typed: String): Asked = withContext(Dispatchers.IO) {
         val address = withPort(typed)
         val settings = Settings(context)
-        check(settings.server.isEmpty()) { tr("This device syncs with its PC.") }
         val secret = ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         val pub = SetupBundle.begin()
         val a = post("http://$address/pair", JSONObject().put("device", Progress.of(context).device).put("secret", secret).put("pub", pub).toString().toByteArray(), emptyMap())
@@ -286,7 +277,7 @@ object DeviceSync {
 
     suspend fun syncNow(context: Context): String = withContext(Dispatchers.IO) {
         val settings = Settings(context)
-        if (settings.server.isNotEmpty() || EMULATOR) return@withContext ""
+        if (EMULATOR) return@withContext ""
         val peer = with(settings) ?: return@withContext lock.withLock { runCatching { files(context).share() }; "" }
         val line = runCatching {
             lock.withLock {

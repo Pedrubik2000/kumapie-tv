@@ -40,7 +40,7 @@ class TvAniListTest {
 
     private fun press(k: Key) { rule.onRoot().performKeyInput { pressKey(k) }; rule.waitForIdle() }
 
-    private fun open() = rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
+    private fun open() = rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
 
     private fun toRows(downs: Int) {
         rule.waitUntil(5_000) { focused() == "Subtitles" }
@@ -167,7 +167,7 @@ class TvAniListTest {
         rule.setContent {
             val context = LocalContext.current
             if (inButtons.value) Button(onClick = { inButtons.value = false }) { androidx.tv.material3.Text("Back from buttons") }
-            else SettingsScreen(Settings(context), testApi(Settings(context)), NO_NAV, onSaved = {}, onUpdate = {}, onButtons = { inButtons.value = true })
+            else SettingsScreen(Settings(context), testApi(Settings(context)), NO_NAV, onUpdate = {}, onButtons = { inButtons.value = true })
         }
         rule.waitUntil(5_000) { focused() == "Subtitles" }
         repeat(4) { press(Key.DirectionDown) }

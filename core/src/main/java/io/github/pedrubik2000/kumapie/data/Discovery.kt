@@ -231,20 +231,6 @@ class Addons(urls: List<String>, private val store: SharedPreferences, val sync:
             .putString("alone_last_${titleOf(id)}", JSONObject().put("id", id).put("at", System.currentTimeMillis() / 1000).toString()).apply()
     }
 
-    suspend fun keepFromPc(saved: List<Found>, going: List<Pair<Show, Episode>>) {
-        (going.map { (s, e) -> Found(s.id, if (e.id == s.id) "movie" else "series", s.title, s.poster, "", nameJa = s.titleJa) } + saved)
-            .distinctBy { it.id }.reversed().forEach { keep(it, true) }
-        for ((_, e) in going) {
-            val n = e.id.substringAfterLast(':').toIntOrNull()
-            if (nextId("series", e.id) != null && n != null) for (i in 1 until n) seen(e.id.substringBeforeLast(':') + ":$i", true)
-            val here = store.getString("alone_last_${titleOf(e.id)}", null)?.let { runCatching { JSONObject(it).getLong("at") }.getOrNull() }
-            if (here != null && here >= e.resumedAt) continue
-            e.resume?.let { store.edit().putFloat("alone_pos_${e.id}", it.toFloat()).apply() }
-            store.edit().putFloat("alone_len_${e.id}", e.duration.toFloat())
-                .putString("alone_last_${titleOf(e.id)}", JSONObject().put("id", e.id).put("at", e.resumedAt).toString()).apply()
-        }
-    }
-
     private fun metas(json: String): List<Found> = JSONObject(json).optJSONArray("metas").objects().map { found(title(it, emptySet())) }
 
     private suspend fun get(url: String, readTimeout: Int = 30_000): String = read(url, readTimeout, BodyText::text)

@@ -3,7 +3,6 @@ package io.github.pedrubik2000.kumapie
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import io.github.pedrubik2000.kumapie.player.LiveLines
 import io.github.pedrubik2000.kumapie.ui.rememberPlayer
@@ -31,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.StreamStart
 import io.github.pedrubik2000.kumapie.data.next
 import io.github.pedrubik2000.kumapie.data.forgetFile
@@ -41,24 +39,15 @@ import io.github.pedrubik2000.kumapie.ui.TopNote
 import io.github.pedrubik2000.kumapie.data.notAnEpisode
 import io.github.pedrubik2000.kumapie.data.notReady
 import io.github.pedrubik2000.kumapie.data.EPISODE_MIN_MS
-import io.github.pedrubik2000.kumapie.data.watchReady
-import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.Tr
 import io.github.pedrubik2000.kumapie.i18n.tr
-import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.KumapieTheme
-import io.github.pedrubik2000.kumapie.ui.ScenePlayer
-import io.github.pedrubik2000.kumapie.ui.joinNames
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.URL
 
 class StreamActivity : ComponentActivity() {
     private var player: ExoPlayer? = null
-    private var watchFile = ""
     private var alone: LiveLines? = null
     private var aloneView: PlayerView? = null
     private var chained = false
@@ -83,17 +72,10 @@ class StreamActivity : ComponentActivity() {
         val video = intent.data?.toString()
         if (savedInstanceState == null) video?.let { Uri.parse(it).getQueryParameter("id") }?.let { io.github.pedrubik2000.kumapie.lang.SeriesCharacters.openedSoon(applicationContext, it) }
         val start = video?.let(Uri::parse)?.takeIf { it.scheme == "kumapie" && it.host in setOf("play", "watch") }?.let { streamStart(query(it), settings.prefs, if (intent.hasExtra(AT)) intent.getDoubleExtra(AT, 0.0) else null) }
-        if (start is StreamStart.Alone) {
-            Tr.use(if (settings.server.isEmpty()) settings.menuLanguage else settings.speaks)
-            val link = Uri.parse(video)
-            return setContent { KumapieTheme { io.github.pedrubik2000.kumapie.ui.FinaleHost(settings, link.getQueryParameter("id").orEmpty(), link.getQueryParameter("show").orEmpty(), link.getQueryParameter("type") ?: "series", ::finish) { Alone(settings, link, start, it) } } }
-        }
-        if (video == null || settings.server.isEmpty()) {
-            Toast.makeText(this, tr("Open kumapie once and set the PC's address first"), Toast.LENGTH_LONG).show()
-            return finish()
-        }
-        Tr.use(settings.speaks)
-        setContent { KumapieTheme { Stream(settings, video, start as? StreamStart.Pc) } }
+        if (start == null) { android.widget.Toast.makeText(this, tr("Can't play this file"), android.widget.Toast.LENGTH_LONG).show(); return finish() }
+        Tr.use(settings.menuLanguage)
+        val link = Uri.parse(video)
+        setContent { KumapieTheme { io.github.pedrubik2000.kumapie.ui.FinaleHost(settings, link.getQueryParameter("id").orEmpty(), link.getQueryParameter("show").orEmpty(), link.getQueryParameter("type") ?: "series", ::finish) { Alone(settings, link, start, it) } } }
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
@@ -105,113 +87,6 @@ class StreamActivity : ComponentActivity() {
             return true
         }
         return super.dispatchKeyEvent(event)
-    }
-
-    @Composable
-    private fun Stream(settings: Settings, video: String, pc: StreamStart.Pc?) {
-        val api = remember { Api(settings.server, settings.profile) }
-        var detail by remember { mutableStateOf<EpisodeDetail?>(null) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var step by remember { mutableStateOf("") }
-        var url by remember { mutableStateOf<String?>(null) }
-        var next by remember { mutableStateOf("") }
-        val link = Uri.parse(video)
-        val title = intent.getStringExtra("title") ?: link.lastPathSegment.orEmpty()
-        val personal = remember { io.github.pedrubik2000.kumapie.lang.PersonalDictionary.get(this) }
-        LaunchedEffect(Unit) {
-            personal.sync(api::personalDictionary)
-            runCatching {
-                if (pc != null) return@runCatching watched(api, pc.query, { step = it }, { if (url == null) url = it }, { next = it })
-                if (link.scheme?.startsWith("kumapie") == true) return@runCatching prepared(api, link) { step = it }
-                val subs = subtitles()
-                val (lang, spoken) = SPOKEN.firstNotNullOfOrNull { l -> subs[l]?.let { l to it } }
-                    ?: error(tr("NuvioTV sent no Japanese, German or English subtitles: pick an add-on that has them"))
-                val under = subs[settings.speaks]?.takeIf { settings.speaks != lang }
-                val id = api.stream(lang, title, read(spoken), under?.let { read(it) })
-                val resume = intent.getIntExtra("position", 0) / 1000.0
-                api.episode(id).copy(video = video, show = title, resume = resume.takeIf { it > 0 })
-            }.mapCatching { personal.join(joinNames(this@StreamActivity, settings, it)) }
-                .onSuccess { detail = it }.onFailure { error = it.message ?: it.toString() }
-        }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            val shown = detail
-            val playing = url
-            val failure = error
-            when {
-                playing != null -> Watching(api, settings, playing, shown, error ?: tr("Words coming: %1\$s", step), next, link)
-                failure != null -> Message(failure)
-                shown == null && link.scheme?.startsWith("kumapie") == true -> Message(tr("The PC is making the episode: %1\$s", step.ifEmpty { "…" }))
-                shown == null -> Message(tr("%1\$s: getting its words from the PC (a new subtitle file: about a minute)…", title))
-                else -> ScenePlayer(api, settings, shown, onClose = ::finish, onPlayer = { player = it })
-            }
-        }
-    }
-
-    @Composable
-    private fun Message(text: String) = Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = Colors.dim, fontSize = 22.sp)
-    }
-
-    private suspend fun prepared(api: Api, link: Uri, shown: (String) -> Unit): EpisodeDetail {
-        val query = query(link)
-        while (true) {
-            val r = api.prepare(query)
-            when (r.optString("state")) {
-                "ready" -> return api.episode(r.getString("id"))
-                "failed" -> error(tr("The PC couldn't make it: %1\$s", r.optString("error")))
-                else -> shown(r.optString("step").ifEmpty { tr("waiting for the job before it") })
-            }
-            delay(3_000)
-        }
-    }
-
-    private suspend fun watched(api: Api, query: Map<String, String>, shown: (String) -> Unit, video: (String) -> Unit, onNext: (String) -> Unit): EpisodeDetail {
-        watchFile = query["file"].orEmpty()
-        val r = api.watchReady(query, shown, video, onNext) { watchFile = it }
-        val d = api.episode(r.getString("id"))
-        val at = withContext(Dispatchers.Main) { player?.currentPosition ?: 0L } / 1000.0
-        return d.copy(video = r.getString("url"), show = query["title"].orEmpty(), resume = io.github.pedrubik2000.kumapie.data.resumeAt(at, d.resume))
-    }
-
-    @Composable
-    private fun Watching(api: Api, settings: Settings, video: String, shown: EpisodeDetail?, note: String, next: String, link: Uri) {
-        val p = rememberPlayer(video, null, link.getQueryParameter("lang") ?: "ja")
-        remember(p) { player = p; p.playWhenReady = true }
-        val upcoming by rememberUpdatedState(next)
-        var failed by remember { mutableStateOf<String?>(null) }
-        DisposableEffect(p) {
-            val ended = object : Player.Listener {
-                override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
-                    if (!io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(p, e)) failed = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
-                    else if (io.github.pedrubik2000.kumapie.player.DecodeRetry.reopening(e)) failed = tr("Reconnecting…")
-                }
-
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_READY && failed == tr("Reconnecting…")) failed = null
-                    if (state != Player.STATE_ENDED) return
-                    if (notAnEpisode(p.duration)) { failed = notReady(); return }
-                    nextQuery(query(link), upcoming)?.let { chained = true; startActivity(intent(this@StreamActivity, it)); finish() }
-                }
-            }
-            p.addListener(ended)
-            onDispose { p.removeListener(ended) }
-        }
-        val live = remember(p) { LiveLines(p) { api.discoverSubs(link.getQueryParameter("type").orEmpty(), link.getQueryParameter("id").orEmpty(), watchFile) } }
-        LaunchedEffect(live) { live.run() }
-        if (shown != null) {
-            remember(shown) { live.stop() }
-            return Box(Modifier.fillMaxSize()) { ScenePlayer(api, settings, shown, onClose = ::finish, player = p); TopNote(failed?.takeIf { it == notReady() }) }
-        }
-        Box(Modifier.fillMaxSize()) {
-            AndroidView({ PlayerView(it).apply { player = p; useController = true; subtitleView?.visibility = android.view.View.GONE; requestFocus() } },
-                Modifier.fillMaxSize(), onRelease = { it.player = null })
-            live.line?.let {
-                Text(it, color = Color.White, fontSize = 30.sp, lineHeight = 40.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp).background(Color(0x99000000)).padding(16.dp, 8.dp))
-            }
-            Text(failed ?: note, color = Color.White, fontSize = 16.sp, modifier = Modifier.align(Alignment.TopCenter).padding(24.dp)
-                .background(Color(0x99000000)).padding(12.dp, 6.dp))
-        }
     }
 
     @Composable
@@ -356,26 +231,6 @@ class StreamActivity : ComponentActivity() {
         super.finish()
     }
 
-    private fun subtitles(): Map<String, Uri> {
-        @Suppress("DEPRECATION")
-        val uris = intent.getParcelableArrayExtra("subs")?.filterIsInstance<Uri>()
-            ?: intent.getStringArrayExtra("subs")?.map(Uri::parse).orEmpty()
-        val files = intent.getStringArrayExtra("subs.filename").orEmpty()
-        val names = intent.getStringArrayExtra("subs.name").orEmpty()
-        val out = LinkedHashMap<String, Uri>()
-        uris.forEachIndexed { i, uri ->
-            val said = (files.getOrNull(i)?.substringBefore('_') ?: names.getOrNull(i).orEmpty()).lowercase()
-            CODES.entries.firstOrNull { said in it.value }?.let { out.putIfAbsent(it.key, uri) }
-        }
-        return out
-    }
-
-    private suspend fun read(uri: Uri): String = withContext(Dispatchers.IO) {
-        val bytes = if (uri.scheme == "content" || uri.scheme == "file") requireNotNull(contentResolver.openInputStream(uri)) { "no stream for $uri" }.use { it.readBytes() }
-        else URL(uri.toString()).readBytes()
-        String(bytes, Charsets.UTF_8)
-    }
-
     companion object {
         private const val AT = "at"
 
@@ -390,10 +245,5 @@ class StreamActivity : ComponentActivity() {
         fun restartIntent(context: android.content.Context): Intent = Intent(context, StreamActivity::class.java).putExtra(RESTART, token)
 
         private fun query(link: Uri) = link.queryParameterNames.associateWith { link.getQueryParameter(it).orEmpty() }
-        private val SPOKEN = listOf("ja", "de", "en")
-        private val CODES = mapOf(
-            "ja" to setOf("ja", "jp", "jpn", "japanese"), "de" to setOf("de", "ger", "deu", "german"),
-            "en" to setOf("en", "eng", "english"), "es" to setOf("es", "spa", "spanish"),
-        )
     }
 }

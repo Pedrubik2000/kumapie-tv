@@ -68,8 +68,8 @@ object CrashCollector {
         file(context.applicationContext).delete()
     }
 
-    suspend fun send(context: Context, report: CrashReport, env: CrashEnv, qrCap: Int = 0): Delivery =
-        ReportSender.deliver(context, "/api/crash", CrashReports.json(report, env), qrCap) { cap -> CrashReports.issueUrl(report, env, cap) }
+    fun send(report: CrashReport, env: CrashEnv, qrCap: Int = 0): Delivery =
+        ReportSender.deliver(qrCap) { cap -> CrashReports.issueUrl(report, env, cap) }
 }
 
 private fun readCapped(s: java.io.InputStream, max: Int = 200_000): ByteArray {

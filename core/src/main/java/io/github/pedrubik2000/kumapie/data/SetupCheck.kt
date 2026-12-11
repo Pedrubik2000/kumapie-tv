@@ -29,29 +29,18 @@ object SetupCheck {
 
     suspend fun run(settings: Settings): List<Line> = coroutineScope {
         val p = settings.prefs
-        val noPc = settings.server.isEmpty()
         val jimaku = p.getString("jimaku_key", "").orEmpty()
         val rd = Startup.rdKey(settings.rdToken, settings.addons)
         val anilist = p.getString(Addons.ANILIST, "").orEmpty()
-        val alone = noPc
         listOfNotNull(
-            async { listOf(pc(settings)) },
             when {
                 jimaku.isNotEmpty() -> async { listOf(key(KeyService.JIMAKU, jimaku, tr("Japanese subtitles"))) }
-                alone -> async { listOf(Line("Jimaku", Verdict.WARN, tr("No key: streams get no Japanese subtitles. Your free key: jimaku.cc > Account."))) }
-                else -> null
+                else -> async { listOf(Line("Jimaku", Verdict.WARN, tr("No key: streams get no Japanese subtitles. Your free key: jimaku.cc > Account."))) }
             },
             if (rd.isNotEmpty()) async { listOf(key(KeyService.REAL_DEBRID, rd, tr("Videos to stream"))) } else null,
-            if (alone) async { addons(settings) } else null,
+            async { addons(settings) },
             if (anilist.isNotEmpty()) async { listOf(aniList(anilist, p)) } else null,
         ).awaitAll().flatten()
-    }
-
-    private suspend fun pc(settings: Settings): Line = when {
-        settings.server.isNotEmpty() -> runCatching { Api(settings.server).info() }.fold(
-            { Line(tr("Main kumapie"), Verdict.OK, tr("Answers: %d episodes.", it.episodes)) },
-            { Line(tr("Main kumapie"), Verdict.FAIL, tr("Doesn't answer (%s). Is the main kumapie on, and Tailscale connected on this device?", it.message ?: it.toString())) })
-        else -> Line(tr("Main kumapie"), Verdict.OK, tr("None: kumapie works on this device alone."))
     }
 
     private suspend fun key(s: KeyService, key: String, what: String): Line = when (val r = checkKey(s, key)) {

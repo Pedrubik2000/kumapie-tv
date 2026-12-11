@@ -19,26 +19,8 @@ class JapaneseModelWorker(context: Context, params: WorkerParameters) : AssetWor
 
     override suspend fun run() {
         if (!model.isReady) sudachi()
-        splitterFiles()
-        resplitLocal()
-    }
-
-    private suspend fun splitterFiles() {
-        val server = io.github.pedrubik2000.kumapie.data.Settings(applicationContext).server
-        if (server.isNotEmpty()) {
-            try { splitterFromPc(server) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Log.w("kumapie", "PC splitter files: $e") }
-            if (model.splitterFiles.all { it.exists() }) return
-        }
         splitterFromRelease()
-    }
-
-    private suspend fun splitterFromPc(server: String) {
-        for (f in model.splitterFiles) {
-            if (f.exists()) continue
-            val part = File(f.path + ".part")
-            fetch("$server/api/models/${f.name}", part)
-            if (!part.renameTo(f)) throw IOException(tr("couldn't move the dictionary into place"))
-        }
+        resplitLocal()
     }
 
     private suspend fun splitterFromRelease() {

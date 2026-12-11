@@ -27,7 +27,6 @@ class TvOnboardingFitTest {
 
     private class Nobody : Pairing {
         override suspend fun discover(ms: Long) = emptyList<Pair<String, String>>()
-        override suspend fun usePc(url: String) = "no"
         override suspend fun ask(name: String, address: String) = DeviceSync.Asked("1")
         override suspend fun allowed() = DeviceSync.Poll.WAITING
         override suspend fun fetch() = SetupBundle.Got.Old
@@ -51,7 +50,7 @@ class TvOnboardingFitTest {
 
     @Test fun mainServerShowsItsTitleAndButtonsWithoutScrolling() {
         at("language")
-        rule.onNodeWithText("Set up from your main device or PC?").assertIsDisplayed()
+        rule.onNodeWithText("Set up from your main device?").assertIsDisplayed()
         rule.onNodeWithText("Start fresh").assertIsDisplayed()
         rule.onNodeWithText("this is my first device").assertIsDisplayed()
         rule.onNodeWithText("Pair and copy").assertDoesNotExist()

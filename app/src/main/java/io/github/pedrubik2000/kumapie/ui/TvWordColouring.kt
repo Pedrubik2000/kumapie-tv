@@ -145,7 +145,6 @@ private fun TvDevicePick(settings: Settings) {
     var toSync by remember { mutableStateOf(false) }
     LaunchedEffect(refocus) { if (refocus > 0) runCatching { (if (toSync) syncFocus else serverFocus).requestFocus() } }
     TvCaption(tr("This device"), Modifier.padding(top = 6.dp))
-    if (settings.server.isNotEmpty()) return Text(tr("With a main kumapie, it syncs your devices."), color = Colors.dim, fontSize = 14.sp)
     TvRadioCard(!answers, tr("Sync with a main server"), tr("Known words and new cards come from the main kumapie on the home Wi-Fi"), Modifier.focusRequester(syncFocus)) {
         if (answers) confirmStop = true
     }

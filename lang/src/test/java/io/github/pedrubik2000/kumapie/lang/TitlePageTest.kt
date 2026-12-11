@@ -79,12 +79,6 @@ class TitlePageTest {
         assertEquals("kitsu:46474:3", p.next?.getString("id"))
     }
 
-    @Test fun aReadyFileStartsAtOnce() = runBlocking {
-        val p = page(Fake().apply { ready = "kitsu:46474:2" }).apply { load() }
-        assertEquals(StreamStart.ready(frieren, "kitsu:46474:2", "Sousou no Frieren 2"), p.play(p.next))
-        assertNull(p.picking)
-    }
-
     @Test fun withoutOneTheFilesShowPlayableFirst() = runBlocking {
         val d = Fake(JSONArray(listOf(file("[A] Frieren - 02 HEVC 10bit.mkv"), file("[B] Frieren - 02 x264.mkv"))))
         val p = page(d).apply { load() }

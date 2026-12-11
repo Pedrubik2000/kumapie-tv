@@ -33,9 +33,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun SubReportDialog(ctl: SceneController, prefs: SharedPreferences, shift: Double?, close: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf("ask") }
-    var refused by remember { mutableStateOf(false) }
     val report = remember { SubReports.of(ctl, prefs, shift) }
     val env = remember { CrashCollector.env(context, "mobile", BuildConfig.VERSION_NAME) }
     LookSheet({ if (phase != "sending") close() }, androidx.compose.material3.rememberModalBottomSheetState(
@@ -45,18 +43,16 @@ internal fun SubReportDialog(ctl: SceneController, prefs: SharedPreferences, shi
             Text(when (phase) {
                 "ask" -> tr("Sends the title, episode, subtitle file, the shifts and the lines on screen, nothing else.")
                 "sending" -> tr("Sending…")
-                "sent" -> tr("Sent to your kumapie PC.")
-                else -> (if (refused) tr("Your kumapie PC refused the report.") + " " else "") + tr("Open a ready-filled GitHub issue to send the report.")
+                else -> tr("Open a ready-filled GitHub issue to send the report.")
             }, color = Colors.dim, fontSize = 14.sp)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (phase == "ask") Pill(tr("Not now"), close)
                 when (phase) {
                     "ask" -> Pill(tr("Send"), {
                         phase = "sending"
-                        scope.launch { val d = SubReports.send(context, report, env); refused = d.refused; phase = d.issue ?: "sent" }
+                        phase = SubReports.send(report, env).issue
                     }, primary = true)
                     "sending" -> Unit
-                    "sent" -> Pill(tr("OK"), close, primary = true)
                     else -> Pill(tr("Open the GitHub issue"), {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(phase)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         close()

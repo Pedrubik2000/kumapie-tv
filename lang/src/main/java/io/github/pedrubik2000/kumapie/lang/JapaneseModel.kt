@@ -27,22 +27,6 @@ class JapaneseModel(private val context: Context) : Model {
     val splitterReady: Boolean get() = isReady && splitterFiles.all { it.exists() }
     private val work get() = WorkManager.getInstance(context)
 
-    fun fetchSplitter(server: String) {
-        base.mkdirs()
-        for (f in splitterFiles) if (!f.exists()) {
-            val part = File(f.path + ".part")
-            (java.net.URL("$server/api/models/${f.name}").openConnection() as java.net.HttpURLConnection).run {
-                connectTimeout = 15_000
-                readTimeout = 60_000
-                try {
-                    if (responseCode != 200) throw java.io.IOException("${f.name}: HTTP $responseCode")
-                    inputStream.use { i -> part.outputStream().use { i.copyTo(it) } }
-                } finally { disconnect() }
-            }
-            if (!part.renameTo(f)) throw java.io.IOException("${f.name}: couldn't move it into place")
-        }
-    }
-
     override fun download() {
         val request = OneTimeWorkRequestBuilder<JapaneseModelWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

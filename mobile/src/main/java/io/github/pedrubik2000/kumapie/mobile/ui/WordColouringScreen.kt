@@ -139,7 +139,6 @@ private fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, o
 private fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Settings) {
     val context = LocalContext.current
     ColourCaption(tr("This device"), Modifier.padding(top = 8.dp))
-    if (settings.server.isNotEmpty()) return Text(tr("With a PC, the PC syncs your devices."), color = Glass.dim, fontSize = 14.sp)
     var answers by remember { mutableStateOf(ColourDevice.answers(settings)) }
     var then by remember { mutableStateOf<(() -> Unit)?>(null) }
     val lan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { then?.invoke(); then = null }

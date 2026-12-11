@@ -34,7 +34,7 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
     val picked = pickedCard(ctl, picker)
     val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
     val shown = picker.isOpen && picker.cardOpen
-    val mine = if (rating.fresh) "Undo" else if (ctl.episode.srs || own) "Add to reviews" else "Add to Anki"
+    val mine = if (rating.fresh) "Undo" else if (own) "Add to reviews" else "Add to Anki"
     val bigger = when {
         !shown -> null
         card.open -> hint(pick, Action.PICK_UP, "Fewer meanings")

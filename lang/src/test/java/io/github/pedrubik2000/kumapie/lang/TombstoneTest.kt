@@ -47,10 +47,9 @@ class TombstoneTest {
         assertFalse("WM.task-2" in r.publicTrace)
     }
 
-    @Test fun theIssueUsesThePublicTraceAndThePcGetsTheFullOne() {
+    @Test fun theIssueUsesThePublicTrace() {
         val env = CrashEnv("d", "m", "36", "x86_64", "tv", "1")
         val r = CrashReports.fromBytes("native", 5L, "", real)
-        assertTrue("WM.task-2" in CrashReports.json(r, env))
         val issue = java.net.URLDecoder.decode(CrashReports.issueUrl(r, env), "UTF-8")
         assertTrue("__epoll_pwait" in issue)
         assertFalse("WM.task-2" in issue)

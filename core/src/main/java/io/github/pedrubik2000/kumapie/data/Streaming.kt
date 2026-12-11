@@ -1,44 +1,21 @@
 package io.github.pedrubik2000.kumapie.data
 
 import io.github.pedrubik2000.kumapie.i18n.tr
-import kotlinx.coroutines.delay
 import org.json.JSONObject
-
-suspend fun Api.watchReady(query: Map<String, String>, step: (String) -> Unit, url: (String) -> Unit, next: (String) -> Unit,
-                           file: (String) -> Unit = {}): JSONObject {
-    while (true) {
-        val r = watch(query)
-        next(r.optString("next"))
-        r.optString("file").takeIf { it.isNotEmpty() }?.let(file)
-        if (r.has("url")) url(r.getString("url"))
-        when (r.optString("state")) {
-            "ready" -> return r
-            "none" -> error(tr("No file is ready for this episode yet: pick one in its files"))
-            "failed" -> error(tr("The PC couldn't get it: %1\$s", r.optString("error")))
-            else -> step(r.optString("step"))
-        }
-        delay(3_000)
-    }
-}
 
 fun resumeAt(at: Double, saved: Double?): Double? = if (at > 1 && at >= (saved ?: 0.0)) at else saved
 
 sealed interface StreamStart {
     data class Alone(val url: String, val resumeAt: Double?) : StreamStart
-    data class Pc(val query: Map<String, String>) : StreamStart
 
     companion object {
-        fun of(query: Map<String, String>, saved: Double?): StreamStart =
-            query["url"]?.takeIf { it.isNotEmpty() }?.let { Alone(it, saved?.takeIf { s -> s > RESUME_AFTER_S }) } ?: Pc(query)
+        fun of(query: Map<String, String>, saved: Double?): Alone? =
+            query["url"]?.takeIf { it.isNotEmpty() }?.let { Alone(it, saved?.takeIf { s -> s > RESUME_AFTER_S }) }
 
-        fun of(query: Map<String, String>, prefs: android.content.SharedPreferences): StreamStart =
+        fun of(query: Map<String, String>, prefs: android.content.SharedPreferences): Alone? =
             of(query, prefs.getFloat("alone_pos_${query["id"]}", 0f).toDouble())
 
-        fun ready(title: Found, id: String, name: String) = mapOf("lang" to "ja", "type" to title.type, "id" to id, "title" to name, "show" to title.name)
-
         suspend fun picked(d: Discovery, title: Found, id: String, name: String, f: JSONObject, kept: Boolean?): Pair<Map<String, String>, List<Found>?> {
-            if (!f.has("url")) return mapOf("lang" to "ja", "type" to title.type, "id" to id, "hash" to f.optString("hash"), "file" to f.optString("file"),
-                "idx" to f.optInt("idx", -1).toString(), "title" to name, "show" to title.name, "label" to f.optString("short")) to null
             val list = if (kept == true) null else runCatching { d.save(title, true) }.getOrNull()
             return mapOf("lang" to "ja", "type" to title.type, "id" to id, "url" to f.getString("url"), "file" to f.optString("file"),
                 "title" to name, "show" to title.name) to list

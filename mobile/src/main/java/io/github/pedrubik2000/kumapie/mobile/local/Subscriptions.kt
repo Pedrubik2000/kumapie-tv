@@ -87,14 +87,6 @@ class Subscriptions(private val context: Context) {
 
     private fun without(a: JSONArray, key: String) = JSONArray((0 until a.length()).map { a.getString(it) }.filter { it != key })
 
-    private val sent = File(context.filesDir, "sent-to-pc.txt")
-
-    @Synchronized
-    fun sentToPc(): Set<String> = if (sent.exists()) sent.readLines().toSet() else emptySet()
-
-    @Synchronized
-    fun markSent(id: String) = sent.appendText(id + "\n")
-
     companion object {
         val THIS_DEVICE: String = android.os.Build.MODEL
     }
@@ -110,12 +102,12 @@ class SubscriptionWorker(context: Context, params: WorkerParameters) : Coroutine
         if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
         val yt = Python.getInstance().getModule("youtube")
         val qjs = File(applicationContext.applicationInfo.nativeLibraryDir, "libqjs.so").path
-        val have = (local.entries().map { ProcessWorker.idFor(it.source) } + subs.sentToPc()).toMutableSet()
+        val have = local.entries().map { ProcessWorker.idFor(it.source) }.toMutableSet()
         for (sub in runnable(subs.all())) runCatching {
             if (ProcessWorker.isTikTok(sub.url)) {
                 if (System.currentTimeMillis() - sub.lastCheck < 20 * 3_600_000L) return@runCatching
                 ProcessWorker.start(applicationContext, sub.url, sub.name.ifBlank { null }, settings.videoHeight, Lang.of(sub.lang),
-                    settings.transcriber, settings.englishSource, kind = "videos", count = sub.perRun, pc = true)
+                    settings.transcriber, settings.englishSource, kind = "videos", count = sub.perRun)
                 subs.save(subs.all().map { if (it.key == sub.key) it.copy(lastCheck = System.currentTimeMillis()) else it })
                 return@runCatching
             }
@@ -127,7 +119,7 @@ class SubscriptionWorker(context: Context, params: WorkerParameters) : Coroutine
                 val id = ProcessWorker.idFor(u)
                 if (id in have || queuedIds(applicationContext).contains(id)) continue
                 ProcessWorker.start(applicationContext, u, sub.name.ifBlank { null }, settings.videoHeight, Lang.of(sub.lang),
-                    settings.transcriber, settings.englishSource, pc = sub.pc)
+                    settings.transcriber, settings.englishSource)
                 have += id
                 queued++
             }

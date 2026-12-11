@@ -1,20 +1,17 @@
 # slopCheck's baseline (build.gradle.kts): shrinks, never grows. Rewritten by `gradlew slopCheck -PslopBaseline`.
 forbid app/src/main/java/io/github/pedrubik2000/kumapie/player/PlayerKeys.kt 1
-forbid app/src/main/java/io/github/pedrubik2000/kumapie/ui/PlayerScreen.kt 2
 forbid app/src/main/java/io/github/pedrubik2000/kumapie/ui/ReviewScreen.kt 2
 forbid app/src/main/java/io/github/pedrubik2000/kumapie/ui/StatsScreen.kt 2
 forbid core/src/main/java/io/github/pedrubik2000/kumapie/data/Ranges.kt 1
 forbid core/src/main/java/io/github/pedrubik2000/kumapie/data/Settings.kt 1
 forbid core/src/main/java/io/github/pedrubik2000/kumapie/data/ShowLevel.kt 1
 forbid core/src/main/java/io/github/pedrubik2000/kumapie/ui/Subtitles.kt 1
-lines app/src/test/java/io/github/pedrubik2000/kumapie/AniListSyncTest.kt 559
+lines app/src/test/java/io/github/pedrubik2000/kumapie/AniListSyncTest.kt 550
 lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvDiscoverFocusTest.kt 768
-lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvHomeFocusTest.kt 415
 lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvLibraryFocusTest.kt 526
 lines app/src/test/java/io/github/pedrubik2000/kumapie/ui/TvTitleFocusTest.kt 447
-lines core/src/main/java/io/github/pedrubik2000/kumapie/data/Api.kt 527
-lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Hoshidicts.kt 514
-lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/KnownWords.kt 545
-lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Miner.kt 428
-lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/local/ProcessWorker.kt 584
-lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/ui/SettingsScreen.kt 717
+lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Hoshidicts.kt 484
+lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/KnownWords.kt 541
+lines lang/src/main/java/io/github/pedrubik2000/kumapie/lang/Miner.kt 404
+lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/local/ProcessWorker.kt 552
+lines mobile/src/main/java/io/github/pedrubik2000/kumapie/mobile/ui/SettingsScreen.kt 629

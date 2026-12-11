@@ -30,27 +30,22 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.DeviceSync
-import io.github.pedrubik2000.kumapie.lang.Found
 import io.github.pedrubik2000.kumapie.lang.LivePairing
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow
-import io.github.pedrubik2000.kumapie.lang.NsdScan
-import io.github.pedrubik2000.kumapie.lang.PcProbe
 import io.github.pedrubik2000.kumapie.lang.SyncListener
 import io.github.pedrubik2000.kumapie.lang.SyncService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal enum class SyncState { SERVER, HUB, DEVICE, NONE }
+internal enum class SyncState { HUB, DEVICE, NONE }
 
 internal fun syncState(settings: Settings): SyncState = when {
-    settings.server.isNotEmpty() -> SyncState.SERVER
     settings.prefs.getBoolean(DeviceSync.ANSWERS, false) -> SyncState.HUB
     DeviceSync.with(settings) != null -> SyncState.DEVICE
     else -> SyncState.NONE
@@ -66,27 +61,25 @@ internal fun setupStatus(found: Int, looking: Boolean): String = when {
 internal fun lookAgainShown(found: Int): Boolean = found == 0
 
 internal fun syncTitle(state: SyncState, peerName: String): String = when (state) {
-    SyncState.SERVER -> tr("Syncing with the main kumapie")
     SyncState.HUB -> tr("This TV is the main hub")
     SyncState.DEVICE -> tr("Syncing with %s", peerName)
     SyncState.NONE -> tr("Not syncing")
 }
 
 @Composable
-internal fun SyncGroup(settings: Settings, first: FocusRequester, onSaved: () -> Unit) {
+internal fun SyncGroup(settings: Settings, first: FocusRequester) {
     var setup by remember { mutableStateOf(false) }
     var wasOpen by remember { mutableStateOf(false) }
-    var serverStatus by remember { mutableStateOf("") }
     val setupRow = remember { FocusRequester() }
     LaunchedEffect(setup) {
         if (setup) wasOpen = true else if (wasOpen) { wasOpen = false; runCatching { setupRow.requestFocus() } }
     }
-    if (setup) SyncSetup(settings, first, serverStatus, { serverStatus = it }, onSaved) { setup = false }
-    else SyncStatus(settings, first, setupRow, serverStatus) { setup = true }
+    if (setup) SyncSetup(settings, first) { setup = false }
+    else SyncStatus(settings, first, setupRow) { setup = true }
 }
 
 @Composable
-private fun SyncStatus(settings: Settings, first: FocusRequester, setupRow: FocusRequester, serverStatus: String, onSetup: () -> Unit) {
+private fun SyncStatus(settings: Settings, first: FocusRequester, setupRow: FocusRequester, onSetup: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state = syncState(settings)
@@ -98,7 +91,6 @@ private fun SyncStatus(settings: Settings, first: FocusRequester, setupRow: Focu
     Text(syncTitle(state, peer?.name.orEmpty()), color = Colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     val line = when (state) {
-        SyncState.SERVER -> serverStatus.ifEmpty { settings.server }
         SyncState.HUB -> tr("Other devices can sync with this TV")
         SyncState.DEVICE -> last
         SyncState.NONE -> tr("Everything stays on this TV")
@@ -118,25 +110,22 @@ private fun SyncStatus(settings: Settings, first: FocusRequester, setupRow: Focu
 }
 
 @Composable
-internal fun SyncSetup(settings: Settings, first: FocusRequester, serverStatus: String, onStatus: (String) -> Unit, onSaved: () -> Unit, onClose: () -> Unit) {
+internal fun SyncSetup(settings: Settings, first: FocusRequester, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pairing = remember { LivePairing(context) }
-    val alone = settings.server.isEmpty()
     var rev by remember { mutableIntStateOf(0) }
     val peer = remember(rev) { DeviceSync.with(settings) }
     var round by remember { mutableIntStateOf(0) }
-    var looking by remember { mutableStateOf(alone) }
+    var looking by remember { mutableStateOf(true) }
     var hubs by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
-    var pcs by remember { mutableStateOf(emptyList<Found>()) }
     var waiting by remember { mutableStateOf<Pair<String, String>?>(null) }
     var code by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var typed by remember { mutableStateOf(settings.server) }
+    var typed by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
     var moved by remember { mutableStateOf(false) }
     val cancelRow = remember { FocusRequester() }
-    fun say(line: String) { note = line; onStatus(line) }
     fun run(block: suspend () -> Unit) {
         val earlier = job
         if (earlier?.isCompleted == false) note = tr("Connecting…")
@@ -160,37 +149,24 @@ internal fun SyncSetup(settings: Settings, first: FocusRequester, serverStatus: 
         val err = try { askAndWait(context, pairing, name, address) { code = it } } catch (c: CancellationException) { keep(before); throw c }
         if (err.isEmpty()) onClose() else { keep(before); waiting = null; note = err }
     }
-    suspend fun typedAddress(address: String) {
-        note = tr("Connecting…")
-        val urls = listOf(MainDeviceFlow.pcUrl(address), Settings.normalizeServer(address)).distinct()
-        var err = ""
-        val url = urls.firstOrNull { u -> PcProbe.check(u).also { err = it }.isEmpty() }
-        when {
-            url != null -> if (connectPc(settings, url, ::say, onSaved)) onClose()
-            address.startsWith("http", ignoreCase = true) -> note = tr("No answer from %1\$s: %2\$s", urls.first(), err)
-            else -> pairWith("", address)
-        }
-    }
     LaunchedEffect(round) {
-        if (!alone) return@LaunchedEffect
         looking = true
         hubs = emptyList()
-        pcs = emptyList()
-        scanAll(context, { hubs = it }) { pcs = it }
+        hubs = DeviceSync.discover(context, MainDeviceFlow.DISCOVER_MS) { hubs = it }
         looking = false
     }
-    val top = hubs.firstOrNull()?.second ?: pcs.firstOrNull()?.address
+    val top = hubs.firstOrNull()?.second
     LaunchedEffect(waiting != null) { runCatching { (if (waiting != null) cancelRow else first).requestFocus() } }
     LaunchedEffect(top) { if (top != null && !moved && waiting == null) runCatching { first.requestFocus() } }
-    val found = hubs.size + pcs.size
+    val found = hubs.size
     Column(Modifier.onBackKey { stop(); onClose() }.onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) moved = true; false }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         var needFirst = true
         fun entry(): Modifier = if (needFirst) { needFirst = false; Modifier.focusRequester(first) } else Modifier
         val w = waiting
         if (w == null) {
-            SetStatus(if (alone) setupStatus(found, looking) else serverStatus.ifEmpty { settings.server })
+            SetStatus(setupStatus(found, looking))
             if (note.isNotEmpty()) SetStatus(note)
-            if (alone && lookAgainShown(found)) SetRow(tr("Look again"), tr("Takes about 8 seconds"), entry(), onOk = { if (!looking) round++ }) { SetValue("›", it) }
+            if (lookAgainShown(found)) SetRow(tr("Look again"), tr("Takes about 8 seconds"), entry(), onOk = { if (!looking) round++ }) { SetValue("›", it) }
             hubs.forEach { (name, address) ->
                 if (address == peer?.address) SetRow(name, address, entry()) { SetPill(tr("Syncing"), it) }
                 else SetRow(name, address, entry(), onOk = { run { pairWith(name, address) } }) { SetValue("›", it) }
@@ -199,38 +175,26 @@ internal fun SyncSetup(settings: Settings, first: FocusRequester, serverStatus: 
             PairCode(code, w.first.ifEmpty { w.second })
             SetRow(tr("Cancel"), "", Modifier.focusRequester(cancelRow), onOk = { stop() }) { }
         }
-        pcs.forEach { pc ->
-            SetRow(tr("kumapie PC"), tr("%s · no code needed", pc.address), if (w == null) entry() else Modifier,
-                onOk = { stop(); run { if (connectPc(settings, MainDeviceFlow.pcUrl(pc.address), ::say, onSaved)) onClose() } }) { SetValue("›", it) }
-        }
-        if (w == null) SetupTail(settings, alone, peer, remember { pairing.me() }, typed, { typed = it }, { if (typed.isNotBlank()) run { typedAddress(typed.trim()) } }, ::entry, ::say, onSaved, onClose)
+        if (w == null) SetupTail(settings, peer, remember { pairing.me() }, typed, { typed = it }, { if (typed.isNotBlank()) run { pairWith("", typed.trim()) } }, ::entry, onClose)
     }
 }
 
 @Composable
-private fun SetupTail(settings: Settings, alone: Boolean, peer: DeviceSync.Peer?, me: String, typed: String, onTyped: (String) -> Unit, onSubmit: () -> Unit,
-                      entry: () -> Modifier, say: (String) -> Unit, onSaved: () -> Unit, onClose: () -> Unit) {
+private fun SetupTail(settings: Settings, peer: DeviceSync.Peer?, me: String, typed: String, onTyped: (String) -> Unit, onSubmit: () -> Unit,
+                      entry: () -> Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
     var hub by remember { mutableStateOf(settings.prefs.getBoolean(DeviceSync.ANSWERS, false)) }
-    if (alone) {
-        SetHeading(tr("Or"))
-        ToggleRow(tr("Make this TV the main hub"), tr("Other devices sync with %s", me), hub, entry()) {
-            hub = !hub
-            setHub(context, settings, hub)
-        }
+    SetHeading(tr("Or"))
+    ToggleRow(tr("Make this TV the main hub"), tr("Other devices sync with %s", me), hub, entry()) {
+        hub = !hub
+        setHub(context, settings, hub)
     }
     TextRow(tr("Type its address"), tr("When it is not in the list"), typed, onTyped, tr("Connect"), entry(), placeholder = tr("Its address, like 192.168.1.20"), onDone = onSubmit)
-    if (!alone) LeaveServerRow(settings, say) { onSaved(); onClose() }
-    else peer?.let {
+    peer?.let {
         ConfirmRow(tr("Stop syncing"), tr("Your words stay on this TV"), tr("Forget this device"), tr("Stop syncing this device?"), tr("Yes, stop syncing")) {
             DeviceSync.forget(settings); onClose()
         }
     }
-}
-
-private suspend fun scanAll(context: Context, onHubs: (List<Pair<String, String>>) -> Unit, onPcs: (List<Found>) -> Unit) = coroutineScope {
-    launch { NsdScan.scan(context, MainDeviceFlow.DISCOVER_MS, DeviceSync.PC_SERVICE) { onPcs(it) } }
-    onHubs(DeviceSync.discover(context, MainDeviceFlow.DISCOVER_MS, onHubs))
 }
 
 @Composable

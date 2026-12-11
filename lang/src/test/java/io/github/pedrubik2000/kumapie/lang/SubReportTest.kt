@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.lang
 
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,19 +13,12 @@ class SubReportTest {
         listOf(ReportCue(73.0, 75.0, "次"), ReportCue(76.0, 77.0, "次の次")),
         SubReports.mediaName("https://host.example/dl/Frieren%20E05.mkv?token=SECRET123"))
 
-    @Test fun theJsonHasEveryFieldAndNoSecret() {
-        val text = SubReports.json(report, env)
-        val j = JSONObject(text)
-        assertEquals(setOf("title", "title_id", "anilist", "episode", "source", "video_file", "shift", "nudge", "saved_key",
-            "position", "cue_now", "cues_next", "media", "device", "model", "app", "version"), j.keys().asSequence().toSet())
-        assertEquals(154587, j.getInt("anilist"))
-        assertEquals(0.5, j.getDouble("nudge"), 0.0)
-        assertEquals(2, j.getJSONArray("cues_next").length())
-        assertEquals(70.0, j.getJSONObject("cue_now").getDouble("start"), 0.0)
-        assertEquals("Frieren.S01E05.srt", j.getString("video_file"))
-        assertEquals("Frieren%20E05.mkv", j.getString("media"))
-        assertFalse(text.contains("SECRET123"))
-        assertFalse(text.contains("Users"))
+    @Test fun theReportKeepsOnlyFileNamesAndNoSecret() {
+        assertEquals("Frieren.S01E05.srt", report.videoFile)
+        assertEquals("Frieren%20E05.mkv", report.media)
+        val issue = SubReports.issueUrl(report, env)
+        assertFalse(issue.contains("SECRET123"))
+        assertFalse(issue.contains("Users"))
     }
 
     @Test fun aMediaUrlWithoutAFileNameIsLeftOut() {

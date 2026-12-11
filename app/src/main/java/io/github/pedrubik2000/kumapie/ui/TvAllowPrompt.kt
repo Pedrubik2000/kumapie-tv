@@ -32,7 +32,7 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.DeviceSync
 @Composable
-internal fun TvAllowPrompt(hold: Boolean, onSettings: () -> Unit, paceMs: Long = 10_000, guardMs: Long = 500, clock: () -> Long = System::currentTimeMillis) {
+internal fun TvAllowPrompt(onSettings: () -> Unit, paceMs: Long = 10_000, guardMs: Long = 500, clock: () -> Long = System::currentTimeMillis) {
     val context = LocalContext.current
     val raw = DeviceSync.asking.collectAsState().value
     val now = rememberNow(raw.isNotEmpty(), clock = clock)
@@ -44,18 +44,18 @@ internal fun TvAllowPrompt(hold: Boolean, onSettings: () -> Unit, paceMs: Long =
     val cand = pending.firstOrNull().takeIf { !flood }
     var open by remember { mutableStateOf<DeviceSync.Asking?>(null) }
     var cool by remember { mutableStateOf(false) }
-    LaunchedEffect(cand, hold, cool) {
+    LaunchedEffect(cand, cool) {
         open = when {
-            hold || cand == null -> null
+            cand == null -> null
             cand === open -> cand
             cool -> null
             else -> cand.also { cool = true }
         }
     }
     LaunchedEffect(cool) { if (cool) { delay(paceMs); cool = false } }
-    val name = conflicts.firstOrNull().takeIf { !hold }
+    val name = conflicts.firstOrNull()
     val a = open
-    val many = flood && !hold && name == null
+    val many = flood && name == null
     val line = name?.let { DeviceSync.conflictLine(it) }
         ?: (if (many) tr("Several devices are asking to pair. Check the codes in Settings › Sync.") else null)
         ?: a?.let { tr("%1\$s wants to pair. Code %2\$s.", it.device, it.code) } ?: return

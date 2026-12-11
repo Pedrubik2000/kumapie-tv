@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
 import android.content.Context
-import android.util.Log
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Scene
@@ -45,13 +44,6 @@ class PersonalDictionary internal constructor(private val file: File) {
 
     fun joinScenes(lang: String, scenes: List<Scene>): List<Scene> = live(lang).let { entries ->
         scenes.map { s -> s.copy(cues = s.cues.map { c -> c.copy(segments = join(entries, c.segments, spaced(lang))) }) }
-    }
-
-    suspend fun sync(send: suspend (String) -> String) {
-        runCatching {
-            val answer = JSONObject(send(toJson(all).toString())).getJSONArray("entries")
-            synchronized(this) { store(merge(all, fromJson(answer))) }
-        }.onFailure { Log.w("kumapie", "personal dictionary not synced: $it") }
     }
 
     private fun store(list: List<Entry>) {

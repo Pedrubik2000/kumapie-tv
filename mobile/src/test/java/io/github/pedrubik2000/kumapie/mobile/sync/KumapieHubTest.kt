@@ -39,7 +39,7 @@ class KumapieHubTest {
     }
 
     private fun request(device: String, app: String?, cards: Boolean) = JSONObject().put("format", "kumapie-device-1").put("device", device).put("model", "SM-T970").put("label", "Galaxy Tab S7+")
-        .put("person", Cards.get(ctx).srs.person()).put("made", System.currentTimeMillis()).apply { app?.let { put("app", it) } }
+        .put("person", io.github.pedrubik2000.kumapie.lang.SrsCards.LOCAL).put("made", System.currentTimeMillis()).apply { app?.let { put("app", it) } }
         .put("progress", JSONObject().put(device, JSONObject().put("pos", JSONObject()).put("watch", JSONObject()).put("lookups", JSONObject())
             .put("marked", JSONObject().put("犬", JSONArray().put(true).put(1_700_000_000L)))))
         .put("known", JSONObject().put("ja", JSONObject().put("time", 1_700_000_000L).put("words", JSONArray(listOf("犬", "猫")))))
@@ -104,15 +104,6 @@ class KumapieHubTest {
             assertEquals(403, post("/sync", body, "Tab-aaaaaa", "00", s.localPort).first)
             assertEquals(403, post("/sync", body, "Nobody", PeerSync.sign(secret, body), s.localPort).first)
         } finally { s.stop() }
-    }
-
-    @Test fun aPcSyncedDeviceIsNotAHubAndGetsA409() {
-        Settings(ctx).prefs.edit().putString("server", "http://192.168.0.10:8769").commit()
-        try {
-            assertEquals(409, KumapieHub.gate(ctx, "/sync")?.status)
-            assertEquals(409, KumapieHub.gate(ctx, "/pair")?.status)
-        } finally { Settings(ctx).prefs.edit().remove("server").commit() }
-        assertNull(KumapieHub.gate(ctx, "/sync"))
     }
 
     @Test fun thePairedSecretsOfTheUpgradeCarryOverOnceAndSurviveAnUnreadableStore() {

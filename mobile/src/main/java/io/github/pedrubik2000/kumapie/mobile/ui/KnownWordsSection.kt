@@ -63,10 +63,7 @@ private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.L
         ready -> {
             Text(tr("%1\$s: ready (%2\$s).", tr(model.label), model.name), fontSize = 14.sp, color = Colors.dim)
             if (model is io.github.pedrubik2000.kumapie.lang.JapaneseModel && !model.splitterReady)
-                LookButton(onClick = { model.download() }) {
-                    val noPc = io.github.pedrubik2000.kumapie.data.Settings(androidx.compose.ui.platform.LocalContext.current).server.isEmpty()
-                    CapsText(if (noPc) tr("Download Jiten's word splitter") else tr("Download Jiten's word splitter from the PC"))
-                }
+                LookButton(onClick = { model.download() }) { CapsText(tr("Download Jiten's word splitter")) }
         }
         else -> {
             if (model.about.isNotEmpty()) Text(tr(model.about), fontSize = 14.sp, color = Colors.dim)

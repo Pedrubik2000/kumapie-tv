@@ -16,9 +16,8 @@ object Onboarding {
     const val POPUP = "popup"
     const val DOWNLOADS = "downloads"
     val STEPS = listOf(LANGUAGE, MAIN, ANILIST, VIDEOS, COLOURING, POPUP, DOWNLOADS)
-    val FROM_PC = setOf(ANILIST, VIDEOS, COLOURING, DOWNLOADS)
 
-    enum class State { DONE, COPIED, NEEDED, OPTIONAL, PC }
+    enum class State { DONE, COPIED, NEEDED, OPTIONAL }
 
     data class Item(val step: String, val label: String, val state: State, val sub: String)
 
@@ -29,10 +28,9 @@ object Onboarding {
 
     fun counted(learningJa: Boolean, phone: Boolean = false): List<String> = STEPS.filter { it != LANGUAGE && applies(it, learningJa, phone) }
 
-    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, pc: Boolean = false, phone: Boolean = false): List<Item> =
+    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, phone: Boolean = false): List<Item> =
         STEPS.filter { applies(it, learningJa, phone) }.map { s ->
             val state = when {
-                pc && s in FROM_PC -> State.PC
                 s in copied -> State.COPIED
                 s in done -> State.DONE
                 s == MAIN || s == COLOURING || s == POPUP || s == DOWNLOADS -> State.OPTIONAL
@@ -42,7 +40,6 @@ object Onboarding {
                 State.COPIED -> tr("copied")
                 State.DONE -> detail[s] ?: tr("Done")
                 State.OPTIONAL -> if (s == DOWNLOADS) tr("Automatic") else tr("Optional")
-                State.PC -> tr("from the PC")
                 State.NEEDED -> tr("Needed")
             }
             Item(s, label(s), state, sub)

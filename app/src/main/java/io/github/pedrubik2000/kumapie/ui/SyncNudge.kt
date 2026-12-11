@@ -31,7 +31,7 @@ internal fun SyncNudge(ctl: SceneController, tail: @Composable () -> Unit) {
     if (reporting) {
         val report = remember { SubReports.of(ctl, prefs) }
         val env = remember { CrashCollector.env(context, "tv", BuildConfig.VERSION_NAME) }
-        TvCrashDialog({ SubReports.send(context, report, env, io.github.pedrubik2000.kumapie.lang.CrashReports.QR_CAP) }, {}, { reporting = false },
+        TvCrashDialog({ SubReports.send(report, env, io.github.pedrubik2000.kumapie.lang.CrashReports.QR_CAP) }, {}, { reporting = false },
             question = tr("Report the subtitle timing of this episode to your PC?"),
             detail = tr("Sends the title, episode, subtitle file, the shifts and the lines on screen, nothing else."))
     }

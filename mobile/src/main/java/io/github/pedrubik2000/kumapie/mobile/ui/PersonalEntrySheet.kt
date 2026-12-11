@@ -62,12 +62,10 @@ internal fun PersonalEntrySheet(library: Library, lang: Lang, selected: String, 
                 val word = text.trim()
                 if (old != null && old.text != word) personal.delete(old)
                 personal.save(PersonalDictionary.Entry(lang.code, word, same, if (same.isEmpty()) reading.trim() else "", if (same.isEmpty()) meaning.trim() else ""))
-                library.syncPersonal()
                 onDone()
             }) { Text(tr("Save").uppercase(), letterSpacing = 1.sp) }
             if (old != null) TextButton(onClick = {
                 personal.delete(old)
-                library.syncPersonal()
                 onDone()
             }) { Text(tr("Delete").uppercase(), letterSpacing = 1.sp) }
         }

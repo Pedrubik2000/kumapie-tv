@@ -183,9 +183,9 @@ Four modules. Paths are under `src/main/java/io/github/pedrubik2000/kumapie/`.
 
 | module | what |
 |---|---|
-| `core` | shared by both apps: server API (`data/Api.kt`, `data/Backend.kt`), settings, scene controller and word picker, subtitles, meaning card, colours, Spanish strings (`i18n/`), self-update |
+| `core` | shared by both apps: episode model (`data/Episodes.kt`, `data/Backend.kt`), settings, scene controller and word picker, subtitles, meaning card, colours, Spanish strings (`i18n/`), self-update |
 | `lang` | the language layer: `Language.kt` (`Languages` registry; `Spaced` for German/English, `Japanese`), `KnownWords.kt`, `CardIndex.kt` and `AnkiCards.kt` (reading kuma3), `Miner.kt` and `WebmMuxer.kt` (mining), `Dictionary.kt` / `Hoshidicts.kt` (Yomitan), `JitenSplitter.kt` + `jiten/` (Japanese splitting) |
-| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, processing queue, sync with the PC, subtitle sync, Wi-Fi transfer, Parakeet, word voices), `offline/` (`Library`, pending reports). Python (spaCy, metadata) runs through Chaquopy from `src/main/python` |
+| `mobile` | the phone/tablet app: `ui/` screens, `local/` (episodes on the device, processing queue, subtitle sync, Wi-Fi transfer, Parakeet, word voices), `offline/` (`Library`). Python (spaCy, metadata) runs through Chaquopy from `src/main/python` |
 | `app` | the TV app: screens, player, button mapping, help, stats, profiles; `ui/Arcade.kt` = its look (slabs, hint bar, PS5 glyphs), `ui/TvMining.kt` = mining and ratings |
 
 Compose (Material 3 on mobile, Compose for TV), Media3 ExoPlayer, Coil, WorkManager. JSON is parsed with
@@ -194,22 +194,6 @@ Compose (Material 3 on mobile, Compose for TV), Media3 ExoPlayer, Coil, WorkMana
 - Lint: `./gradlew detekt slopCheck` (CI too). detekt's few rules are in `detekt.yml`; old findings in `<module>/detekt-baseline.xml` and `slop.baseline`, which only shrink.
 - No comments in `:app` and `:core` `src/main`: the why goes in the commit message. `:lang` and `:mobile` may not gain comments.
 - A file is 400 lines at most (`lang/jiten/` exempt); one already over may not grow; no file name ending in a digit.
-
-## Server
-
-The PC side is a private Python server (standard library only). Each phone or tablet adds `?person=<profile>` to
-its calls. Its routes:
-
-| route | what |
-|---|---|
-| `GET /api/tv`, `/api/tv/people`, `/api/tv/shows`, `/api/tv/episode/<id>` | server info, profiles, shows and episodes (scenes, cues, words, meanings) |
-| `GET /api/tv/video/<id>`, `/api/tv/file/<id>/<name>`, `/api/tv/thumb/…`, `/api/tv/poster/…` | media (MP4 with HTTP Range) and images |
-| `GET /api/tv/stats`, `/api/tv/history` | watch time and history |
-| `POST /api/tv/progress`, `/api/tv/device_seen`, `/api/tv/lookup`, `/api/tv/known`, `/api/tv/meta` | progress and seen scenes, lookups, marks, a show's metadata match |
-| `POST /api/tv/known_words` | a device's known words for one person and language |
-| `GET/PUT/POST /api/sync/<device>/<episode>/…` | episodes made on a device go up to the PC (resumable), are deleted everywhere or re-timed |
-| `GET /api/models/<file>` | data files for the Japanese splitter |
-| `GET /api/tts?w=<word>&lang=…` | a word read aloud (MP3) |
 
 ## License
 

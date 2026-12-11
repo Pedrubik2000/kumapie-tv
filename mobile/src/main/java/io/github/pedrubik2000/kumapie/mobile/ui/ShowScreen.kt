@@ -88,8 +88,6 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
         }
     }
 
-    val sync = remember { io.github.pedrubik2000.kumapie.mobile.local.Sync(context) }
-    var fetching by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
     fun hasCopy(ep: Episode) = library.local.video(ep.id).exists()
     fun playable(ep: Episode) = !offline ||
         (io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id) && hasCopy(ep))
@@ -103,17 +101,6 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
         EpisodeRow(library, ep, (io.github.pedrubik2000.kumapie.mobile.local.ShowMeta.episodeTitle(meta, ep.season, ep.number)
             ?: ep.episodeTitle.ifBlank { null }).takeIf { ep.watched }, playable(ep), hasCopy(ep), offline, wide,
             onPlay = { onPlay(ep) }, onDelete = { deleting = ep },
-            fetched = fetching[ep.id],
-            onFetch = fun() {
-                fetching = fetching + (ep.id to 0f)
-                scope.launch {
-                    runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        sync.downloadVideo(library.settings.server, library.settings.owner, ep.id) { f -> fetching = fetching + (ep.id to f) } } }
-                        .onFailure { android.widget.Toast.makeText(context, tr("Couldn't reach the PC: %s", it.message ?: it.toString()), android.widget.Toast.LENGTH_LONG).show() }
-                    fetching = fetching - ep.id
-                    reload++
-                }
-            }.takeIf { !hasCopy(ep) && sync.onPc(ep.id) && !offline },
             seasonSize = show.episodes.count { it.season == ep.season },
             onMarkWatched = { watched, whole ->
                 scope.launch {
@@ -152,33 +139,24 @@ fun ShowScreen(library: Library, initial: Show, onPlay: (Episode) -> Unit, onBac
     if (fixing) MatchDialog(library.showMeta, show.kind, show.title, tr("Fix match"),
         onPick = { kind, c ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                if (show.id.startsWith("local-show-")) library.showMeta.apply(show.id, kind, c.getString("source"), c.getString("id"),
+                library.showMeta.apply(show.id, kind, c.getString("source"), c.getString("id"),
                     listOf(io.github.pedrubik2000.kumapie.data.Lang.speaker, show.lang, "en"))
-                else library.api.setMeta(show.id, kind, c.getString("source"), c.getString("id"))
             }
         },
         onDismiss = { fixing = false; reload++ })
 
     deleting?.takeIf { io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(it.id) }?.let { ep ->
-        val copy = hasCopy(ep) && sync.onPc(ep.id)
         fun gone() {
             show = show.copy(episodes = show.episodes.filter { it.id != ep.id })
             deleting = null
             if (show.episodes.isEmpty()) onBack()
         }
         LookDialog(ep.title, { deleting = null },
-            body = { Text((if (copy) tr("Delete here: only this device's copy goes; the episode stays and plays from the PC.") + "\n\n" else "") +
-                if (library.settings.server.isEmpty()) tr("Delete it from this device?") else tr("Delete everywhere: off the PC and all your devices.")) },
+            body = { Text(tr("Delete it from this device?")) },
             buttons = {
                 Pill(tr("Keep"), { deleting = null })
-                if (copy) Pill(tr("Delete here"), { sync.removeCopy(ep.id); deleting = null; reload++ })
-                Pill(if (library.settings.server.isEmpty()) tr("Delete") else tr("Delete everywhere"), {
-                        scope.launch {
-                            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                sync.deleteEverywhere(library.settings.server, library.settings.owner, ep.id) } }
-                                .onSuccess { gone() }
-                                .onFailure { android.widget.Toast.makeText(context, tr("Couldn't reach the PC: %s", it.message ?: it.toString()), android.widget.Toast.LENGTH_LONG).show() }
-                        }
+                Pill(tr("Delete"), {
+                    scope.launch { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { library.local.remove(ep.id) }; gone() }
                 }, primary = true)
             })
         return
@@ -229,7 +207,7 @@ private fun ShowHeader(library: Library, show: Show, meta: org.json.JSONObject?,
 @Composable
 private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, playable: Boolean, copy: Boolean, offline: Boolean, wide: Boolean,
                        onPlay: () -> Unit, onDelete: () -> Unit,
-                       seasonSize: Int, onMarkWatched: (watched: Boolean, wholeSeason: Boolean) -> Unit, fetched: Float? = null, onFetch: (() -> Unit)? = null) {
+                       seasonSize: Int, onMarkWatched: (watched: Boolean, wholeSeason: Boolean) -> Unit) {
     val onDevice = io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(ep.id)
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -259,12 +237,9 @@ private fun EpisodeRow(library: Library, ep: Episode, watchedTitle: String?, pla
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(watchedTitle?.let { "${ep.title} · $it" } ?: ep.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(if (onDevice) (if (copy) tr("%s · on this device", minutes(ep.duration)) else tr("%s · on the PC", minutes(ep.duration))) else tr("%1\$s · %2\$d of %3\$d lines easy", minutes(ep.duration), ep.easy, ep.scenes) +
+            Text(if (onDevice) tr("%s · on this device", minutes(ep.duration)) else tr("%1\$s · %2\$d of %3\$d lines easy", minutes(ep.duration), ep.easy, ep.scenes) +
                 if (ep.seen > 0) tr(" · %d seen", ep.seen) else "", fontSize = 11.sp, color = Colors.dim, fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
         }
-        if (onDevice && fetched != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(progress = { fetched }, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
-        } else if (onDevice && onFetch != null) IconButton(onClick = onFetch) { Icon(Icons.Default.Download, tr("Download")) }
         if (onDevice) IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, tr("Delete")) }
     }
 }

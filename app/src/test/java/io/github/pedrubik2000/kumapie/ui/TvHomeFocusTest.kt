@@ -29,7 +29,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.requestFocus
 import io.github.pedrubik2000.kumapie.data.AniListLists
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Settings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -78,8 +77,8 @@ class TvHomeFocusTest : TvHomeFixture() {
     }
 
     private fun openBody(vararg titles: String) {
-        val api = Api("http://127.0.0.1:${server.address.port}")
-        allShows = runBlocking { api.shows() }
+        val api = ShowsFake { showsBody }
+        allShows = api.shows()
         body = bodyData(*titles)
         rule.setContent {
             var contentFocused by remember { mutableStateOf(false) }
@@ -162,7 +161,7 @@ class TvHomeFocusTest : TvHomeFixture() {
     @Test fun withNothingInProgressTheFirstFocusIsFindSomethingToWatchAndOkOpensDiscover() {
         showsBody = """{"shows":[${show("c", "Gamma", "shows", episode("c1", null, 0))}]}"""
         rule.setContent {
-            HomeScreen(Api("http://127.0.0.1:${server.address.port}"), Settings(LocalContext.current), "p", onShow = {}, onPlay = { _, _ -> },
+            HomeScreen(ShowsFake { showsBody }, Settings(LocalContext.current), onShow = {}, onPlay = { _, _ -> },
                 onSettings = {}, onStats = {}, onDiscover = { discoverCalls++ }, lists = { null })
         }
         rule.waitUntil(5_000) { focused() == "FIND SOMETHING TO WATCH" }
@@ -187,7 +186,7 @@ class TvHomeFocusTest : TvHomeFixture() {
 
     private fun loginTop() = rule.onNodeWithText("Log in with AniList to see your lists here").fetchSemanticsNode().boundsInRoot.top
 
-    @Test fun theLoginRowAndTheFirstLibraryPosterEachComeBackFromTheRailAndTheLayoutStays() {
+    @Test fun theLoginRowComesBackFromTheRailAndTheLayoutStays() {
         openHome()
         press(DOWN, DOWN)
         assertEquals("LOG IN", focused())
@@ -196,25 +195,26 @@ class TvHomeFocusTest : TvHomeFixture() {
         press(RIGHT)
         assertEquals("LOG IN", focused())
         assertEquals(top, loginTop(), 0.5f)
+    }
+
+    @Test fun theFirstListPosterComesBackFromTheRail() {
+        logIn(mine("1", "Frieren", "CURRENT", progress = 11, episodes = 28), mine("2", "Dandadan", "PLANNING", progress = 0, episodes = 12))
+        openReturning()
         press(DOWN)
-        var first = focused()
-        assert(first != "LOG IN" && first !in RAIL_LABELS) { "$first" }
-        repeat(6) {
-            press(Key.DirectionLeft.keyCode)
-            val now = focused()
-            if (now in RAIL_LABELS) return@repeat
-            first = now
-        }
+        waitForCard("Frieren")
+        press(DOWN)
+        assertEquals("Frieren", focused())
+        repeat(6) { if (focused() !in RAIL_LABELS) press(Key.DirectionLeft.keyCode) }
         assert(focused() in RAIL_LABELS) { "${focused()}" }
         press(RIGHT)
-        assertEquals(first, focused())
+        assertEquals("Frieren", focused())
     }
 
     private fun openSwappableHome(until: String = RESUME) {
         rule.setContent {
             val settings = Settings(LocalContext.current)
             val t = tick
-            HomeScreen(Api("http://127.0.0.1:${server.address.port}"), settings, "p", onShow = {}, onPlay = { _, _ -> }, onSettings = {},
+            HomeScreen(ShowsFake { showsBody }, settings, onShow = {}, onPlay = { _, _ -> }, onSettings = {},
                 onStats = {}, onLibrary = {}, onDiscover = {}, lists = { if (t < 0) emptyList() else null })
         }
         rule.waitUntil(5_000) { focused() == until }
@@ -269,14 +269,6 @@ class TvHomeFocusTest : TvHomeFixture() {
         assertEquals(false, hasCard("Epsilon"))
     }
 
-    @Test fun withoutJapaneseShowsTheServerSaysSo() {
-        logIn(mine("1", "Frieren", "COMPLETED", progress = 12, episodes = 12))
-        showsBody = """{"shows":[${show("e", "Epsilon", "shows", episode("e1", null, 0)).replace("\"lang\":\"ja\"", "\"lang\":\"en\"")}]}"""
-        openHome(settle = false)
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("No shows on the server yet.").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(false, hasCard("Epsilon"))
-    }
-
     @Test fun aRowAboveTheRememberedOneDisappearingStillReturnsToTheSameRow() {
         logIn(mine("1", "Frieren", "CURRENT", progress = 11, episodes = 28), mine("2", "Dandadan", "PLANNING", progress = 0, episodes = 12),
             mine("3", "Kaiju", "PLANNING", progress = 0, episodes = 12))
@@ -326,7 +318,7 @@ class TvHomeFocusTest : TvHomeFixture() {
     private fun openEmptyHome() {
         showsBody = """{"shows":[${show("c", "Gamma", "shows", episode("c1", null, 0))}]}"""
         rule.setContent {
-            HomeScreen(Api("http://127.0.0.1:${server.address.port}"), Settings(LocalContext.current), "p", onShow = {}, onPlay = { _, _ -> },
+            HomeScreen(ShowsFake { showsBody }, Settings(LocalContext.current), onShow = {}, onPlay = { _, _ -> },
                 onSettings = {}, onStats = {}, onDiscover = { discoverCalls++ }, lists = { null })
         }
         rule.waitUntil(5_000) { focused() == "FIND SOMETHING TO WATCH" }
@@ -336,13 +328,6 @@ class TvHomeFocusTest : TvHomeFixture() {
         openEmptyHome()
         press(DOWN)
         rule.waitUntil(5_000) { focused() == "LOG IN" }
-    }
-
-    @Test fun downFromFindSomethingToWatchReachesTheRowBelowWhenLoggedIn() {
-        Settings(RuntimeEnvironment.getApplication()).prefs.edit().putString("anilist_token", "t").putString("anilist_user", "pedro").commit()
-        openEmptyHome()
-        press(DOWN)
-        rule.waitUntil(5_000) { focused().let { it != null && it != "FIND SOMETHING TO WATCH" } }
     }
 
     @Test fun withoutATokenTheLoginLineTakesTheAniListRows() {
@@ -400,7 +385,7 @@ class TvHomeFocusTest : TvHomeFixture() {
         logIn(mine("1", "Alpha", "CURRENT", progress = 0, episodes = 12, next = 1, nextAt = System.currentTimeMillis() / 1000 + 3 * 86400))
         showsBody = """{"shows":[${show("kitsu:1", "Alpha", "stream", episode("a1", 300.0, 200))},${show("b", "Beta", "anime", episode("b1", 500.0, 100))}]}"""
         rule.setContent {
-            HomeScreen(Api("http://127.0.0.1:${server.address.port}"), Settings(LocalContext.current), "p", onShow = { opened = "show:" + it.id },
+            HomeScreen(ShowsFake { showsBody }, Settings(LocalContext.current), onShow = { opened = "show:" + it.id },
                 onPlay = { s, _ -> opened = "play:" + s.id }, onDiscovered = { opened = "found:" + it.id }, onSettings = {}, onStats = {}, lists = { null })
         }
         rule.waitUntil(5_000) { focused() == RESUME }

@@ -11,45 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.SetupCheck
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.CardMedia
-import io.github.pedrubik2000.kumapie.profile
 import kotlinx.coroutines.launch
-
-internal suspend fun connectPc(settings: Settings, address: String, onStatus: (String) -> Unit, onSaved: () -> Unit): Boolean {
-    val url = Settings.normalizeServer(address)
-    onStatus(tr("Connecting…"))
-    return runCatching { Api(url).info() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.fold({
-        settings.server = url
-        onStatus(tr("Connected: %d episodes", it.episodes))
-        onSaved()
-        true
-    }, {
-        onStatus(tr("Can't reach %1\$s (%2\$s)", url, it.message))
-        false
-    })
-}
-
-@Composable
-internal fun LeaveServerRow(settings: Settings, onStatus: (String) -> Unit, onSaved: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    ConfirmRow(tr("Stop syncing"), tr("Your words stay on this TV"), tr("Disconnect"), tr("Disconnect this TV from the main kumapie?"), tr("Yes, disconnect")) {
-        onStatus(tr("Copying your words, cards and progress…"))
-        scope.launch {
-            runCatching {
-                val pc = Api(settings.server, settings.profile)
-                io.github.pedrubik2000.kumapie.lang.LeavePc.run(context, pc, settings.server, settings.profile,
-                    tvLanguages(context, settings).all,
-                    io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs))
-            }.onSuccess { settings.server = ""; onSaved() }
-                .onFailure { onStatus(tr("Can't reach %1\$s (%2\$s)", settings.server, it.message)) }
-        }
-    }
-}
 
 @Composable
 internal fun CheckSetupRow(settings: Settings, modifier: Modifier = Modifier) {

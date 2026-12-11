@@ -271,7 +271,7 @@ private fun Files(library: Library, page: io.github.pedrubik2000.kumapie.data.Ti
         error != null -> Message(error)
         list == null -> Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(color = Colors.accent)
-            Text(if (library.settings.server.isEmpty()) tr("Asking your addons…") else tr("Asking Torrentio…"), color = Colors.dim, modifier = Modifier.padding(top = 12.dp))
+            Text(tr("Asking your addons…"), color = Colors.dim, modifier = Modifier.padding(top = 12.dp))
         }
         list.isEmpty() -> Message(tr("No files found for this"))
         else -> LazyColumn(Modifier.fillMaxWidth().height(480.dp)) {

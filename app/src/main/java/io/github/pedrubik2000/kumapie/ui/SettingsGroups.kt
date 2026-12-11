@@ -53,7 +53,7 @@ internal fun SubtitlesGroup(settings: Settings, first: FocusRequester, style: Fo
         skip = SKIP_MODES[(SKIP_MODES.indexOf(skip) + by).mod(SKIP_MODES.size)]
         settings.skipSongs = skip
     }
-    if (settings.server.isEmpty()) JimakuRows(settings)
+    JimakuRows(settings)
 }
 
 @Composable

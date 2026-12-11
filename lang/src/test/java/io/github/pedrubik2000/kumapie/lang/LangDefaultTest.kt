@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.lang
 
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Show
@@ -23,10 +22,5 @@ class LangDefaultTest {
         val stream = Show("s", "Show", "stream", "", emptyList(), "ja")
         val episode = Episode("e", "1", 1, 1, 0.0, "", 0, 0, 0, null)
         assertEquals("ja", streamQuery(stream, episode)["lang"])
-    }
-
-    @Test fun theServersShowsSayTheirLanguage() {
-        val json = """{"shows":[{"id":"a","title":"A","poster":"/p","lang":"ja","episodes":[]}]}"""
-        assertEquals("ja", Api("http://127.0.0.1:1", "pedro").parseShows(json).single().lang)
     }
 }

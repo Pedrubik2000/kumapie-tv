@@ -65,7 +65,6 @@ class TitlePage(
     fun play(e: JSONObject?): Map<String, String>? {
         if (e == null) { picking = title.id to title.name; return null }
         val name = "${title.name} ${e.optInt("number")}"
-        if (e.optBoolean("ready")) return StreamStart.ready(title, e.getString("id"), name)
         picking = e.getString("id") to name
         return null
     }

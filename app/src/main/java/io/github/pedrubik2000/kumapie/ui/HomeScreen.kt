@@ -55,7 +55,6 @@ import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.R
 import io.github.pedrubik2000.kumapie.data.AniListLists
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Found
@@ -89,15 +88,14 @@ suspend fun liveLists(settings: Settings): List<Mine>? =
     settings.withAniList { token -> AniListLists.refresh(settings.prefs, settings.anilist, token) }
 
 @Composable
-fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Show) -> Unit,
+fun HomeScreen(api: Discovery, settings: Settings, onShow: (Show) -> Unit,
                onPlay: (Show, Episode) -> Unit, onSettings: () -> Unit, onStats: () -> Unit,
                onReview: (String) -> Unit = {}, onDiscover: () -> Unit = {}, onDiscovered: (Found) -> Unit = {}, onLibrary: () -> Unit = {},
                jiten: JitenQueue? = null, lists: suspend (Settings) -> List<Mine>? = ::liveLists, memory: HomeMemory = remember { HomeMemory() },
                reviewFirst: ((Show, Episode) -> Unit)? = null, onPlayNow: (Show, Episode) -> Unit = onPlay) {
-    var attempt by remember { mutableIntStateOf(0) }
-    val (shows, error) = loadShows(api, attempt)
+    val shows = emptyList<Show>()
     val langs = Lang.SHOWN.map { it.code }
-    var picked by remember(profile) { mutableStateOf(settings.prefs.getString("home_lang_$profile", null)) }
+    var picked by remember { mutableStateOf(settings.prefs.getString("home_lang_", null)) }
     val lang = picked?.takeIf { it in langs } ?: langs.firstOrNull()
     val due = if (reviewFirst != null) rememberReviewDue(api, lang) else null
     val rf = remember(due, reviewFirst) { if (reviewFirst != null && due != null && due > 0) ReviewFirst(due, reviewFirst) else null }
@@ -105,16 +103,14 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
     val context = LocalContext.current
     val totals by produceState<LangTotal?>(null, lang) {
         val l = lang ?: return@produceState
-        if (api is Api) { value = runCatching { api.stats().langs[l] }.getOrNull(); return@produceState }
         val saved = settings.prefs.getInt("home_known_$l", -1)
         if (saved >= 0) { value = runCatching { aloneTotal(context, l, shows.orEmpty()) { saved } }.getOrNull(); kotlinx.coroutines.delay(KNOWN_LATER_MS) }
         value = runCatching { aloneTotal(context, l, shows.orEmpty()) {
             tvLanguages(context, settings).of(l).known.knownCount().also { settings.prefs.edit().putInt("home_known_$l", it).apply() }
         } }.getOrNull() ?: value
     }
-    var hidden by remember(settings, profile) { mutableStateOf(ContinueHidden.read(settings.prefs, profile)) }
+    var hidden by remember(settings) { mutableStateOf(ContinueHidden.read(settings.prefs, "")) }
     val data = rememberHomeData(settings, lists, shows, lang, streams, hidden)
-    val empty = lang == null || (data != null && api is Api && shows.orEmpty().none { it.lang == lang } && data.names.isEmpty() && data.loggedIn)
     val focus = remember(data != null) { HomeFocus(if (settings.homeClassic) data?.resume else data?.top, memory, data != null && !settings.homeClassic && data.going.isEmpty() && data.names.isNotEmpty(), settings.homeClassic) }
     val railFocus = remember { mutableMapOf<String, FocusRequester>() }
     val first = remember { FocusRequester() }
@@ -135,16 +131,14 @@ fun HomeScreen(api: Discovery, settings: Settings, profile: String, onShow: (Sho
     }) {
         Box(Modifier.fillMaxSize().onFocusChanged { contentFocused = it.hasFocus }.focusGroup()) {
             when {
-                error != null -> Box(Modifier.padding(start = RAIL, end = 32.dp)) { ErrorBox(error, onRetry = { attempt++ }, onSettings = onSettings) }
-                shows == null || streams == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = RAIL, top = 100.dp))
-                empty -> EmptyState(androidx.compose.material.icons.Icons.Default.VideoLibrary, tr("No shows on the server yet."), modifier = Modifier.padding(start = RAIL, top = 100.dp))
+                streams == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = RAIL, top = 100.dp))
                 data != null && (reviewFirst == null || due != null) -> androidx.compose.runtime.CompositionLocalProvider(LocalReviewFirst provides rf) { LaunchedEffect(Unit) { startMark("home body") }; HomeBody(data, focus, api, rememberLevels(rememberQueue(jiten)), first, railFocus, onShow, onPlay, onDiscovered, onSettings, onDiscover,
-                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, profile, s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, profile, it.id) }, onPlayNow = onPlayNow) { contentFocused || railFocused } }
+                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, "", s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, "", it.id) }, onPlayNow = onPlayNow) { contentFocused || railFocused } }
             }
         }
         RailBackdrop()
-        HomeHeader(totals.takeIf { focus.classic || focus.tall }, langs.takeIf { focus.classic || focus.tall }.orEmpty(), lang) { next -> picked = next; settings.prefs.edit().putString("home_lang_$profile", next).apply() }
-        MainRail(api, lang, RailAt.HOME, rail, railFocus, first.takeIf { data != null && !empty }, settle) { railFocused = it }
+        HomeHeader(totals.takeIf { focus.classic || focus.tall }, langs.takeIf { focus.classic || focus.tall }.orEmpty(), lang) { next -> picked = next; settings.prefs.edit().putString("home_lang_", next).apply() }
+        MainRail(api, lang, RailAt.HOME, rail, railFocus, first.takeIf { data != null }, settle) { railFocused = it }
         HomeHintBar(focus, rest)
     }
 }
@@ -259,22 +253,8 @@ private suspend fun aloneTotal(context: android.content.Context, lang: String, s
 }
 
 @Composable
-private fun loadShows(api: Discovery, attempt: Int): Pair<List<Show>?, String?> {
-    var shows by remember { mutableStateOf<List<Show>?>(if (api is Api) null else emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(attempt) {
-        error = null
-        runCatching { if (api is Api) api.shows() else emptyList() }
-            .onSuccess { all -> shows = all.filter { it.kind != "reels" }.map { s -> s.copy(episodes = s.episodes.filter { it.scenes > 0 }) }
-                .filter { it.episodes.isNotEmpty() } }
-            .onFailure { error = it.message ?: it.toString() }
-    }
-    return shows to error
-}
-
-@Composable
 private fun loadStreams(api: Discovery, lang: String?, shows: List<Show>?): List<Pair<Show, Episode>>? {
-    var streams by remember { mutableStateOf(if (api is Api) null else runCatching { api.goingNow() }.getOrNull()) }
+    var streams by remember { mutableStateOf(runCatching { api.goingNow() }.getOrNull()) }
     var streamsLang by remember { mutableStateOf(if (streams != null) "ja" else null) }
     var resumes by remember { mutableStateOf(0) }
     var opened by remember { mutableStateOf(false) }
@@ -325,13 +305,12 @@ private fun rememberHomeData(settings: Settings, lists: suspend (Settings) -> Li
 
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun ErrorBox(message: String, onRetry: () -> Unit, onSettings: (() -> Unit)?, server: Boolean = true, settingsLabel: String = tr("Settings"), hint: String? = null) {
+fun ErrorBox(message: String, onRetry: () -> Unit, onSettings: (() -> Unit)?, settingsLabel: String = tr("Settings"), hint: String? = null) {
     val retry = remember { FocusRequester() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Title(if (server) tr("Can't reach the dojo server") else tr("That didn't work"), fontSize = 26.sp)
-            Text(if (server) plainError(message) else message, color = Colors.dim, modifier = Modifier.padding(vertical = 12.dp))
-            if (server) Text(tr("Is the PC on, and Tailscale connected on the TV?"), color = Colors.dim)
+            Title(tr("That didn't work"), fontSize = 26.sp)
+            Text(message, color = Colors.dim, modifier = Modifier.padding(vertical = 12.dp))
             hint?.let { Text(it, color = Colors.dim) }
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onRetry, modifier = Modifier.focusRequester(retry)) { Text(tr("Try again"), maxLines = 1, softWrap = false) }
@@ -340,15 +319,6 @@ fun ErrorBox(message: String, onRetry: () -> Unit, onSettings: (() -> Unit)?, se
         }
     }
     LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
-}
-
-internal fun plainError(m: String): String = m.lowercase().let {
-    when {
-        "end of stream" in it || "reset" in it || "aborted" in it -> tr("The connection to the PC was cut.")
-        "timeout" in it || "timed out" in it -> tr("The PC took too long to answer.")
-        "failed to connect" in it || "refused" in it || "unable to resolve" in it || "unreachable" in it -> tr("The PC didn't answer.")
-        else -> m
-    }
 }
 
 private class StreamFacts(val of: List<Pair<Show, Episode>>, val metaIds: Map<String, Set<String>>, val lastPlayed: Map<String, String>)

@@ -26,11 +26,9 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun CrashPrompt(show: Boolean) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var report by remember { mutableStateOf<CrashReport?>(null) }
     var checked by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf("ask") }
-    var refused by remember { mutableStateOf(false) }
     LaunchedEffect(show) {
         if (show && !checked) {
             delay(2_000)
@@ -47,8 +45,7 @@ internal fun CrashPrompt(show: Boolean) {
             Text(when (phase) {
                 "ask" -> tr("Sends the error, the device model and the app version — nothing else.")
                 "sending" -> tr("Sending…")
-                "sent" -> tr("Sent to your kumapie PC.")
-                else -> (if (refused) tr("Your kumapie PC refused the report.") + " " else "") + tr("Open a ready-filled GitHub issue to send the report.")
+                else -> tr("Open a ready-filled GitHub issue to send the report.")
             }, color = Colors.dim, fontSize = 14.sp)
         },
         buttons = {
@@ -57,10 +54,9 @@ internal fun CrashPrompt(show: Boolean) {
                 "ask" -> Pill(tr("Send"), {
                     CrashCollector.mark(context)
                     phase = "sending"
-                    scope.launch { val d = CrashCollector.send(context, r, env); refused = d.refused; phase = d.issue ?: "sent" }
+                    phase = CrashCollector.send(r, env).issue
                 }, primary = true)
                 "sending" -> Unit
-                "sent" -> Pill(tr("OK"), { report = null }, primary = true)
                 else -> Pill(tr("Open the GitHub issue"), {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(phase)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     report = null

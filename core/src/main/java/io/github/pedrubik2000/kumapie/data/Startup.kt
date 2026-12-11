@@ -12,11 +12,7 @@ object Startup {
     const val PROOF_ADDON = "http://10.0.2.2:8795/"
     const val RD_TRIES = 3
 
-    fun gate(server: String, onboarded: Boolean): Gate = when {
-        server.isNotEmpty() -> Gate.APP
-        !onboarded -> Gate.ONBOARDING
-        else -> Gate.APP
-    }
+    fun gate(onboarded: Boolean): Gate = if (onboarded) Gate.APP else Gate.ONBOARDING
 
     fun onboarded(prefs: Map<String, *>): Boolean = prefs[ONBOARDED] == true
 
@@ -27,8 +23,8 @@ object Startup {
         addons.firstNotNullOfOrNull { Regex("realdebrid=([^/|%]+)").find(it)?.groupValues?.get(1) }.orEmpty()
     }
 
-    fun rdGate(pc: Boolean, proof: Boolean, key: String, check: String?, failed: Int, torrents: Boolean = false): RdGate = when {
-        pc || proof -> RdGate.NOT_ASKED
+    fun rdGate(proof: Boolean, key: String, check: String?, failed: Int, torrents: Boolean = false): RdGate = when {
+        proof -> RdGate.NOT_ASKED
         key.isBlank() -> if (torrents) RdGate.NOT_ASKED else RdGate.MISSING
         check == null -> RdGate.UNREACHABLE
         check == "ok" -> RdGate.OK
@@ -39,15 +35,14 @@ object Startup {
 
     fun proof(addons: List<String>) = addons.any { it.startsWith(PROOF_ADDON) }
 
-    fun rdMissing(settings: Settings): Boolean = rdGate(settings.server.isNotEmpty(), proof(settings.addons),
+    fun rdMissing(settings: Settings): Boolean = rdGate(proof(settings.addons),
         rdKey(settings.rdToken, settings.addons), null, 0, settings.torrents) == RdGate.MISSING
 
     suspend fun rdCheck(settings: Settings, failed: Int, check: suspend (String) -> String = { checkKey(KeyService.REAL_DEBRID, it) }): RdGate {
-        val pc = settings.server.isNotEmpty()
         val proof = proof(settings.addons)
         val key = rdKey(settings.rdToken, settings.addons)
-        if (pc || proof || key.isBlank()) return rdGate(pc, proof, key, null, failed, settings.torrents)
-        return rdGate(false, false, key, check(key), failed)
+        if (proof || key.isBlank()) return rdGate(proof, key, null, failed, settings.torrents)
+        return rdGate(false, key, check(key), failed)
     }
 
     fun rdSay(g: RdGate): String = when (g) {

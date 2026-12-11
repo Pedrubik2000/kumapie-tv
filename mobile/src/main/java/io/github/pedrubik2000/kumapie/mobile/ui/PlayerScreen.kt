@@ -129,7 +129,6 @@ fun PlayerScreen(library: Library, show: Show, episode: Episode, startAt: Double
                     onUpright = { upright = !upright; library.settings.upright = upright }, uprightNow = upright,
                     onShift = if (!io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(d.id)) null else ({ secs, at ->
                         library.local.shift(d.id, secs)
-                        io.github.pedrubik2000.kumapie.mobile.local.SyncWorker.now(context)
                         detail = null
                         scopeShift.launch {
                             runCatching { library.episode(episode.id) }.onSuccess { detail = it.copy(resume = at) }

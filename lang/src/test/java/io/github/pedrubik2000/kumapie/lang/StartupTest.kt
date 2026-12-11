@@ -12,14 +12,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StartupTest {
-    @Test fun aFreshInstallOpensTheOnboarding() = assertEquals(Gate.ONBOARDING, Startup.gate("", onboarded = false))
+    @Test fun aFreshInstallOpensTheOnboarding() = assertEquals(Gate.ONBOARDING, Startup.gate(onboarded = false))
 
-    @Test fun noPcOnboardedIsTheApp() = assertEquals(Gate.APP, Startup.gate("", onboarded = true))
-
-    @Test fun aServerIsTheApp() {
-        assertEquals(Gate.APP, Startup.gate("http://pc:8769", onboarded = false))
-        assertEquals(Gate.APP, Startup.gate("http://pc:8769", onboarded = true))
-    }
+    @Test fun noPcOnboardedIsTheApp() = assertEquals(Gate.APP, Startup.gate(onboarded = true))
 
     @Test fun onboardedIsTheKeyBothAppsWrote() {
         assertEquals("onboarded", Startup.ONBOARDED)
@@ -29,7 +24,7 @@ class StartupTest {
     }
 
     @Test fun noPcOnboardingNeedsAKeyRealDebridAccepts() {
-        fun g(check: String?, key: String = "k", failed: Int = 0) = Startup.rdGate(pc = false, proof = false, key = key, check = check, failed = failed)
+        fun g(check: String?, key: String = "k", failed: Int = 0) = Startup.rdGate(proof = false, key = key, check = check, failed = failed)
         assertEquals(RdGate.MISSING, g("ok", key = " "))
         assertEquals(RdGate.OK, g("ok"))
         assertEquals(RdGate.REJECTED, g("rejected"))
@@ -39,13 +34,12 @@ class StartupTest {
     }
 
     @Test fun aNetworkFailureLetsHimGoOnTheThirdTime() {
-        val tries = (0 until Startup.RD_TRIES).map { Startup.rdGate(false, false, "k", if (it == 0) "offline" else "http 503", it) }
+        val tries = (0 until Startup.RD_TRIES).map { Startup.rdGate(false, "k", if (it == 0) "offline" else "http 503", it) }
         assertEquals(listOf(RdGate.UNREACHABLE, RdGate.UNREACHABLE, RdGate.UNCHECKED), tries)
     }
 
-    @Test fun aPcOrTheProofAddonIsNotAsked() {
-        assertEquals(RdGate.NOT_ASKED, Startup.rdGate(pc = true, proof = false, key = "", check = null, failed = 0))
-        assertEquals(RdGate.NOT_ASKED, Startup.rdGate(pc = false, proof = true, key = "", check = null, failed = 0))
+    @Test fun theProofAddonIsNotAsked() {
+        assertEquals(RdGate.NOT_ASKED, Startup.rdGate(proof = true, key = "", check = null, failed = 0))
         assertTrue(Startup.proof(listOf("https://torrentio.strem.fun/manifest.json", "http://10.0.2.2:8795/manifest.json")))
         assertFalse(Startup.proof(listOf("http://10.0.2.2:8796/manifest.json", "https://10.0.2.2:8795/manifest.json", "http://10.0.2.20:8795/manifest.json")))
     }

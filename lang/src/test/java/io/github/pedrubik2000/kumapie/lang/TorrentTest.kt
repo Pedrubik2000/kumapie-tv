@@ -67,9 +67,9 @@ class TorrentTest {
     }
 
     @Test fun torrentsOnNeedNoDebridKey() {
-        assertEquals(RdGate.MISSING, Startup.rdGate(false, false, "", null, 0))
-        assertEquals(RdGate.NOT_ASKED, Startup.rdGate(false, false, "", null, 0, torrents = true))
-        assertEquals(RdGate.OK, Startup.rdGate(false, false, "k", "ok", 0, torrents = true))
+        assertEquals(RdGate.MISSING, Startup.rdGate(false, "", null, 0))
+        assertEquals(RdGate.NOT_ASKED, Startup.rdGate(false, "", null, 0, torrents = true))
+        assertEquals(RdGate.OK, Startup.rdGate(false, "k", "ok", 0, torrents = true))
     }
 
     @Test fun plainTorrentioIsAddedOnlyWithTorrentsOnAndNoKey() {

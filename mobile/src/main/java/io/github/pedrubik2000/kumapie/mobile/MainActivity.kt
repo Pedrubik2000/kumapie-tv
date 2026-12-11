@@ -38,7 +38,6 @@ import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.mobile.ui.HomeScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.MobileTheme
 import io.github.pedrubik2000.kumapie.mobile.ui.PlayerScreen
-import io.github.pedrubik2000.kumapie.mobile.ui.PrepareScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.DiscoverScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.LibraryScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.WatchScreen
@@ -60,7 +59,6 @@ sealed interface Screen {
     data object Stats : Screen
     data object Library : Screen
     data object Review : Screen
-    data class Prepare(val query: Map<String, String>) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -72,19 +70,16 @@ class MainActivity : ComponentActivity() {
         val settings = Settings(this)
         io.github.pedrubik2000.kumapie.lang.OldStores.purge(filesDir, settings.owner).takeIf { it.isNotEmpty() }?.let { android.util.Log.i("kumapie", "old stores deleted: ${it.joinToString()}") }
         io.github.pedrubik2000.kumapie.data.AniListSync(settings.prefs).retry()
-        if (settings.server.isBlank()) io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm()
+        io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm()
         io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(applicationContext)
         io.github.pedrubik2000.kumapie.data.Jimaku.cache = cacheDir
         val voices = io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices(applicationContext)
         io.github.pedrubik2000.kumapie.lang.Voice.neural = { l, t, r, f -> voices.say(l, t, f, r) }
-        intent?.getStringExtra("server")?.let { settings.server = it }
         if (savedInstanceState == null) addonsAndKey(intent, settings)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val library = Library(applicationContext, settings)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.start(applicationContext) }, 5000)
-        val prepare = intent?.takeIf { it.action == android.content.Intent.ACTION_VIEW }?.data?.takeIf { it.host == "prepare" }
-            ?.let { u -> u.queryParameterNames.associateWith { u.getQueryParameter(it).orEmpty() } }
         intent?.getStringExtra("say_to_file")?.let { spec ->
             val parts = spec.split("|")
             val l = library.languages.of(parts[0])
@@ -93,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 parts.drop(1).forEachIndexed { i, t -> android.util.Log.i("kumapie", "say_to_file $i: ${l.voice.toFile(t, java.io.File(dir, "$i.wav"))}") }
             }
         }
-        setContent { MobileTheme { App(library, prepare = prepare); io.github.pedrubik2000.kumapie.mobile.ui.CardPeek() } }
+        setContent { MobileTheme { App(library); io.github.pedrubik2000.kumapie.mobile.ui.CardPeek() } }
         HachidoriMode.refresh(this)
     }
 
@@ -127,15 +122,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         if (aniListLogin(intent)) return
-        if (intent.data?.host == "prepare") {
-            setIntent(intent)
-            recreate()
-            return
-        }
-        intent.getStringExtra("server")?.let {
-            Settings(this).server = it
-            recreate()
-        }
         if (addonsAndKey(intent, Settings(this))) recreate()
     }
 
@@ -148,11 +134,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun App(library: Library, prepare: Map<String, String>? = null) {
+fun App(library: Library) {
     val settings = library.settings
-    var server by remember { mutableStateOf(settings.server) }
     var onboarded by remember { mutableStateOf(io.github.pedrubik2000.kumapie.data.Startup.onboarded(settings.prefs.all)) }
-    val stack = remember { mutableStateListOf<Screen>(Screen.Home).apply { if (prepare != null) add(Screen.Prepare(prepare)) } }
+    val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var shows by remember { mutableStateOf<List<Show>>(emptyList()) }
@@ -167,16 +152,13 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
         update = io.github.pedrubik2000.kumapie.data.Startup.update(BuildConfig.DEBUG)
     }
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(server, onboarded)
-    LaunchedEffect(gate, server) {
-        if (gate != io.github.pedrubik2000.kumapie.data.Gate.APP || server.isNotEmpty()) return@LaunchedEffect
+    val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(onboarded)
+    LaunchedEffect(gate) {
+        if (gate != io.github.pedrubik2000.kumapie.data.Gate.APP) return@LaunchedEffect
         val dicts = io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(appContext)
         if (io.github.pedrubik2000.kumapie.lang.dictionaryEngineError() == null && dicts.lacksRecommended(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE))
             runCatching { dicts.installRecommended(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) {} }
                 .onSuccess { it.forEach { l -> android.util.Log.i("kumapie", "ja dictionary: $l") } }
-    }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ReadingCharacters.sync(appContext, library.settings) }
     }
     LaunchedEffect(Unit) {
         library.refreshWordColours()
@@ -186,7 +168,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
 
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
     val (main, extra) = destinations(homeLang, { top(Screen.Discover()) }, { top(Screen.Library) },
-        { top(Screen.Stats) }, if (server.isEmpty()) ({ top(Screen.Review) }) else null, refresh = stack.last()) { top(Screen.Settings(null)) }
+        { top(Screen.Stats) }, { top(Screen.Review) }, refresh = stack.last()) { top(Screen.Settings(null)) }
     val tab: String? = when (stack.last()) {
         is Screen.Discover -> tr("Discover")
         Screen.Library -> tr("Library")
@@ -205,7 +187,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
     }
     Box(Modifier.weight(1f).fillMaxHeight()) {
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.ONBOARDING) {
-            io.github.pedrubik2000.kumapie.mobile.ui.OnboardingScreen(library, onDone = { server = settings.server; onboarded = true })
+            io.github.pedrubik2000.kumapie.mobile.ui.OnboardingScreen(library, onDone = { onboarded = true })
         } else when (val screen = stack.last()) {
             Screen.Home -> HomeScreen(
                 library,
@@ -215,9 +197,8 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
                     else s.episodes.firstOrNull()?.let { e -> stack += Screen.Discover(io.github.pedrubik2000.kumapie.data.streamFound(s, e)) }
                 },
                 onPlay = { s, e ->
-                    when (val r = io.github.pedrubik2000.kumapie.data.route(s, e, server.isNotEmpty())) {
+                    when (val r = io.github.pedrubik2000.kumapie.data.route(s, e)) {
                         io.github.pedrubik2000.kumapie.data.Route.Player -> stack += Screen.Player(s, e)
-                        is io.github.pedrubik2000.kumapie.data.Route.Watch -> stack += Screen.Watch(r.query)
                         is io.github.pedrubik2000.kumapie.data.Route.Discover -> settings.prefs.fileUsed(e.id)?.let { stack += Screen.Watch(it) } ?: run {
                             if (looking) return@run
                             looking = true
@@ -234,7 +215,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
                 onDiscover = { stack += Screen.Discover() },
                 onLibrary = { stack += Screen.Library },
                 onDiscovered = { stack += Screen.Discover(it) },
-                onReview = if (server.isEmpty()) ({ stack += Screen.Review }) else null,
+                onReview = { stack += Screen.Review },
                 homeLang = homeLang,
                 onHomeLang = { homeLang = it; settings.prefs.edit().putString("home_lang", it).apply() },
                 onSettings = { stack += Screen.Settings(it) },
@@ -249,8 +230,7 @@ fun App(library: Library, prepare: Map<String, String>? = null) {
                 WatchScreen(library, screen.query, onNext = { stack[stack.lastIndex] = Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, onOpen = { stack[stack.lastIndex] = Screen.Discover(it) },
                     onSeries = { f -> if (stack.getOrNull(stack.lastIndex - 1) is Screen.Discover) stack.removeAt(stack.lastIndex) else stack[stack.lastIndex] = Screen.Discover(f) })
             }
-            is Screen.Prepare -> PrepareScreen(library, screen.query, onPlay = { s, e -> stack[stack.lastIndex] = Screen.Player(s, e) }, onBack = { stack.removeAt(stack.lastIndex) })
-            is Screen.Settings -> SettingsScreen(library, onSaved = { server = settings.server },
+            is Screen.Settings -> SettingsScreen(library,
                 onUpdate = { update = it }, section = screen.section)
             Screen.Stats -> StatsScreen(library)
             Screen.Library -> LibraryScreen(library, onOpen = { stack += Screen.Discover(it) }, onLogin = { stack += Screen.Settings("anilist") }, onBack = { stack.removeAt(stack.lastIndex) })

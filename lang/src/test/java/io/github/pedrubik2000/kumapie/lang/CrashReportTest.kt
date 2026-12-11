@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.lang
 
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,18 +10,6 @@ import java.net.URLDecoder
 class CrashReportTest {
     private val env = CrashEnv("Pixel 8a-abc123", "Google Pixel 8a", "35 (15)", "arm64-v8a", "mobile", "1.2.3")
     private val javaTrace = "java.lang.IllegalStateException: boom\n" + (1..200).joinToString("\n") { "\tat pkg.Class$it.run(File.kt:$it)" }
-
-    @Test fun theJsonHasEveryFieldTheServerExpects() {
-        val r = CrashReports.build("java", 1234L, "", javaTrace)
-        val j = JSONObject(CrashReports.json(r, env))
-        assertEquals(setOf("device", "model", "android", "abi", "app", "version", "kind", "time", "summary", "trace"), j.keys().asSequence().toSet())
-        assertEquals("Pixel 8a-abc123", j.getString("device"))
-        assertEquals("Google Pixel 8a", j.getString("model"))
-        assertEquals("mobile", j.getString("app"))
-        assertEquals("java", j.getString("kind"))
-        assertEquals(1234L, j.getLong("time"))
-        assertEquals("java.lang.IllegalStateException: boom", j.getString("summary"))
-    }
 
     @Test fun summariesByKind() {
         assertEquals("Abort message: 'bad'", CrashReports.summary("native", "backtrace:\nAbort message: 'bad'\nsignal 6", ""))

@@ -68,9 +68,7 @@ class WordColours : ContentProvider() {
 
     private class Split(val begin: Int, val surface: String, val base: String)
 
-    private fun faceFile(name: String, work: String?): File? = "$name\n${work.orEmpty()}".also {
-        ReadingCharacters.note(context!!, work)
-    }.let { key ->
+    private fun faceFile(name: String, work: String?): File? = "$name\n${work.orEmpty()}".let { key ->
         faceFiles.getOrPut(key) {
             val f = File(File(context!!.cacheDir, "faces").apply { mkdirs() }, "${key.hashCode().toUInt()}.jpg")
             java.util.Optional.ofNullable(japanese.yomitan.characterPortrait(japanese.lang, name, work)?.let { f.writeBytes(it); f })
@@ -119,17 +117,6 @@ class WordColours : ContentProvider() {
         if (method == "split") {
             extras?.getString("text")?.takeIf { japanese.model.isReady }?.let(::words)
             return android.os.Bundle()
-        }
-        if (method == "sense") {
-            val s = Settings(ctx)
-            val json = runCatching {
-                check(s.server.isNotEmpty())
-                runBlocking {
-                    io.github.pedrubik2000.kumapie.data.Api(s.server, s.owner).sense(extras?.getString("word").orEmpty(),
-                        extras?.getString("reading").orEmpty(), extras?.getString("sentence").orEmpty(), extras?.getBoolean("check") == true)
-                }.toString()
-            }.getOrDefault("{\"error\": true}")
-            return android.os.Bundle().apply { putString("json", json) }
         }
         if (method == "mine" || method == "update") return mine(ctx, method, extras)
         val known = japanese.known
@@ -199,7 +186,6 @@ class WordColours : ContentProvider() {
 
         private val faceFiles = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<File>>()
 
-        fun forgetFaces() = faceFiles.clear()
     }
 
     override fun openFile(uri: Uri, mode: String): android.os.ParcelFileDescriptor {

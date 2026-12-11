@@ -6,7 +6,7 @@ import io.github.pedrubik2000.kumapie.data.Settings
 class LangKit private constructor(context: Context, settings: Settings) {
     val yomitan: YomitanDictionaries = YomitanDictionaries.get(context)
     val languages = Languages(context, settings, yomitan)
-    val miner by lazy { Miner(context, languages) { settings.server } }
+    val miner by lazy { Miner(context, languages) }
 
     companion object {
         @Volatile private var kit: LangKit? = null

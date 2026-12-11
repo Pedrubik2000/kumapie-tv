@@ -40,7 +40,7 @@ internal fun playOrOpen(context: Context, prefs: SharedPreferences, e: Episode, 
     context.startActivity(StreamActivity.intent(context, query))
 }
 
-internal fun streamStart(query: Map<String, String>, prefs: SharedPreferences, replayAt: Double?): io.github.pedrubik2000.kumapie.data.StreamStart {
+internal fun streamStart(query: Map<String, String>, prefs: SharedPreferences, replayAt: Double?): io.github.pedrubik2000.kumapie.data.StreamStart.Alone? {
     val url = query["url"].orEmpty()
     return if (replayAt != null && url.isNotEmpty()) io.github.pedrubik2000.kumapie.data.StreamStart.Alone(url, replayAt)
     else io.github.pedrubik2000.kumapie.data.StreamStart.of(query, prefs)

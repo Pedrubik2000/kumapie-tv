@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.media3.ui.PlayerView
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
@@ -65,7 +64,7 @@ internal object TvMining {
         if (kit == null) {
             kit = LangKit.get(context, settings)
             MineQueue.drain(context, settings)
-            if (yomitan.of(Lang.JAPANESE).isNotEmpty() && (settings.server.isNotEmpty() || yomitan.lacksRecommended(Lang.JAPANESE))) fetchJapanese(context, settings)
+            if (yomitan.of(Lang.JAPANESE).isNotEmpty() && yomitan.lacksRecommended(Lang.JAPANESE)) fetchJapanese(context, settings)
         }
         return languages
     }
@@ -73,38 +72,19 @@ internal object TvMining {
     fun miner(context: Context, settings: Settings): Miner = languages(context, settings).let { ready.miner }
     fun fetchJapanese(context: Context, settings: Settings) {
         if (fetching != null) return
-        if (settings.server.isEmpty()) {
-            fetching = tr("Downloading the Japanese dictionaries…")
-            work.launch {
-                failed = null
-                runCatching {
-                    val lines = installer(Lang.JAPANESE) { fetching = it }
-                    lines.forEach { Log.i("kumapie", "ja dictionary: $it") }
-                    if (yomitan.of(Lang.JAPANESE).isEmpty() && lines.isNotEmpty()) error(lines.joinToString("; "))
-                }
-                    .onFailure { Log.w("kumapie", "Japanese dictionaries: $it"); failed = (it.message ?: it.toString()) to System.currentTimeMillis() }
-                fetching = null
-                MineQueue.drain(context, settings)
-            }
-            return
-        }
-        fetching = tr("Getting the Japanese dictionaries from the PC…")
-        val prefs = settings.prefs
+        fetching = tr("Downloading the Japanese dictionaries…")
         work.launch {
+            failed = null
             runCatching {
-                val names = yomitan.pcJapanese(settings.server).filterNot { settings.seriesCharacters && it.startsWith("bee_characters_library") } - prefs.getStringSet(FETCHED, emptySet()).orEmpty()
-                names.forEachIndexed { i, name ->
-                    fetching = tr("Getting the Japanese dictionaries from the PC (%1\$d/%2\$d)…", i + 1, names.size)
-                    yomitan.importFromPc(settings.server, name).forEach { Log.i("kumapie", "ja dictionary: $it") }
-                    prefs.edit().putStringSet(FETCHED, prefs.getStringSet(FETCHED, emptySet()).orEmpty() + name).apply()
-                }
-            }.onFailure { Log.w("kumapie", "Japanese dictionaries: $it") }
+                val lines = installer(Lang.JAPANESE) { fetching = it }
+                lines.forEach { Log.i("kumapie", "ja dictionary: $it") }
+                if (yomitan.of(Lang.JAPANESE).isEmpty() && lines.isNotEmpty()) error(lines.joinToString("; "))
+            }
+                .onFailure { Log.w("kumapie", "Japanese dictionaries: $it"); failed = (it.message ?: it.toString()) to System.currentTimeMillis() }
             fetching = null
             MineQueue.drain(context, settings)
         }
     }
-
-    private const val FETCHED = "ja_dicts_fetched"
 }
 
 fun dictionariesState(context: Context, settings: Settings): String {
@@ -128,8 +108,6 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
     fun say(text: String, tail: String? = null) { TvMining.note = text to tail }
     val segment = picker.selected
     val key = segment?.word ?: return say(tr("Pick a word first"))
-    if (alt != null && ctl.episode.srs) return say(tr("Only the line's word can be added here"))
-    if (ctl.episode.srs) return mineOnPc(context, api as Api, ctl, picker, scope, key)
     val miner = TvMining.miner(context, settings)
     val japanese = TvMining.languages.of(ctl.lang) is Japanese
     if (japanese && ownCards(context, settings, ctl.lang)) {
@@ -138,8 +116,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
         TvMining.fetching?.let { return say(it) }
         if (TvMining.yomitan.of(Lang.JAPANESE).isEmpty()) {
             TvMining.fetchJapanese(context, settings)
-            return say(if (settings.server.isEmpty()) tr("Downloading the Japanese dictionaries (once): hold ↑ again after")
-                else tr("Getting the Japanese dictionaries from the PC (once, a few minutes): hold ↑ again after"))
+            return say(tr("Downloading the Japanese dictionaries (once): hold ↑ again after"))
         }
     }
     val anki = io.github.pedrubik2000.kumapie.lang.Cards.get(context)
@@ -200,7 +177,6 @@ suspend fun openCards(context: Context, settings: Settings, ctl: SceneController
     MineQueue.current = java.lang.ref.WeakReference(ctl)
     val language = TvMining.languages(context, settings).of(ctl.lang)
     language.known.noiseWhite(ctl)
-    if (ctl.episode.srs) return
     if (settings.plainWords) {
         runCatching { language.known.readCards() }
         return
@@ -224,7 +200,6 @@ suspend fun openCards(context: Context, settings: Settings, ctl: SceneController
 }
 
 suspend fun syncAnki(context: Context, settings: Settings, ctl: SceneController, wait: Boolean, busy: () -> Boolean = { false }) {
-    if (ctl.episode.srs) return
     val language = TvMining.languages(context, settings).of(ctl.lang)
     val synced = runCatching { language.known.syncAnki(if (wait) 90_000 else 0) }.onFailure { Log.w("kumapie", "kuma3 sync: $it") }.getOrDefault(false)
     if (synced && !busy()) paintCards(context, settings, ctl)

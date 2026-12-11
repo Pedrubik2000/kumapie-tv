@@ -27,17 +27,14 @@ object CardStorage {
 
     private fun stores(context: Context): List<Srs> = listOfNotNull(Cards.get(context).srs.store(Lang.JAPANESE))
 
-    private fun local(context: Context) = Settings(context).server.isEmpty()
-
     fun drop(context: Context, names: Set<String>) {
-        if (names.isEmpty() || !local(context)) return
+        if (names.isEmpty()) return
         val used = used(stores(context))
         val now = System.currentTimeMillis()
         (names - used).forEach { n -> CardMedia.file(context, n)?.takeIf { now - it.lastModified() > FRESH_MS }?.delete() }
     }
 
     fun sweep(context: Context, now: Long = System.currentTimeMillis()): Long {
-        if (!local(context)) return 0
         val used = used(stores(context))
         val gone = CardMedia.dir(context).listFiles().orEmpty().filter { it.isFile && it.name !in used && now - it.lastModified() > FRESH_MS }
         return gone.sumOf { f -> f.length().takeIf { f.delete() } ?: 0L }.also { Settings(context).prefs.edit().putLong(SWEPT, now).apply() }

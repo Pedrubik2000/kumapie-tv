@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +86,7 @@ private fun BrowseBody(env: DiscoverEnv, state: BrowseState, display: BrowseShow
     val retry = remember { FocusRequester() }
     val dim = remember { RowDim() }
     when {
-        error != null -> ErrorBox(error, onRetry = state::retry, onSettings = null, server = env.api is Api)
+        error != null -> ErrorBox(error, onRetry = state::retry, onSettings = null)
         display == null -> Text(if (state.waiting) waitLine(state.waitS) else tr("Loading…"), color = Colors.dim)
         else -> {
             Text(remember(display, state.total, state.expired) { browseLine(display.filters, state.total, display.view, state.expired).toString() }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)

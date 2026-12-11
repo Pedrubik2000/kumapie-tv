@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class ColourJiten(private val known: KnownWords, private val scope: CoroutineScope, private val onImported: () -> Unit = {}) {
+class ColourJiten(private val known: KnownWords, private val scope: CoroutineScope) {
     private val last = known.jitenChoice
 
     var on by mutableStateOf(last != null)
@@ -52,7 +52,6 @@ class ColourJiten(private val known: KnownWords, private val scope: CoroutineSco
             withContext(Dispatchers.IO) { known.removeImported() }
             imported = 0
             on = false
-            onImported()
         }
     }
 
@@ -65,7 +64,6 @@ class ColourJiten(private val known: KnownWords, private val scope: CoroutineSco
                 .onSuccess {
                     imported = known.importedCount()
                     on = true
-                    onImported()
                 }
                 .onFailure { problem = it.message ?: it.toString() }
             busy = false

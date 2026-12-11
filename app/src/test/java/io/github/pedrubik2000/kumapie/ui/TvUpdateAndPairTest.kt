@@ -54,7 +54,7 @@ class TvUpdateAndPairTest {
     }
 
     @Test fun typeItsAddressOpensItsFieldOnOkAndConnectIsNextToIt() {
-        rule.setContent { androidx.compose.foundation.layout.Column { SyncSetup(Settings(LocalContext.current), androidx.compose.ui.focus.FocusRequester(), "", {}, {}, {}) } }
+        rule.setContent { androidx.compose.foundation.layout.Column { SyncSetup(Settings(LocalContext.current), androidx.compose.ui.focus.FocusRequester(), {}) } }
         rule.onNodeWithText("Type its address", substring = true).requestFocus()
         press(Key.DirectionCenter)
         rule.waitUntil(5_000) { rule.onAllNodes(hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).fetchSemanticsNodes().isNotEmpty() }

@@ -90,12 +90,8 @@ fun resumeLine(e: Episode): String {
 
 sealed interface Route {
     data object Player : Route
-    data class Watch(val query: Map<String, String>) : Route
     data class Discover(val found: Found) : Route
 }
 
-fun route(show: Show, episode: Episode, hasPc: Boolean): Route = when {
-    show.kind != "stream" -> Route.Player
-    hasPc && episode.ready -> Route.Watch(streamQuery(show, episode))
-    else -> Route.Discover(streamFound(show, episode))
-}
+fun route(show: Show, episode: Episode): Route =
+    if (show.kind != "stream") Route.Player else Route.Discover(streamFound(show, episode))

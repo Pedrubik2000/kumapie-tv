@@ -36,7 +36,6 @@ class SettingsCatsTest {
 
     @Before fun clean() {
         SettingsFocus.returning = false; SettingsFocus.reopen = false; SettingsFocus.group = 0
-        settings.server = ""
         settings.prefs.edit().remove("sync_with").putBoolean(DeviceSync.ANSWERS, false).apply()
     }
 
@@ -49,11 +48,9 @@ class SettingsCatsTest {
 
     private fun pair() = settings.prefs.edit().putString("sync_with", """{"name":"Tab S7","address":"10.0.0.5:47823","secret":"s"}""").apply()
 
-    @Test fun eightCategoriesWithoutAServerAndVideoSourcesGoesWithOne() {
+    @Test fun eightCategories() {
         assertEquals(listOf("Subtitles", "Words", "Shows", "Video sources", "Remote", "Language and colour", "Sync", "This TV"),
-            settingsCats(settings).map { it.title() })
-        settings.server = "http://pc:8769"
-        assertEquals(listOf("Subtitles", "Words", "Shows", "Remote", "Language and colour", "Sync", "This TV"), settingsCats(settings).map { it.title() })
+            settingsCats().map { it.title() })
     }
 
     @Test fun theSyncPageTitleFollowsTheState() {
@@ -62,15 +59,13 @@ class SettingsCatsTest {
         assertEquals("Syncing with Tab S7", syncTitle(syncState(settings), DeviceSync.with(settings)?.name.orEmpty()))
         settings.prefs.edit().putBoolean(DeviceSync.ANSWERS, true).apply()
         assertEquals("This TV is the main hub", syncTitle(syncState(settings), ""))
-        settings.server = "http://pc:8769"
-        assertEquals("Syncing with the main kumapie", syncTitle(syncState(settings), ""))
     }
 
     @Test fun stopSyncingAsksFirstThenForgetsTheDevice() {
         pair()
         SettingsFocus.returning = true
         SettingsFocus.group = SettingsCat.SYNC.ordinal
-        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
+        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
         rule.waitForIdle()
         rule.onNodeWithText("Syncing with Tab S7").assertExists()
         rule.onNodeWithText("Set up sync again").requestFocus()
@@ -87,7 +82,7 @@ class SettingsCatsTest {
     private fun openIn(cat: SettingsCat) {
         SettingsFocus.returning = true
         SettingsFocus.group = cat.ordinal
-        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
+        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
         rule.waitForIdle()
     }
 
@@ -111,17 +106,6 @@ class SettingsCatsTest {
         press(Key.DirectionCenter)
         assertEquals(false, settings.prefs.getBoolean(DeviceSync.ANSWERS, true))
         assertEquals(false, settings.prefs.getBoolean(DeviceSync.BACKGROUND, true))
-    }
-
-    @Test fun withAServerTheSetupPageHasNoFindPairOrHubRows() {
-        settings.server = "http://pc:8769"
-        openSetup()
-        rule.onNodeWithText("Type its address").assertExists()
-        rule.onNodeWithText("Stop syncing").assertExists()
-        rule.onNodeWithText("Find devices").assertDoesNotExist()
-        rule.onNodeWithText("Pair by address", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("Make this TV the main hub").assertDoesNotExist()
-        assertEquals("Type its address", focused())
     }
 
     @Test fun aHubWithAPairedDeviceAlsoShowsSyncNow() {

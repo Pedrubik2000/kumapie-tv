@@ -30,7 +30,6 @@ internal fun SyncSection(settings: Settings) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     CapsLabel(tr("Sync with another device"), Modifier, Colors.dim)
-    if (settings.server.isNotEmpty()) return Text(tr("With a PC, the PC syncs your devices."), color = Colors.dim, fontSize = 14.sp)
     Text(tr("Words known, marks, reviews, places and stats, over the home Wi-Fi. Each device keeps its own cards."), color = Colors.dim, fontSize = 14.sp)
     var then by remember { mutableStateOf<(() -> Unit)?>(null) }
     val lan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { then?.invoke(); then = null }

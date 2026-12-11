@@ -29,7 +29,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.i18n.tr
 
@@ -50,7 +49,7 @@ internal object DueTick {
 private fun rememberDue(api: Discovery, lang: String?): Int? {
     val context = LocalContext.current
     val due by produceState<Int?>(null, api, lang, DueTick.n) { value = lang?.let { runCatching {
-        if (api is Api) api.srsDue(it).let { d -> d.due + d.new } else io.github.pedrubik2000.kumapie.lang.ownDueCount(context, it) }.getOrNull() ?: value } }
+        io.github.pedrubik2000.kumapie.lang.ownDueCount(context, it) }.getOrNull() ?: value } }
     return due
 }
 

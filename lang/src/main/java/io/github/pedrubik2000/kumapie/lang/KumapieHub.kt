@@ -23,7 +23,7 @@ object KumapieHub {
     @Synchronized fun store(context: Context): HubStore {
         val file = File(context.filesDir, "hub/store.json")
         store?.takeIf { stored == file }?.let { return it }
-        return HubStore(file, Progress.of(context).device, Addons::titleOf, Cards.get(context).srs.person(), SyncProtocol.KUMAPIE, { Log.w("kumapie", it) })
+        return HubStore(file, Progress.of(context).device, Addons::titleOf, SrsCards.LOCAL, SyncProtocol.KUMAPIE, { Log.w("kumapie", it) })
             .also { migrate(Settings(context).prefs.getString(DeviceSync.PEERS, null), it); store = it; stored = file }
     }
 
@@ -49,7 +49,6 @@ object KumapieHub {
 
     fun gate(context: Context, path: String): HubServer.Reply? = when {
         DeviceSync.EMULATOR -> HubServer.Reply(409, "emulator: device sync off".toByteArray())
-        Settings(context).server.isNotEmpty() -> HubServer.Reply(409, tr("This device syncs with its PC.").toByteArray())
         path == "/sync" && Playing.holds() -> HubServer.Reply(409, tr("Busy playing a video: it will sync later.").toByteArray())
         else -> null
     }
@@ -57,7 +56,7 @@ object KumapieHub {
     fun setup(context: Context, store: HubStore, device: String?, secrets: List<String>, sig: String?, body: ByteArray): HubServer.Reply {
         val settings = Settings(context)
         val secret = secrets.firstOrNull { DeviceSync.verify(it, SetupBundle.signed(body), sig) } ?: secrets.firstOrNull()
-        val a = SetupBundle.serve(settings.server, secret, device, settings.prefs, body, sig, System.currentTimeMillis())
+        val a = SetupBundle.serve(secret, device, settings.prefs, body, sig, System.currentTimeMillis())
         if (a.status == 200 && device != null && secret != null) store.confirm(device, secret)
         return HubServer.Reply(a.status, a.body, a.sig)
     }

@@ -3,12 +3,8 @@ package io.github.pedrubik2000.kumapie.lang
 import kumahub.srs.Srs
 
 import android.content.Context
-import android.util.Log
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Lang
-import io.github.pedrubik2000.kumapie.data.Settings
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.io.File
 
@@ -22,8 +18,8 @@ interface Cards {
     fun answer(pkg: String, noteId: Long, ord: Int, ease: Int, ms: Long, watch: Srs.Watch? = null)
     fun undoLabel(pkg: String): String
     fun undo(pkg: String)
-    fun sync(pkg: String): Boolean
-    fun lastSync(pkg: String): Long?
+    fun sync(pkg: String): Boolean = false
+    fun lastSync(pkg: String): Long? = 0L
     fun noteType(pkg: String, names: List<String>): Pair<Long, List<String>>?
     fun deck(pkg: String, name: String): Long
     fun addMedia(pkg: String, file: File, preferredName: String): String
@@ -64,10 +60,8 @@ interface Cards {
 }
 
 class SrsCards(private val context: Context) : Cards {
-    private val settings = Settings(context)
     private val stores = HashMap<String, Srs>()
     private val rated = ArrayList<Pair<String, Long>>()
-    @Volatile private var synced = 0L
     private val last = HashMap<Srs, Pair<Pair<List<Triple<Long, Long, Long?>>, Int>, List<Srs.Card>>>()
 
     private fun all(s: Srs): List<Srs.Card> {
@@ -76,35 +70,10 @@ class SrsCards(private val context: Context) : Cards {
         return s.cards().also { synchronized(last) { last[s] = now to it } }
     }
 
-    fun person(): String = if (settings.server.isEmpty()) LOCAL
-        else settings.owner.ifEmpty { settings.prefs.getString("profile", "").orEmpty() }
+    fun store(lang: Lang): Srs? =
+        synchronized(stores) { stores.getOrPut("$LOCAL/${lang.code}") { openSrs(context, LOCAL).also { background.launch { runCatching { CardStorage.sweepDaily(context) } } } } }
 
-    fun store(lang: Lang): Srs? = person().takeIf { it.isNotEmpty() }?.let { p ->
-        synchronized(stores) { stores.getOrPut("$p/${lang.code}") { openSrs(context, p).also { background.launch { runCatching { CardStorage.sweepDaily(context) } } } } }
-    }
-
-    fun active(lang: Lang): Boolean = store(lang)?.let { settings.server.isEmpty() || it.meta("sync_seq") != null } == true
-
-    suspend fun sync(lang: Lang): Boolean {
-        val s = store(lang) ?: return false
-        if (settings.server.isEmpty()) return false
-        val api = Api(settings.server, person())
-        return runCatching { s.sync { api.srsSync(lang.code, it) } }
-            .onSuccess { Log.i("kumapie", "srs ${lang.code}: $it rows in") }
-            .onFailure { Log.w("kumapie", "srs ${lang.code}: not synced: $it") }.isSuccess
-    }
-
-    suspend fun takeFromPc(server: String, person: String, languages: List<Language>): Map<String, Int> {
-        val api = Api(server, person)
-        api.info()
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { JapaneseModel(context).fetchSplitter(server) }
-        return languages.associate { l ->
-            val s = synchronized(stores) { stores.getOrPut("$LOCAL/${l.lang.code}") { openSrs(context, LOCAL) } }
-            s.sync { api.srsSync(l.lang.code, it) }
-            l.known.useLists(api.knownLists(l.lang.code, l.known.listsBody()))
-            l.lang.code to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { s.cards().size }
-        }
-    }
+    fun active(lang: Lang): Boolean = store(lang) != null
 
     private fun stores(): List<Pair<Lang, Srs>> = Lang.ALL.filter(::active).mapNotNull { l -> store(l)?.let { l to it } }
 
@@ -153,13 +122,6 @@ class SrsCards(private val context: Context) : Cards {
 
     val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
-    fun syncSoon(lang: Lang) { background.launch { sync(lang) } }
-
-    override fun sync(pkg: String): Boolean = runBlocking { Lang.ALL.filter(::active).map { sync(it) }.all { it } }
-        .also { if (it) synced = System.currentTimeMillis() }
-
-    override fun lastSync(pkg: String): Long = synced
-
 
     override fun noteType(pkg: String, names: List<String>): Pair<Long, List<String>>? =
         if (names.any { it in Lang.JAPANESE.noteTypes }) JAPANESE_ID to fieldNames() else null
@@ -183,10 +145,10 @@ class SrsCards(private val context: Context) : Cards {
         CardStorage.revive(s, text(f["Word"]))?.let { c ->
             s.db.exec("UPDATE cards SET show = ?, episode = ?, scene = ? WHERE id = ?", arrayOf(ctx?.groupValues?.get(1)?.unescape(), ctx?.groupValues?.get(2)?.unescape(), ctx?.let(::place), c.id))
             s.updateCard(c.id, text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), rest(f), (c.tags.split(' ') - CardStorage.REMOVED - Srs.DELETED + tags.split(' ')).filter { it.isNotEmpty() }.distinct().joinToString(" "))
-            return c.id.also { syncSoon(lang) }
+            return c.id
         }
         return s.addCard(text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), ctx?.groupValues?.get(1)?.unescape(),
-            ctx?.groupValues?.get(2)?.unescape(), ctx?.let(::place), rest(f), tags).id.also { syncSoon(lang) }
+            ctx?.groupValues?.get(2)?.unescape(), ctx?.let(::place), rest(f), tags).id
     }
 
     override fun updateNote(pkg: String, nid: Long, tags: Set<String>, fields: List<String>?) {
@@ -203,7 +165,6 @@ class SrsCards(private val context: Context) : Cards {
             s.updateCard(c.id, text(f["Word"]), text(f["Sentence"]), text(f[KnownWords.DEF_BI]), newFields, newTags)
             val gone = CardStorage.names(c.fields) - if (Srs.DELETED in newTags.split(' ')) emptySet() else CardStorage.names(newFields)
             if (gone.isNotEmpty()) background.launch { runCatching { CardStorage.drop(context, gone) } }
-            syncSoon(Lang.JAPANESE)
             return true
         }
         return false

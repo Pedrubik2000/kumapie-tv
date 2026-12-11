@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun CardStorageSection(library: Library) {
-    if (library.settings.server.isNotEmpty()) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val known = remember { library.languages.of(Lang.JAPANESE).known }

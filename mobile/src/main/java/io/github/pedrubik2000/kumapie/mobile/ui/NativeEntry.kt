@@ -64,10 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kumahub.glossary.GlossaryTree
 import kumahub.glossary.GlossaryTree.Block
-import org.json.JSONObject
 import java.net.URLDecoder
-
-internal class Ai(val sense: JSONObject? = null, val loading: Boolean = false, val failed: Boolean = false)
 
 internal const val OPEN_FIRST = 2
 
@@ -76,7 +73,7 @@ private class Ctx(val library: Library, val lang: Lang, val dict: String, val on
 private const val BASE = 15f
 
 @Composable
-internal fun NativeEntry(library: Library, lang: Lang, hw: Headword, group: String?, ai: Ai?, modifier: Modifier, height: Int,
+internal fun NativeEntry(library: Library, lang: Lang, hw: Headword, group: String?, modifier: Modifier, height: Int,
                          onOpen: (String) -> Unit, onTapText: (String, Int) -> Unit) {
     val prefs = library.settings.prefs
     val entries = remember(hw) {
@@ -92,7 +89,6 @@ internal fun NativeEntry(library: Library, lang: Lang, hw: Headword, group: Stri
     }
     var whole by remember(hw) { mutableStateOf(false) }
     Column(modifier.fillMaxWidth().heightIn(max = height.dp).verticalScroll(remember(hw) { ScrollState(0) }), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        ai?.let { AiBox(it) }
         picture?.let { (dict, img) ->
             DictImage(Ctx(library, lang, dict, onOpen, onTapText), img, Modifier.align(Alignment.CenterHorizontally).clickable { whole = !whole }
                 .let { if (whole) it else it.heightIn(max = 240.dp) }, full = whole)
@@ -115,23 +111,6 @@ internal fun NativeEntry(library: Library, lang: Lang, hw: Headword, group: Stri
                 if (open) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items.forEach { bs -> Column { bs.forEach { BlockView(it, ctx, false) } } }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AiBox(ai: Ai) {
-    Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-        val s = ai.sense
-        when {
-            ai.loading -> Text(tr("AI: picking the meaning in this line…"), color = Colors.dim, fontSize = 14.sp)
-            ai.failed -> Text(tr("AI: couldn't ask the PC."), color = Colors.dim, fontSize = 14.sp)
-            s == null -> Text(tr("AI: no clear meaning in this line."), color = Colors.dim, fontSize = 14.sp)
-            else -> {
-                Text("✓ " + s.optString("es"), color = Colors.text, fontSize = 15.sp)
-                Text(s.optString("ja"), color = Colors.text, fontSize = 15.sp)
-                s.optJSONArray("ex")?.let { a -> (0 until minOf(2, a.length())).forEach { Text(a.optString(it), color = Colors.dim, fontSize = 14.sp) } }
             }
         }
     }

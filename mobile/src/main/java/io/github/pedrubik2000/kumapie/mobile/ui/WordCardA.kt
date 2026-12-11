@@ -129,10 +129,10 @@ private fun CardContent(library: Library, ctl: SceneController, hw: Headword?, l
     val tall = (LocalConfiguration.current.screenHeightDp - 340).coerceAtLeast(160)
     if (more) {
         Text("▾ " + tr("less"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp, modifier = Modifier.clickable { setMore(false) })
-        NativeEntry(library, Lang.JAPANESE, hw, null, null, Modifier, tall, onOpen = {}, onTapText = { _, _ -> })
+        NativeEntry(library, Lang.JAPANESE, hw, null, Modifier, tall, onOpen = {}, onTapText = { _, _ -> })
         return
     }
-    if (pictures) NativeEntry(library, Lang.JAPANESE, hw, GlossaryHtml.PICTURES, null, Modifier, 220, onOpen = {}, onTapText = { _, _ -> })
+    if (pictures) NativeEntry(library, Lang.JAPANESE, hw, GlossaryHtml.PICTURES, Modifier, 220, onOpen = {}, onTapText = { _, _ -> })
     val first = choices.choices.getOrNull(choices.chosen)
     if (first == null) Text(tr("No entry in your dictionaries"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp)
     else Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 10.dp)) {

@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.SrsCard
@@ -56,10 +55,8 @@ import io.github.pedrubik2000.kumapie.lang.ReviewSource
 import io.github.pedrubik2000.kumapie.lang.wordRanges
 import kotlinx.coroutines.launch
 
-fun pcReview(api: Api, lang: String) = ReviewSource({ api.srsDue(lang).cards }, { c, r -> api.srsRate(c.word, r, lang = lang) }, api::url)
-
 @Composable
-internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, lang: String, server: Boolean = true, then: ReviewThen? = null) {
+internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, lang: String, then: ReviewThen? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cards by remember { mutableStateOf<List<SrsCard>?>(null) }
@@ -100,7 +97,7 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
         val home = { takeRailLast(); nav.onHome() }
         Box(Modifier.fillMaxSize().onBackKey(cards != null && card == null && error == null) { home() }, contentAlignment = Alignment.Center) {
             when {
-                error != null -> ErrorBox(error!!, onRetry = { error = null; load() }, onSettings = null, server = server)
+                error != null -> ErrorBox(error!!, onRetry = { error = null; load() }, onSettings = null)
                 cards == null -> Text(tr("Loading…"), color = Colors.dim)
                 card == null -> if (then != null) StartsIn(then, home) else { val ok = remember { FocusRequester() }
                     LookEmpty(androidx.compose.material.icons.Icons.Default.Style, tr("All done for now"), tr("Hold ↑ on a word while watching to add it here."), tr("Open Continue watching"), home, Modifier.focusRequester(ok))

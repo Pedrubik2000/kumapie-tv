@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.pedrubik2000.kumapie.data.watchReady
 import io.github.pedrubik2000.kumapie.data.StreamStart
 import io.github.pedrubik2000.kumapie.data.next
 import io.github.pedrubik2000.kumapie.data.nextQuery
@@ -64,7 +63,7 @@ private const val HOLD_MAX_MS = 25_000L
 @Composable
 fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<String, String>) -> Unit, onBack: () -> Unit, onOpen: (io.github.pedrubik2000.kumapie.data.Found) -> Unit, onSeries: (io.github.pedrubik2000.kumapie.data.Found) -> Unit) {
     val context = LocalContext.current
-    var step by remember { mutableStateOf(tr("Asking the PC…")) }
+    var step by remember { mutableStateOf(tr("Loading…")) }
     var error by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
@@ -72,7 +71,6 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     var dictWait by remember { mutableStateOf<String?>(null) }
     var videoFailed by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<EpisodeDetail?>(null) }
-    var next by remember { mutableStateOf("") }
     var last by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     var media by remember { mutableStateOf<Int?>(null) }
@@ -99,7 +97,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             library.discovery as? io.github.pedrubik2000.kumapie.data.Addons, player, query["id"].orEmpty(), query["type"] ?: "series",
             query["show"].orEmpty(), query["title"].orEmpty(), it.url, file) { e -> error = e } }
     }
-    val live = remember { s?.live ?: LiveLines(player) { library.api.discoverSubs(query["type"].orEmpty(), query["id"].orEmpty(), file) } }
+    val live = remember { s?.live ?: LiveLines(player) { emptyList() } }
     DisposableEffect(Unit) { onDispose { s?.leave(); s?.close() } }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { s?.leave() }
     LaunchedEffect(live) { live.run() }
@@ -112,7 +110,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
                 if (state != Player.STATE_ENDED) return
                 if (last) { s?.leave(); (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.finished(query["id"].orEmpty(), query["type"] ?: "series"); finished = true; return }
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
-                if (alone == null) { nextQuery(query, next)?.let(onNext); return }
+                if (alone == null) return
                 val addons = library.discovery as? io.github.pedrubik2000.kumapie.data.Addons ?: return
                 scope.launch {
                     runCatching { addons.next(query, player.duration) { step = tr("Next: episode %1\$d…", it) } }.onSuccess { it?.let(onNext) }.onFailure { error = it.message ?: it.toString() }
@@ -160,36 +158,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             }
         }
         LaunchedEffect(live.fitted, live.pieces, live.english, live.englishOpen, ctl, ctl?.scenes) { ctl?.let { s.fitLanded(it::shift); s.piecesLanded(it::shift); s.englishLanded(it) } }
-    } else LaunchedEffect(Unit) {
-        var held = false
-        val start: () -> Unit = { scope.launch {
-            lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
-            if (!playing) { player.play(); playing = true }
-        } }
-        runCatching {
-            val r = library.api.watchReady(query, step = { step = it }, url = { u ->
-                if (!held) {
-                    held = true
-                    player.setMediaItem(MediaItem.fromUri(u))
-                    player.prepare()
-                    scope.launch { delay(HOLD_MAX_MS); start() }
-                }
-            }, next = { next = it }, file = { file = it })
-            val d = library.episode(r.getString("id"))
-            live.stop()
-            val ep = d.copy(video = r.getString("url"), resume = io.github.pedrubik2000.kumapie.data.resumeAt(player.currentPosition / 1000.0, d.resume))
-            if (playing) { detail = ep; return@runCatching }
-            player.seekTo(((ep.resume ?: 0.0) * 1000).toLong())
-            playing = true
-            detail = ep
-            val c = androidx.compose.runtime.snapshotFlow { ctl }.filterNotNull().first()
-            if (c.scenes.isEmpty()) { lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }; player.play() }
-        }.onFailure {
-            if (it is kotlinx.coroutines.CancellationException) throw it
-            if (!videoFailed) error = it.message ?: it.toString()
-            if (held) start()
-        }
-    }
+    } else LaunchedEffect(Unit) { error = tr("No file is ready for this episode yet: pick one in its files") }
     val d = detail
     val slow by androidx.compose.runtime.produceState(s != null) { delay(WAIT_AFTER_MS); value = true }
     val stuck = error != null && (!playing || videoFailed)

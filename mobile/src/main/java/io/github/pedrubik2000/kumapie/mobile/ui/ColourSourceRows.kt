@@ -45,7 +45,7 @@ internal fun ColourSourceList(library: Library, learning: List<Language>) {
     val scope = rememberCoroutineScope()
     val sources = remember { ColourSources(context, settings, learning, scope) }
     val japanese = learning.firstOrNull { it.lang == Lang.JAPANESE }
-    val jiten = remember { japanese?.let { ColourJiten(it.known, scope, library::syncKnownLists) } }
+    val jiten = remember { japanese?.let { ColourJiten(it.known, scope) } }
     var open by remember { mutableStateOf<String?>(if (jiten != null) JITEN else null) }
     val importFocus = remember { FocusRequester() }
     var focusImport by remember { mutableIntStateOf(0) }

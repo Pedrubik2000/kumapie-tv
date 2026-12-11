@@ -42,7 +42,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.AniListAccount
-import io.github.pedrubik2000.kumapie.data.Api
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.BuildConfig
@@ -66,7 +65,7 @@ internal val SECTIONS = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(library: Library, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit,
+fun SettingsScreen(library: Library, onUpdate: (Updater.Release) -> Unit,
                    section: String? = null) {
     val settings = library.settings
     var open by remember { mutableStateOf(section) }
@@ -83,12 +82,12 @@ fun SettingsScreen(library: Library, onSaved: () -> Unit, onUpdate: (Updater.Rel
                 Column(Modifier.width(380.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
                     SectionList(library, open ?: SECTIONS.first().first) { open = it }
                 }
-                Page(Modifier.weight(1f).widthIn(max = 760.dp)) { SectionContent(library, open ?: SECTIONS.first().first, onSaved, onUpdate) { colouring = true } }
+                Page(Modifier.weight(1f).widthIn(max = 760.dp)) { SectionContent(library, open ?: SECTIONS.first().first, onUpdate) { colouring = true } }
             } else when (val k = open) {
                 null -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp)) {
                     SectionList(library, null) { open = it }
                 }
-                else -> Page(Modifier.padding(padding)) { SectionContent(library, k, onSaved, onUpdate) { colouring = true } }
+                else -> Page(Modifier.padding(padding)) { SectionContent(library, k, onUpdate) { colouring = true } }
             }
         }
     }
@@ -147,13 +146,12 @@ private fun rememberSummaries(library: Library): Map<String, String> {
             .map { l -> "${tr(l.name)} ${dicts.count { it.lang == l.code && it.enabled }}" }.joinToString(" · "),
         "watching" to (if (settings.blurUnwatched) tr("No spoilers on") else tr("No spoilers off")) + " · " +
             tr("popup %1\$d × %2\$d", settings.popupWidth, settings.popupHeight),
-        "device" to listOf(when (settings.owner) { "" -> if (settings.server.isEmpty()) tr("No server") else tr("Nobody's (no sync)"); else -> tr("%s's", settings.owner.replaceFirstChar(Char::uppercase)) },
-            when (settings.menuLanguage) { "en" -> "English"; "es" -> "Español"; else -> tr("Phone's language") }).joinToString(" · "),
+        "device" to when (settings.menuLanguage) { "en" -> "English"; "es" -> "Español"; else -> tr("Phone's language") },
     )
 }
 
 @Composable
-private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, onUpdate: (Updater.Release) -> Unit, onColouring: () -> Unit) {
+private fun SectionContent(library: Library, key: String, onUpdate: (Updater.Release) -> Unit, onColouring: () -> Unit) {
     val settings = library.settings
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val learning = remember { settings.learning() }
@@ -176,8 +174,6 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
         }
         "device" -> {
             MenuLanguage(settings)
-            ServerSection(library, onSaved)
-            LeavePcSection(library, onSaved)
             LookGap(Modifier.padding(vertical = 8.dp))
             TransferSection()
             LookGap(Modifier.padding(vertical = 8.dp)); DeviceFileSection(library); LookGap(Modifier.padding(vertical = 8.dp)); SyncSection(settings); LookGap(Modifier.padding(vertical = 8.dp))
@@ -188,65 +184,10 @@ private fun SectionContent(library: Library, key: String, onSaved: () -> Unit, o
 }
 
 @Composable
-private fun LeavePcSection(library: Library, onSaved: () -> Unit) {
-    if (library.settings.server.isEmpty()) return
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-    LookButton(enabled = !busy, onClick = {
-        busy = true
-        message = tr("Copying your words, cards and progress…")
-        scope.launch {
-            runCatching { library.leavePc() }
-                .onSuccess { message = ""; onSaved() }
-                .onFailure { message = tr("Can't reach %1\$s (%2\$s)", library.settings.server, it.message) }
-            busy = false
-        }
-    }) { CapsText(tr("Use without the PC (keeps your words, cards and progress)")) }
-    if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
-}
-
-@Composable
-private fun ServerSection(library: Library, onSaved: () -> Unit) {
-    val settings = library.settings
-    val scope = rememberCoroutineScope()
-    var server by remember { mutableStateOf(settings.server) }
-    var message by remember { mutableStateOf("") }
-    CapsLabel(tr("Server"), Modifier, Colors.dim)
-    LookTextField(server, { server = it }, placeholder = "https://my-pc.my-tailnet.ts.net:8445",
-        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-    LookButton(primary = true, onClick = {
-        val url = Settings.normalizeServer(server)
-        message = tr("Checking…")
-        scope.launch {
-            runCatching { Api(url).info() }
-                .onSuccess {
-                    settings.server = url
-                    server = url
-                    message = tr("Connected: %1\$s episodes in %2\$s.", it.episodes, it.language)
-                    onSaved()
-                }
-                .onFailure { message = tr("No answer from %1\$s: %2\$s", url, it.message) }
-        }
-    }) { CapsText(tr("Save")) }
-    if (message.isNotEmpty()) Text(message, color = Colors.dim, fontSize = 14.sp)
-}
-
-@Composable
 private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit) {
     val scope = rememberCoroutineScope()
-    var waiting by remember { mutableIntStateOf(0) }
-    var refresh by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
-    LaunchedEffect(refresh) {
-        waiting = library.pending.count()
-    }
     CapsLabel(tr("On this device"), Modifier, Colors.dim)
-    if (library.settings.server.isNotEmpty()) Text(if (waiting == 0) tr("Nothing waiting to be sent to the PC.") else tr("%d reports waiting for the PC (sent when it answers).", waiting),
-        fontSize = 15.sp, color = Colors.dim)
-    if (waiting > 0 && library.settings.server.isNotEmpty()) LookButton(onClick = {
-        scope.launch { library.pending.flush(library.api, force = true); refresh++ }
-    }) { CapsText(tr("Send now")) }
     CardStorageSection(library); LookGap(Modifier.padding(vertical = 8.dp))
     LookButton(onClick = {
         message = tr("Looking for updates…")
@@ -398,7 +339,7 @@ private fun NewEpisodesSection(library: Library, learning: Set<String>) {
     KeyField(rd, { rd = it; library.settings.rdToken = it }, tr("Real-Debrid token (real-debrid.com/apitoken)"), KeyService.REAL_DEBRID)
     TorrentsSwitch(library.settings)
     if ("ja" in learning) KeyField(jimaku, { jimaku = it; library.settings.jimakuKey = it }, tr("Jimaku API key (jimaku.cc > Account), Japanese subtitles"), KeyService.JIMAKU)
-    if (library.settings.server.isEmpty()) AddonsField(library.settings)
+    AddonsField(library.settings)
     if ("ja" in learning) when {
         parakeetJaReady -> Text(tr("Japanese YouTube: Parakeet ja ready (free, offline). About 1 character in 6 differs from people's subtitles."),
             fontSize = 13.sp, color = Colors.dim)
@@ -502,35 +443,6 @@ internal fun MenuLanguage(settings: Settings) {
                 (context as? android.app.Activity)?.recreate()
             })
         }
-    }
-    if (settings.server.isEmpty()) return
-    CapsLabel(tr("This device belongs to"), Modifier, Colors.dim)
-    Text(tr("Episodes made here go to the PC, and the PC's new episodes come here (on Wi-Fi)."), color = Colors.dim, fontSize = 14.sp)
-    var owner by remember { mutableStateOf(settings.owner) }
-    var asking by remember { mutableStateOf<Pair<String, String>?>(null) }
-    fun setOwner(key: String) {
-        owner = key
-        settings.owner = key
-        if (key.isNotBlank()) {
-            io.github.pedrubik2000.kumapie.mobile.local.SyncWorker.schedule(context)
-            io.github.pedrubik2000.kumapie.mobile.local.SyncWorker.now(context)
-        }
-    }
-    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        listOf("pedro" to "Pedro", "" to tr("Nobody (no sync)")).forEach { (key, label) ->
-            LookChip(selected = owner == key, label = { Text(label) }, onClick = {
-                if (owner.isBlank() || key == owner) setOwner(key) else asking = key to label
-            })
-        }
-    }
-    asking?.let { (key, name) ->
-        LookDialog(if (key.isBlank()) tr("Stop syncing this device?") else tr("Make this %s's device?", name), { asking = null },
-            body = { Text(if (key.isBlank()) tr("Episodes made here stay on this device, and the PC's new episodes stop coming here.")
-                else tr("Episodes made here will go to %1\$s's library on the PC, and this device's known words will count as %1\$s's.", name)) },
-            buttons = {
-                Pill(tr("Cancel"), { asking = null })
-                Pill(if (key.isBlank()) tr("Stop syncing") else tr("Yes, it's %s's", name), { setOwner(key); asking = null }, primary = true)
-            })
     }
 }
 

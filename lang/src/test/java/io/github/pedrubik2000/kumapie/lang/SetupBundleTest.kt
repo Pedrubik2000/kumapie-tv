@@ -102,7 +102,7 @@ class SetupBundleTest {
     @Test fun sealedBundleOpensWithTheSameSecretAndNotWithAnother() {
         val client = SetupBundle.ephemeral()
         val prefs = paired(pubOf(client))
-        val a = SetupBundle.serve("", secret, "tab", prefs, none, sig(secret, none), 2_000L)
+        val a = SetupBundle.serve(secret, "tab", prefs, none, sig(secret, none), 2_000L)
         assertEquals(200, a.status)
         assertTrue(DeviceSync.verify(secret, "/setup\n".toByteArray() + a.body, a.sig))
         assertFalse(DeviceSync.verify(secret, a.body, a.sig))
@@ -115,21 +115,20 @@ class SetupBundleTest {
         val real = SetupBundle.ephemeral()
         val thief = SetupBundle.ephemeral()
         val body = JSONObject().put("pub", pubOf(thief)).toString().toByteArray()
-        val a = SetupBundle.serve("", secret, "tab", paired(pubOf(real)), body, sig(secret, body), 2_000L)
+        val a = SetupBundle.serve(secret, "tab", paired(pubOf(real)), body, sig(secret, body), 2_000L)
         assertEquals(200, a.status)
         assertFalse(runCatching { SetupBundle.open(secret, thief, a.body) }.isSuccess)
         assertTrue(runCatching { SetupBundle.open(secret, real, a.body) }.isSuccess)
-        assertEquals(403, SetupBundle.serve("", secret, "tab", hub(), none, sig(secret, none), 2_000L).status)
+        assertEquals(403, SetupBundle.serve(secret, "tab", hub(), none, sig(secret, none), 2_000L).status)
     }
 
     @Test fun onlyAPairedSignedPeerIsAnswered() {
         val prefs = paired("AAAA")
-        assertEquals(403, SetupBundle.serve("", secret, "tab", prefs, none, null, 2_000L).status)
-        assertEquals(403, SetupBundle.serve("", secret, "tab", prefs, none, sig(other, none), 2_000L).status)
-        assertEquals(403, SetupBundle.serve("", null, "tab", prefs, none, sig(secret, none), 2_000L).status)
-        assertEquals(403, SetupBundle.serve("", secret, "tab", prefs, none, DeviceSync.sign(secret, none), 2_000L).status)
-        assertEquals(409, SetupBundle.serve("http://pc:8769", secret, "tab", prefs, none, sig(secret, none), 2_000L).status)
-        val bad = SetupBundle.serve("", secret, "tab", prefs, none, sig(secret, none), 2_000L)
+        assertEquals(403, SetupBundle.serve(secret, "tab", prefs, none, null, 2_000L).status)
+        assertEquals(403, SetupBundle.serve(secret, "tab", prefs, none, sig(other, none), 2_000L).status)
+        assertEquals(403, SetupBundle.serve(null, "tab", prefs, none, sig(secret, none), 2_000L).status)
+        assertEquals(403, SetupBundle.serve(secret, "tab", prefs, none, DeviceSync.sign(secret, none), 2_000L).status)
+        val bad = SetupBundle.serve(secret, "tab", prefs, none, sig(secret, none), 2_000L)
         assertEquals(422, bad.status)
         assertEquals("Could not copy the setup.", String(bad.body))
     }
@@ -137,11 +136,11 @@ class SetupBundleTest {
     @Test fun setupIsServedOnceAndOnlyWithinTenMinutesOfAllow() {
         val pub = pubOf(SetupBundle.ephemeral())
         val prefs = paired(pub)
-        assertEquals(200, SetupBundle.serve("", secret, "tab", prefs, none, sig(secret, none), 1_000L + 600_000L).status)
-        assertEquals(403, SetupBundle.serve("", secret, "tab", prefs, none, sig(secret, none), 1_500L).status)
+        assertEquals(200, SetupBundle.serve(secret, "tab", prefs, none, sig(secret, none), 1_000L + 600_000L).status)
+        assertEquals(403, SetupBundle.serve(secret, "tab", prefs, none, sig(secret, none), 1_500L).status)
         val late = paired(pub)
-        assertEquals(403, SetupBundle.serve("", secret, "tab", late, none, sig(secret, none), 1_000L + 600_001L).status)
-        assertEquals(403, SetupBundle.serve("", secret, "tab", late, none, sig(secret, none), 1_500L).status)
+        assertEquals(403, SetupBundle.serve(secret, "tab", late, none, sig(secret, none), 1_000L + 600_001L).status)
+        assertEquals(403, SetupBundle.serve(secret, "tab", late, none, sig(secret, none), 1_500L).status)
     }
 
     @Test fun anOldPairWithoutAPubStillPairsButGetsNoSetup() {
@@ -152,7 +151,7 @@ class SetupBundleTest {
         assertEquals(DeviceSync.code(secret), a.code)
         allowIt(prefs, a, 1_000L)
         assertEquals(200, req(prefs, "tab", secret, "", "me").status)
-        assertEquals(403, SetupBundle.serve("", secret, "tab", prefs, none, sig(secret, none), 2_000L).status)
+        assertEquals(403, SetupBundle.serve(secret, "tab", prefs, none, sig(secret, none), 2_000L).status)
     }
 
     @Test fun theCodeDependsOnThePub() {

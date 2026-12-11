@@ -55,7 +55,7 @@ internal fun TvCrashPrompt(show: Boolean, startMs: Long = 2_000) {
     val r = report
     if (show && r != null) {
         val env = remember { CrashCollector.env(context, "tv", BuildConfig.VERSION_NAME) }
-        TvCrashDialog({ CrashCollector.send(context, r, env, CrashReports.QR_CAP) }, { CrashCollector.mark(context) }, { report = null })
+        TvCrashDialog({ CrashCollector.send(r, env, CrashReports.QR_CAP) }, { CrashCollector.mark(context) }, { report = null })
     }
 }
 
@@ -64,7 +64,6 @@ internal fun TvCrashDialog(send: suspend () -> Delivery, mark: () -> Unit, close
                            question: String = tr("kumapie closed unexpectedly last time. Send the crash report?"),
                            detail: String = tr("Sends the error, the device model and the app version — nothing else.")) {
     var phase by remember { mutableStateOf("ask") }
-    var refused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focus = remember(phase) { FocusRequester() }
     val openedAt = remember { System.nanoTime() }
@@ -83,19 +82,14 @@ internal fun TvCrashDialog(send: suspend () -> Delivery, mark: () -> Unit, close
                             Button(onClick = {
                                 mark()
                                 phase = "sending"
-                                scope.launch { val d = send(); refused = d.refused; phase = d.issue ?: "sent" }
+                                scope.launch { phase = send().issue }
                             }, modifier = Modifier.focusRequester(focus)) { Caps(tr("Send"), fontSize = 16.sp) }
                             Button(onClick = no) { Caps(tr("Not now"), fontSize = 16.sp) }
                         }
                     }
                     "sending" -> Text(tr("Sending…"), color = Colors.text, fontSize = 20.sp)
-                    "sent" -> {
-                        Text(tr("Sent to your kumapie PC."), color = Colors.text, fontSize = 20.sp)
-                        Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Caps(tr("OK"), fontSize = 16.sp) }
-                    }
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            if (refused) Text(tr("Your kumapie PC refused the report."), color = Colors.dim, fontSize = 16.sp)
                             Text(tr("Scan with your phone to open a ready-filled GitHub issue."), color = Colors.text, fontSize = 20.sp)
                             Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Caps(tr("Close"), fontSize = 16.sp) }
                         }

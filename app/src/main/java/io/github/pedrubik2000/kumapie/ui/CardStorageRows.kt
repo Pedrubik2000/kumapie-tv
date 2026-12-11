@@ -21,7 +21,6 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun CardStorageRows(settings: Settings) {
-    if (settings.server.isNotEmpty()) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val known = remember { tvLanguages(context, settings).of(Lang.JAPANESE).known }

@@ -41,13 +41,12 @@ class DeviceSyncTest {
         assertEquals(emptyList<DeviceSync.Asking>(), DeviceSync.live(listOf(fresh), 120_001))
     }
 
-    @Test fun aPcStaysTheServerAndUnpairedRequestsAreRefused() {
+    @Test fun unpairedRequestsAreRefused() {
         val body = "{}".toByteArray()
         val sig = DeviceSync.sign(secret, body)
-        assertEquals(409, DeviceSync.refusal("http://192.168.0.10:8769", secret, body, sig)?.status)
-        assertEquals(403, DeviceSync.refusal("", null, body, sig)?.status)
-        assertEquals(403, DeviceSync.refusal("", secret, body, DeviceSync.sign("50".repeat(32), body))?.status)
-        assertNull(DeviceSync.refusal("", secret, body, sig))
+        assertEquals(403, DeviceSync.refusal(null, body, sig)?.status)
+        assertEquals(403, DeviceSync.refusal(secret, body, DeviceSync.sign("50".repeat(32), body))?.status)
+        assertNull(DeviceSync.refusal(secret, body, sig))
     }
 
     @Test fun oneExchangeLeavesBothWithTheUnionAndASecondMovesNothing() {

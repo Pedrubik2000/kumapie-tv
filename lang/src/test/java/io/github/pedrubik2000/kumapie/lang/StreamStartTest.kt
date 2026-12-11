@@ -37,10 +37,9 @@ class StreamStartTest {
         assertEquals(25.0, (StreamStart.of(alone, 25.0) as StreamStart.Alone).resumeAt)
     }
 
-    @Test fun noLinkGoesToThePc() {
-        val pc = alone - "url"
-        assertEquals(StreamStart.Pc(pc), StreamStart.of(pc, 612.0))
-        assertEquals(StreamStart.Pc(alone + ("url" to "")), StreamStart.of(alone + ("url" to ""), 612.0))
+    @Test fun noLinkIsNotAStream() {
+        assertNull(StreamStart.of(alone - "url", 612.0))
+        assertNull(StreamStart.of(alone + ("url" to ""), 612.0))
     }
 
     @Test fun aPickedLinkPutsTheTitleOnHome() = runBlocking {
@@ -61,19 +60,4 @@ class StreamStartTest {
         assertNull(kept)
     }
 
-    @Test fun aPickedTorrentGoesToThePcWithoutHome() = runBlocking {
-        val home = Home()
-        val f = JSONObject().put("hash", "abc").put("file", "Frieren 03.mkv").put("idx", 2).put("short", "1080p")
-        val (query, kept) = StreamStart.picked(home, frieren, "kitsu:46474:3", "Sousou no Frieren 3", f, kept = false)
-        assertEquals(emptyList<Found>(), home.saved)
-        assertNull(kept)
-        assertEquals(StreamStart.Pc(query), StreamStart.of(query, 612.0))
-        assertEquals(listOf("abc", "2", "1080p"), listOf(query["hash"], query["idx"], query["label"]))
-    }
-
-    @Test fun theReadyFileGoesToThePc() {
-        val q = StreamStart.ready(frieren, "kitsu:46474:3", "Sousou no Frieren 3")
-        assertEquals(mapOf("lang" to "ja", "type" to "series", "id" to "kitsu:46474:3", "title" to "Sousou no Frieren 3", "show" to "Sousou no Frieren"), q)
-        assertEquals(StreamStart.Pc(q), StreamStart.of(q, null))
-    }
 }

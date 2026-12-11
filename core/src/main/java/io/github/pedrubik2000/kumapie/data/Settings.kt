@@ -30,10 +30,6 @@ class Settings(context: Context) {
         get() = prefs.getString("ui_lang", "") ?: ""
         set(value) { prefs.edit().putString("ui_lang", value).apply(); io.github.pedrubik2000.kumapie.i18n.Tr.use(value) }
 
-    var server: String
-        get() = prefs.getString("server", "") ?: ""
-        set(value) = prefs.edit().putString("server", normalizeServer(value)).apply()
-
     var addons: List<String>
         get() = prefs.getString("addons", "").orEmpty().lines().filter { it.isNotBlank() }
         set(value) = prefs.edit().putString("addons", value.joinToString("\n")).apply()
@@ -198,10 +194,6 @@ class Settings(context: Context) {
     companion object {
         const val TORRENTS = "torrents_on"
         const val SONG_LYRICS = "song_lyrics"
-        fun normalizeServer(value: String): String {
-            val v = value.trim().trimEnd('/')
-            return if (v.isEmpty() || v.startsWith("http://") || v.startsWith("https://")) v else "https://$v"
-        }
     }
 }
 

@@ -37,7 +37,7 @@ class SettingsAccentTest {
 
     @Test fun rightChangesTheAccentAndTheRowKeepsFocus() {
         SettingsFocus.returning = true
-        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onSaved = {}, onUpdate = {}) }
+        rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
         rule.waitForIdle()
         rule.onNodeWithText("Accent colour").requestFocus()
         rule.waitForIdle()

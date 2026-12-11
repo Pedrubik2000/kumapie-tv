@@ -503,15 +503,6 @@ class AniListSyncTest {
         assertTrue(saved.isEmpty())
     }
 
-    @Test fun keepFromPcSendsNothing() = runBlocking {
-        prefs.edit().putString("alone_ja_kitsu:1", "").putString("alone_ja_kitsu:2", "").commit()
-        val e = Episode("kitsu:2:3", "Episode 3", 1, 3, 1400.0, "", 0, 0, 0, 10.0)
-        Addons(emptyList(), prefs, sync()).keepFromPc(listOf(Found("kitsu:1", "series", "Kept", "", "")),
-            listOf(Show("kitsu:2", "Two", "stream", "", listOf(e), "ja") to e))
-        assertEquals(0, asked)
-        assertNull(prefs.getString("anilist_queue", null))
-    }
-
     @Test fun noTokenNoCall() {
         prefs.edit().putString("anilist_token", "").commit()
         sync().added("kitsu:1")

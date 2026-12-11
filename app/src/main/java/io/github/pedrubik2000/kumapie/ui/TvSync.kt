@@ -246,5 +246,5 @@ private fun lost(pairing: LivePairing, line: String): String {
 
 private fun setHub(context: Context, settings: Settings, on: Boolean) {
     settings.prefs.edit().putBoolean(DeviceSync.ANSWERS, on).putBoolean(DeviceSync.BACKGROUND, on).apply()
-    if (on) { SyncListener.start(context); SyncService.start(context) } else { SyncListener.stop(context); SyncService.stop(context) }
+    if (on) { SyncListener.start(context); SyncService.start(context) } else { SyncListener.quiet(context); SyncService.stop(context) }
 }

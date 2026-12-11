@@ -53,10 +53,17 @@ object SyncListener {
         lateinit var s: HubServer
         s = HubServer(store, port, null, log = { runCatching { Log.i("kumapie", it) } }, tr = { tr(it) }, onChange = { KumapieHub.mirror(s) },
             gate = { if (it == "/pair" && !pairable) refused else KumapieHub.gate(app, it) },
-            setup = { d, secrets, sig, body -> if (d == SharePeer.hub(app)) refused else KumapieHub.setup(app, store, d, secrets, sig, body) },
+            setup = { d, secrets, sig, body -> if (d != null && d == SharePeer.hub(app)) refused else KumapieHub.setup(app, store, d, secrets, sig, body) },
             merger = { req -> check(SharePeer.mayMerge(app, req)) { "share only" }; KumapieHub.merge(app, store, req) })
         KumapieHub.current = s
         return s
+    }
+
+    @Synchronized fun quiet(context: Context) {
+        if (DeviceSync.with(io.github.pedrubik2000.kumapie.data.Settings(context)) == null) return stop(context)
+        pairable = false
+        registration?.let { r -> runCatching { context.applicationContext.getSystemService(NsdManager::class.java).unregisterService(r) } }
+        registration = null
     }
 
     @Synchronized fun stop(context: Context) {

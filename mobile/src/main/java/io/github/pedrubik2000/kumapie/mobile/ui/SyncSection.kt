@@ -74,7 +74,7 @@ internal fun SyncSection(settings: Settings) {
     fun answer(on: Boolean) = withLan {
         answers = on
         settings.prefs.edit().putBoolean(DeviceSync.ANSWERS, on).apply()
-        if (on) SyncListener.start(context) else { SyncListener.stop(context); SyncService.stop(context) }
+        if (on) SyncListener.start(context) else { SyncListener.quiet(context); SyncService.stop(context) }
     }
     fun keep(on: Boolean) {
         background = on

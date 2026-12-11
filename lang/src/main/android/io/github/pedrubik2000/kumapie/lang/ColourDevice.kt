@@ -12,7 +12,7 @@ object ColourDevice {
             SyncListener.start(context)
             if (settings.prefs.getBoolean(DeviceSync.BACKGROUND, false)) SyncService.start(context)
         } else {
-            SyncListener.stop(context)
+            SyncListener.quiet(context)
             SyncService.stop(context)
         }
     }

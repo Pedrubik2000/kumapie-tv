@@ -6,18 +6,22 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.lang.CardMedia
 import io.github.pedrubik2000.kumapie.lang.Cards
 import io.github.pedrubik2000.kumapie.lang.OwnCards
 import kumahub.srs.CardWire
+import kumahub.srs.ReviewLimits
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
 import kumahub.srs.cardByKey
 import kumahub.srs.putCard
+import kumahub.srs.hub.HubServer
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
+import kotlin.concurrent.thread
 
 class CardsProvider : ContentProvider() {
     companion object {
@@ -59,9 +63,39 @@ class CardsProvider : ContentProvider() {
         allowed()
         if (uri.pathSegments != listOf("rate")) return 0
         val rating = v?.getAsInteger("rating")?.takeIf { it in 1..4 } ?: throw IllegalArgumentException("rating 1-4")
+        val id = v.getAsLong("id")?.takeIf { it > 0 } ?: throw IllegalArgumentException("id: the review's own unique id")
         val c = card(uri) ?: return 0
-        own.rate(c.id, rating)
+        if (" ${c.tags} ".let { " ${Srs.DELETED} " in it || " ${ReviewLimits.SUSPENDED} " in it }) throw IllegalStateException("card deleted or suspended")
+        val srs = own.srs
+        synchronized(srs.mineLock) {
+            if (srs.db.query("SELECT 1 FROM revlog WHERE id = ?", arrayOf(id)) { 1 }.isEmpty()) srs.rate(c.id, rating, revlogId = id)
+        }
         return 1
+    }
+
+    private fun write(target: File): ParcelFileDescriptor {
+        if (target.exists()) throw FileNotFoundException("${target.name} exists")
+        val (read, write) = ParcelFileDescriptor.createReliablePipe()
+        thread(name = "card-media-in") {
+            val part = File.createTempFile(".${target.name}.", ".part", target.parentFile)
+            runCatching {
+                ParcelFileDescriptor.AutoCloseInputStream(read).use { i ->
+                    part.outputStream().use { o ->
+                        val buf = ByteArray(1 shl 16)
+                        var n = 0L
+                        while (true) {
+                            val k = i.read(buf)
+                            if (k < 0) break
+                            n += k
+                            check(n <= HubServer.MAX_BODY) { "over 64 MB" }
+                            o.write(buf, 0, k)
+                        }
+                    }
+                }
+                check(!target.exists() && part.renameTo(target)) { "${target.name} exists" }
+            }.onFailure { part.delete(); Log.w("kumapie", "card media ${target.name} not added: $it") }
+        }
+        return write
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
@@ -71,7 +105,7 @@ class CardsProvider : ContentProvider() {
         val file = File(CardMedia.dir(requireNotNull(context)), name)
         return when (mode) {
             "r" -> ParcelFileDescriptor.open(file.takeIf { it.isFile } ?: throw FileNotFoundException(uri.toString()), ParcelFileDescriptor.MODE_READ_ONLY)
-            "w", "wt" -> ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE)
+            "w", "wt" -> write(file)
             else -> throw SecurityException("modes r, w, wt")
         }
     }

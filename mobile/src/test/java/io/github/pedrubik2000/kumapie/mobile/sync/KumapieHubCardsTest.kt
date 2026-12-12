@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.lang.Cards
 import io.github.pedrubik2000.kumapie.lang.KumapieHub
+import io.github.pedrubik2000.kumapie.lang.hubTakesCards
 import kumahub.srs.CardWire
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
@@ -12,7 +13,9 @@ import kumahub.srs.cardByKey
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +31,18 @@ import java.net.URL
 class KumapieHubCardsTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private val secret = "5a".repeat(32)
+
+    @Test fun cardsGoOnlyToAHubThatTakesThem() {
+        File(ctx.filesDir, "hub").deleteRecursively()
+        val store = KumapieHub.store(ctx).also { it.addPeer("PC-bbbbbb", secret) }
+        val old = kumahub.srs.hub.HubServer(store, 0, InetAddress.getLoopbackAddress()).also { it.start() }
+        try { assertFalse(hubTakesCards("127.0.0.1:${old.localPort}", "PC-bbbbbb", secret)) } finally { old.stop() }
+        val now = KumapieHub.newServer(ctx, store, 0, InetAddress.getLoopbackAddress()).also { it.start() }
+        try {
+            assertTrue(hubTakesCards("127.0.0.1:${now.localPort}", "PC-bbbbbb", secret))
+            assertFalse(hubTakesCards("127.0.0.1:${now.localPort}", "PC-cccccc", secret))
+        } finally { now.stop() }
+    }
 
     @Test fun aCardSentToTheHubLandsInItsOwnStoreAndIsConfirmed() {
         File(ctx.filesDir, "hub").deleteRecursively()

@@ -27,9 +27,15 @@ object PcSync {
 
     private val prefs = FilePeerPrefs(File(android.content.Context.dataDir, "sync/peer.properties"))
     val prefsForHub: kumahub.srs.PeerPrefs get() = prefs
-    val peer = PeerSync(prefs, { Store.srs }, "PC", SyncProtocol.KUMAPIE, { android.util.Log.i("kumapie", it) }, ::addProgress, ::took, media = { Store.mediaDir }).also {
+    private fun newPeer(media: (() -> File)?) = PeerSync(prefs, { Store.srs }, "PC", SyncProtocol.KUMAPIE, { android.util.Log.i("kumapie", it) }, ::addProgress, ::took, media = media)
+    val peer = newPeer(null).also {
         if (prefs.get(PeerSync.DEVICE_NAME).isNullOrBlank()) prefs.put(PeerSync.DEVICE_NAME, SyncProtocol.deviceName(SyncProtocol.KUMAPIE, System.getenv("COMPUTERNAME") ?: "PC"))
     }
+    private val carded by lazy { newPeer { Store.mediaDir } }
+
+    private fun syncing(): PeerSync = prefs.get(PeerSync.SECRET)
+        ?.takeIf { peer.paired() && io.github.pedrubik2000.kumapie.lang.hubTakesCards(peer.hub(), peer.deviceName(), it) { m -> android.util.Log.i("kumapie", m) } }
+        ?.let { carded } ?: peer
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var status by mutableStateOf(said())
@@ -72,7 +78,7 @@ object PcSync {
                 val until = System.currentTimeMillis() + WAIT_MS
                 while (true) {
                     when (val s = peer.pair(address.trim().let { if (':' in it) it else "$it:${HubScan.PORT}" })) {
-                        is PeerSync.PairState.Paired -> { show("Paired with ${s.name}. Syncing…"); peer.sync(); break }
+                        is PeerSync.PairState.Paired -> { show("Paired with ${s.name}. Syncing…"); syncing().sync(); break }
                         is PeerSync.PairState.Waiting -> show("On the tablet, allow ${peer.deviceName()} (code ${s.code})")
                         is PeerSync.PairState.Failed -> { show(s.why); return@working }
                     }
@@ -86,7 +92,7 @@ object PcSync {
 
     fun syncNow() { scope.launch { sync() } }
 
-    private suspend fun sync() { working { peer.sync() }; show() }
+    private suspend fun sync() { working { syncing().sync() }; show() }
 }
 
 object PcHub {

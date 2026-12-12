@@ -29,7 +29,3 @@ internal class CardSide(private val context: Context, private val hub: String) {
 
     fun move(address: String, device: String, secret: String) = client.move(address, device, secret)
 }
-
-fun hubTakesCards(address: String, device: String, secret: String): Boolean = runCatching {
-    kumahub.srs.PeerSync.open(address, "/media/put", device, secret, ByteArray(0)).run { try { responseCode == 400 } finally { disconnect() } }
-}.getOrDefault(false)

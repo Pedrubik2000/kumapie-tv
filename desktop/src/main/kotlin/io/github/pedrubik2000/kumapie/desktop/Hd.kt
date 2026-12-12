@@ -4,11 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.hachidori.HachidoriPc
-import io.github.pedrubik2000.hachidori.PcRemote
+import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
 import java.io.File
-import java.net.InetSocketAddress
-import java.net.Socket
 
 object Hd {
     val pc = HachidoriPc()
@@ -34,9 +32,9 @@ object Hd {
             ?: return run { problem = "Hachidori isn't packaged in this build" }
         val dll = System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map { File(it, "hachidori_native.dll") }.firstOrNull { it.isFile }
             ?: return run { problem = "hachidori_native.dll is missing" }
-        val taken = runCatching { Socket().use { it.connect(InetSocketAddress("127.0.0.1", PcStore.PC_PORT), 500) } }.isSuccess
-        val store = if (taken) PcRemote() else PcStore(PcStore.defaultDir(), dll, languages = File(ext, "vendor/languages")).also { it.serve() }
         pc.log = { System.err.println("hachidori: $it") }
+        val store = PcShared(PcStore.defaultDir(), log = pc.log) { PcStore(PcStore.defaultDir(), dll, languages = File(ext, "vendor/languages")) }
+        Runtime.getRuntime().addShutdownHook(Thread { runCatching { store.close() } })
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; box = null }
         pc.onPopupBounds = { box = it }

@@ -56,7 +56,6 @@ compose.desktop {
         mainClass = "io.github.pedrubik2000.kumapie.desktop.MainKt"
         jvmArgs += listOf("-Xmx1g", "-XX:+ExplicitGCInvokesConcurrent")
         jvmArgs += "-Djava.library.path=${"$"}APPDIR/resources"
-        System.getenv("KUMAPIE_VLC")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.vlc=" + it.replace('\\', '/') }
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
@@ -82,7 +81,20 @@ val hdExt by tasks.registering(Sync::class) {
     into(layout.projectDirectory.dir("appResources/windows/hachidori-ext"))
 }
 
-tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(hdExt) }
+val vlcLib by tasks.registering(Sync::class) {
+    val vlc = System.getenv("KUMAPIE_VLC")?.takeIf { it.isNotBlank() }
+    onlyIf { vlc != null }
+    vlc?.let {
+        from(it) {
+            include("libvlc.dll", "libvlccore.dll", "COPYING.txt", "plugins/**")
+            exclude("plugins/gui/**", "plugins/lua/**", "plugins/access_output/**", "plugins/stream_out/**", "plugins/mux/**",
+                "plugins/visualization/**", "plugins/video_splitter/**", "plugins/services_discovery/**", "plugins/plugins.dat")
+        }
+    }
+    into(layout.projectDirectory.dir("appResources/windows/vlc"))
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(hdExt, vlcLib) }
 
 val scratchAppData = System.getenv("KUMAPIE_TEST_APPDATA")?.takeIf { it.isNotBlank() } ?: layout.buildDirectory.dir("appdata").get().asFile.path
 

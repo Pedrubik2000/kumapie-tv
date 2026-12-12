@@ -36,11 +36,12 @@ import org.jetbrains.skia.Rect as SkRect
 
 object Vlc {
     private val folder = (System.getenv("KUMAPIE_VLC") ?: System.getProperty("kumapie.vlc"))?.takeIf { it.isNotBlank() }
+        ?: System.getProperty("compose.application.resources.dir")?.let { java.io.File(it, "vlc") }?.takeIf { java.io.File(it, "libvlc.dll").isFile }?.path
 
     val factory: MediaPlayerFactory by lazy {
         folder?.let { System.setProperty("jna.library.path", it) }
         val found = NativeDiscovery().discover()
-        check(found) { "libVLC not found: install VLC 3 or set KUMAPIE_VLC to its folder" }
+        check(found) { "libVLC not found: reinstall kumapie, or install VLC 3" }
         MediaPlayerFactory(*listOfNotNull("--no-video-title-show", "--quiet", "--no-audio".takeIf { System.getProperty("kumapie.shot") != null }).toTypedArray())
     }
 }

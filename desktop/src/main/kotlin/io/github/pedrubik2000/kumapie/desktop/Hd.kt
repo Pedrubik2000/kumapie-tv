@@ -37,7 +37,7 @@ object Hd {
         val store = if (taken) PcRemote() else PcStore(PcStore.defaultDir(), dll, languages = File(ext, "vendor/languages")).also { it.serve() }
         pc.log = { System.err.println("hachidori: $it") }
         pc.onPopupShown = { showing = true }
-        pc.onPopupHidden = { showing = false }
+        pc.onPopupHidden = { showing = false; box = null }
         pc.onPopupBounds = { box = it }
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, app = "kumapie")
         ready = true

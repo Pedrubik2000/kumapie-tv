@@ -118,7 +118,7 @@ internal sealed interface Screen {
 @Composable
 internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     val context = remember { android.content.Context() }
-    val settings = remember { Settings(context).also { Jimaku.cache = context.cacheDir; if (listOf(Settings.TORRENTS, "addons", "rd_token").none(it.prefs::contains)) it.streamTorrents(true) } }
+    val settings = remember { Settings(context).also { Jimaku.cache = context.cacheDir; if (listOf(Settings.TORRENTS, "addons", "rd_token").none(it.prefs::contains)) { it.addons = listOf(Addons.KITSU); it.streamTorrents(true) } } }
     LaunchedEffect(Unit) { PcShare.store.sweep(settings.prefs); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.pedrubik2000.kumapie.torrent.TorrentEngine.sweep(context.cacheDir) } }
     val urls = settings.addons
     val addons = remember(urls) { Addons(urls, settings.prefs) }

@@ -7,7 +7,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 object PcCut {
-    fun line(src: String, startMs: Long, endMs: Long): File? = runCatching {
+    fun line(src: String, startMs: Long, endMs: Long, opus: Boolean = false): File? = runCatching {
         val out = File.createTempFile("kumapie-cut-", ".ogg")
         val done = CountDownLatch(1)
         val mp = Vlc.factory.mediaPlayers().newMediaPlayer()
@@ -23,7 +23,7 @@ object PcCut {
                 ":no-sout-video",
                 ":start-time=${startMs / 1000.0}",
                 ":stop-time=${endMs / 1000.0}",
-                ":sout=#transcode{acodec=vorb,ab=96,channels=2,samplerate=44100}:std{access=file,mux=ogg,dst=$dst}",
+                ":sout=#transcode{" + (if (opus) "acodec=opus,ab=96,channels=2,samplerate=48000" else "acodec=vorb,ab=96,channels=2,samplerate=44100") + "}:std{access=file,mux=ogg,dst=$dst}",
             ) && done.await(60, TimeUnit.SECONDS)
         } finally {
             mp.controls().stop()

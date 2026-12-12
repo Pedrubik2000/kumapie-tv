@@ -140,7 +140,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             try { if (player.snapshot(f, 640)) f.readBytes() else null } finally { f.delete() }
         }
         Hd.pc.sceneAudio = {
-            ctl.scene.cues.getOrNull(hdLine)?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
+            ctl.scene.cues.getOrNull(hdLine)?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong(), opus = true) }
                 ?.let { f -> try { f.readBytes() } finally { f.delete() } }
         }
         keys = handler@{ e ->

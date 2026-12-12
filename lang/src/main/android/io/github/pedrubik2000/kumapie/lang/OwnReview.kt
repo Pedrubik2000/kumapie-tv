@@ -35,7 +35,8 @@ suspend fun noteCard(context: android.content.Context, note: Long): SrsCard? = w
 private fun media(context: android.content.Context, fields: String): Pair<String, String> {
     val (audio, image) = runCatching { CardMedia.names(org.json.JSONObject(fields).let { o -> o.keys().asSequence().map { o.optString(it) }.toList() }) }.getOrDefault(null to null)
     fun uri(name: String?) = name?.let { CardMedia.file(context, it) }?.let { android.net.Uri.fromFile(it).toString() }.orEmpty()
-    val streamed = audio?.takeIf { uri(it).isEmpty() && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
+    val streamed = audio?.takeIf { uri(it).isEmpty() && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) &&
+        DeviceSync.with(io.github.pedrubik2000.kumapie.data.Settings(context)) != null }
     return (streamed?.let { HUB + it } ?: uri(audio)) to uri(image)
 }
 

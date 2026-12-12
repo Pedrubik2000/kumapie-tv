@@ -133,14 +133,20 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
         "device" -> {
             SyncRows()
             HubRows()
+            Choice("Run setup again", "AniList, where your videos come from, and downloads", "Run") { Setup.open = true }
             Choice("Keep syncing when kumapie is closed", "Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows", if (Background.on) "On" else "Off", Background::flip)
         }
         "storage" -> {
-            var deleteWatched by remember { mutableStateOf(settings.prefs.getBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, true)) }
-            Choice("Delete watched episodes a day after", "Saved episodes you finished", if (deleteWatched) "On" else "Off") {
-                deleteWatched = !deleteWatched; settings.prefs.edit().putBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, deleteWatched).apply()
-            }
+            DeleteWatchedRow(settings)
         }
+    }
+}
+
+@Composable
+internal fun DeleteWatchedRow(settings: Settings) {
+    var deleteWatched by remember { mutableStateOf(settings.prefs.getBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, true)) }
+    Choice("Delete watched episodes a day after", "Saved episodes you finished", if (deleteWatched) "On" else "Off") {
+        deleteWatched = !deleteWatched; settings.prefs.edit().putBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, deleteWatched).apply()
     }
 }
 

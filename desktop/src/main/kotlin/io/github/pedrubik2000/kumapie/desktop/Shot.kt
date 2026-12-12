@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,8 @@ fun shot(args: Array<String>) = runBlocking {
     val screens = listOf("home" to Screen.Tabbed(Tab.HOME), "library" to Screen.Tabbed(Tab.LIBRARY), "review" to Screen.Tabbed(Tab.REVIEW), "stats" to Screen.Tabbed(Tab.STATS), "discover" to Screen.Tabbed(Tab.DISCOVER), "settings" to Screen.Tabbed(Tab.SETTINGS)) +
         listOfNotNull(found?.let { "title" to Screen.StreamTitle(it, Tab.HOME) }) +
         going.map { (sh, e) -> "player" to Screen.Stream(StreamPick(sh.found(), e.id, pickName(sh.title, e.number)), Screen.Tabbed(Tab.HOME)) }
+    if (!settings.prefs.contains(Settings.TORRENTS)) settings.streamTorrents(true)
+    val demo = File(out, "demo-videos").apply { File(this, "Frieren").mkdirs(); (1..3).forEach { File(this, "Frieren/Frieren - 0$it.mkv").writeText("x") } }
     val pages: List<Triple<String, Int, @Composable () -> Unit>> = screens.map { (name, screen) ->
         Triple(name, when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 160 }) @Composable { App(screen) }
     } + listOf<Pair<String, @Composable () -> Unit>>(
@@ -37,10 +40,13 @@ fun shot(args: Array<String>) = runBlocking {
         "subtitle-style" to { SubtitleStylePage(settings) {} },
         "word-colouring" to { WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
+        *(0..3).map { "setup-${it + 1}" to @Composable { SetupScreen(settings, it) } }.toTypedArray(),
+        "setup-rd-code" to { SetupScreen(settings, 1, RdAuth.Device("x", "ABCD1234EFGH", "https://real-debrid.com/device", 5, 600)) },
+        "setup-folder" to { remember { LocalFiles.setFolder(settings, demo) }; SetupScreen(settings, 1) },
         *SECTIONS.map { (key, _) -> "settings-$key" to @Composable { SettingsScreen(key) } }.toTypedArray(),
     ).map { (name, page) -> Triple(name, 160) @Composable { Box(Modifier.fillMaxSize().background(Color.Black)) { page() } } }
     for ((name, frames, page) in pages.filter { if (args.size < 2) it.first != "player" else it.first in args.drop(1) }) {
-        val scene = ImageComposeScene(2560, 1440, Density(1f)) { page() }
+        val scene = ImageComposeScene(2560, 1440, Density(if (name.startsWith("setup")) 1.6f else 1f)) { page() }
         var t = 0L
         repeat(frames) { scene.render(t); t += 100_000_000; Thread.sleep(100) }
         File(out, "desktop-$name.png").writeBytes(scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)

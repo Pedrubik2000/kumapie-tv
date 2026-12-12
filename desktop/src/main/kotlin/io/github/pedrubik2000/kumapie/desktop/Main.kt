@@ -43,6 +43,7 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
     if (!Single.first()) return
     Look.apply()
+    Setup.open = Setup.due(Settings(android.content.Context()))
     PcHub.start()
     PcSync.start()
     Thread({ kotlinx.coroutines.runBlocking { RdAccount.keepFresh(Settings(android.content.Context())) } }, "rd-renew").apply { isDaemon = true }.start()
@@ -147,7 +148,8 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)) {
     Box(Modifier.fillMaxSize()) {
         val s = screen
-        if (s is Screen.Stream) StreamPlayer(addons, settings, s.pick, onClose = { screen = s.from }, onOpen = { open(it, (s.from as? Screen.Tabbed)?.tab ?: (s.from as? Screen.StreamTitle)?.from ?: Tab.HOME) }, onPlay = { screen = Screen.Stream(it, s.from) })
+        if (Setup.open) SetupScreen(settings)
+        else if (s is Screen.Stream) StreamPlayer(addons, settings, s.pick, onClose = { screen = s.from }, onOpen = { open(it, (s.from as? Screen.Tabbed)?.tab ?: (s.from as? Screen.StreamTitle)?.from ?: Tab.HOME) }, onPlay = { screen = Screen.Stream(it, s.from) })
         else Row(Modifier.fillMaxSize()) {
             val tab = when (s) { is Screen.Tabbed -> s.tab; is Screen.StreamTitle -> s.from; else -> null }
             Rail(tab) { screen = Screen.Tabbed(it) }

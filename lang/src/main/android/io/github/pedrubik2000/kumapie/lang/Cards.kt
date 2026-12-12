@@ -179,10 +179,9 @@ class SrsCards(private val context: Context) : Cards {
 
     override fun flag(pkg: String, nid: Long, ord: Int, flag: Int) = Unit
 
-    private fun note(c: Srs.Card) = AnkiCards.Note(c.note, names(c).zip(values(c)).toMap(), c.tags.split(' ').filter { it.isNotEmpty() }.toSet())
+    private fun note(c: Srs.Card) = AnkiCards.Note(c.note, OwnCards.fields(c), c.tags.split(' ').filter { it.isNotEmpty() }.toSet())
 
     private fun names(c: Srs.Card) = listOf("Word", "Sentence", KnownWords.DEF_BI) + JSONObject(c.fields).keys().asSequence().toList()
-    private fun values(c: Srs.Card) = JSONObject(c.fields).let { o -> listOf(c.word, c.sentence, c.meaning) + o.keys().asSequence().map { o.getString(it) }.toList() }
 
     private fun rest(f: Map<String, String>) = OwnCards.rest(f)
 

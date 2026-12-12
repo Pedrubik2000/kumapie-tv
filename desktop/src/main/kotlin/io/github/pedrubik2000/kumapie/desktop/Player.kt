@@ -81,6 +81,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
 
     fun close() { picker.close(); if (resumeAfter && !ctl.playing) ctl.togglePlay(); resumeAfter = false }
     var hdCue by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var hdScene by remember { mutableStateOf<io.github.pedrubik2000.kumapie.data.Scene?>(null) }
     var area by remember { mutableStateOf(Rect.Zero) }
     val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -93,6 +94,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (!Hd.show(segments, t.seg, ((r.left - screen.x) / density).toInt(), ((r.top - screen.y) / density).toInt())) return false
         picker.close()
         hdCue = ctl.scene.cues.getOrNull(t.line)?.let { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
+        hdScene = ctl.scene
         if (ctl.playing) { resumeAfter = true; ctl.togglePlay() }
         return true
     }
@@ -142,6 +144,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             var ok = false
             try { javax.swing.SwingUtilities.invokeAndWait { ok = player.snapshot(f, 640) }; if (ok) f.readBytes() else null } finally { f.delete() }
         }
+        Hd.scene = { hdScene?.let { io.github.pedrubik2000.kumapie.lang.MinedCard.context("Mined", episode.show, episode.title, it.ms) to io.github.pedrubik2000.kumapie.lang.MinedCard.tags(episode.show, io.github.pedrubik2000.kumapie.data.Lang.JAPANESE, true) } }
         Hd.pc.sceneAudio = {
             hdCue?.let { (start, end) -> PcCut.line(episode.video, start, end, opus = true) }?.let { f -> try { f.readBytes() } finally { f.delete() } }
         }
@@ -165,6 +168,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             Hd.pc.hidePopup()
             Hd.pc.scenePicture = null
             Hd.pc.sceneAudio = null
+            Hd.scene = null
             keys = null
             ctl.tick()
             ctl.report()

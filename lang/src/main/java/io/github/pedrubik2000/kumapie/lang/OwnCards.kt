@@ -60,6 +60,10 @@ class OwnCards(val srs: Srs, val limits: () -> ReviewLimits = { ReviewLimits() }
 
         fun text(v: String?) = MEDIA.replace(v.orEmpty(), "").trim()
 
+        fun fields(c: Srs.Card): Map<String, String> = JSONObject(c.fields).let { o ->
+            mapOf("Word" to c.word, "Sentence" to c.sentence, MinedCard.DEF_BI to c.meaning) + o.keys().asSequence().associateWith { o.getString(it) }
+        }
+
         fun rest(f: Map<String, String>): String = JSONObject().apply {
             for ((k, v) in f) if (k !in MAIN)
                 (if (k in MEDIA_FIELDS) MEDIA.findAll(v).joinToString("") { it.value } else text(v)).takeIf { it.isNotEmpty() }?.let { put(k, it) }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.hachidori.HachidoriPc
 import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
+import io.github.pedrubik2000.kumapie.lang.AnkiConnect
 import java.io.File
 
 object Hd {
@@ -22,6 +23,14 @@ object Hd {
         private set
     var problem by mutableStateOf<String?>(null)
         private set
+    @Volatile var scene: (() -> Pair<String, List<String>>?)? = null
+    private val cards = AnkiConnect.Own({ Store.own }, Store.mediaDir, File(home, "hachidori").apply { mkdirs() })
+    val anki = AnkiConnect(object : AnkiConnect.Store by cards {
+        override fun mine(f: Map<String, String>, tags: String): Long {
+            val (context, more) = scene?.invoke() ?: return cards.mine(f, tags)
+            return cards.mine(f + ("Context" to context), (tags.split(' ') + more).filter { it.isNotEmpty() }.distinct().joinToString(" "))
+        }
+    })
 
     fun start() = Thread {
         runCatching { launch() }.onFailure { problem = "Hachidori didn't start: ${it.message}"; System.err.println("hachidori: $it") }
@@ -38,6 +47,7 @@ object Hd {
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; box = null }
         pc.onPopupBounds = { box = it }
+        pc.appAnki = anki::answer
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, app = "kumapie")
         ready = true
     }

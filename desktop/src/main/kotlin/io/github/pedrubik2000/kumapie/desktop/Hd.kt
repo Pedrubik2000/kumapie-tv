@@ -12,6 +12,7 @@ import java.net.Socket
 
 object Hd {
     val pc = HachidoriPc()
+    private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
     private val home = File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"), "kumapie")
     var on by mutableStateOf(File(home, "hachidori/hachidori-enabled").isFile)
         private set
@@ -47,7 +48,7 @@ object Hd {
         if (!ready) return
         on = !on
         val want = on
-        Thread { runCatching { pc.enabled = want }.onFailure { on = false; problem = "Hachidori didn't start: ${it.message}" } }.apply { isDaemon = true }.start()
+        switcher.execute { runCatching { pc.enabled = want }.onFailure { on = false; runCatching { pc.enabled = false }; problem = "Hachidori didn't start: ${it.message}" } }
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {

@@ -82,11 +82,12 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     fun close() { picker.close(); if (resumeAfter && !ctl.playing) ctl.togglePlay(); resumeAfter = false }
     var hdCue by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var area by remember { mutableStateOf(Rect.Zero) }
-    var screen by remember { mutableStateOf(Offset.Zero) }
+    val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     fun tap(line: Int, seg: Int) { if (!picker.isOpen) resumeAfter = ctl.playing; picker.tap(line, seg) }
     fun hdTap(t: SubtitleTap.Word): Boolean {
         val r = t.onScreen ?: return false
+        val screen = place[0]?.takeIf { it.isAttached }?.localToScreen(Offset.Zero) ?: return false
         val segments = ctl.scene.cues.getOrNull(t.line)?.segments?.map { it.text } ?: return false
         Hd.pc.setViewport((area.width / density).toInt(), (area.height / density).toInt())
         if (!Hd.show(segments, t.seg, ((r.left - screen.x) / density).toInt(), ((r.top - screen.y) / density).toInt())) return false
@@ -175,7 +176,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     }
 
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInRoot(); screen = it.localToScreen(Offset.Zero) }.onPointerEvent(PointerEventType.Move) { moved = android.os.SystemClock.uptimeMillis() }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInRoot(); place[0] = it }.onPointerEvent(PointerEventType.Move) { moved = android.os.SystemClock.uptimeMillis() }) {
         VideoFrame(player, Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures(onTap = { if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
         })

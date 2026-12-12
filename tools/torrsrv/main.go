@@ -3,12 +3,14 @@ package main
 import (
 	"bufio"
 	"crypto/subtle"
+	"errors"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,6 +79,7 @@ func main() {
 		cfg.NoDHT = true
 		cfg.DisableUTP = true
 		cfg.DisableIPv6 = true
+		cfg.TrackerListenPacket = func(string, string) (net.PacketConn, error) { return nil, errors.New("udp off") }
 	}
 	client, err := torrent.NewClient(cfg)
 	for try := 0; err != nil && try < 8; try++ {
@@ -93,7 +96,11 @@ func main() {
 	}
 	spec := &torrent.TorrentSpec{InfoHash: ih}
 	if *trackers != "" {
-		spec.Trackers = [][]string{strings.Split(*trackers, ",")}
+		list := strings.Split(*trackers, ",")
+		if *local {
+			list = slices.DeleteFunc(list, func(u string) bool { return strings.HasPrefix(u, "udp:") })
+		}
+		spec.Trackers = [][]string{list}
 	}
 	t, _, err := client.AddTorrentSpec(spec)
 	if err != nil {

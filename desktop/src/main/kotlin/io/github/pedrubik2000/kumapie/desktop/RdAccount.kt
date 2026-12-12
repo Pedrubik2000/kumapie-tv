@@ -36,11 +36,15 @@ class RdAuth(private val base: String = "https://api.real-debrid.com", private v
 
     suspend fun waitFor(d: Device, now: () -> Long = System::currentTimeMillis, pause: suspend (Long) -> Unit = { delay(it) }): Tokens {
         val until = now() + d.expiresIn * 1000L
+        var first = true
         while (now() < until) {
             pause(d.interval * 1000L)
-            val (code, j) = withContext(Dispatchers.IO) { call("GET", "/oauth/v2/device/credentials", mapOf("client_id" to client, "code" to d.code)) }
+            val (code, j) = try { withContext(Dispatchers.IO) { call("GET", "/oauth/v2/device/credentials", mapOf("client_id" to client, "code" to d.code)) } } catch (e: Failed) { continue }
             if (code == 200 && j?.has("client_secret") == true) return token(j.getString("client_id"), j.getString("client_secret"), d.code, now)
-            if (!(code == 403 && j?.optString("error") == PENDING)) throw Failed("Real-Debrid stopped the login (${j?.optString("error").orEmpty().ifEmpty { "error $code" }}). Try again.")
+            val pending = code == 403 && j?.optString("error") == PENDING
+            if (first && !pending) android.util.Log.w("RdAuth", "first poll: status $code, error ${j?.optString("error")}")
+            first = false
+            if (!pending && !transient(code)) throw Failed("Real-Debrid stopped the login (${j?.optString("error").orEmpty().ifEmpty { "error $code" }}). Try again.")
         }
         throw Failed("The code expired. Try again.")
     }
@@ -49,9 +53,11 @@ class RdAuth(private val base: String = "https://api.real-debrid.com", private v
 
     private suspend fun token(id: String, secret: String, code: String, now: () -> Long): Tokens = withContext(Dispatchers.IO) {
         val (status, j) = call("POST", "/oauth/v2/token", mapOf("client_id" to id, "client_secret" to secret, "code" to code, "grant_type" to GRANT))
-        if (status != 200 || j == null || !j.has("access_token")) throw Failed("Real-Debrid refused the login ($status)", refused = status in 400..499)
+        if (status != 200 || j == null || !j.has("access_token")) throw Failed("Real-Debrid refused the login ($status)", refused = status in 400..499 && !transient(status))
         Tokens(j.getString("access_token"), j.getString("refresh_token"), id, secret, now() + j.optLong("expires_in", 3600) * 1000)
     }
+
+    private fun transient(status: Int) = status >= 500 || status == 408 || status == 429
 
     companion object {
         const val OPEN_SOURCE_CLIENT = "X245A4XAIBGVM"
@@ -89,13 +95,17 @@ object RdAccount {
         settings.addons = addons
     }
 
+    private fun withoutToken(url: String) = url.split('/').mapNotNull { seg ->
+        if ("realdebrid=" !in seg) seg else seg.split('|').filterNot { it.startsWith("realdebrid=") }.joinToString("|").ifEmpty { null }
+    }.joinToString("/")
+
     private fun forget(settings: Settings) = settings.prefs.edit().remove(ID).remove(SECRET).remove(REFRESH).remove(EXPIRES).remove(OURS).apply()
 
     fun logOut(settings: Settings, ended: Boolean = false) {
         forget(settings)
         settings.prefs.edit().putBoolean(ENDED, ended).apply()
         settings.rdToken = ""
-        settings.addons = settings.addons.filterNot { "realdebrid=" in it }
+        settings.addons = settings.addons.map(::withoutToken)
         if (settings.torrents) settings.streamTorrents(true)
     }
 

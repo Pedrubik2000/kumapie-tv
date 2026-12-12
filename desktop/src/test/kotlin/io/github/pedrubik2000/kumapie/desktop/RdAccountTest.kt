@@ -126,6 +126,10 @@ class RdAccountTest {
         assertEquals("", settings.rdToken)
         assertTrue(settings.addons.none { "realdebrid=" in it })
         assertTrue(RdAccount.ended(settings))
+        tokenStatus = 429
+        RdAccount.store(settings, RdAuth.Tokens("OLD", "R", "C", "S", 1L))
+        assertFailsWith<RdAuth.Failed> { RdAccount.renewIfDue(settings, auth) { 9_999_999L } }
+        assertEquals("OLD", settings.rdToken)
         server.stop(0)
     }
 
@@ -133,6 +137,21 @@ class RdAccountTest {
         credentials = 403 to """{"error":"access_denied"}"""
         val e = assertFailsWith<RdAuth.Failed> { auth.waitFor(RdAuth.Device("DEV", "ABC123", "u", 1, 600), pause = {}) }
         assertTrue("access_denied" in e.message.orEmpty())
+        server.stop(0)
+    }
+
+    @Test fun logOutKeepsTheOptionsOfACustomTorrentioUrl() {
+        val settings = fresh("https://t.example/sort=seeders|realdebrid=OLD/manifest.json", "https://t.example/realdebrid=OLD|limit=3/manifest.json", Addons.torrentio("OLD"))
+        settings.rdToken = "OLD"
+        RdAccount.logOut(settings)
+        assertEquals(listOf("https://t.example/sort=seeders/manifest.json", "https://t.example/limit=3/manifest.json", Addons.TORRENTIO_PLAIN), settings.addons)
+        server.stop(0)
+    }
+
+    @Test fun pollingSurvivesServerErrorsAndStopsOnAnExplicitOne() = runBlocking {
+        credentials = 503 to """{"error":"busy"}"""
+        val t = auth.waitFor(RdAuth.Device("DEV", "ABC123", "u", 1, 600), pause = {})
+        assertEquals("ACC1", t.access)
         server.stop(0)
     }
 

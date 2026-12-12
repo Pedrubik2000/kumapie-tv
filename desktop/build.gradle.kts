@@ -92,5 +92,6 @@ tasks.test {
     jvmArgs("-Djava.awt.headless=false", "-Djava.library.path=" + file("appResources/windows").path)
     System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
     environment("APPDATA", scratchAppData)
+    environment("KUMAPIE_TORRENT_LOCAL", "1")
     testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

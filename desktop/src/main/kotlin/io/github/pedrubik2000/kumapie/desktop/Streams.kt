@@ -287,7 +287,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
             val ref = TorrentRef.parse(first.url)
             val start = if (ref == null) first else {
                 if (!settings.torrents) error("Torrent streaming is off: turn it on in Settings.")
-                first.copy(url = TorrentEngine.open(ref, android.content.Context().cacheDir) { step = it }.url)
+                first.copy(url = TorrentEngine.open(pick, ref, android.content.Context().cacheDir) { step = it }.url)
             }
             step = "Looking for subtitles…"
             streamEpisode(settings, pick, query, start) { step = it }.let { s ->
@@ -297,7 +297,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     }
     DisposableEffect(pick) {
         keys = { e -> if (started == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
-        onDispose { keys = null; TorrentEngine.release(); PcShare.store.sweep(settings.prefs, pick.episode) }
+        onDispose { keys = null; TorrentEngine.release(pick); PcShare.store.sweep(settings.prefs, pick.episode) }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val s = started

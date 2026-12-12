@@ -1,6 +1,7 @@
 package io.github.pedrubik2000.kumapie.torrent
 
 import io.github.pedrubik2000.kumapie.i18n.tr
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -21,35 +22,32 @@ object TorrentEngine {
     private const val PORT_WAIT_S = 10L
     private const val BINARY = "torrsrv.exe"
 
-    private val lock = Any()
-    private var sidecar: Sidecar? = null
+    private val slot = Slot<Sidecar> { car -> Thread(car::stop, "torrsrv-stop").apply { isDaemon = true }.start() }
 
     init {
-        Runtime.getRuntime().addShutdownHook(Thread { stopNow() })
+        Runtime.getRuntime().addShutdownHook(Thread { slot.takeAll()?.stop() })
     }
 
     fun megabytes(bytes: Long): String =
         if (bytes >= 1L shl 30) String.format(Locale.ROOT, "%.1f GB", bytes / 1073741824.0) else String.format(Locale.ROOT, "%.1f MB", bytes / 1048576.0)
 
-    suspend fun open(ref: TorrentRef, cache: File, binary: File = find(), step: (String) -> Unit = {}): TorrentStream = withContext(Dispatchers.IO) {
-        release()
+    suspend fun open(owner: Any, ref: TorrentRef, cache: File, binary: File = find(), step: (String) -> Unit = {}): TorrentStream = withContext(Dispatchers.IO) {
+        val gen = slot.claim(owner)
         step(tr("Finding peers…"))
         val car = spawn(ref, cache, binary)
+        if (!slot.offer(gen, car)) throw CancellationException("superseded")
         try {
             stream(car, ref, step)
         } catch (e: Throwable) {
-            release()
+            slot.drop(car)
             throw e
         }
     }
 
-    fun release() {
-        val car = synchronized(lock) { sidecar.also { sidecar = null } } ?: return
-        Thread(car::stop, "torrsrv-stop").apply { isDaemon = true }.start()
-    }
+    fun release(owner: Any) = slot.release(owner)
 
-    private fun stopNow() {
-        synchronized(lock) { sidecar.also { sidecar = null } }?.stop()
+    fun sweep(cache: File) {
+        if (!slot.busy()) File(cache, "torrent").deleteRecursively()
     }
 
     private fun find(): File = listOfNotNull(System.getProperty("compose.application.resources.dir"), *System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).toTypedArray())
@@ -60,14 +58,14 @@ object TorrentEngine {
         val token = UUID.randomUUID().toString()
         val cap = TorrentPlan.cap(true, cache.usableSpace)
         val process = ProcessBuilder(binary.path, "-dir", dir.path, "-cap", cap.toString(), "-hash", ref.hash, "-token", token,
-            "-upload", UPLOAD_BYTES_PER_S.toString(), "-conns", CONNECTIONS.toString(), "-tr", ref.trackers.joinToString(","))
+            "-upload", UPLOAD_BYTES_PER_S.toString(), "-conns", CONNECTIONS.toString(), "-tr", ref.trackers.joinToString(","), *(if (System.getenv("KUMAPIE_TORRENT_LOCAL") == "1") arrayOf("-local") else emptyArray()))
             .redirectError(File(cache, "torrsrv.log")).start()
         try {
             val first = FutureTask { process.inputStream.bufferedReader().readLine().orEmpty() }
             Thread(first, "torrsrv-port").apply { isDaemon = true }.start()
             val port = first.get(PORT_WAIT_S, TimeUnit.SECONDS).removePrefix("PORT ").trim().toIntOrNull()
                 ?: throw TorrentException(tr("The torrent engine did not start."))
-            return Sidecar(process, port, token, dir).also { synchronized(lock) { sidecar = it } }
+            return Sidecar(process, port, token, dir)
         } catch (e: Throwable) {
             process.destroy()
             process.waitFor(PORT_WAIT_S, TimeUnit.SECONDS)
@@ -119,4 +117,40 @@ object TorrentEngine {
         }
         return head
     }
+}
+
+class Slot<T : Any>(private val stop: (T) -> Unit) {
+    private var gen = 0
+    private var owner: Any? = null
+    private var item: T? = null
+
+    @Synchronized fun claim(by: Any): Int {
+        item?.let(stop)
+        item = null
+        owner = by
+        return ++gen
+    }
+
+    @Synchronized fun offer(g: Int, t: T): Boolean {
+        if (g != gen) { stop(t); return false }
+        item = t
+        return true
+    }
+
+    @Synchronized fun release(by: Any) {
+        if (owner !== by) return
+        gen++
+        owner = null
+        item?.let(stop)
+        item = null
+    }
+
+    @Synchronized fun drop(t: T) {
+        if (item === t) item = null
+        stop(t)
+    }
+
+    @Synchronized fun takeAll(): T? = item.also { gen++; item = null }
+
+    @Synchronized fun busy(): Boolean = item != null
 }

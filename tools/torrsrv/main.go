@@ -45,6 +45,7 @@ func main() {
 	conns := flag.Int("conns", 50, "connections")
 	hash := flag.String("hash", "", "info hash")
 	token := flag.String("token", "", "token")
+	local := flag.Bool("local", false, "loopback only, no DHT/uTP (tests)")
 	trackers := flag.String("tr", "", "trackers, comma separated")
 	flag.Parse()
 	if *dir == "" || *hash == "" || *token == "" {
@@ -71,6 +72,12 @@ func main() {
 	cfg.DisableWebtorrent = true
 	cfg.LocalServiceDiscovery = nil
 	cfg.MaxUnverifiedBytes = *capacity / 2
+	if *local {
+		cfg.ListenHost = func(string) string { return "127.0.0.1" }
+		cfg.NoDHT = true
+		cfg.DisableUTP = true
+		cfg.DisableIPv6 = true
+	}
 	client, err := torrent.NewClient(cfg)
 	for try := 0; err != nil && try < 8; try++ {
 		client, err = torrent.NewClient(cfg)

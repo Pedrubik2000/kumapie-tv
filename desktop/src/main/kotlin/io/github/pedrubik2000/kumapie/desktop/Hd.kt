@@ -46,7 +46,8 @@ object Hd {
     fun flip() {
         if (!ready) return
         on = !on
-        pc.enabled = on
+        val want = on
+        Thread { runCatching { pc.enabled = want }.onFailure { on = false; problem = "Hachidori didn't start: ${it.message}" } }.apply { isDaemon = true }.start()
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {

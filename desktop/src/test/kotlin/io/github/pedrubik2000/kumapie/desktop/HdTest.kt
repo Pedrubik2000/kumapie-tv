@@ -13,12 +13,12 @@ class HdTest {
 
     @Test
     fun startsAndShowsThePopup() {
+        if (System.getenv("KUMAPIE_TEST_APPDATA").isNullOrBlank() || System.getProperty("kumapie.hdext") == null) return
         Hd.start()
         assertTrue(until(30_000) { Hd.ready || Hd.problem != null })
         assertEquals(null, Hd.problem)
         if (!Hd.on) Hd.flip()
-        assertTrue(Hd.pc.enabled)
-        assertTrue(Hd.show(listOf("ご飯を", "食べた"), 1, 100, 100))
+        assertTrue(until(30_000) { Hd.show(listOf("ご飯を", "食べた"), 1, 100, 100) })
         assertTrue(until(30_000) { Hd.showing })
         Hd.pc.hidePopup()
         assertTrue(until(5_000) { !Hd.showing })

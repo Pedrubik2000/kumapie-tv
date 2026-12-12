@@ -80,17 +80,18 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val chrome = !ctl.playing || now - moved < 2_500
 
     fun close() { picker.close(); if (resumeAfter && !ctl.playing) ctl.togglePlay(); resumeAfter = false }
-    var hdLine by remember { mutableIntStateOf(-1) }
+    var hdCue by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var area by remember { mutableStateOf(Rect.Zero) }
+    var screen by remember { mutableStateOf(Offset.Zero) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     fun tap(line: Int, seg: Int) { if (!picker.isOpen) resumeAfter = ctl.playing; picker.tap(line, seg) }
     fun hdTap(t: SubtitleTap.Word): Boolean {
         val r = t.onScreen ?: return false
         val segments = ctl.scene.cues.getOrNull(t.line)?.segments?.map { it.text } ?: return false
         Hd.pc.setViewport((area.width / density).toInt(), (area.height / density).toInt())
-        if (!Hd.show(segments, t.seg, ((r.left - area.left) / density).toInt(), ((r.top - area.top) / density).toInt())) return false
+        if (!Hd.show(segments, t.seg, ((r.left - screen.x) / density).toInt(), ((r.top - screen.y) / density).toInt())) return false
         picker.close()
-        hdLine = t.line
+        hdCue = ctl.scene.cues.getOrNull(t.line)?.let { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
         if (ctl.playing) { resumeAfter = true; ctl.togglePlay() }
         return true
     }
@@ -137,18 +138,18 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     DisposableEffect(Unit) {
         Hd.pc.scenePicture = {
             val f = java.io.File.createTempFile("kumapie-hd", ".jpg")
-            try { if (player.snapshot(f, 640)) f.readBytes() else null } finally { f.delete() }
+            var ok = false
+            try { javax.swing.SwingUtilities.invokeAndWait { ok = player.snapshot(f, 640) }; if (ok) f.readBytes() else null } finally { f.delete() }
         }
         Hd.pc.sceneAudio = {
-            ctl.scene.cues.getOrNull(hdLine)?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong(), opus = true) }
-                ?.let { f -> try { f.readBytes() } finally { f.delete() } }
+            hdCue?.let { (start, end) -> PcCut.line(episode.video, start, end, opus = true) }?.let { f -> try { f.readBytes() } finally { f.delete() } }
         }
         keys = handler@{ e ->
             if (e.type != KeyEventType.KeyDown) return@handler false
             when (e.key) {
                 Key.Spacebar -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
-                Key.DirectionRight -> { picker.close(); ctl.step(true) }
-                Key.DirectionLeft -> { picker.close(); ctl.step(false) }
+                Key.DirectionRight -> { Hd.pc.hidePopup(); picker.close(); ctl.step(true) }
+                Key.DirectionLeft -> { Hd.pc.hidePopup(); picker.close(); ctl.step(false) }
                 Key.DirectionUp -> setVolume(volume + 10)
                 Key.DirectionDown -> setVolume(volume - 10)
                 Key.F -> toggleFullscreen()
@@ -174,9 +175,9 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     }
 
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInRoot() }.onPointerEvent(PointerEventType.Move) { moved = android.os.SystemClock.uptimeMillis() }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInRoot(); screen = it.localToScreen(Offset.Zero) }.onPointerEvent(PointerEventType.Move) { moved = android.os.SystemClock.uptimeMillis() }) {
         VideoFrame(player, Modifier.fillMaxSize().pointerInput(Unit) {
-            detectTapGestures(onTap = { if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
+            detectTapGestures(onTap = { if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
         })
         if (chrome || picker.isOpen) TopBar(ctl, label, onClose)
         Japanese.status?.let { Line(it, Look.mono, Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) }
@@ -187,7 +188,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { t ->
             when (t) {
                 is SubtitleTap.Word -> if (!hdTap(t)) tap(t.line, t.seg)
-                SubtitleTap.Box -> if (picker.isOpen) close() else ctl.togglePlay()
+                SubtitleTap.Box -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
             }
         }, onHover = { _, r -> hover = r })
         hover?.takeIf { !picker.isOpen }?.let { r ->

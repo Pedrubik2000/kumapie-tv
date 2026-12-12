@@ -87,7 +87,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     fun hdTap(t: SubtitleTap.Word): Boolean {
         val r = t.onScreen ?: return false
         val segments = ctl.scene.cues.getOrNull(t.line)?.segments?.map { it.text } ?: return false
-        Hd.pc.resizePopup((area.width / density).toInt(), (area.height / density).toInt())
+        Hd.pc.setViewport((area.width / density).toInt(), (area.height / density).toInt())
         if (!Hd.show(segments, t.seg, ((r.left - area.left) / density).toInt(), ((r.top - area.top) / density).toInt())) return false
         picker.close()
         hdLine = t.line
@@ -202,7 +202,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 },
                 footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) })
         }
-        if (Hd.on && Hd.ready) HdOverlay()
+        if (Hd.on && Hd.ready) HdOverlay(density)
         if (chrome && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, Modifier.align(Alignment.BottomCenter))
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
             FinishScreen(settings, titleId, "${label.ifEmpty { "Episode" }} finished", onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
@@ -262,8 +262,10 @@ private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key
 }
 
 @Composable
-private fun HdOverlay() {
+private fun HdOverlay(density: Float) {
     val panel = remember { javax.swing.JPanel(java.awt.BorderLayout()) }
     LaunchedEffect(Hd.showing) { if (panel.componentCount == 0) Hd.pc.popupComponent()?.let { panel.add(it); panel.revalidate() } }
-    androidx.compose.ui.awt.SwingPanel(factory = { panel }, modifier = if (Hd.showing) Modifier.fillMaxSize() else Modifier.size(0.dp))
+    val b = Hd.box.takeIf { Hd.showing }
+    androidx.compose.ui.awt.SwingPanel(factory = { panel }, modifier = if (b == null) Modifier.size(0.dp)
+        else Modifier.offset { IntOffset((b.x * density).toInt(), (b.y * density).toInt()) }.size(b.width.dp, b.height.dp))
 }

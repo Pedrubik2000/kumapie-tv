@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.hachidori.HachidoriPc
+import io.github.pedrubik2000.hachidori.PcRemote
 import io.github.pedrubik2000.hachidori.PcStore
 import java.io.File
 import java.net.InetSocketAddress
@@ -18,6 +19,8 @@ object Hd {
         private set
     var showing by mutableStateOf(false)
         private set
+    var box by mutableStateOf<java.awt.Rectangle?>(null)
+        private set
     var problem by mutableStateOf<String?>(null)
         private set
 
@@ -30,13 +33,13 @@ object Hd {
             ?: return run { problem = "Hachidori isn't packaged in this build" }
         val dll = System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map { File(it, "hachidori_native.dll") }.firstOrNull { it.isFile }
             ?: return run { problem = "hachidori_native.dll is missing" }
-        if (runCatching { Socket().use { it.connect(InetSocketAddress("127.0.0.1", PcStore.PC_PORT), 500) } }.isSuccess)
-            return run { problem = "kumahon holds the dictionaries: quit kumahon and open kumapie again" }
-        val store = PcStore(PcStore.defaultDir(), dll, languages = File(ext, "vendor/languages")).also { it.serve() }
+        val taken = runCatching { Socket().use { it.connect(InetSocketAddress("127.0.0.1", PcStore.PC_PORT), 500) } }.isSuccess
+        val store = if (taken) PcRemote() else PcStore(PcStore.defaultDir(), dll, languages = File(ext, "vendor/languages")).also { it.serve() }
         pc.log = { System.err.println("hachidori: $it") }
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false }
-        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), app = "kumapie")
+        pc.onPopupBounds = { box = it }
+        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, app = "kumapie")
         ready = true
     }
 

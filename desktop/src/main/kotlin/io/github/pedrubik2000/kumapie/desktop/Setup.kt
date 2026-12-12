@@ -131,10 +131,8 @@ private fun RowScope.FolderTile(settings: Settings, folder: String?, changed: (S
     LaunchedEffect(folder) { if (folder != null) LocalFiles.refresh(settings) }
     Tile("My folder", folder != null, null, "Video files you already have. Each file is matched to a show by its name.") {
         if (folder != null) Line(folder, Look.mono.copy(color = Look.ink, fontSize = 14.sp), Modifier.fillMaxWidth().background(block(8)).padding(horizontal = 14.dp, vertical = 10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Line(if (folder == null) "Not chosen yet" else if (LocalFiles.scanning) "Looking at your files…" else "${LocalFiles.groups.sumOf { it.eps.size }} files · ${LocalFiles.groups.size.let { n -> "$n show${if (n == 1) "" else "s"}" }}", Look.mono)
-            Button(if (folder == null) "Choose folder" else "Change folder") { scope.launch { chooseFolder(settings)?.let(changed) } }
-        }
+        Button(if (folder == null) "Choose folder" else "Change folder") { scope.launch { chooseFolder(settings)?.let(changed) } }
+        Line(if (folder == null) "Not chosen yet" else if (LocalFiles.scanning) "Looking at your files…" else "${LocalFiles.groups.sumOf { it.eps.size }} files · ${LocalFiles.groups.size.let { n -> "$n show${if (n == 1) "" else "s"}" }}", Look.mono)
     }
 }
 

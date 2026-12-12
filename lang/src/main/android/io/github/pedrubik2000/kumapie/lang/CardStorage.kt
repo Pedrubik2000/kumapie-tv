@@ -22,7 +22,8 @@ object CardStorage {
     fun withoutMedia(fields: String): String = JSONObject(fields).apply { SrsCards.MEDIA_FIELDS.forEach { remove(it) } }.toString()
 
     fun used(stores: List<Srs>): Set<String> = stores.flatMapTo(HashSet()) { s ->
-        s.db.query("SELECT fields FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% ${Srs.DELETED} %'", emptyArray()) { it.string(0) }.flatMap(::names)
+        s.db.query("SELECT fields FROM cards WHERE (' ' || tags || ' ') NOT LIKE '% ${Srs.DELETED} %'", emptyArray()) { it.string(0) }.flatMap(::names) +
+            s.db.query("SELECT image FROM contexts WHERE image IS NOT NULL AND image != ''", emptyArray()) { it.string(0) }
     }
 
     private fun stores(context: Context): List<Srs> = listOfNotNull(Cards.get(context).srs.store(Lang.JAPANESE))

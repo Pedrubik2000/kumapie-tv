@@ -129,7 +129,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     LaunchedEffect(playing, addons) {
         if (playing) return@LaunchedEffect
         while (io.github.pedrubik2000.kumapie.data.Pending.busy) kotlinx.coroutines.delay(50)
-        dueNow = withContext(Dispatchers.IO) { runCatching { Store.srs.dueCount(System.currentTimeMillis()) }.getOrDefault(0) }
+        dueNow = withContext(Dispatchers.IO) { runCatching { Store.own.due().size }.getOrDefault(0) }
         saved = runCatching { addons.saved() }.getOrDefault(saved)
         playedAt = runCatching { addons.playedAt() }.getOrDefault(playedAt)
         goingThatExist(addons, context, settings) { streams = it }

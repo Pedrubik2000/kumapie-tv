@@ -12,14 +12,14 @@ class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsC
 fun ownReview(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): ReviewSource {
     val own by lazy { Cards.get(context).srs.own(Lang.of(lang)) }
     return ReviewSource(
-        due = { withContext(Dispatchers.IO) { own.due(reviewedOnly = reviewedOnly).mapNotNull { reviewCard(context, it) } } },
+        due = { withContext(Dispatchers.IO) { own.due(reviewedOnly = reviewedOnly).map { reviewCard(context, it) } } },
         rate = { c, r -> withContext(Dispatchers.IO) { own.rate(c.id, r) } },
         details = { c -> withContext(Dispatchers.IO) { pitches(YomitanDictionaries.get(context), c.word, c.reading).takeIf { it.isNotEmpty() }?.let { c.copy(pitches = it) } ?: c } },
     )
 }
 
-fun reviewCard(context: android.content.Context, c: kumahub.srs.Srs.Card): SrsCard? {
-    val (audio, image) = media(context, c.fields) ?: return null
+fun reviewCard(context: android.content.Context, c: kumahub.srs.Srs.Card): SrsCard {
+    val (audio, image) = media(context, c.fields)
     val word = plain(c.word)
     val reading = FURIGANA.find(c.word)?.groupValues?.get(2).orEmpty().ifEmpty { word.takeIf(JapaneseLookup::kana).orEmpty() }
     return SrsCard(word, plain(c.sentence), "", plain(c.meaning),
@@ -31,18 +31,16 @@ suspend fun noteCard(context: android.content.Context, note: Long): SrsCard? = w
     Cards.get(context).srs.store(Lang.JAPANESE)?.cards(listOf(note))?.firstOrNull()?.let { reviewCard(context, it) }
 }
 
-private fun media(context: android.content.Context, fields: String): Pair<String, String>? {
-    if ("[audio:" !in fields || "<img" !in fields) return null
-    val (audio, image) = CardMedia.names(org.json.JSONObject(fields).let { o -> o.keys().asSequence().map { o.getString(it) }.toList() })
-    val a = audio?.let { CardMedia.file(context, it) } ?: return null
-    val i = image?.let { CardMedia.file(context, it) } ?: return null
-    return android.net.Uri.fromFile(a).toString() to android.net.Uri.fromFile(i).toString()
+private fun media(context: android.content.Context, fields: String): Pair<String, String> {
+    val (audio, image) = runCatching { CardMedia.names(org.json.JSONObject(fields).let { o -> o.keys().asSequence().map { o.optString(it) }.toList() }) }.getOrDefault(null to null)
+    fun uri(name: String?) = name?.let { CardMedia.file(context, it) }?.let { android.net.Uri.fromFile(it).toString() }.orEmpty()
+    return uri(audio) to uri(image)
 }
 
 suspend fun ownDueCount(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): Int {
     val srs = Cards.get(context).srs
     return dueInFlight.compute("$lang/$reviewedOnly") { _, old ->
-        old?.takeIf { it.isActive } ?: srs.background.async { srs.own(Lang.of(lang)).due(reviewedOnly = reviewedOnly).count { media(context, it.fields) != null } }
+        old?.takeIf { it.isActive } ?: srs.background.async { srs.own(Lang.of(lang)).due(reviewedOnly = reviewedOnly).size }
     }!!.await()
 }
 

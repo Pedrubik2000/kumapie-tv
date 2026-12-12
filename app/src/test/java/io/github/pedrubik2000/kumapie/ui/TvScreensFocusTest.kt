@@ -147,4 +147,17 @@ class TvReviewTest {
         rule.press(Key.DirectionRight)
         rule.waitUntil(5_000) { rated == listOf(3) }
     }
+
+    @Test fun aCardWithoutAudioOrPictureIsShownAsTextAndRates() {
+        val card = io.github.pedrubik2000.kumapie.data.SrsCard("師匠", "フランメ「師匠」", "", "master", "review", "", 2, "", "ししょう")
+        val rated = mutableListOf<Int>()
+        rule.setContent { ReviewScreen(io.github.pedrubik2000.kumapie.lang.ReviewSource({ listOf(card) }, { _, r -> rated += r }), testApi(Settings(LocalContext.current)), NO_NAV, "ja") }
+        rule.waitUntil(5_000) { rule.focusedTitle() == "Show" }
+        rule.press(Key.DirectionCenter)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Good").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, rule.onAllNodesWithText("Listen").fetchSemanticsNodes().size)
+        rule.press(Key.DirectionCenter)
+        rule.press(Key.DirectionRight)
+        rule.waitUntil(5_000) { rated == listOf(3) }
+    }
 }

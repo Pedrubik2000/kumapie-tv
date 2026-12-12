@@ -56,6 +56,7 @@ fun ReviewScreen(source: ReviewSource) {
     val audio = remember { androidx.media3.exoplayer.ExoPlayer.Builder(context).build() }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { audio.release() } }
     fun play(uri: String) {
+        if (uri.isEmpty()) return
         audio.setMediaItem(androidx.media3.common.MediaItem.fromUri(source.audioUrl(uri)))
         audio.prepare()
         audio.play()

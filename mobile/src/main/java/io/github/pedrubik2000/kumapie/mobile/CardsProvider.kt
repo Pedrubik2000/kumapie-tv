@@ -12,11 +12,9 @@ import io.github.pedrubik2000.kumapie.lang.CardMedia
 import io.github.pedrubik2000.kumapie.lang.Cards
 import io.github.pedrubik2000.kumapie.lang.OwnCards
 import kumahub.srs.CardWire
-import kumahub.srs.ReviewLimits
 import kumahub.srs.PeerSync
 import kumahub.srs.Srs
 import kumahub.srs.cardByKey
-import kumahub.srs.putCard
 import kumahub.srs.hub.HubServer
 import org.json.JSONObject
 import java.io.File
@@ -32,6 +30,8 @@ class CardsProvider : ContentProvider() {
     }
 
     private val own: OwnCards get() = Cards.get(requireNotNull(context)).srs.own(Lang.JAPANESE)
+
+    private fun api() = io.github.pedrubik2000.kumapie.lang.CardApi(own, { CardMedia.dir(requireNotNull(context)) })
 
     private fun allowed() = DictRows.requireAllowedCaller(requireNotNull(context))
 
@@ -53,23 +53,15 @@ class CardsProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
         allowed()
         if (uri.pathSegments != listOf("card")) return null
-        val w = values?.getAsString("card")?.let { runCatching { CardWire.read(JSONObject(it)) }.getOrNull() } ?: throw IllegalArgumentException("card: CardWire JSON whose key matches its word")
-        val srs = own.srs
-        synchronized(srs.mineLock) { srs.putCard(w, relay = true) }
+        val w = api().put(values?.getAsString("card")?.let { runCatching { JSONObject(it) }.getOrNull() } ?: throw IllegalArgumentException("card: CardWire JSON"))
         return uri.buildUpon().clearQuery().appendQueryParameter("key", w.key).appendQueryParameter("word", w.word).build()
     }
 
     override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?): Int {
         allowed()
         if (uri.pathSegments != listOf("rate")) return 0
-        val rating = v?.getAsInteger("rating")?.takeIf { it in 1..4 } ?: throw IllegalArgumentException("rating 1-4")
-        val id = v.getAsLong("id")?.takeIf { it > 0 } ?: throw IllegalArgumentException("id: the review's own unique id")
         val c = card(uri) ?: return 0
-        if (" ${c.tags} ".let { " ${Srs.DELETED} " in it || " ${ReviewLimits.SUSPENDED} " in it }) throw IllegalStateException("card deleted or suspended")
-        val srs = own.srs
-        synchronized(srs.mineLock) {
-            if (srs.db.query("SELECT 1 FROM revlog WHERE id = ? AND card = ?", arrayOf(id, c.id)) { 1 }.isEmpty()) srs.rate(c.id, rating, revlogId = id)
-        }
+        api().rate(c, v?.getAsInteger("rating") ?: 0, v?.getAsLong("id") ?: 0)
         return 1
     }
 

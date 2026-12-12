@@ -1,0 +1,112 @@
+package io.github.pedrubik2000.kumapie.lang
+
+import kumahub.srs.CardWire
+import kumahub.srs.PeerSync
+import kumahub.srs.ReviewLimits
+import kumahub.srs.Srs
+import kumahub.srs.WordKey
+import kumahub.srs.cardByKey
+import kumahub.srs.mergeContexts
+import kumahub.srs.putCard
+import kumahub.srs.touchCard
+import kumahub.srs.wire
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+class CardApi(private val own: OwnCards, private val mediaDir: () -> File, private val log: (String) -> Unit = {}) {
+    companion object {
+        const val MAX_MEDIA = 64L shl 20
+
+        fun live(c: Srs.Card) = " ${c.tags} ".let { " ${Srs.DELETED} " !in it && " ${ReviewLimits.SUSPENDED} " !in it }
+
+        fun state(c: Srs.Card) = when {
+            " ${c.tags} ".contains(" ${Srs.DELETED} ") -> "deleted"
+            " ${c.tags} ".contains(" ${ReviewLimits.SUSPENDED} ") -> "suspended"
+            c.due == null -> "new"
+            else -> "review"
+        }
+    }
+
+    private val srs get() = own.srs
+
+    fun find(key: String, word: String? = null): Srs.Card? =
+        word?.let { srs.cardByKey(key, it) }
+            ?: srs.db.query("SELECT id FROM cards WHERE word LIKE ? ORDER BY id", arrayOf("${word?.substringBefore('[')?.substringBefore(':').orEmpty()}%")) { it.long(0) }
+                .asSequence().mapNotNull(srs::card).firstOrNull { PeerSync.keyOf(it) == key }
+
+    fun card(c: Srs.Card): JSONObject? = srs.wire(c)?.put("id", c.id)?.put("due", c.due ?: JSONObject.NULL)?.put("state", state(c))
+
+    fun queue(now: Long): JSONArray = JSONArray(own.due(now).mapNotNull(::card))
+
+    fun rate(c: Srs.Card, rating: Int, id: Long, timeMs: Long = System.currentTimeMillis()) {
+        require(rating in 1..4) { "rating 1-4" }
+        require(id > 0) { "id: the review's own unique id" }
+        check(live(c)) { "card deleted or suspended" }
+        synchronized(srs.mineLock) {
+            if (srs.db.query("SELECT 1 FROM revlog WHERE id = ? AND card = ?", arrayOf(id, c.id)) { 1 }.isEmpty()) srs.rate(c.id, rating, now = timeMs, revlogId = id)
+        }
+    }
+
+    fun put(card: JSONObject): CardWire.Wire {
+        val w = requireNotNull(CardWire.read(card)) { "card: CardWire JSON whose key matches its word" }
+        synchronized(srs.mineLock) {
+            srs.putCard(w, relay = true)
+            find(w.key, w.word)?.let { c -> if (srs.mergeContexts(c.id, card.optJSONArray("contexts"), mediaDir()) > 0) srs.touchCard(c.id) }
+        }
+        return w
+    }
+
+    fun copy(path: String): Pair<String, String> {
+        val f = File(path)
+        val n = f.name
+        if (!CardWire.safe(n)) return n to "refused: name"
+        if (!f.isFile) return n to "refused: no such file"
+        if (f.length() > MAX_MEDIA) return n to "refused: over 64 MB"
+        val dir = mediaDir().apply { mkdirs() }
+        val target = File(dir, n)
+        if (target.exists()) return n to if (target.length() == f.length()) "same" else "kept".also { log("card media $n: a different file with that name is kept") }
+        val tmp = File.createTempFile(".$n.", ".part", dir)
+        return try {
+            f.copyTo(tmp, overwrite = true)
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            n to "added"
+        } catch (e: java.io.IOException) {
+            n to if (target.exists()) "kept" else "refused: ${e.message}"
+        } finally { tmp.delete() }
+    }
+
+    fun media(paths: JSONArray?): JSONObject = JSONObject().apply { for (i in 0 until (paths?.length() ?: 0)) copy(paths!!.getString(i)).let { (n, s) -> put(n, s) } }
+
+    fun state(word: String, reading: String): JSONObject {
+        val key = WordKey.lookupKey(word, reading) ?: return JSONObject().put("exists", false)
+        val c = find(key, word) ?: return JSONObject().put("key", key).put("exists", false)
+        return JSONObject().put("key", key).put("exists", true).put("due", c.due ?: JSONObject.NULL).put("state", state(c))
+    }
+
+    fun addContext(key: String, word: String?, context: JSONObject): Boolean {
+        val c = requireNotNull(find(key, word)) { "no card $key" }
+        val image = context.optString("image").takeIf { !context.isNull("image") && it.isNotEmpty() }
+        val name = image?.let { if (File(it).isAbsolute) copy(it).takeIf { r -> r.second == "added" || r.second == "same" }?.first else it }
+        val x = JSONObject(context.toString()).put("time", context.optLong("time", System.currentTimeMillis())).put("image", name ?: JSONObject.NULL)
+        return synchronized(srs.mineLock) { (srs.mergeContexts(c.id, JSONArray().put(x), mediaDir()) > 0).also { if (it) srs.touchCard(c.id) } }
+    }
+
+    fun import(o: JSONObject): JSONObject {
+        val media = media(o.optJSONArray("media"))
+        val cards = o.optJSONArray("cards") ?: JSONArray()
+        var stored = 0
+        for (i in 0 until cards.length()) runCatching { put(cards.getJSONObject(i)) }.onSuccess { stored++ }.onFailure { log("import card $i: $it") }
+        val ids = HashMap<String, Long>()
+        for (c in srs.cards()) PeerSync.keyOf(c)?.let { ids.putIfAbsent(it, c.id) }
+        val reviews = o.optJSONArray("reviews") ?: JSONArray()
+        val events = (0 until reviews.length()).mapNotNull { i ->
+            val r = reviews.getJSONObject(i)
+            ids[r.optString("key")]?.let { id -> JSONObject().put("id", r.getLong("id")).put("time", r.getLong("time")).put("ease", r.getInt("ease")).put("device", r.optString("device", "kumahon")) to id }
+        }
+        if (events.isNotEmpty()) synchronized(srs.mineLock) { srs.take(events) }
+        return JSONObject().put("cards", stored).put("reviews", events.size).put("skipped", reviews.length() - events.size).put("media", media)
+    }
+}

@@ -45,6 +45,7 @@ fun main(args: Array<String>) {
     Look.apply()
     PcHub.start()
     PcSync.start()
+    LoopbackCards.start()
     Japanese.keepFresh()
     Thread { runCatching { Vlc.factory } }.start()
     application { KumapieWindow("--tray" !in args) }

@@ -1,0 +1,70 @@
+package io.github.pedrubik2000.kumapie.desktop
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import io.github.pedrubik2000.kumapie.lang.CardApi
+import io.github.pedrubik2000.kumapie.lang.LocalToken
+import org.json.JSONObject
+import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+
+object LoopbackCards {
+    const val PORT = 8773
+    private const val MAX_BODY = 8 shl 20
+    private val api by lazy { CardApi(Store.own, { Store.mediaDir }) { android.util.Log.i("kumapie", it) } }
+    private val token by lazy { LocalToken.read(File(android.content.Context.dataDir, "local-token")) }
+
+    fun start() {
+        runCatching {
+            HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT), 0).apply {
+                createContext("/") { x -> try { answer(x) } finally { x.close() } }
+                executor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "loopback-cards").apply { isDaemon = true } }
+                start()
+            }
+            token
+        }.onFailure { android.util.Log.w("kumapie", "loopback cards: port $PORT not opened: $it") }
+    }
+
+    private fun answer(x: HttpExchange) {
+        val (status, body) = runCatching { route(x) }.getOrElse { e ->
+            when (e) {
+                is IllegalArgumentException, is org.json.JSONException -> 400
+                is IllegalStateException -> 409
+                else -> 500
+            } to JSONObject().put("error", e.message ?: e.toString())
+        }
+        val bytes = body.toString().toByteArray()
+        x.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+        x.sendResponseHeaders(status, bytes.size.toLong())
+        x.responseBody.use { it.write(bytes) }
+    }
+
+    private fun route(x: HttpExchange): Pair<Int, JSONObject> {
+        if (!LocalToken.ok(token, x.requestHeaders.getFirst("X-Kumapie-Token"))) return 401 to JSONObject().put("error", "token")
+        val path = x.requestURI.path
+        if (x.requestMethod == "GET" && path == "/version")
+            return 200 to JSONObject().put("app", "kumapie").put("version", System.getProperty("jpackage.app-version") ?: "dev").put("api", 1)
+        if (x.requestMethod != "POST") return 405 to JSONObject().put("error", "POST")
+        val raw = x.requestBody.use { it.readNBytes(MAX_BODY + 1) }
+        require(raw.size <= MAX_BODY) { "body over 8 MB" }
+        val o = if (raw.isEmpty()) JSONObject() else runCatching { JSONObject(String(raw)) }.getOrElse { throw IllegalArgumentException("body: JSON object") }
+        return when (path) {
+            "/queue" -> 200 to JSONObject().put("cards", api.queue(o.optLong("now", System.currentTimeMillis())))
+            "/answer" -> {
+                val c = api.find(o.getString("key"), o.optString("word").ifEmpty { null }) ?: return 404 to JSONObject().put("error", "no card")
+                api.rate(c, o.optInt("rating"), o.optLong("id"), o.optLong("timeMs", System.currentTimeMillis()))
+                200 to JSONObject().put("ok", true)
+            }
+            "/mine" -> {
+                val media = api.media(o.optJSONArray("media"))
+                val w = api.put(o.getJSONObject("card"))
+                200 to JSONObject().put("key", w.key).put("word", w.word).put("media", media)
+            }
+            "/state" -> 200 to api.state(o.getString("word"), o.optString("reading"))
+            "/addContext" -> 200 to JSONObject().put("added", api.addContext(o.getString("key"), o.optString("word").ifEmpty { null }, o.getJSONObject("context")))
+            "/import" -> 200 to api.import(o)
+            else -> 404 to JSONObject().put("error", "no route $path")
+        }
+    }
+}

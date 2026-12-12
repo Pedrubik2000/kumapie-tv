@@ -1,0 +1,68 @@
+package io.github.pedrubik2000.kumapie.lang
+
+import kumahub.srs.CardWire
+import kumahub.srs.JdbcSqlDb
+import kumahub.srs.Srs
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class CardApiTest {
+    private val dir = Files.createTempDirectory("cardapi").toFile()
+    private val media = File(dir, "media")
+    private val own = OwnCards(Srs(JdbcSqlDb(File(dir, "ja.db")), "PC"))
+    private val api = CardApi(own, { media })
+
+    private fun wire(word: String, modified: Long = 1_000, fields: String = "{}") =
+        CardWire.json(CardWire.of(Srs.Card(0, 0, 0, word, "s", "m", fields, "", null, null, null, 1_000, modified, null, null, null, null))!!)
+
+    @Test fun tokenIsMadeOnceAndChecked() {
+        val f = File(dir, "local-token")
+        val t = LocalToken.read(f)
+        assertEquals(64, t.length)
+        assertEquals(t, LocalToken.read(f))
+        assertTrue(LocalToken.ok(t, t))
+        assertFalse(LocalToken.ok(t, null))
+        assertFalse(LocalToken.ok(t, "0".repeat(64)))
+    }
+
+    @Test fun answerTwiceWithTheSameIdRatesOnce() {
+        val w = api.put(wire("猫[ねこ]"))
+        val c = api.find(w.key, w.word)!!
+        api.rate(c, 3, 1_700_000_000_000_123L, 1_700_000_000_000L)
+        api.rate(c, 3, 1_700_000_000_000_123L, 1_700_000_000_000L)
+        assertEquals(1, own.srs.db.query("SELECT COUNT(*) FROM revlog WHERE card = ?", arrayOf(c.id)) { it.int(0) }.first())
+        own.srs.updateCard(c.id, c.word, c.sentence, c.meaning, c.fields, "suspended")
+        assertTrue(runCatching { api.rate(own.srs.card(c.id)!!, 3, 1_700_000_000_000_456L) }.exceptionOrNull() is IllegalStateException)
+    }
+
+    @Test fun mediaIsCopiedCreateOnly() {
+        val a = File(dir, "a.png").apply { writeBytes(ByteArray(10)) }
+        assertEquals("a.png" to "added", api.copy(a.path))
+        assertEquals("a.png" to "same", api.copy(a.path))
+        val other = File(File(dir, "x").apply { mkdirs() }, "a.png").apply { writeBytes(ByteArray(20)) }
+        assertEquals("a.png" to "kept", api.copy(other.path))
+        assertEquals(10L, File(media, "a.png").length())
+        assertEquals(".a.png" to "refused: name", api.copy(File(dir, ".a.png").apply { writeBytes(ByteArray(1)) }.path))
+    }
+
+    @Test fun importCanRunAgainWithoutDoubles() {
+        val a = File(dir, "b.webp").apply { writeBytes(ByteArray(5)) }
+        val card = wire("犬[いぬ]", fields = """{"Image":"<img src=\"b.webp\">"}""")
+        val o = JSONObject().put("cards", JSONArray().put(card)).put("media", JSONArray().put(a.path))
+            .put("reviews", JSONArray().put(JSONObject().put("id", 1_700_000_000_000_001L).put("key", card.getString("key")).put("time", 1_700_000_000_000L).put("ease", 3)))
+        assertEquals(1, api.import(o).getInt("reviews"))
+        val again = api.import(o)
+        assertEquals("same", again.getJSONObject("media").getString("b.webp"))
+        assertEquals(1, own.srs.cards().size)
+        assertEquals(1, own.srs.db.query("SELECT COUNT(*) FROM revlog") { it.int(0) }.first())
+        assertTrue(api.state("犬", "いぬ").getBoolean("exists"))
+        assertTrue(api.addContext(card.getString("key"), null, JSONObject().put("time", 5).put("title", "Frieren").put("sentence", "犬だ")))
+        assertFalse(api.addContext(card.getString("key"), null, JSONObject().put("time", 5).put("title", "Frieren").put("sentence", "犬だ")))
+    }
+}

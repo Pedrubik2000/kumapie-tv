@@ -74,7 +74,10 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
     val card = cards?.getOrNull(i)
     fun play() {
         val a = card?.audio?.takeIf { it.isNotEmpty() } ?: return
-        audio.setMediaItem(MediaItem.fromUri(source.audioUrl(a)))
+        val hub = io.github.pedrubik2000.kumapie.lang.hubMedia(context, a)
+        if (hub != null) audio.setMediaSource(androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
+            androidx.media3.datasource.DefaultHttpDataSource.Factory().setDefaultRequestProperties(hub.second)).createMediaSource(MediaItem.fromUri(hub.first)))
+        else audio.setMediaItem(MediaItem.fromUri(source.audioUrl(a)))
         audio.prepare()
         audio.play()
     }

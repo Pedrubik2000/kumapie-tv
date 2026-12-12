@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.lang
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.SrsCard
 import kotlinx.coroutines.Dispatchers
+import kumahub.srs.CardClient
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
@@ -34,7 +35,14 @@ suspend fun noteCard(context: android.content.Context, note: Long): SrsCard? = w
 private fun media(context: android.content.Context, fields: String): Pair<String, String> {
     val (audio, image) = runCatching { CardMedia.names(org.json.JSONObject(fields).let { o -> o.keys().asSequence().map { o.optString(it) }.toList() }) }.getOrDefault(null to null)
     fun uri(name: String?) = name?.let { CardMedia.file(context, it) }?.let { android.net.Uri.fromFile(it).toString() }.orEmpty()
-    return uri(audio) to uri(image)
+    val streamed = audio?.takeIf { uri(it).isEmpty() && context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
+    return (streamed?.let { HUB + it } ?: uri(audio)) to uri(image)
+}
+
+private const val HUB = "hub:"
+
+fun hubMedia(context: android.content.Context, audio: String): Pair<String, Map<String, String>>? = audio.takeIf { it.startsWith(HUB) }?.let { name ->
+    DeviceSync.with(io.github.pedrubik2000.kumapie.data.Settings(context))?.let { CardClient.mediaRequest(it.address, Progress.of(context).device, it.secret, name.removePrefix(HUB)) }
 }
 
 suspend fun ownDueCount(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): Int {

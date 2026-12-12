@@ -67,49 +67,13 @@ class SettingsSyncTest {
         assertEquals("RD", fresh.map["rd_token"])
     }
 
-    @Test fun dictOrderIsSharedWithKumahon() {
-        val p = Prefs(mapOf(DictOrder.KEY to "[]"))
-        val s = state()
-        assertTrue(SettingsSync.outgoing(p, s, "zz", 1).has("shared.dict_order"))
-        val order = """[{"t":"JMdict","l":"ja","on":true}]"""
-        val theirs = JSONObject().put("shared.dict_order", JSONObject().put("v", order).put("t", -1).put("by", "a"))
-        assertEquals(setOf(DictOrder.KEY), SettingsSync.incoming(p, s, theirs))
-        assertEquals(order, p.map[DictOrder.KEY])
-    }
-
-    @Test fun profilesFromTwoDevicesAreJoined() {
-        fun p(id: String, name: String) = Prefs(mapOf(DictProfiles.KEY to """[{"id":"main","name":"Main","order":[]},{"id":"$id","name":"$name","order":[]}]"""))
-        val tab = p("aaaaaaaaaaaa", "Novels")
-        val phone = p("bbbbbbbbbbbb", "Anime")
-        val ts = state()
-        val ps = state()
-        val tabOut = SettingsSync.outgoing(tab, ts, "tab", 1)
-        assertEquals(setOf(DictProfiles.KEY), SettingsSync.incoming(phone, ps, hub(tabOut, SettingsSync.outgoing(phone, ps, "phone", 1))))
-        val both = listOf("main", "aaaaaaaaaaaa", "bbbbbbbbbbbb")
-        assertEquals(both, DictProfiles.live(phone.map[DictProfiles.KEY] as String).map { it.id })
-        val phoneOut = SettingsSync.outgoing(phone, ps, "phone", 2)
-        assertEquals(2L, phoneOut.getJSONObject("shared.dict_profiles").getLong("t"))
-        SettingsSync.incoming(tab, ts, hub(tabOut, phoneOut))
-        assertEquals(both, DictProfiles.live(tab.map[DictProfiles.KEY] as String).map { it.id })
-        assertEquals(2L, SettingsSync.outgoing(tab, ts, "tab", 3).getJSONObject("shared.dict_profiles").getLong("t"))
-    }
-
-    @Test fun aProfileMadeDuringAnIncomingSyncIsKept() {
-        val start = """[{"id":"main","name":"Main","order":[]}]"""
-        val p = Prefs(mapOf(DictProfiles.KEY to start))
-        val s = state()
-        SettingsSync.outgoing(p, s, "tab", 1)
-        val them = """[{"id":"main","name":"Main","order":[]},{"id":"aaaaaaaaaaaa","name":"Novels","order":[]}]"""
-        var edit: Thread? = null
-        val theirs = object : JSONObject() {
-            override fun keys(): MutableIterator<String> {
-                edit = Thread { DictProfiles.write(p) { DictProfiles.create(it, "cccccccccccc", "Anime", "[]") } }.apply { start(); join(300) }
-                return super.keys()
-            }
-        }.put("shared.dict_profiles", JSONObject().put("v", them).put("t", 5).put("by", "phone"))
-        SettingsSync.incoming(p, s, theirs)
-        edit!!.join()
-        assertEquals(listOf("main", "aaaaaaaaaaaa", "cccccccccccc"), DictProfiles.live(p.map[DictProfiles.KEY] as String).map { it.id })
+    @Test fun dictionaryOrderAndProfilesStayOnTheDevice() {
+        val p = Prefs(mapOf(DictOrder.KEY to "[]", DictProfiles.KEY to """[{"id":"main","name":"Main","order":[]}]"""))
+        val out = SettingsSync.outgoing(p, state(), "zz", 1)
+        assertTrue(!out.has("shared.dict_order") && !out.has("shared.dict_profiles"))
+        val theirs = JSONObject().put("shared.dict_order", JSONObject().put("v", "[1]").put("t", 9).put("by", "a"))
+        assertEquals(emptySet<String>(), SettingsSync.incoming(p, state(), theirs))
+        assertEquals("[]", p.map[DictOrder.KEY])
     }
 
     @Test fun wrongTypeIsNotWritten() {

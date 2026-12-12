@@ -12,11 +12,10 @@ class SyncParts(
     private val settingsState: File,
     private val device: () -> String,
     private val now: () -> Long = System::currentTimeMillis,
-    private val onSettings: (Set<String>) -> Unit = {},
 ) {
     class Part(val name: String, val out: (own: Boolean) -> Any?, val take: (JSONObject?) -> Set<String>)
 
-    val settings = Part(SettingsSync.PART, { SettingsSync.outgoing(prefs, settingsState, device(), now()) }) { SettingsSync.incoming(prefs, settingsState, it).also(onSettings) }
+    val settings = Part(SettingsSync.PART, { SettingsSync.outgoing(prefs, settingsState, device(), now()) }) { SettingsSync.incoming(prefs, settingsState, it) }
 
     val streams = Part("streams", { StreamsMerge.json(StreamsMerge.mine(prefs)) }) { theirs ->
         theirs?.let { StreamsMerge.write(prefs, StreamsMerge.streams(StreamsMerge.mine(prefs), it)) }

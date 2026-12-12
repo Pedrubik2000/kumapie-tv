@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
 import androidx.compose.runtime.getValue
-import io.github.pedrubik2000.kumapie.lang.takeSynced
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
@@ -55,8 +54,7 @@ object PcSync {
 
     private val parts by lazy {
         val prefs = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs
-        SyncParts(prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() },
-            onSettings = { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(android.content.Context()).takeSynced(it) })
+        SyncParts(prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() })
     }
 
     private fun addProgress(req: JSONObject) { parts.putAll(req, own = true) }

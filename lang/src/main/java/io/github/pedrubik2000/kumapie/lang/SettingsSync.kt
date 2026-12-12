@@ -11,7 +11,7 @@ object SettingsSync {
     const val NEW_PER_DAY = "review_new_per_day"
     const val MAX_PER_DAY = "review_max_per_day"
     const val NEW_ORDER = "review_new_order"
-    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token", DictOrder.KEY to "shared.dict_order", DictProfiles.KEY to "shared.dict_profiles",
+    private val SHARED = mapOf("rd_token" to "shared.rd_token", "anilist_token" to "shared.anilist_token",
         NEW_PER_DAY to ReviewLimits.NEW, MAX_PER_DAY to ReviewLimits.MAX, NEW_ORDER to ReviewLimits.ORDER)
     private val MINE = setOf(
         "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key",
@@ -28,23 +28,16 @@ object SettingsSync {
 
     fun limits(prefs: SharedPreferences): ReviewLimits = ReviewLimits.from { n -> key(n)?.let { prefs.all[it]?.toString() } }
 
-    private fun sync(state: File, device: String = "", now: Long = 0L) = kumahub.settings.SettingsSync(state, { device }, ::name, ::key, { now },
-        merge = { k, have, theirs -> if (k == DictProfiles.KEY && theirs is String) DictProfiles.merge(have as? String, theirs) else theirs })
+    private fun sync(state: File, device: String = "", now: Long = 0L) = kumahub.settings.SettingsSync(state, { device }, ::name, ::key, { now })
 
     fun outgoing(prefs: SharedPreferences, state: File, device: String, now: Long): JSONObject =
         sync(state, device, now).outgoing(prefs.all).also { HdSync.outgoing(it) }
 
     fun incoming(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> {
         HdSync.incoming(theirs)
-        return synchronized(DictProfiles.LOCK) { incomingLocked(prefs, state, theirs) }
-    }
-
-    private fun incomingLocked(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> {
         val all = prefs.all
         val edit = prefs.edit()
-        val changed = sync(state).incoming(theirs, all) { changes -> changes.filterNot { (k, v) -> put(edit, k, v, all[k]) }.keys.also { edit.commit() } }
-        if (DictProfiles.KEY in changed) DictProfiles.version.value++
-        return changed
+        return sync(state).incoming(theirs, all) { changes -> changes.filterNot { (k, v) -> put(edit, k, v, all[k]) }.keys.also { edit.commit() } }
     }
 
     private fun put(edit: SharedPreferences.Editor, k: String, v: Any?, current: Any?): Boolean = when {

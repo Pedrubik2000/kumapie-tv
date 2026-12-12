@@ -68,28 +68,6 @@ object DictProfiles {
 
     fun delete(text: String?, id: String): String? = if (id == MAIN) text else put(text, tomb(id))
 
-    fun takeMain(text: String?, order: String): String? {
-        val main = entries(text).firstOrNull { it.id == MAIN && !it.gone }
-        if (main != null && same(main.optJSONArray("order")?.toString(), order)) return text
-        return put(text, (main?.let { JSONObject(it.toString()) } ?: entry(MAIN, "Main", null)).put("order", runCatching { JSONArray(order) }.getOrDefault(JSONArray())))
-    }
-
-    private fun same(a: String?, b: String?): Boolean {
-        fun keys(s: String?) = entries(s).map { Triple(DictOrder.base(it.optString("t")), it.optString("l"), it.optBoolean("on", true)) }
-        return keys(a) == keys(b)
-    }
-
-    fun merge(mine: String?, theirs: String): String {
-        val they = entries(theirs)
-        val whole = runCatching { JSONArray(theirs).length() }.getOrNull()
-        if (whole == null || whole != they.size || they.any { it.id.isBlank() }) return mine ?: "[]"
-        val m = entries(mine)
-        val gone = (they + m).filter { it.gone }.map { it.id }.toSet()
-        val ids = they.map { it.id }.toSet()
-        val out = they.map { if (it.id in gone && !it.gone) tomb(it.id) else it } +
-            m.filter { it.id !in ids }.map { if (it.id in gone && !it.gone) tomb(it.id) else it }
-        return if (out.size == they.size && out.indices.all { out[it] === they[it] }) theirs else JSONArray(out).toString()
-    }
 }
 
 private val YomitanDictionaries.profilesText get() = prefs.getString(DictProfiles.KEY, null)
@@ -135,14 +113,4 @@ fun YomitanDictionaries.renameProfile(id: String, name: String) = synchronized(t
 fun YomitanDictionaries.deleteProfile(id: String) = synchronized(this) {
     putProfiles { DictProfiles.delete(it, id) }
     useProfile(activeProfile())
-}
-
-fun YomitanDictionaries.takeSynced(changed: Set<String>): Unit = synchronized(this) {
-    if (DictOrder.KEY !in changed && DictProfiles.KEY !in changed) return
-    val order = prefs.getString(DictOrder.KEY, null)
-    putProfiles { text ->
-        val fromOrder = (DictOrder.KEY in changed && DictProfiles.KEY !in changed) || DictProfiles.order(text, DictProfiles.MAIN) == null
-        if (order != null && fromOrder) DictProfiles.takeMain(text, order) else text
-    }
-    reorder(DictProfiles.order(profilesText, activeProfile()) ?: order)
 }

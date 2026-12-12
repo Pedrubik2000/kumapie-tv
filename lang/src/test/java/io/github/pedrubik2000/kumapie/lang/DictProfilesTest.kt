@@ -40,38 +40,15 @@ class DictProfilesTest {
         assertEquals(listOf("JPDB", "JMdict-", "Kanjium"), titles(DictOrder.apply(list + d("Kanjium"), DictProfiles.order(text, "aaaaaaaaaaaa"))))
     }
 
-    @Test fun twoDevicesKeepBothProfilesRenamesAndTombstones() {
+    @Test fun renameDeleteAndActiveStayLocal() {
         val base = DictProfiles.outgoing(null, null, listOf(d("JMdict")), "main")
-        val tablet = DictProfiles.create(DictProfiles.create(base, "aaaaaaaaaaaa", "Novels", "[]"), "cccccccccccc", "Old", "[]")
-        val phone = DictProfiles.create(base, "bbbbbbbbbbbb", "Anime", "[]")
-        val phoneTook = DictProfiles.merge(phone, tablet)
-        assertEquals(listOf("main", "aaaaaaaaaaaa", "cccccccccccc", "bbbbbbbbbbbb"), ids(phoneTook).map { it.first })
-        val renamed = DictProfiles.delete(DictProfiles.rename(phoneTook, "aaaaaaaaaaaa", "Manga"), "cccccccccccc")!!
-        val tabletTook = DictProfiles.merge(tablet, renamed)
-        assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Manga", "bbbbbbbbbbbb" to "Anime"), ids(tabletTook))
-        assertSame(renamed, tabletTook)
-        val stale = DictProfiles.merge(renamed, tablet)
-        assertTrue(ids(stale).none { it.first == "cccccccccccc" })
-        assertEquals("main", DictProfiles.active(tabletTook, "cccccccccccc"))
-        assertEquals("bbbbbbbbbbbb", DictProfiles.active(tabletTook, "bbbbbbbbbbbb"))
-        assertEquals("main", DictProfiles.active(tabletTook, null))
+        val two = DictProfiles.create(DictProfiles.create(base, "aaaaaaaaaaaa", "Novels", "[]"), "cccccccccccc", "Old", "[]")
+        val renamed = DictProfiles.delete(DictProfiles.rename(two, "aaaaaaaaaaaa", "Manga"), "cccccccccccc")!!
+        assertEquals(listOf("main" to "Main", "aaaaaaaaaaaa" to "Manga"), ids(renamed))
+        assertEquals("main", DictProfiles.active(renamed, "cccccccccccc"))
+        assertEquals("aaaaaaaaaaaa", DictProfiles.active(renamed, "aaaaaaaaaaaa"))
+        assertEquals("main", DictProfiles.active(renamed, null))
         assertSame(base, DictProfiles.delete(base, "main"))
-    }
-
-    @Test fun anOldDeviceDictOrderBecomesMain() {
-        val text = DictProfiles.create(DictProfiles.outgoing(null, null, listOf(d("JMdict"), d("JPDB")), "main"), "aaaaaaaaaaaa", "X", "[]")
-        val kumahon = DictOrder.of(listOf(d("JPDB"), d("JMdict", on = false)))
-        val took = DictProfiles.takeMain(text, kumahon)!!
-        assertEquals(listOf("JPDB", "JMdict-"), titles(DictOrder.apply(listOf(d("JMdict"), d("JPDB")), DictProfiles.order(took, "main"))))
-        assertEquals(listOf("main", "aaaaaaaaaaaa"), ids(took).map { it.first })
-        assertSame(took, DictProfiles.takeMain(took, kumahon))
-        assertEquals(listOf("main"), ids(DictProfiles.takeMain(null, kumahon)).map { it.first })
-    }
-
-    @Test fun aBrokenIncomingValueKeepsMine() {
-        val mine = DictProfiles.create(DictProfiles.outgoing(null, null, listOf(d("JMdict")), "main"), "aaaaaaaaaaaa", "Novels", "[]")
-        listOf("garbage", "{}", """[{"name":"x"}]""", """[{"id":"main","name":"Main"},7]""").forEach { assertSame(it, mine, DictProfiles.merge(mine, it)) }
-        assertEquals("[]", DictProfiles.merge(null, "garbage"))
     }
 
     @Test fun anIdIsTwelveHex() = assertTrue(DictProfiles.newId().matches(Regex("[0-9a-f]{12}")))

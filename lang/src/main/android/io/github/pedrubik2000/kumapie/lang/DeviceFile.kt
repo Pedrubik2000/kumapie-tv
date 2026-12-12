@@ -139,8 +139,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     private val labelsFile = File(context.filesDir, LABELS)
     private val shared: File? get() = context.getExternalFilesDir(null)
     internal val steps = Steps()
-    internal val parts = SyncParts(settings.prefs, progress, File(dir, "settings.json"), { progress.device },
-        onSettings = { YomitanDictionaries.get(context).takeSynced(it) })
+    internal val parts = SyncParts(settings.prefs, progress, File(dir, "settings.json"), { progress.device })
 
     class Exported(val file: File, val cards: Int, val reviews: Int, val mediaFiles: Int, val mediaBytes: Long) {
         fun line() = tr("Saved %1\$s: %2\$d cards, %3\$d reviews. Card pictures and audio: %4\$d files, %5\$.1f MB (not in the file).",

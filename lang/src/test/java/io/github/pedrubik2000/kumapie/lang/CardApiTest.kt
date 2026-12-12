@@ -31,10 +31,35 @@ class CardApiTest {
         assertFalse(LocalToken.ok(t, "0".repeat(64)))
     }
 
+    @Test fun aReadableTokenIsKeptAndABadOneIsReplaced() {
+        val f = File(dir, "local-token").apply { writeText("﻿ ${"ab".repeat(32)}\r\n") }
+        assertEquals("ab".repeat(32), LocalToken.read(f))
+        assertEquals("﻿ ${"ab".repeat(32)}\r\n", f.readText())
+        f.writeText("short")
+        val t = LocalToken.read(f)
+        assertEquals(t, f.readText())
+        assertEquals(64, t.length)
+    }
+
+    @Test fun onlyLocalAudioPictureOrVideoFilesAreCopied() {
+        assertEquals("x.exe" to "refused: not audio, picture or video", api.copy(File(dir, "x.exe").apply { writeBytes(ByteArray(1)) }.path))
+        assertEquals("a.png" to "refused: network path", api.copy("\\\\server\\share\\a.png"))
+        assertEquals("a.png" to "refused: network path", api.copy("//server/share/a.png"))
+        assertEquals("a.png" to "refused: not an absolute path", api.copy("a.png"))
+        assertTrue(runCatching { api.media(JSONArray(List(51) { File(dir, "f$it.png").path })) }.exceptionOrNull() is IllegalArgumentException)
+        assertFalse(File(media, "x.exe").exists())
+    }
+
     @Test fun answerTwiceWithTheSameIdRatesOnce() {
         val w = api.put(wire("猫[ねこ]"))
         val c = api.find(w.key, w.word)!!
+        val fresh = api.queue(1_700_000_000_000L).getJSONObject(0)
+        assertTrue(fresh.isNull("stability") && fresh.isNull("difficulty") && fresh.isNull("lastReview"))
         api.rate(c, 3, 1_700_000_000_000_123L, 1_700_000_000_000L)
+        val card = api.card(own.srs.card(c.id)!!)!!
+        assertTrue(card.getDouble("stability") > 0 && card.getDouble("difficulty") > 0)
+        assertEquals(1_700_000_000_000L, card.getLong("lastReview"))
+        assertEquals(1_700_000_000_000L, api.state("猫", "ねこ").getLong("lastReview"))
         api.rate(c, 3, 1_700_000_000_000_123L, 1_700_000_000_000L)
         assertEquals(1, own.srs.db.query("SELECT COUNT(*) FROM revlog WHERE card = ?", arrayOf(c.id)) { it.int(0) }.first())
         own.srs.updateCard(c.id, c.word, c.sentence, c.meaning, c.fields, "suspended")

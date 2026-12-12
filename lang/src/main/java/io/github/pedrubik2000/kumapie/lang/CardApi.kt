@@ -19,6 +19,8 @@ import java.nio.file.StandardCopyOption
 class CardApi(private val own: OwnCards, private val mediaDir: () -> File, private val log: (String) -> Unit = {}) {
     companion object {
         const val MAX_MEDIA = 64L shl 20
+        const val MAX_FILES = 50
+        private val TYPES = setOf("mp3", "ogg", "opus", "wav", "m4a", "aac", "flac", "webm", "mp4", "webp", "jpg", "jpeg", "png", "gif", "avif")
 
         fun live(c: Srs.Card) = " ${c.tags} ".let { " ${Srs.DELETED} " !in it && " ${ReviewLimits.SUSPENDED} " !in it }
 
@@ -37,7 +39,12 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
             ?: srs.db.query("SELECT id FROM cards WHERE word LIKE ? ORDER BY id", arrayOf("${word?.substringBefore('[')?.substringBefore(':').orEmpty()}%")) { it.long(0) }
                 .asSequence().mapNotNull(srs::card).firstOrNull { PeerSync.keyOf(it) == key }
 
-    fun card(c: Srs.Card): JSONObject? = srs.wire(c)?.put("id", c.id)?.put("due", c.due ?: JSONObject.NULL)?.put("state", state(c))
+    fun card(c: Srs.Card): JSONObject? = srs.wire(c)?.put("id", c.id)?.let(memory(c))
+
+    private fun memory(c: Srs.Card): (JSONObject) -> JSONObject = { o ->
+        o.put("due", c.due ?: JSONObject.NULL).put("state", state(c)).put("stability", c.stability ?: JSONObject.NULL)
+            .put("difficulty", c.difficulty ?: JSONObject.NULL).put("lastReview", c.lastReview ?: JSONObject.NULL)
+    }
 
     fun queue(now: Long): JSONArray = JSONArray(own.due(now).mapNotNull(::card))
 
@@ -62,8 +69,12 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
     fun copy(path: String): Pair<String, String> {
         val f = File(path)
         val n = f.name
+        if (path.startsWith("\\\\") || path.startsWith("//")) return n to "refused: network path"
+        if (!f.isAbsolute) return n to "refused: not an absolute path"
         if (!CardWire.safe(n)) return n to "refused: name"
+        if (n.substringAfterLast('.', "").lowercase() !in TYPES) return n to "refused: not audio, picture or video"
         if (!f.isFile) return n to "refused: no such file"
+        if (link(f.toPath())) return n to "refused: link"
         if (f.length() > MAX_MEDIA) return n to "refused: over 64 MB"
         val dir = mediaDir().apply { mkdirs() }
         val target = File(dir, n)
@@ -71,6 +82,7 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
         val tmp = File.createTempFile(".$n.", ".part", dir)
         return try {
             f.copyTo(tmp, overwrite = true)
+            if (tmp.length() > MAX_MEDIA) return n to "refused: over 64 MB"
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
             n to "added"
         } catch (e: java.io.IOException) {
@@ -78,12 +90,19 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
         } finally { tmp.delete() }
     }
 
-    fun media(paths: JSONArray?): JSONObject = JSONObject().apply { for (i in 0 until (paths?.length() ?: 0)) copy(paths!!.getString(i)).let { (n, s) -> put(n, s) } }
+    private fun link(p: java.nio.file.Path): Boolean = Files.isSymbolicLink(p) || runCatching {
+        !p.toRealPath().toString().equals(p.toAbsolutePath().parent.toRealPath().resolve(p.fileName.toString()).toString(), ignoreCase = true)
+    }.getOrDefault(true)
+
+    fun media(paths: JSONArray?): JSONObject {
+        require((paths?.length() ?: 0) <= MAX_FILES) { "at most $MAX_FILES media files a request" }
+        return JSONObject().apply { for (i in 0 until (paths?.length() ?: 0)) copy(paths!!.getString(i)).let { (n, s) -> put(n, s) } }
+    }
 
     fun state(word: String, reading: String): JSONObject {
         val key = WordKey.lookupKey(word, reading) ?: return JSONObject().put("exists", false)
         val c = find(key, word) ?: return JSONObject().put("key", key).put("exists", false)
-        return JSONObject().put("key", key).put("exists", true).put("due", c.due ?: JSONObject.NULL).put("state", state(c))
+        return JSONObject().put("key", key).put("exists", true).let(memory(c))
     }
 
     fun addContext(key: String, word: String?, context: JSONObject): Boolean {

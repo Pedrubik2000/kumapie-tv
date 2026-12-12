@@ -13,17 +13,19 @@ object LoopbackCards {
     const val PORT = 8773
     private const val MAX_BODY = 8 shl 20
     private val api by lazy { CardApi(Store.own, { Store.mediaDir }) { android.util.Log.i("kumapie", it) } }
-    private val token by lazy { LocalToken.read(File(android.content.Context.dataDir, "local-token")) }
+    private val token by lazy { LocalToken.read(File(android.content.Context.dataDir, "local-token")) { android.util.Log.w("kumapie", it) } }
+    private val pool by lazy { java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "loopback-cards").apply { isDaemon = true } } }
 
     fun start() {
-        runCatching {
-            HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT), 0).apply {
-                createContext("/") { x -> try { answer(x) } finally { x.close() } }
-                executor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "loopback-cards").apply { isDaemon = true } }
-                start()
-            }
-            token
-        }.onFailure { android.util.Log.w("kumapie", "loopback cards: port $PORT not opened: $it") }
+        System.setProperty("sun.net.httpserver.maxReqTime", "20")
+        runCatching { token; open("127.0.0.1") }.onFailure { android.util.Log.w("kumapie", "loopback cards: port $PORT not opened: $it") }
+            .onSuccess { runCatching { open("::1") }.onFailure { android.util.Log.i("kumapie", "loopback cards: IPv4 only: $it") } }
+    }
+
+    private fun open(host: String) = HttpServer.create(InetSocketAddress(InetAddress.getByName(host), PORT), 0).apply {
+        createContext("/") { x -> try { answer(x) } finally { x.close() } }
+        executor = pool
+        start()
     }
 
     private fun answer(x: HttpExchange) {

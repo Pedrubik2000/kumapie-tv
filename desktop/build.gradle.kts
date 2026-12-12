@@ -79,9 +79,12 @@ val hdExt by tasks.registering(Sync::class) {
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(hdExt) }
 
+val scratchAppData = System.getenv("KUMAPIE_TEST_APPDATA")?.takeIf { it.isNotBlank() } ?: layout.buildDirectory.dir("appdata").get().asFile.path
+
 tasks.withType<JavaExec>().configureEach {
     jvmArgs("-Djava.library.path=" + file("appResources/windows").path)
     System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
+    environment("APPDATA", scratchAppData)
 }
 
 dependencies { testImplementation(kotlin("test")) }
@@ -90,6 +93,6 @@ tasks.test {
     useJUnitPlatform()
     jvmArgs("-Djava.awt.headless=false", "-Djava.library.path=" + file("appResources/windows").path)
     System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
-    System.getenv("KUMAPIE_TEST_APPDATA")?.takeIf { it.isNotBlank() }?.let { environment("APPDATA", it) }
+    environment("APPDATA", scratchAppData)
     testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

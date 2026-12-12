@@ -4,12 +4,15 @@ import org.json.JSONObject
 
 object HdSync {
     const val SORT = "hd.p.ja.sortFrequencyDictionary"
+    const val ACTIVE = "local.activeProfile"
+    private const val HD_MAIN = "ja"
     private const val SHARED = "shared."
     private const val HD = "hd."
     private const val FRESH_MS = 30_000L
 
     @Volatile var store: ((JSONObject) -> JSONObject)? = null
         set(value) { field = value; sort = null }
+    @Volatile var local: ((JSONObject) -> JSONObject)? = null
     @Volatile var changed: () -> Unit = {}
     @Volatile var log: (String) -> Unit = {}
     @Volatile private var sort: Pair<Long, String?>? = null
@@ -38,6 +41,20 @@ object HdSync {
     }
 
     fun sortDictionary(now: Long = System.currentTimeMillis()): String? = sortSetting(now).getOrNull()
+
+    fun activeProfile(): String? = activeProfileAt()?.first
+
+    fun activeProfileAt(): Pair<String, Long>? = own(JSONObject())?.optJSONObject(ACTIVE)?.let { o ->
+        o.opt("v")?.takeIf { it != JSONObject.NULL }?.toString()?.ifBlank { null }?.let { (if (it == HD_MAIN) DictProfiles.MAIN else it) to o.optLong("t") }
+    }
+
+    fun useProfile(id: String, now: Long = System.currentTimeMillis()) {
+        val v = if (id == DictProfiles.MAIN) HD_MAIN else id
+        own(JSONObject().put(ACTIVE, JSONObject().put("v", v).put("t", now).put("by", "kumapie"))) ?: return
+        runCatching { changed() }
+    }
+
+    private fun own(theirs: JSONObject): JSONObject? = (local ?: store)?.let { f -> runCatching { f(theirs) }.onFailure { log("hachidori settings: $it") }.getOrNull() }
 
     private fun file(theirs: JSONObject): JSONObject? = store?.let { f -> runCatching { f(theirs) }.onFailure { log("hachidori settings: $it") }.getOrNull() }
 }

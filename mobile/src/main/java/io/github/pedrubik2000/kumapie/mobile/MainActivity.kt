@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile
 
+import io.github.pedrubik2000.kumapie.lang.followHachidori
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -96,6 +97,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         HachidoriMode.attach(this)
+        val app = applicationContext
+        kotlin.concurrent.thread(isDaemon = true, name = "follow-profile") { runCatching { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(app).followHachidori() } }
     }
 
     override fun onPause() {

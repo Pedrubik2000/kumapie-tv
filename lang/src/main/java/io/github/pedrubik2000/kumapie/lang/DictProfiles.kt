@@ -8,6 +8,7 @@ import org.json.JSONObject
 object DictProfiles {
     const val KEY = "dict_profiles"
     const val ACTIVE = "dict_profile_active"
+    const val ACTIVE_AT = "dict_profile_active_at"
     const val MAIN = "main"
 
     data class Profile(val id: String, val name: String, val order: String)
@@ -108,8 +109,19 @@ internal fun YomitanDictionaries.saveOrders(list: List<YomitanDictionaries.Dict>
 }
 
 fun YomitanDictionaries.useProfile(id: String) = synchronized(this) {
-    prefs.edit().putString(DictProfiles.ACTIVE, id).apply()
+    val now = System.currentTimeMillis()
+    applyProfile(id, now)
+    HdSync.useProfile(activeProfile(), now)
+}
+
+private fun YomitanDictionaries.applyProfile(id: String, at: Long) {
+    prefs.edit().putString(DictProfiles.ACTIVE, id).putLong(DictProfiles.ACTIVE_AT, at).apply()
     reorder(DictProfiles.order(profilesText, activeProfile()))
+}
+
+fun YomitanDictionaries.followHachidori() = synchronized(this) {
+    val (hd, at) = HdSync.activeProfileAt() ?: return@synchronized HdSync.useProfile(activeProfile(), prefs.getLong(DictProfiles.ACTIVE_AT, 0L).coerceAtLeast(1L))
+    if (hd != activeProfile() && at > prefs.getLong(DictProfiles.ACTIVE_AT, 0L) && profiles().any { it.id == hd }) applyProfile(hd, at)
 }
 
 fun YomitanDictionaries.newProfile(name: String) = synchronized(this) {

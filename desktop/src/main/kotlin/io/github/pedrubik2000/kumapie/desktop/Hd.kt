@@ -6,7 +6,12 @@ import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.hachidori.HachidoriPc
 import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
+import io.github.pedrubik2000.hachidori.SETTINGS
 import io.github.pedrubik2000.kumapie.lang.AnkiConnect
+import io.github.pedrubik2000.kumapie.lang.HdSync
+import io.github.pedrubik2000.kumapie.lang.followHachidori
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 object Hd {
@@ -48,9 +53,14 @@ object Hd {
         pc.onPopupHidden = { showing = false; box = null }
         pc.onPopupBounds = { box = it }
         pc.appAnki = anki::answer
+        HdSync.local = { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
+        HdSync.changed = { pc.dictionariesChanged() }
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, app = "kumapie")
         ready = true
+        followProfile()
     }
+
+    fun followProfile() = switcher.execute { runCatching { PcDicts.yomitan.followHachidori() }.onFailure { System.err.println("hachidori: profile: $it") } }
 
     fun flip() {
         if (!ready) return

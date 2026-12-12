@@ -76,7 +76,7 @@ internal object DeviceCache {
 
     @Synchronized fun write(f: File, text: String, array: JSONArray? = null, value: Any? = null): Boolean {
         if (text(f)?.text == text) return false
-        File(f.path + ".part").apply { writeText(text) }.let { java.nio.file.Files.move(it.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+        f.replaceText(text)
         texts[f.path] = Text(Stamp(listOf(f)), text, array).also { t -> if (value != null) parsed[f.path] = t to value else parsed.remove(f.path) }
         return true
     }

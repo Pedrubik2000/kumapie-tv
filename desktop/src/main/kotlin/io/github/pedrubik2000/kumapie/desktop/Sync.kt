@@ -106,7 +106,7 @@ object PcHub {
     private val SAVED = listOf(PeerSync.HUB, PeerSync.SECRET, PeerSync.NAME, PeerSync.HUB_APP)
     @Volatile private var hub: kumahub.srs.hub.LocalHub? = null
 
-    var on by mutableStateOf(prefs.getBoolean(KEY, false))
+    var on by mutableStateOf(prefs.getBoolean(KEY, true))
         private set
 
     val addresses: List<String> get() = HubScan.localAddresses().map { "$it:${HubScan.PORT}" }

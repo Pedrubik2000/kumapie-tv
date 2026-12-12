@@ -48,9 +48,7 @@ class PersonalDictionary internal constructor(private val file: File) {
 
     private fun store(list: List<Entry>) {
         all = list
-        val tmp = File(file.path + ".new")
-        tmp.writeText(toJson(list).toString())
-        tmp.renameTo(file)
+        file.replaceText(toJson(list).toString())
     }
 
     private fun load(): List<Entry> = runCatching { fromJson(JSONArray(file.readText())) }.getOrDefault(emptyList())

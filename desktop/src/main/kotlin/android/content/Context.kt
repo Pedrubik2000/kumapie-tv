@@ -1,5 +1,7 @@
 package android.content
 
+import io.github.pedrubik2000.kumapie.lang.replaceText
+
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -47,10 +49,7 @@ class SharedPreferences private constructor(private val file: File) {
         fun commit(): Boolean = synchronized(map) {
             if (clear) map.clear()
             puts.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v }
-            file.parentFile.mkdirs()
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(JSONObject(map.mapValues { (_, v) -> if (v is List<*>) JSONArray(v) else v }).toString())
-            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            file.replaceText(JSONObject(map.mapValues { (_, v) -> if (v is List<*>) JSONArray(v) else v }).toString())
             true
         }
         fun apply() { commit() }

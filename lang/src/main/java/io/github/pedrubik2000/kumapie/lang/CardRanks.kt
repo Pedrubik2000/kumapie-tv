@@ -18,7 +18,7 @@ class CardRanks(
         try {
             val o = order()
             if (o == CardFrequency.MINED || !ready()) return 0
-            val follow = HdSync.sortDictionary()
+            val follow = if (o == CardFrequency.FOLLOW) HdSync.sortSetting().getOrElse { return 0 } else null
             val stamp = if (o == CardFrequency.FOLLOW) "$o:${follow.orEmpty()}" else o
             if (srs.meta(ORDER) != stamp) {
                 srs.db.tx { srs.db.exec("DELETE FROM card_rank"); srs.db.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", arrayOf(ORDER, stamp)) }

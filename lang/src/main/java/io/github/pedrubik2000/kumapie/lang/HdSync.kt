@@ -29,12 +29,15 @@ object HdSync {
         runCatching { changed() }
     }
 
-    fun sortDictionary(now: Long = System.currentTimeMillis()): String? {
-        sort?.takeIf { now - it.first < FRESH_MS }?.let { return it.second }
-        val v = file(JSONObject())?.optJSONObject(SORT)?.opt("v")?.takeIf { it != JSONObject.NULL }?.toString()?.ifBlank { null }
-        sort = now to v
-        return v
+    fun sortSetting(now: Long = System.currentTimeMillis()): Result<String?> {
+        sort?.takeIf { now - it.first < FRESH_MS }?.let { return Result.success(it.second) }
+        val f = store ?: return Result.success(null)
+        return runCatching { f(JSONObject()) }.onFailure { log("hachidori settings: $it") }
+            .map { it.optJSONObject(SORT)?.opt("v")?.takeIf { v -> v != JSONObject.NULL }?.toString()?.ifBlank { null } }
+            .onSuccess { sort = now to it }
     }
+
+    fun sortDictionary(now: Long = System.currentTimeMillis()): String? = sortSetting(now).getOrNull()
 
     private fun file(theirs: JSONObject): JSONObject? = store?.let { f -> runCatching { f(theirs) }.onFailure { log("hachidori settings: $it") }.getOrNull() }
 }

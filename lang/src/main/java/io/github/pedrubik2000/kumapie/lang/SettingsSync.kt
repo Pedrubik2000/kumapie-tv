@@ -46,9 +46,13 @@ object SettingsSync {
         return out
     }
 
-    fun incoming(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> = synchronized(DictProfiles.LOCK) {
-        if (theirs == null || theirs.length() == 0) return emptySet()
+    fun incoming(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> {
         HdSync.incoming(theirs)
+        return synchronized(DictProfiles.LOCK) { incomingLocked(prefs, state, theirs) }
+    }
+
+    private fun incomingLocked(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> {
+        if (theirs == null || theirs.length() == 0) return emptySet()
         val mine = read(state)
         val all = prefs.all
         val edit = prefs.edit()

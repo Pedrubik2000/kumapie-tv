@@ -34,11 +34,11 @@ internal fun browse(url: String) { runCatching { java.awt.Desktop.getDesktop().b
 internal fun aniListToken(pasted: String) = AniList.tokenOf(pasted.trim()) ?: pasted.trim().takeIf { it.isNotEmpty() && ' ' !in it && '#' !in it }
 
 @Composable
-private fun Panel(content: @Composable () -> Unit) =
-    Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+private fun Panel(bare: Boolean = false, content: @Composable () -> Unit) =
+    Column(if (bare) Modifier else Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
 
 @Composable
-internal fun AniListRows(settings: Settings) {
+internal fun AniListRows(settings: Settings, onChange: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf(settings.anilist.takeIf { settings.anilistToken.isNotEmpty() }) }
     var pasted by remember { mutableStateOf("") }
@@ -46,7 +46,7 @@ internal fun AniListRows(settings: Settings) {
     var busy by remember { mutableStateOf(false) }
     if (user != null) {
         Choice("AniList", "Progress and scores you set here go to your list", if (user.isNullOrEmpty()) "Logged in" else "Logged in as $user", null)
-        Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { settings.logOutAniList(); user = null; said = null } }
+        Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { settings.logOutAniList(); user = null; said = null; onChange() } }
         return
     }
     Panel {
@@ -66,7 +66,7 @@ internal fun AniListRows(settings: Settings) {
                 busy = true
                 scope.launch {
                     runCatching { settings.logInAniList(token) }
-                        .onSuccess { user = it; pasted = "" }
+                        .onSuccess { user = it; pasted = ""; onChange() }
                         .onFailure { if (it is CancellationException) throw it; said = "AniList did not accept that code. Copy it again, whole." }
                     busy = false
                 }
@@ -77,20 +77,21 @@ internal fun AniListRows(settings: Settings) {
 }
 
 @Composable
-internal fun RdRows(settings: Settings) {
+internal fun RdRows(settings: Settings, tile: Boolean = false, showing: RdAuth.Device? = null, onState: (RdAccount.State) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(RdAccount.state(settings)) }
-    var device by remember { mutableStateOf<RdAuth.Device?>(null) }
+    var device by remember { mutableStateOf(showing) }
     var said by remember { mutableStateOf<String?>(RdAccount.ENDED_TEXT.takeIf { RdAccount.ended(settings) }) }
     var job by remember { mutableStateOf<Job?>(null) }
     if (state != RdAccount.State.OUT) {
-        if (state == RdAccount.State.OURS) Choice("Real-Debrid", "While you are logged in, videos come from Real-Debrid instead of torrents.", "Logged in", null)
+        if (tile) Line("Logged in", Look.mono.copy(color = Look.ink, fontSize = 13.sp))
+        else if (state == RdAccount.State.OURS) Choice("Real-Debrid", "While you are logged in, videos come from Real-Debrid instead of torrents.", "Logged in", null)
         else Choice("Real-Debrid", "kumapie uses that key as it is.", "Logged in (Real-Debrid key from your other devices)", null)
-        Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { RdAccount.logOut(settings); state = RdAccount.State.OUT; said = null } }
+        Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { RdAccount.logOut(settings); state = RdAccount.State.OUT; said = null; onState(state) } }
         return
     }
-    Panel {
-        Line("Optional. Without Real-Debrid, kumapie plays through torrents. While you are logged in, videos come from Real-Debrid instead of torrents.", Look.body.copy(fontSize = 15.sp), maxLines = 3)
+    Panel(tile) {
+        if (!tile) Line("Optional. Without Real-Debrid, kumapie plays through torrents. While you are logged in, videos come from Real-Debrid instead of torrents.", Look.body.copy(fontSize = 15.sp), maxLines = 3)
         val d = device
         if (d == null) {
             Button("Log in with Real-Debrid", primary = true) {
@@ -98,7 +99,7 @@ internal fun RdRows(settings: Settings) {
                 job = scope.launch {
                     val auth = RdAuth()
                     runCatching { auth.start().also { device = it; browse(it.url) }.let { auth.waitFor(it) } }
-                        .onSuccess { RdAccount.store(settings, it); state = RdAccount.State.OURS }
+                        .onSuccess { RdAccount.store(settings, it); state = RdAccount.State.OURS; onState(state) }
                         .onFailure { if (it is CancellationException) throw it; said = it.message ?: "$it" }
                     device = null
                 }

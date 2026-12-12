@@ -33,6 +33,9 @@ import javax.swing.JFileChooser
 private fun pickFolder(): File? = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY; dialogTitle = "Choose your videos folder" }
     .let { if (it.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) it.selectedFile else null }
 
+internal suspend fun chooseFolder(settings: Settings): String? =
+    withContext(Dispatchers.IO) { pickFolder() }?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
+
 @Composable
 internal fun FolderRows(settings: Settings) {
     val scope = rememberCoroutineScope()
@@ -41,9 +44,7 @@ internal fun FolderRows(settings: Settings) {
     var fixing by remember { mutableStateOf<LocalFiles.Group?>(null) }
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
     Choice("My folder", "Videos here and in its subfolders show up in your Library", folder ?: "Choose…") {
-        scope.launch {
-            withContext(Dispatchers.IO) { pickFolder() }?.let { LocalFiles.setFolder(settings, it); folder = it.path; LocalFiles.refresh(settings) }
-        }
+        scope.launch { chooseFolder(settings)?.let { folder = it } }
     }
     if (folder == null) return
     val groups = LocalFiles.groups

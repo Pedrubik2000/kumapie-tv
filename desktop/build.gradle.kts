@@ -12,8 +12,6 @@ kotlin {
         resources.include("font/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/update/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentLine.kt")
-        kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStatus.kt")
-        kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStream.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/data/SetupCheck.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/ui/CardPicture.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/ui/Fonts.kt")
@@ -111,5 +109,6 @@ tasks.test {
     jvmArgs("-Djava.awt.headless=false", "-Djava.library.path=" + file("appResources/windows").path)
     System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
     environment("APPDATA", scratchAppData)
+    environment("KUMAPIE_TORRENT_LOCAL", "1")
     testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

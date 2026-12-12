@@ -2,7 +2,6 @@ package io.github.pedrubik2000.kumapie.lang
 
 import android.content.SharedPreferences
 import kumahub.srs.ReviewLimits
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -29,22 +28,11 @@ object SettingsSync {
 
     fun limits(prefs: SharedPreferences): ReviewLimits = ReviewLimits.from { n -> key(n)?.let { prefs.all[it]?.toString() } }
 
-    fun outgoing(prefs: SharedPreferences, state: File, device: String, now: Long): JSONObject {
-        val first = !state.exists()
-        val old = read(state)
-        val all = prefs.all
-        val names = old.keys().asSequence().mapNotNull { n -> key(n)?.let { n to it } }.toMap() + all.keys.mapNotNull { k -> name(k)?.let { it to k } }
-        val out = JSONObject()
-        for ((n, k) in names) {
-            val v = json(all[k])
-            val was = old.optJSONObject(n)
-            out.put(n, if (was != null && same(was.opt("v"), v)) was else JSONObject().put("v", v).put("t", if (first) -1L else now).put("by", device))
-        }
-        state.parentFile?.mkdirs()
-        state.replaceText(out.toString())
-        HdSync.outgoing(out)
-        return out
-    }
+    private fun sync(state: File, device: String = "", now: Long = 0L) = kumahub.settings.SettingsSync(state, { device }, ::name, ::key, { now },
+        merge = { k, have, theirs -> if (k == DictProfiles.KEY && theirs is String) DictProfiles.merge(have as? String, theirs) else theirs })
+
+    fun outgoing(prefs: SharedPreferences, state: File, device: String, now: Long): JSONObject =
+        sync(state, device, now).outgoing(prefs.all).also { HdSync.outgoing(it) }
 
     fun incoming(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> {
         HdSync.incoming(theirs)
@@ -52,51 +40,19 @@ object SettingsSync {
     }
 
     private fun incomingLocked(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> {
-        if (theirs == null || theirs.length() == 0) return emptySet()
-        val mine = read(state)
         val all = prefs.all
         val edit = prefs.edit()
-        val changed = mutableSetOf<String>()
-        for (n in theirs.keys()) {
-            val k = key(n) ?: continue
-            val e = theirs.optJSONObject(n) ?: continue
-            val m = mine.optJSONObject(n)
-            if (m != null && !newer(e, m)) continue
-            val v = e.opt("v").let { if (k == DictProfiles.KEY && it is String) DictProfiles.merge(all[k] as? String, it) else it }
-            if (!same(json(all[k]), v)) { if (!put(edit, k, v, all[k])) continue; changed += k }
-            mine.put(n, e)
-        }
-        edit.commit()
-        state.parentFile?.mkdirs()
-        state.replaceText(mine.toString())
+        val changed = sync(state).incoming(theirs, all) { changes -> changes.filterNot { (k, v) -> put(edit, k, v, all[k]) }.keys.also { edit.commit() } }
         if (DictProfiles.KEY in changed) DictProfiles.version.value++
         return changed
     }
 
-    private fun read(state: File) = runCatching { JSONObject(state.readText()) }.getOrDefault(JSONObject())
-
-    private fun newer(a: JSONObject, b: JSONObject): Boolean {
-        if (a.optLong("t") != b.optLong("t")) return a.optLong("t") > b.optLong("t")
-        if (blank(a.opt("v")) != blank(b.opt("v"))) return blank(b.opt("v"))
-        return a.optString("by") > b.optString("by")
-    }
-
-    private fun blank(v: Any?) = v == null || v == JSONObject.NULL || v == "" || v == "[]" || (v is JSONArray && v.length() == 0)
-
-    private fun json(v: Any?): Any = when (v) {
-        null -> JSONObject.NULL
-        is Collection<*> -> JSONArray(v.map { it.toString() }.sorted())
-        else -> v
-    }
-
-    private fun same(a: Any?, b: Any?) = JSONArray().put(a ?: JSONObject.NULL).toString() == JSONArray().put(b ?: JSONObject.NULL).toString()
-
     private fun put(edit: SharedPreferences.Editor, k: String, v: Any?, current: Any?): Boolean = when {
-        v == null || v == JSONObject.NULL -> { edit.remove(k); true }
+        v == null -> { edit.remove(k); true }
         v is Boolean && (current == null || current is Boolean) -> { edit.putBoolean(k, v); true }
         v is String && (current == null || current is String) -> { edit.putString(k, v); true }
         v is Number && (current == null || current is Int) -> { edit.putInt(k, v.toInt()); true }
-        v is JSONArray && (current == null || current is Collection<*>) -> { edit.putStringSet(k, List(v.length()) { v.getString(it) }.toSet()); true }
+        v is List<*> && (current == null || current is Collection<*>) -> { edit.putStringSet(k, v.map { it.toString() }.toSet()); true }
         else -> false
     }
 }

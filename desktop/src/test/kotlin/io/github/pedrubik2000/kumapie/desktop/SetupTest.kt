@@ -6,18 +6,26 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SetupTest {
+    private val s = Settings(android.content.Context())
+
     @Test
-    fun onlyAFreshInstallSeesIt() {
-        val s = Settings(android.content.Context())
-        val p = s.prefs
-        p.edit().clear().apply()
-        assertTrue(Setup.due(s))
+    fun existingUserNeverSeesIt() {
         for (key in listOf("addons", "rd_token", Settings.TORRENTS)) {
-            p.edit().clear().putString(key, "x").apply()
+            s.prefs.edit().clear().putString(key, "x").apply()
             assertFalse(Setup.due(s), key)
+            assertFalse(s.prefs.getBoolean(Setup.PENDING, false), key)
         }
-        p.edit().clear().putBoolean(Setup.DONE, true).apply()
+        s.prefs.edit().clear().apply()
+    }
+
+    @Test
+    fun staysDueUntilDoneEvenAfterTheAppWritesItsKeys() {
+        s.prefs.edit().clear().apply()
+        assertTrue(Setup.due(s))
+        s.prefs.edit().putBoolean(Settings.TORRENTS, true).putString("addons", "x").apply()
+        assertTrue(Setup.due(s))
+        Setup.finish(s)
         assertFalse(Setup.due(s))
-        p.edit().clear().apply()
+        s.prefs.edit().clear().apply()
     }
 }

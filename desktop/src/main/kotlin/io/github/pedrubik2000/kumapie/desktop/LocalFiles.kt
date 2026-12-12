@@ -105,7 +105,7 @@ object LocalFiles {
                 for (g in groups.filter { it.key !in matches && (force || System.currentTimeMillis() - (missed[it.key] ?: 0) > RETRY_MS) }) {
                     if (asked) delay(SEARCH_GAP_MS)
                     asked = true
-                    val hits = lookup(settings, g.query) ?: continue
+                    val hits = lookup(settings, g.query) ?: break
                     hits.firstOrNull()?.let { keep(settings, matches + (g.key to it)) } ?: run { missed = missed + (g.key to System.currentTimeMillis()); keepMisses(settings, missed) }
                 }
             }

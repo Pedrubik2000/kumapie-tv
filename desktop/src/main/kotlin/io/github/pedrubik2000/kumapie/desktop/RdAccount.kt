@@ -96,7 +96,7 @@ object RdAccount {
     }
 
     private fun withoutToken(url: String) = url.split('/').mapNotNull { seg ->
-        if ("realdebrid=" !in seg) seg else seg.split('|').filterNot { it.startsWith("realdebrid=") }.joinToString("|").ifEmpty { null }
+        if ("realdebrid=" !in seg) seg else seg.replace("%7C", "|", ignoreCase = true).split('|').filterNot { it.startsWith("realdebrid=") }.joinToString("|").ifEmpty { null }
     }.joinToString("/")
 
     private fun forget(settings: Settings) = settings.prefs.edit().remove(ID).remove(SECRET).remove(REFRESH).remove(EXPIRES).remove(OURS).apply()
@@ -105,8 +105,10 @@ object RdAccount {
         forget(settings)
         settings.prefs.edit().putBoolean(ENDED, ended).apply()
         settings.rdToken = ""
-        settings.addons = settings.addons.map(::withoutToken)
-        if (settings.torrents) settings.streamTorrents(true)
+        val stripped = settings.addons.map(::withoutToken)
+        val custom = stripped.any { "torrentio" in it && it != Addons.TORRENTIO_PLAIN }
+        settings.addons = if (custom) stripped.filterNot { it == Addons.TORRENTIO_PLAIN }.distinct() else stripped
+        if (settings.torrents && !custom) settings.streamTorrents(true)
     }
 
     suspend fun renewIfDue(settings: Settings, auth: RdAuth = RdAuth(), now: () -> Long = System::currentTimeMillis): Boolean {

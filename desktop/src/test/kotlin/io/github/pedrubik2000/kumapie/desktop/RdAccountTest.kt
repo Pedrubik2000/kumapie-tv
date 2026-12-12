@@ -141,10 +141,10 @@ class RdAccountTest {
     }
 
     @Test fun logOutKeepsTheOptionsOfACustomTorrentioUrl() {
-        val settings = fresh("https://t.example/sort=seeders|realdebrid=OLD/manifest.json", "https://t.example/realdebrid=OLD|limit=3/manifest.json", Addons.torrentio("OLD"))
+        val settings = fresh("https://torrentio.strem.fun/sort=seeders|realdebrid=OLD/manifest.json", "https://torrentio.strem.fun/realdebrid=OLD%7Climit=3/manifest.json", Addons.torrentio("OLD"))
         settings.rdToken = "OLD"
         RdAccount.logOut(settings)
-        assertEquals(listOf("https://t.example/sort=seeders/manifest.json", "https://t.example/limit=3/manifest.json", Addons.TORRENTIO_PLAIN), settings.addons)
+        assertEquals(listOf("https://torrentio.strem.fun/sort=seeders/manifest.json", "https://torrentio.strem.fun/limit=3/manifest.json"), settings.addons)
         server.stop(0)
     }
 

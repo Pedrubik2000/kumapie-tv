@@ -15,16 +15,18 @@ import kotlin.test.assertTrue
 class RdAccountTest {
     private val posts = mutableListOf<String>()
     private var polls = 0
+    private var tokenStatus = 200
+    private var credentials = 403 to """{"error":"authorization_pending"}"""
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         createContext("/oauth/v2/device/code") { ex ->
             reply(ex, 200, """{"device_code":"DEV","user_code":"ABC123","interval":1,"expires_in":600,"verification_url":"https://real-debrid.com/device","direct_verification_url":"https://real-debrid.com/device?code=ABC123"}""")
         }
         createContext("/oauth/v2/device/credentials") { ex ->
-            if (++polls < 3) reply(ex, 403, """{"error":"authorization_pending"}""") else reply(ex, 200, """{"client_id":"CID","client_secret":"SEC"}""")
+            if (++polls < 3) reply(ex, credentials.first, credentials.second) else reply(ex, 200, """{"client_id":"CID","client_secret":"SEC"}""")
         }
         createContext("/oauth/v2/token") { ex ->
             val form = ex.requestBody.readBytes().decodeToString().also { posts += it }
-            reply(ex, 200, """{"access_token":"ACC${posts.size}","expires_in":3600,"token_type":"Bearer","refresh_token":"REF${posts.size}"}""")
+            if (tokenStatus != 200) reply(ex, tokenStatus, """{"error":"bad_refresh"}""") else reply(ex, 200, """{"access_token":"ACC${posts.size}","expires_in":3600,"token_type":"Bearer","refresh_token":"REF${posts.size}"}""")
         }
         start()
     }
@@ -61,6 +63,7 @@ class RdAccountTest {
         assertTrue(settings.addons.none { it == Addons.TORRENTIO_PLAIN })
         assertTrue(settings.addons.any { "realdebrid=OLD" in it })
         assertTrue(Addons.KITSU in settings.addons)
+        assertEquals(RdAccount.State.OURS, RdAccount.state(settings))
         assertEquals(false, RdAccount.renewIfDue(settings, auth) { 0L })
         assertEquals(true, RdAccount.renewIfDue(settings, auth) { 999_999L })
         assertEquals("ACC1", settings.rdToken)
@@ -70,7 +73,66 @@ class RdAccountTest {
         assertEquals("", settings.rdToken)
         assertTrue(settings.addons.none { "realdebrid=" in it })
         assertTrue(Addons.TORRENTIO_PLAIN in settings.addons)
-        assertEquals(false, RdAccount.renewable(settings))
+        assertEquals(RdAccount.State.OUT, RdAccount.state(settings))
+        server.stop(0)
+    }
+
+    private fun fresh(vararg addons: String): Settings {
+        val settings = Settings(android.content.Context())
+        RdAccount.logOut(settings)
+        settings.addons = addons.toList()
+        return settings
+    }
+
+    @Test fun customTorrentioUrlKeepsItsOptionsAndOtherAddonsStay() {
+        val custom = "https://torrentio.example/sort=seeders|realdebrid=OLD/manifest.json"
+        val settings = fresh(Addons.KITSU, custom, "https://other.example/manifest.json")
+        RdAccount.store(settings, RdAuth.Tokens("NEW", "R", "C", "S", 5L))
+        assertEquals(listOf(Addons.KITSU, "https://torrentio.example/sort=seeders|realdebrid=NEW/manifest.json", "https://other.example/manifest.json"), settings.addons)
+        server.stop(0)
+    }
+
+    @Test fun noTorrentioUrlGetsTheDefaultOneAndNothingElseMoves() {
+        val settings = fresh(Addons.KITSU, "https://other.example/manifest.json")
+        RdAccount.store(settings, RdAuth.Tokens("NEW", "R", "C", "S", 5L))
+        assertEquals(listOf(Addons.KITSU, "https://other.example/manifest.json", Addons.torrentio("NEW")), settings.addons)
+        server.stop(0)
+    }
+
+    @Test fun aKeyFromAnotherDeviceIsNeitherRenewedNorReplaced() = runBlocking {
+        val settings = fresh()
+        RdAccount.store(settings, RdAuth.Tokens("OURS", "R", "C", "S", 1L))
+        settings.rdToken = "PERMANENT"
+        assertEquals(RdAccount.State.OTHER, RdAccount.state(settings))
+        assertEquals(false, RdAccount.renewIfDue(settings, auth) { 9_999_999L })
+        assertTrue(posts.isEmpty())
+        assertEquals("PERMANENT", settings.rdToken)
+        assertEquals(RdAccount.State.OTHER, RdAccount.state(settings))
+        settings.rdToken = "OURS"
+        assertEquals(false, RdAccount.renewIfDue(settings, auth) { 9_999_999L })
+        assertTrue(posts.isEmpty())
+        RdAccount.logOut(settings)
+        server.stop(0)
+    }
+
+    @Test fun aRefusedRefreshEndsTheLoginButANetworkErrorKeepsIt() = runBlocking {
+        val settings = fresh(Addons.TORRENTIO_PLAIN)
+        RdAccount.store(settings, RdAuth.Tokens("OLD", "R", "C", "S", 1L))
+        tokenStatus = 503
+        assertFailsWith<RdAuth.Failed> { RdAccount.renewIfDue(settings, auth) { 9_999_999L } }
+        assertEquals("OLD", settings.rdToken)
+        tokenStatus = 400
+        assertEquals(false, RdAccount.renewIfDue(settings, auth) { 9_999_999L })
+        assertEquals("", settings.rdToken)
+        assertTrue(settings.addons.none { "realdebrid=" in it })
+        assertTrue(RdAccount.ended(settings))
+        server.stop(0)
+    }
+
+    @Test fun anyAnswerButPendingEndsTheLogin() = runBlocking {
+        credentials = 403 to """{"error":"access_denied"}"""
+        val e = assertFailsWith<RdAuth.Failed> { auth.waitFor(RdAuth.Device("DEV", "ABC123", "u", 1, 600), pause = {}) }
+        assertTrue("access_denied" in e.message.orEmpty())
         server.stop(0)
     }
 

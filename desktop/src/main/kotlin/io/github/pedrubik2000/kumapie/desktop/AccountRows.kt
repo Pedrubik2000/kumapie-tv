@@ -27,6 +27,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+internal const val LOG_OUT_ALL = "Log out on all your devices"
+
 internal fun browse(url: String) { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) } }
 
 internal fun aniListToken(pasted: String) = AniList.tokenOf(pasted.trim()) ?: pasted.trim().takeIf { it.isNotEmpty() && ' ' !in it && '#' !in it }
@@ -43,8 +45,8 @@ internal fun AniListRows(settings: Settings) {
     var said by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     if (user != null) {
-        Choice("AniList", "Progress and scores you set here go to your list", "Logged in as $user", null)
-        Row(Modifier.padding(top = 3.dp)) { Button("Log out") { settings.logOutAniList(); user = null; said = null } }
+        Choice("AniList", "Progress and scores you set here go to your list", if (user.isNullOrEmpty()) "Logged in" else "Logged in as $user", null)
+        Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { settings.logOutAniList(); user = null; said = null } }
         return
     }
     Panel {
@@ -77,17 +79,18 @@ internal fun AniListRows(settings: Settings) {
 @Composable
 internal fun RdRows(settings: Settings) {
     val scope = rememberCoroutineScope()
-    var on by remember { mutableStateOf(settings.rdToken.isNotEmpty()) }
+    var state by remember { mutableStateOf(RdAccount.state(settings)) }
     var device by remember { mutableStateOf<RdAuth.Device?>(null) }
-    var said by remember { mutableStateOf<String?>(null) }
+    var said by remember { mutableStateOf<String?>(RdAccount.ENDED_TEXT.takeIf { RdAccount.ended(settings) }) }
     var job by remember { mutableStateOf<Job?>(null) }
-    if (on) {
-        Choice("Real-Debrid", "Streams from Real-Debrid are tried first, then torrents", "Logged in", null)
-        Row(Modifier.padding(top = 3.dp)) { Button("Log out") { RdAccount.logOut(settings); on = false; said = null } }
+    if (state != RdAccount.State.OUT) {
+        if (state == RdAccount.State.OURS) Choice("Real-Debrid", "While you are logged in, videos come from Real-Debrid instead of torrents.", "Logged in", null)
+        else Choice("Real-Debrid", "kumapie uses that key as it is.", "Logged in (Real-Debrid key from your other devices)", null)
+        Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { RdAccount.logOut(settings); state = RdAccount.State.OUT; said = null } }
         return
     }
     Panel {
-        Line("Optional. Without Real-Debrid, kumapie plays through torrents.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
+        Line("Optional. Without Real-Debrid, kumapie plays through torrents. While you are logged in, videos come from Real-Debrid instead of torrents.", Look.body.copy(fontSize = 15.sp), maxLines = 3)
         val d = device
         if (d == null) {
             Button("Log in with Real-Debrid", primary = true) {
@@ -95,7 +98,7 @@ internal fun RdRows(settings: Settings) {
                 job = scope.launch {
                     val auth = RdAuth()
                     runCatching { auth.start().also { device = it; browse(it.url) }.let { auth.waitFor(it) } }
-                        .onSuccess { RdAccount.store(settings, it); on = true }
+                        .onSuccess { RdAccount.store(settings, it); state = RdAccount.State.OURS }
                         .onFailure { if (it is CancellationException) throw it; said = it.message ?: "$it" }
                     device = null
                 }

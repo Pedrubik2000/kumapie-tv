@@ -86,7 +86,7 @@ private fun summaries(settings: Settings): Map<String, String> {
     val dicts by PcDicts.yomitan.all.collectAsState()
     val limits = SettingsSync.limits(settings.prefs)
     return mapOf(
-        "anilist" to if (settings.anilistToken.isEmpty()) "Not logged in" else settings.anilist,
+        "anilist" to if (settings.anilistToken.isEmpty()) "Not logged in" else settings.anilist.ifEmpty { "Logged in" },
         "rd" to if (settings.rdToken.isEmpty()) "Torrents only" else "Logged in",
         "review" to "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
         "dicts" to "Japanese ${dicts.count { it.enabled }}",

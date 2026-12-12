@@ -137,13 +137,7 @@ class Japanese(context: Context, private val settings: Settings, val yomitan: Yo
         return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
-    override fun wordKeys(fields: List<String>): List<Set<String>> {
-        val texts = fields.map(::plain)
-        val words = if (model.splitterReady) model.words(texts) else null
-        return model.parse(texts).mapIndexed { i, tokens ->
-            (tokens + words?.get(i).orEmpty()).filter { it.isWord }.map { it.base }.toSet()
-        }
-    }
+    override fun wordKeys(fields: List<String>): List<Set<String>> = WordFacts.japaneseKeys(model, fields.map(::plain))
 
     private fun plain(field: String): String = android.text.Html.fromHtml(field, 0).toString()
         .replace(Regex("""\[[^\]]*]"""), "").replace(Regex(""":[0-9A-Za-z\-,]*"""), "").replace(Regex("""\s+"""), "")

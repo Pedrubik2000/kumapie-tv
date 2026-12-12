@@ -66,6 +66,7 @@ object LoopbackCards {
             "/state" -> 200 to api.state(o.getString("word"), o.optString("reading"))
             "/addContext" -> 200 to JSONObject().put("added", api.addContext(o.getString("key"), o.optString("word").ifEmpty { null }, o.getJSONObject("context")))
             "/import" -> 200 to api.import(o)
+            "/colours" -> 200 to JSONObject().put("rows", WordColours.rows(o.getString("text")))
             else -> 404 to JSONObject().put("error", "no route $path")
         }
     }

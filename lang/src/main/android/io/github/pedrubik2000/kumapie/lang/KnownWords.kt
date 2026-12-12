@@ -41,9 +41,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     private val ankiKnown = AnkiKnown(dir, settings, language, anki) { if (!lock.isLocked) _status.value = describe() }
     val ankiState get() = ankiKnown.state
 
-    data class Facts(val best: Double?, val reviewed: Boolean, val manual: Boolean)
-
-    data class Snapshot(val words: Map<String, Facts>, val time: Long, val app: String, val notes: Int, val cards: Int)
+    data class Snapshot(val words: Map<String, WordFacts>, val time: Long, val app: String, val notes: Int, val cards: Int)
 
     @Volatile private var snapshot: Snapshot? = load()
 
@@ -479,7 +477,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         val o = JSONObject(savedFile.readText())
         val w = o.getJSONObject("words")
         val words = w.keys().asSequence().associateWith { k ->
-            w.getJSONArray(k).let { a -> Facts(if (a.isNull(0)) null else a.getDouble(0), a.getBoolean(1), a.getBoolean(2)) }
+            w.getJSONArray(k).let { a -> WordFacts(if (a.isNull(0)) null else a.getDouble(0), a.getBoolean(1), a.getBoolean(2)) }
         }
         Snapshot(words, o.getLong("time"), o.getString("app"), o.getInt("notes"), o.getInt("cards"))
     }.getOrNull()
@@ -502,19 +500,8 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     }
 
     companion object {
-        internal fun factsOf(morphs: Map<Long, Set<String>>, manualNotes: Set<Long>, cards: List<AnkiCards.Card>): Map<String, Facts> {
-            val words = HashMap<String, Facts>()
-            for (nid in morphs.keys) for (w in morphs[nid]!!) words[w] = words[w] ?: Facts(null, false, false)
-            for (nid in manualNotes) morphs[nid]?.forEach { w -> words[w] = words[w]!!.copy(manual = true) }
-            for (card in cards) {
-                if (!card.reviewed) continue
-                morphs[card.noteId]?.forEach { w ->
-                    val f = words[w]!!
-                    words[w] = f.copy(best = listOfNotNull(f.best, card.stability).maxOrNull(), reviewed = true)
-                }
-            }
-            return words
-        }
+        internal fun factsOf(morphs: Map<Long, Set<String>>, manualNotes: Set<Long>, cards: List<AnkiCards.Card>): Map<String, WordFacts> =
+            WordFacts.of(morphs, manualNotes, cards.filter { it.reviewed }.map { it.noteId to it.stability })
 
         fun unread(episode: EpisodeDetail, marked: Set<String>): EpisodeDetail {
             val words = episode.words.mapValues { (key, w) ->
@@ -534,8 +521,8 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         const val DEF_MONO = MinedCard.DEF_MONO
         const val DEF_READY = "_mvj::def-is-ready"
         const val DEF_UNKNOWNS = "_mvj::def-has-unknowns"
-        const val KNOWN_MANUALLY = "_card-status::i+0-manually"
+        const val KNOWN_MANUALLY = WordFacts.KNOWN_MANUALLY
     }
 }
 
-internal fun AnkiCards.Note.hasTag(tag: String) = tags.any { it.equals(tag, true) || it.startsWith("$tag::", true) }
+internal fun AnkiCards.Note.hasTag(tag: String) = WordFacts.hasTag(tags, tag)

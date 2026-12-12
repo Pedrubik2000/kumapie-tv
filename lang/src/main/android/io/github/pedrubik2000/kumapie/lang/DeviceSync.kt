@@ -143,6 +143,8 @@ object DeviceSync {
         if (keepAnswering(settings)) SyncService.start(context)
     }
 
+    fun runsHub(settings: Settings) = settings.prefs.getBoolean(ANSWERS, false) && with(settings) == null
+
     fun keepAnswering(settings: Settings) = with(settings) != null || settings.prefs.getBoolean(ANSWERS, false) && settings.prefs.getBoolean(BACKGROUND, false)
 
     fun schedule(context: Context) {

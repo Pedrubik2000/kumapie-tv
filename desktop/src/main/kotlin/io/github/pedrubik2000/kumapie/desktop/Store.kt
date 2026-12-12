@@ -24,7 +24,14 @@ import java.io.File
 object Store {
     private val context = android.content.Context()
     val dbFile = File(android.content.Context.dataDir, "srs/pedro/${Srs.LANG}.db")
-    val own: OwnCards by lazy { OwnCards(Srs(JdbcSqlDb(dbFile.apply { parentFile.mkdirs() }), "PC")) { io.github.pedrubik2000.kumapie.lang.SettingsSync.limits(Settings(context).prefs) } }
+    val own: OwnCards by lazy {
+        val s = Srs(JdbcSqlDb(dbFile.apply { parentFile.mkdirs() }), "PC")
+        val prefs = Settings(context).prefs
+        val y by lazy { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(context) }
+        OwnCards(s, { io.github.pedrubik2000.kumapie.lang.SettingsSync.limits(prefs).copy(markLeeches = PcHub.on) },
+            io.github.pedrubik2000.kumapie.lang.CardRanks(s, { io.github.pedrubik2000.kumapie.lang.CardFrequency.order(prefs) }, { y.all.value.any { it.enabled && it.freq > 0 } }) { y.query(Lang.JAPANESE, it) })
+            .also { o -> kotlin.concurrent.thread(isDaemon = true, name = "card-ranks") { runCatching { o.ranks?.fill() } } }
+    }
     val srs: Srs get() = own.srs
 
     val mediaDir = File(android.content.Context.dataDir, "media")

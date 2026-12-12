@@ -71,7 +71,15 @@ class SrsCards(private val context: Context) : Cards {
     }
 
     fun own(lang: Lang): OwnCards =
-        synchronized(stores) { stores.getOrPut("$LOCAL/${lang.code}") { OwnCards(openSrs(context, LOCAL)) { SettingsSync.limits(io.github.pedrubik2000.kumapie.data.Settings(context).prefs) }.also { background.launch { runCatching { CardStorage.sweepDaily(context) } } } } }
+        synchronized(stores) { stores.getOrPut("$LOCAL/${lang.code}") { ownStore().also { o -> background.launch { runCatching { CardStorage.sweepDaily(context) }; runCatching { o.ranks?.fill() } } } } }
+
+    private fun ownStore(): OwnCards {
+        val s = openSrs(context, LOCAL)
+        val settings = io.github.pedrubik2000.kumapie.data.Settings(context)
+        val y by lazy { YomitanDictionaries.get(context) }
+        return OwnCards(s, { SettingsSync.limits(settings.prefs).copy(markLeeches = DeviceSync.runsHub(settings)) },
+            CardRanks(s, { CardFrequency.order(settings.prefs) }, { y.all.value.any { it.enabled && it.freq > 0 } }) { y.query(Lang.JAPANESE, it) })
+    }
 
     fun store(lang: Lang): Srs? = own(lang).srs
 

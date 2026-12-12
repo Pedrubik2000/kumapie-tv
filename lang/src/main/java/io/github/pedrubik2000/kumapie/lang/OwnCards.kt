@@ -5,13 +5,15 @@ import kumahub.srs.Srs
 import kumahub.srs.queue
 import org.json.JSONObject
 
-class OwnCards(val srs: Srs, val limits: () -> ReviewLimits = { ReviewLimits() }) {
+class OwnCards(val srs: Srs, val limits: () -> ReviewLimits = { ReviewLimits() }, val ranks: CardRanks? = null) {
     data class Counts(val cards: Int, val due: Int, val reviewedToday: Int)
 
     private val rated = ArrayList<Long>()
 
-    fun due(now: Long = System.currentTimeMillis(), reviewedOnly: Boolean = false): List<Srs.Card> =
-        srs.queue(now, limits()).filter { !reviewedOnly || it.due != null }
+    fun due(now: Long = System.currentTimeMillis(), reviewedOnly: Boolean = false): List<Srs.Card> {
+        runCatching { ranks?.fill() }
+        return srs.queue(now, limits()).filter { !reviewedOnly || it.due != null }
+    }
 
     fun rate(id: Long, rating: Int) {
         srs.rate(id, rating)

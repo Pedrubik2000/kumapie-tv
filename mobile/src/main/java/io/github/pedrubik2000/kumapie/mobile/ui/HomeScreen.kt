@@ -98,7 +98,8 @@ internal fun destinations(homeLang: String, onDiscover: () -> Unit, onLibrary: (
                           refresh: Any? = null,
                           onSettings: () -> Unit): Pair<List<Dest>, List<Dest>> {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val due by androidx.compose.runtime.produceState(0, homeLang, onReview != null, refresh) {
+    val synced by io.github.pedrubik2000.kumapie.lang.DeviceSync.last.collectAsState()
+    val due by androidx.compose.runtime.produceState(0, homeLang, onReview != null, refresh, synced) {
         value = if (onReview == null) 0 else runCatching { io.github.pedrubik2000.kumapie.lang.ownDueCount(context, homeLang) }.getOrDefault(0)
     }
     val main = listOfNotNull(

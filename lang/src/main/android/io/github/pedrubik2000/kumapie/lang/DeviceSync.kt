@@ -209,10 +209,14 @@ object DeviceSync {
     private var ticker: Job? = null
     private var watching = false
 
+    private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key != null && SettingsSync.name(key) != null) wanted?.let(::paired) }
+
     @Synchronized private fun watch(context: Context) {
         if (watching) return
         val app = context.applicationContext as? Application ?: return
         watching = true
+        wanted = wanted ?: app
+        Settings(app).prefs.registerOnSharedPreferenceChangeListener(changed)
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: Activity) { if (synchronized(this@DeviceSync) { ++started == 1 }) foreground(app) }
             override fun onActivityStopped(a: Activity) { if (synchronized(this@DeviceSync) { started = maxOf(0, started - 1); started == 0 }) { ticker?.cancel(); ticker = null } }

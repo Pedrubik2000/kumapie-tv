@@ -6,6 +6,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +35,8 @@ import io.github.pedrubik2000.kumapie.data.SKIP_BOTH
 import io.github.pedrubik2000.kumapie.data.SKIP_OFF
 import io.github.pedrubik2000.kumapie.data.SKIP_OPENING
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.lang.CardFrequency
+import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
 
 @Composable
@@ -81,6 +86,7 @@ fun SettingsScreen() {
             HubRows()
             Choice("Keep syncing when kumapie is closed", "Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows", if (Background.on) "On" else "Off", Background::flip)
         }
+        Section("Review") { ReviewRows(settings) }
         Section("Cards") {
             Choice("Store", "Where your cards are kept", Store.dbFile.path, null)
             Choice("Cards", "In your reviews", cards?.toString() ?: "…", null)
@@ -138,6 +144,28 @@ private fun SyncRows() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReviewRows(settings: Settings) {
+    val prefs = settings.prefs
+    val limits = remember { SettingsSync.limits(prefs) }
+    val digits = { v: String -> v.filter(Char::isDigit).take(4) }
+    Field("New cards a day", limits.newPerDay.toString(), filter = digits, width = 96.dp) { it.toIntOrNull()?.let { n -> prefs.edit().putInt(SettingsSync.NEW_PER_DAY, n).apply() } }
+    Field("Reviews a day", limits.maxPerDay.toString(), filter = digits, width = 96.dp) { it.toIntOrNull()?.let { n -> prefs.edit().putInt(SettingsSync.MAX_PER_DAY, n).apply() } }
+    Line("Counted across all your devices.", Look.body.copy(color = Look.muted, fontSize = 12.sp), Modifier.padding(start = 20.dp, bottom = 6.dp))
+    val dicts by PcDicts.yomitan.all.collectAsState()
+    var order by remember { mutableStateOf(CardFrequency.order(prefs)) }
+    val choices = listOf(CardFrequency.FOLLOW to "Follow Hachidori", "harmonic" to "Harmonic mean", "average" to "Average rank") +
+        dicts.filter { it.enabled && it.freq > 0 }.map { "dict:${it.title}" to it.title } + listOf(CardFrequency.MINED to "Oldest mined first")
+    Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Line("New cards order", Look.body.copy(fontSize = 16.sp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { (value, label) -> Chip(label, order == value) { order = value; prefs.edit().putString(SettingsSync.NEW_ORDER, value).apply() } }
+        }
+        Line("Words without a frequency come last.", Look.body.copy(color = Look.muted, fontSize = 12.sp))
+    }
+}
+
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) = Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
     Caps(title, Modifier.padding(bottom = 8.dp), size = 12.sp)
@@ -156,11 +184,11 @@ internal fun Choice(label: String, hint: String, value: String, onClick: (() -> 
     }
 
 @Composable
-private fun Field(label: String, initial: String, mask: Boolean = false, save: (String) -> Unit) {
+private fun Field(label: String, initial: String, mask: Boolean = false, filter: (String) -> String = { it }, width: androidx.compose.ui.unit.Dp = 320.dp, save: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Line(label, Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
-        BasicTextField(text, { text = it; save(it) }, Modifier.widthIn(min = 320.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp),
+        BasicTextField(text, { text = filter(it); save(text) }, Modifier.widthIn(min = width).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp),
             textStyle = Look.body.copy(fontSize = 14.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
             visualTransformation = if (mask) PasswordVisualTransformation() else VisualTransformation.None)
     }

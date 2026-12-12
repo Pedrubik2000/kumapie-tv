@@ -26,17 +26,18 @@ fun shot(args: Array<String>) = runBlocking {
     val settings = Settings(android.content.Context())
     val addons = Addons(settings.addons, settings.prefs)
     val going = addons.going().take(1)
-    val found = going.firstOrNull()?.first?.found() ?: addons.saved().firstOrNull() ?: AniListLists.cached(settings.prefs, settings.anilist).firstNotNullOfOrNull { it.found() } ?: error("nothing to open: no saved title, place or AniList list")
-    val screens = listOf("home" to Screen.Tabbed(Tab.HOME), "library" to Screen.Tabbed(Tab.LIBRARY), "review" to Screen.Tabbed(Tab.REVIEW), "stats" to Screen.Tabbed(Tab.STATS), "discover" to Screen.Tabbed(Tab.DISCOVER), "settings" to Screen.Tabbed(Tab.SETTINGS),
-        "title" to Screen.StreamTitle(found, Tab.HOME)) +
+    val found = going.firstOrNull()?.first?.found() ?: addons.saved().firstOrNull() ?: AniListLists.cached(settings.prefs, settings.anilist).firstNotNullOfOrNull { it.found() }
+    val screens = listOf("home" to Screen.Tabbed(Tab.HOME), "library" to Screen.Tabbed(Tab.LIBRARY), "review" to Screen.Tabbed(Tab.REVIEW), "stats" to Screen.Tabbed(Tab.STATS), "discover" to Screen.Tabbed(Tab.DISCOVER), "settings" to Screen.Tabbed(Tab.SETTINGS)) +
+        listOfNotNull(found?.let { "title" to Screen.StreamTitle(it, Tab.HOME) }) +
         going.map { (sh, e) -> "player" to Screen.Stream(StreamPick(sh.found(), e.id, pickName(sh.title, e.number)), Screen.Tabbed(Tab.HOME)) }
     val pages: List<Triple<String, Int, @Composable () -> Unit>> = screens.map { (name, screen) ->
         Triple(name, when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 160 }) @Composable { App(screen) }
     } + listOf<Pair<String, @Composable () -> Unit>>(
-        "finish" to { FinishScreen(settings, found.id, "Episode 4 finished", {}, {}, {}) },
+        "finish" to { found?.let { FinishScreen(settings, it.id, "Episode 4 finished", {}, {}, {}) } },
         "subtitle-style" to { SubtitleStylePage(settings) {} },
         "word-colouring" to { WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
+        "review-settings" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp)) { ReviewRows(settings) } } },
     ).map { (name, page) -> Triple(name, 160) @Composable { Box(Modifier.fillMaxSize().background(Color.Black)) { page() } } }
     for ((name, frames, page) in pages.filter { if (args.size < 2) it.first != "player" else it.first in args.drop(1) }) {
         val scene = ImageComposeScene(2560, 1440, Density(1f)) { page() }

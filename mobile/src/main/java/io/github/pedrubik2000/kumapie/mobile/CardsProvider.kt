@@ -68,7 +68,7 @@ class CardsProvider : ContentProvider() {
         if (" ${c.tags} ".let { " ${Srs.DELETED} " in it || " ${ReviewLimits.SUSPENDED} " in it }) throw IllegalStateException("card deleted or suspended")
         val srs = own.srs
         synchronized(srs.mineLock) {
-            if (srs.db.query("SELECT 1 FROM revlog WHERE id = ?", arrayOf(id)) { 1 }.isEmpty()) srs.rate(c.id, rating, revlogId = id)
+            if (srs.db.query("SELECT 1 FROM revlog WHERE id = ? AND card = ?", arrayOf(id, c.id)) { 1 }.isEmpty()) srs.rate(c.id, rating, revlogId = id)
         }
         return 1
     }
@@ -76,11 +76,12 @@ class CardsProvider : ContentProvider() {
     private fun write(target: File): ParcelFileDescriptor {
         if (target.exists()) throw FileNotFoundException("${target.name} exists")
         val (read, write) = ParcelFileDescriptor.createReliablePipe()
-        thread(name = "card-media-in") {
-            val part = File.createTempFile(".${target.name}.", ".part", target.parentFile)
+        thread(name = "card-media-in", isDaemon = true) {
+            var part: File? = null
             runCatching {
-                ParcelFileDescriptor.AutoCloseInputStream(read).use { i ->
-                    part.outputStream().use { o ->
+                val p = File.createTempFile(".${target.name}.", ".part", target.parentFile).also { part = it }
+                java.io.FileInputStream(read.fileDescriptor).let { i ->
+                    p.outputStream().use { o ->
                         val buf = ByteArray(1 shl 16)
                         var n = 0L
                         while (true) {
@@ -92,8 +93,10 @@ class CardsProvider : ContentProvider() {
                         }
                     }
                 }
-                check(!target.exists() && part.renameTo(target)) { "${target.name} exists" }
-            }.onFailure { part.delete(); Log.w("kumapie", "card media ${target.name} not added: $it") }
+                read.checkError()
+                check(!target.exists() && p.renameTo(target)) { "${target.name} exists" }
+            }.onFailure { part?.delete(); Log.w("kumapie", "card media ${target.name} not added: $it") }
+            runCatching { read.close() }
         }
         return write
     }

@@ -5,7 +5,6 @@ import io.github.pedrubik2000.kumapie.data.SrsCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
-import kumahub.srs.dayCounts
 
 class ReviewSource(val due: suspend () -> List<SrsCard>, val rate: suspend (SrsCard, Int) -> Unit, val audioUrl: (String) -> String = { it },
                    val details: suspend (SrsCard) -> SrsCard = { it })
@@ -42,15 +41,12 @@ private fun media(context: android.content.Context, fields: String): Pair<String
 
 suspend fun ownDueCount(context: android.content.Context, lang: String, reviewedOnly: Boolean = false): Int {
     val srs = Cards.get(context).srs
-    val counts = dueInFlight.compute(lang) { _, old ->
-        old?.takeIf { it.isActive } ?: srs.background.async { srs.store(Lang.of(lang))?.dueCounts(System.currentTimeMillis(), withMedia = true) ?: kumahub.srs.DueCounts(0, 0) }
+    return dueInFlight.compute("$lang/$reviewedOnly") { _, old ->
+        old?.takeIf { it.isActive } ?: srs.background.async { srs.own(Lang.of(lang)).due(reviewedOnly = reviewedOnly).count { media(context, it.fields) != null } }
     }!!.await()
-    val own = srs.own(Lang.of(lang))
-    val left = withContext(Dispatchers.IO) { own.srs.dayCounts(System.currentTimeMillis(), own.limits()) }
-    return if (reviewedOnly) minOf(counts.reviewed, left.reviewsLeft) else minOf(counts.all, left.reviewsLeft + left.newLeft)
 }
 
-private val dueInFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<kumahub.srs.DueCounts>>()
+private val dueInFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Int>>()
 
 fun pitches(y: YomitanDictionaries, word: String, reading: String): List<Int> = runCatching {
     y.query(Lang.JAPANESE, word).filter { it.expression == word && (reading.isEmpty() || JapaneseLookup.hiragana(it.reading.ifEmpty { it.expression }) == JapaneseLookup.hiragana(reading)) }

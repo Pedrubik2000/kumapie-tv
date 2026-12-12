@@ -1,0 +1,114 @@
+package io.github.pedrubik2000.kumapie.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.data.AniList
+import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.ui.Colors
+import io.github.pedrubik2000.kumapie.ui.block
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+internal fun browse(url: String) { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) } }
+
+internal fun aniListToken(pasted: String) = AniList.tokenOf(pasted.trim()) ?: pasted.trim().takeIf { it.isNotEmpty() && ' ' !in it && '#' !in it }
+
+@Composable
+private fun Panel(content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+
+@Composable
+internal fun AniListRows(settings: Settings) {
+    val scope = rememberCoroutineScope()
+    var user by remember { mutableStateOf(settings.anilist.takeIf { settings.anilistToken.isNotEmpty() }) }
+    var pasted by remember { mutableStateOf("") }
+    var said by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    if (user != null) {
+        Choice("AniList", "Progress and scores you set here go to your list", "Logged in as $user", null)
+        Row(Modifier.padding(top = 3.dp)) { Button("Log out") { settings.logOutAniList(); user = null; said = null } }
+        return
+    }
+    Panel {
+        Line("Log in so your progress and scores are saved to your AniList.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
+        Line("1. Press the button and allow kumapie in your browser. 2. Copy the code AniList shows. 3. Paste it below.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button("Log in with AniList", primary = true) { browse(AniList.loginUrl(AniList.TV_CLIENT)) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
+                textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
+                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line("Paste the AniList code here", Look.mono.copy(fontSize = 13.sp)); inner() } })
+            Button(if (busy) "Checking…" else "Connect") {
+                val token = aniListToken(pasted)
+                if (busy) return@Button
+                if (token == null) { said = "That does not look like the code AniList shows."; return@Button }
+                busy = true
+                scope.launch {
+                    runCatching { settings.logInAniList(token) }
+                        .onSuccess { user = it; pasted = "" }
+                        .onFailure { if (it is CancellationException) throw it; said = "AniList did not accept that code. Copy it again, whole." }
+                    busy = false
+                }
+            }
+        }
+        said?.let { Line(it, Look.mono.copy(color = Colors.unknown, fontSize = 12.sp), maxLines = 2) }
+    }
+}
+
+@Composable
+internal fun RdRows(settings: Settings) {
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(settings.rdToken.isNotEmpty()) }
+    var device by remember { mutableStateOf<RdAuth.Device?>(null) }
+    var said by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    if (on) {
+        Choice("Real-Debrid", "Streams from Real-Debrid are tried first, then torrents", "Logged in", null)
+        Row(Modifier.padding(top = 3.dp)) { Button("Log out") { RdAccount.logOut(settings); on = false; said = null } }
+        return
+    }
+    Panel {
+        Line("Optional. Without Real-Debrid, kumapie plays through torrents.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
+        val d = device
+        if (d == null) {
+            Button("Log in with Real-Debrid", primary = true) {
+                said = null
+                job = scope.launch {
+                    val auth = RdAuth()
+                    runCatching { auth.start().also { device = it; browse(it.url) }.let { auth.waitFor(it) } }
+                        .onSuccess { RdAccount.store(settings, it); on = true }
+                        .onFailure { if (it is CancellationException) throw it; said = it.message ?: "$it" }
+                    device = null
+                }
+            }
+        } else {
+            Line("Your code", Look.body.copy(color = Look.muted, fontSize = 12.sp))
+            Line(d.user, Look.mono.copy(color = Look.accent, fontSize = 28.sp))
+            Line("Enter it on the Real-Debrid page that just opened. kumapie continues by itself.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 2)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button("Open the page again") { browse(d.url) }
+                Button("Cancel") { job?.cancel(); device = null }
+            }
+        }
+        said?.let { Line(it, Look.mono.copy(color = Colors.unknown, fontSize = 12.sp), maxLines = 2) }
+    }
+}

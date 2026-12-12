@@ -44,7 +44,7 @@ import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
 
 internal val SECTIONS = listOf(
-    "anilist" to "AniList", "review" to "Review", "dicts" to "Dictionaries & word audio",
+    "anilist" to "AniList", "rd" to "Real-Debrid (optional)", "review" to "Review", "dicts" to "Dictionaries & word audio",
     "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
 )
 
@@ -86,7 +86,8 @@ private fun summaries(settings: Settings): Map<String, String> {
     val dicts by PcDicts.yomitan.all.collectAsState()
     val limits = SettingsSync.limits(settings.prefs)
     return mapOf(
-        "anilist" to settings.anilist,
+        "anilist" to if (settings.anilistToken.isEmpty()) "Not logged in" else settings.anilist,
+        "rd" to if (settings.rdToken.isEmpty()) "Torrents only" else "Logged in",
         "review" to "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
         "dicts" to "Japanese ${dicts.count { it.enabled }}",
         "watching" to if (NoSpoilers.on) "No spoilers on" else "No spoilers off",
@@ -99,7 +100,11 @@ private fun summaries(settings: Settings): Map<String, String> {
 @Composable
 private fun SectionContent(settings: Settings, key: String, openPage: (String) -> Unit) {
     when (key) {
-        "anilist" -> Field("AniList user name", settings.anilist) { settings.anilist = it }
+        "anilist" -> {
+            AniListRows(settings)
+            if (settings.anilistToken.isEmpty()) Field("AniList user name (to see a public list)", settings.anilist) { settings.anilist = it }
+        }
+        "rd" -> RdRows(settings)
         "review" -> {
             ReviewRows(settings)
             val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }

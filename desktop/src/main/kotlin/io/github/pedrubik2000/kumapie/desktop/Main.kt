@@ -45,6 +45,7 @@ fun main(args: Array<String>) {
     Look.apply()
     PcHub.start()
     PcSync.start()
+    Thread({ kotlinx.coroutines.runBlocking { RdAccount.keepFresh(Settings(android.content.Context())) } }, "rd-renew").apply { isDaemon = true }.start()
     LoopbackCards.start()
     Hd.start()
     Japanese.keepFresh()

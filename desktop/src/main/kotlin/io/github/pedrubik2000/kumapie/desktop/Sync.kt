@@ -24,6 +24,7 @@ import java.io.File
 object PcSync {
     private const val EVERY_MS = 15 * 60_000L
     private const val POLL_MS = 5_000L
+    private const val CHECK_MS = 30_000L
     private const val WAIT_MS = 3 * 60_000L
 
     private val prefs = FilePeerPrefs(File(android.content.Context.dataDir, "sync/peer.properties"))
@@ -57,6 +58,9 @@ object PcSync {
         SyncParts(prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() })
     }
 
+    private fun shared(): String = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all
+        .filterKeys { io.github.pedrubik2000.kumapie.lang.SettingsSync.name(it) != null }.toSortedMap().toString()
+
     private fun addProgress(req: JSONObject) { parts.putAll(req, own = true) }
 
     private fun took(answer: JSONObject) { parts.takeAll(answer) }
@@ -66,7 +70,15 @@ object PcSync {
 
     fun start() {
         AniListSync(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs).retry()
-        scope.launch { while (true) { if (peer.paired()) sync(); delay(EVERY_MS) } }
+        scope.launch {
+            var last = 0L
+            var seen = runCatching { shared() }.getOrDefault("")
+            while (true) {
+                val now = runCatching { shared() }.getOrDefault(seen)
+                if (peer.paired() && (now != seen || System.currentTimeMillis() - last >= EVERY_MS)) { seen = now; last = System.currentTimeMillis(); sync() }
+                delay(CHECK_MS)
+            }
+        }
     }
 
     suspend fun find(): String? = withContext(Dispatchers.IO) { HubScan.find().firstOrNull() }

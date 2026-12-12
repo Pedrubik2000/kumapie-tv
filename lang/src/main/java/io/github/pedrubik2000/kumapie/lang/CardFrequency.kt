@@ -12,12 +12,12 @@ object CardFrequency {
 
     fun order(prefs: android.content.SharedPreferences): String = prefs.getString(SettingsSync.NEW_ORDER, null) ?: FOLLOW
 
-    fun rank(byDict: Map<String, Int>, order: String): Int? = when {
+    fun rank(byDict: Map<String, Int>, order: String, follow: String? = null): Int? = when {
         byDict.isEmpty() || order == MINED -> null
         order.startsWith("dict:") -> byDict[order.removePrefix("dict:")]
         order == "harmonic" -> (byDict.size / byDict.values.sumOf { 1.0 / it }).roundToInt()
         order == "average" -> byDict.values.average().roundToInt()
-        else -> byDict.values.first()
+        else -> follow?.let(byDict::get) ?: byDict.values.first()
     }
 
     fun ranks(terms: List<YomitanDictionaries.Term>, word: String, reading: String?): Map<String, Int> {
@@ -34,5 +34,5 @@ object CardFrequency {
 
     fun fields(y: YomitanDictionaries, word: String, reading: String?, order: String): Map<String, String> =
         if (order == MINED) emptyMap()
-        else mapOf(BY to order) + (rank(ranks(runCatching { y.query(Lang.JAPANESE, word) }.getOrDefault(emptyList()), word, reading), order)?.let { mapOf(RANK to "$it") } ?: emptyMap())
+        else mapOf(BY to order) + (rank(ranks(runCatching { y.query(Lang.JAPANESE, word) }.getOrDefault(emptyList()), word, reading), order, HdSync.sortDictionary())?.let { mapOf(RANK to "$it") } ?: emptyMap())
 }

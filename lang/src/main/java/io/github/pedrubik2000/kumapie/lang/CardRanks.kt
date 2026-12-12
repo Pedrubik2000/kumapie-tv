@@ -18,8 +18,10 @@ class CardRanks(
         try {
             val o = order()
             if (o == CardFrequency.MINED || !ready()) return 0
-            if (srs.meta(ORDER) != o) {
-                srs.db.tx { srs.db.exec("DELETE FROM card_rank"); srs.db.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", arrayOf(ORDER, o)) }
+            val follow = HdSync.sortDictionary()
+            val stamp = if (o == CardFrequency.FOLLOW) "$o:${follow.orEmpty()}" else o
+            if (srs.meta(ORDER) != stamp) {
+                srs.db.tx { srs.db.exec("DELETE FROM card_rank"); srs.db.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", arrayOf(ORDER, stamp)) }
                 tried.clear()
             }
             val ranked = srs.db.query("SELECT card FROM card_rank") { it.long(0) }.toSet()
@@ -28,7 +30,7 @@ class CardRanks(
                 if (c.id in ranked || !tried.add(c.id)) continue
                 val m = FURIGANA.find(c.word)
                 val word = m?.groupValues?.get(1) ?: c.word.substringBefore(':')
-                CardFrequency.rank(CardFrequency.ranks(runCatching { terms(word) }.getOrDefault(emptyList()), word, m?.groupValues?.get(2)), o)
+                CardFrequency.rank(CardFrequency.ranks(runCatching { terms(word) }.getOrDefault(emptyList()), word, m?.groupValues?.get(2)), o, follow)
                     ?.let { srs.setRank(c.id, it); n++ }
             }
             return n

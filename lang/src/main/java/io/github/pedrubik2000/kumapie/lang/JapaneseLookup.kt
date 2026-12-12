@@ -229,7 +229,7 @@ class JapaneseLookup(private val model: JapaneseModel, private val dicts: Yomita
             if (line != null && line in readings) return line
             if (before != null && (before.isDigit() || before in '一'..'鿿' || before == '々')) return sudachi
             readings.singleOrNull { hasCard(japaneseKey(word, it)) }?.let { return it }
-            val dict = own.flatMap { it.frequencies }.firstOrNull()?.first
+            val dict = HdSync.sortDictionary()?.takeIf { d -> own.any { t -> t.frequencies.any { it.first == d } } } ?: own.flatMap { it.frequencies }.firstOrNull()?.first
             val ranks = own.mapNotNull { t ->
                 t.frequencies.firstOrNull { it.first == dict }?.second?.split(", ")?.filter { '㋕' !in it || word.none { c -> c in '一'..'鿿' } }
                     ?.mapNotNull { Regex("""\d+""").find(it)?.value?.toIntOrNull() }?.minOrNull()?.let { hiragana(t.reading) to it }

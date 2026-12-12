@@ -12,18 +12,19 @@ import java.util.zip.ZipOutputStream
 object ShareRoutes {
     private val none = ByteArray(0)
 
-    fun add(server: HubServer, context: Context, label: String) {
+    fun add(server: HubServer, context: Context, label: String, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() }) {
         val y = YomitanDictionaries.get(context)
-        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label, audio = FastAudio.dir(context)) { y.all.value.map { it.folder to it.title } }
+        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label, audio = FastAudio.dir(context), local = local) { y.all.value.map { it.folder to it.title } }
     }
 
     fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, meta: (String) -> JSONObject? = { null }, label: String = "",
-            relay: ShareRelay = ShareRelay(server.store), audio: File? = null, dicts: () -> List<Pair<String, String>>) {
+            relay: ShareRelay = ShareRelay(server.store), audio: File? = null, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() }, dicts: () -> List<Pair<String, String>>) {
         server.route(ShareRelay.LIST) { call ->
-            val o = list(store, dictBase, dicts(), meta).put("label", label)
+            val mine = local()
+            val o = list(store, dictBase, dicts(), meta, mine.map { it.first }).put("label", label)
             audio?.let(FastAudio::manifest)?.let { o.put("audio", JSONObject().put("version", it.getString("bundleVersion")).put("size", FastAudio.size(audio))) }
             if (ShareRelay.OWN !in call.query) {
-                val here = store.list().map { it.id }.toSet()
+                val here = store.list().map { it.id }.toSet() + mine.map { it.first.id }
                 relay.others(call.device).filter { it.id !in here }.distinctBy { it.id }.forEach { o.getJSONArray("episodes").put(it.json()) }
             }
             Reply(200, o.toString().toByteArray())
@@ -32,7 +33,7 @@ object ShareRoutes {
             val id = call.query["id"].orEmpty()
             val from = call.query["from"].orEmpty()
             when {
-                from.isEmpty() -> store.file(id)?.let { Reply(200, none, file = it) } ?: Reply(404, none)
+                from.isEmpty() -> (store.file(id) ?: local().firstOrNull { it.first.id == id }?.second?.takeIf { it.isFile })?.let { Reply(200, none, file = it) } ?: Reply(404, none)
                 from != call.device && relay.has(from) -> Reply(200, none, open = { relay.open(from, id, it) })
                 else -> Reply(404, none)
             }
@@ -52,8 +53,8 @@ object ShareRoutes {
         }
     }
 
-    fun list(store: SavedEpisodes, dictBase: File, dicts: List<Pair<String, String>>, meta: (String) -> JSONObject? = { null }): JSONObject = JSONObject()
-        .put("episodes", JSONArray(store.list().map { it.json() }))
+    fun list(store: SavedEpisodes, dictBase: File, dicts: List<Pair<String, String>>, meta: (String) -> JSONObject? = { null }, local: List<SavedEpisodes.Meta> = emptyList()): JSONObject = JSONObject()
+        .put("episodes", JSONArray((store.list() + local.filter { l -> store.get(l.id) == null }).map { it.json() }))
         .put("dicts", JSONArray(dicts.mapNotNull { (f, t) -> folder(dictBase, f, dicts)?.let { JSONObject().put("folder", f).put("title", t).put("size", it.walk().filter(File::isFile).sumOf(File::length)).put("extra", meta(f)) } }))
 
     fun folder(base: File, name: String, dicts: List<Pair<String, String>>): File? {

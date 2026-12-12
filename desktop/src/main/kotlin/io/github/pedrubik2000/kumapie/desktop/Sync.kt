@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,7 +93,9 @@ object PcSync {
 
     fun syncNow() { scope.launch { sync() } }
 
-    private suspend fun sync() { working { syncing().sync() }; show() }
+    private suspend fun sync() {
+        try { working { syncing().sync() } } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; System.err.println("sync: $e") } finally { withContext(NonCancellable) { show() } }
+    }
 }
 
 object PcHub {

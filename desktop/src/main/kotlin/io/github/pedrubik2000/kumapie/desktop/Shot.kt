@@ -37,7 +37,7 @@ fun shot(args: Array<String>) = runBlocking {
         "subtitle-style" to { SubtitleStylePage(settings) {} },
         "word-colouring" to { WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
-        "review-settings" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp)) { ReviewRows(settings) } } },
+        *SECTIONS.map { (key, _) -> "settings-$key" to @Composable { SettingsScreen(key) } }.toTypedArray(),
     ).map { (name, page) -> Triple(name, 160) @Composable { Box(Modifier.fillMaxSize().background(Color.Black)) { page() } } }
     for ((name, frames, page) in pages.filter { if (args.size < 2) it.first != "player" else it.first in args.drop(1) }) {
         val scene = ImageComposeScene(2560, 1440, Density(1f)) { page() }

@@ -24,6 +24,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,57 +43,94 @@ import io.github.pedrubik2000.kumapie.lang.CardFrequency
 import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
 
+internal val SECTIONS = listOf(
+    "anilist" to "AniList", "review" to "Review", "dicts" to "Dictionaries & word audio",
+    "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
+)
+
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(start: String = SECTIONS.first().first) {
     val settings = remember { Settings(android.content.Context()) }
-    var subtitles by remember { mutableStateOf(settings.subtitles) }
-    var skip by remember { mutableStateOf(settings.skipSongs) }
-    var deleteWatched by remember { mutableStateOf(settings.prefs.getBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, true)) }
-    val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }
+    var open by remember { mutableStateOf(start) }
     var page by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Line("Settings", Look.mincho(26.sp))
-        if (page != null) return@Column Column(Modifier.widthIn(max = 900.dp)) {
-            when (page) {
-                "style" -> SubtitleStylePage(settings) { page = null }
-                "dicts" -> DictionariesPage { page = null }
-                else -> WordColouringPage(settings) { page = null }
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                val summaries = summaries(settings)
+                SECTIONS.forEach { (key, title) ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 3.dp).background(block(6))
+                        .drawBehind { if (key == open) drawRect(Look.accent, size = size.copy(width = 3.dp.toPx())) }
+                        .clicks { open = key; page = null }.padding(horizontal = 14.dp, vertical = 14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Line(title, Look.body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+                            summaries[key]?.takeIf { it.isNotEmpty() }?.let { Line(it, Look.mono.copy(color = Look.muted, fontSize = 11.sp)) }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f, fill = false).widthIn(max = 760.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                when (page) {
+                    "style" -> SubtitleStylePage(settings) { page = null }
+                    "dicts" -> DictionariesPage { page = null }
+                    "colours" -> WordColouringPage(settings) { page = null }
+                    else -> SectionContent(settings, open) { page = it }
+                }
             }
         }
-        Section("Subtitles") {
-            SubtitleStyleLinkRow(settings) { page = "style" }
-            WordColouringLinkRow(settings) { page = "colours" }
+    }
+}
+
+@Composable
+private fun summaries(settings: Settings): Map<String, String> {
+    val dicts by PcDicts.yomitan.all.collectAsState()
+    val limits = SettingsSync.limits(settings.prefs)
+    return mapOf(
+        "anilist" to settings.anilist,
+        "review" to "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
+        "dicts" to "Japanese ${dicts.count { it.enabled }}",
+        "watching" to if (NoSpoilers.on) "No spoilers on" else "No spoilers off",
+        "hachidori" to if (Hd.on) "On" else "Off",
+        "device" to if (PcHub.on) "Main hub" else if (PcSync.peer.paired()) "Syncs with the tablet" else "Not paired",
+        "storage" to "version ${System.getProperty("jpackage.app-version") ?: "dev"}",
+    )
+}
+
+@Composable
+private fun SectionContent(settings: Settings, key: String, openPage: (String) -> Unit) {
+    when (key) {
+        "anilist" -> Field("AniList user name", settings.anilist) { settings.anilist = it }
+        "review" -> {
+            ReviewRows(settings)
+            val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }
+            Choice("Cards", "In your reviews", cards?.toString() ?: "…", null)
+            Choice("Store", "Where your cards are kept", Store.dbFile.path, null)
         }
-        Section("Dictionaries") { DictionariesLinkRow { page = "dicts" } }
-        Section("Hachidori") {
-            Choice("Hachidori popup when I tap a word", Hd.problem ?: when { !Hd.ready -> "Starting…"; Hd.on -> "Yomitan's popup, same settings as the tablet"; else -> "Off: kumapie's own popup" },
-                if (Hd.on) "On" else "Off", Hd::flip.takeIf { Hd.ready })
-        }
-        Section("Watching") {
+        "dicts" -> DictionariesLinkRow { openPage("dicts") }
+        "watching" -> {
+            var subtitles by remember { mutableStateOf(settings.subtitles) }
+            var skip by remember { mutableStateOf(settings.skipSongs) }
             Choice("No spoilers", "Blur pictures of episodes you haven't watched", if (NoSpoilers.on) "On" else "Off", NoSpoilers::flip)
             Choice("Subtitles", "Click to cycle", subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }
             Choice("Skip songs", "Openings and endings", skip.replaceFirstChar(Char::uppercase)) {
                 skip = when (skip) { SKIP_OFF -> SKIP_OPENING; SKIP_OPENING -> SKIP_BOTH; else -> SKIP_OFF }; settings.skipSongs = skip
             }
-        }
-        Section("Storage") {
-            Choice("Delete watched episodes a day after", "Saved episodes you finished", if (deleteWatched) "On" else "Off") {
-                deleteWatched = !deleteWatched; settings.prefs.edit().putBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, deleteWatched).apply()
-            }
-        }
-        Section("Accounts") {
-            Field("AniList user name", settings.anilist) { settings.anilist = it }
+            SubtitleStyleLinkRow(settings) { openPage("style") }
+            WordColouringLinkRow(settings) { openPage("colours") }
             Field("TMDB key", settings.tmdbKey, mask = true) { settings.tmdbKey = it }
         }
-        Section("Sync with the tablet") {
+        "hachidori" -> Choice("Hachidori popup when I tap a word", Hd.problem ?: when { !Hd.ready -> "Starting…"; Hd.on -> "Yomitan's popup, same settings as the tablet"; else -> "Off: kumapie's own popup" },
+            if (Hd.on) "On" else "Off", Hd::flip.takeIf { Hd.ready })
+        "device" -> {
             SyncRows()
             HubRows()
             Choice("Keep syncing when kumapie is closed", "Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows", if (Background.on) "On" else "Off", Background::flip)
         }
-        Section("Review") { ReviewRows(settings) }
-        Section("Cards") {
-            Choice("Store", "Where your cards are kept", Store.dbFile.path, null)
-            Choice("Cards", "In your reviews", cards?.toString() ?: "…", null)
+        "storage" -> {
+            var deleteWatched by remember { mutableStateOf(settings.prefs.getBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, true)) }
+            Choice("Delete watched episodes a day after", "Saved episodes you finished", if (deleteWatched) "On" else "Off") {
+                deleteWatched = !deleteWatched; settings.prefs.edit().putBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, deleteWatched).apply()
+            }
         }
     }
 }
@@ -129,7 +170,7 @@ private fun SyncRows() {
     Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Line(PcSync.status, Look.body.copy(fontSize = 15.sp))
         Line("Your cards stay on each device; reviews, known words and progress sync. The tablet must have kumapie open or its sync switch on.",
-            Look.body.copy(color = Look.muted, fontSize = 12.sp))
+            Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(address, { address = it }, Modifier.widthIn(min = 260.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
@@ -164,12 +205,6 @@ internal fun ReviewRows(settings: Settings) {
         }
         Line("Words without a frequency come last.", Look.body.copy(color = Look.muted, fontSize = 12.sp))
     }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable () -> Unit) = Column(Modifier.widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-    Caps(title, Modifier.padding(bottom = 8.dp), size = 12.sp)
-    content()
 }
 
 @Composable

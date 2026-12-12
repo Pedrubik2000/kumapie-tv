@@ -85,7 +85,7 @@ val vlcLib by tasks.registering(Sync::class) {
     vlc?.let {
         from(it) {
             include("libvlc.dll", "libvlccore.dll", "COPYING.txt", "plugins/**")
-            exclude("plugins/gui/**", "plugins/lua/**", "plugins/access_output/**", "plugins/stream_out/**", "plugins/mux/**",
+            exclude("plugins/gui/**", "plugins/lua/**",
                 "plugins/visualization/**", "plugins/video_splitter/**", "plugins/services_discovery/**", "plugins/plugins.dat")
         }
     }
@@ -110,5 +110,8 @@ tasks.test {
     System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
     environment("APPDATA", scratchAppData)
     environment("KUMAPIE_TORRENT_LOCAL", "1")
+    dependsOn(vlcLib)
+    environment.remove("KUMAPIE_VLC")
+    systemProperty("compose.application.resources.dir", file("appResources/windows").path)
     testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

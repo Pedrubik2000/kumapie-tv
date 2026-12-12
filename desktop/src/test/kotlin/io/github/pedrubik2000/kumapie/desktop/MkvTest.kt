@@ -58,4 +58,29 @@ class MkvTest {
         val f = File.createTempFile("eng", ".mkv").apply { writeBytes(data); deleteOnExit() }
         assertEquals(null, LocalFiles.subtitles(f.toURI().toString()))
     }
+
+    private val clusterId = byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75)
+
+    private fun file(body: ByteArray) = File.createTempFile("mkv", ".mkv").apply { writeBytes(el(0x18538067, el(0x1654AE6B, track(1, "S_TEXT/UTF8", "eng")) + body)); deleteOnExit() }
+
+    @Test
+    fun anUnknownSizeClusterIsReadWithoutRecursing() {
+        val clusters = (0 until 3).fold(ByteArray(0)) { acc, i -> acc + clusterId + byteArrayOf(0xFF.toByte()) + el(0xE7, byteArrayOf(i.toByte())) + block(1, 0, 500, "Line $i") }
+        val cues = Mkv.read(file(clusters)).single().cues
+        assertEquals(listOf(0L, 1L, 2L), cues.map { it.start })
+    }
+
+    @Test
+    fun aLyingSizeKeepsWhatWasReadAndStops() {
+        val lie = byteArrayOf(0xA3.toByte(), 0x4F, 0x88.toByte()) + vint(9) + ByteArray(10)
+        val cues = Mkv.read(file(clusterId + byteArrayOf(0xFF.toByte()) + el(0xE7, byteArrayOf(0)) + block(1, 0, 500, "Hello") + lie)).single().cues
+        assertEquals(listOf("Hello"), cues.map { String(it.data) })
+    }
+
+    @Test
+    fun anUnknownSizeBlockIsMalformedAndEndsTheRead() {
+        val bad = byteArrayOf(0xA3.toByte(), 0xFF.toByte()) + vint(1) + ByteArray(8)
+        val cues = Mkv.read(file(clusterId + byteArrayOf(0xFF.toByte()) + el(0xE7, byteArrayOf(0)) + block(1, 0, 500, "Hello") + bad + block(1, 0, 500, "After"))).single().cues
+        assertEquals(listOf("Hello"), cues.map { String(it.data) })
+    }
 }

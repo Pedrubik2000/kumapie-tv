@@ -10,6 +10,7 @@ import io.github.pedrubik2000.kumapie.data.Jimaku
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.SavedEpisodes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -17,6 +18,11 @@ import java.io.File
 object LocalFiles {
     private const val FOLDER = "local_folder"
     private const val MATCHES = "local_match"
+    private const val MISSES = "local_miss"
+    private const val ADDED = "local_saved"
+    private const val RETRY_MS = 7 * 24 * 3_600_000L
+    private const val SEARCH_GAP_MS = 1_000L
+    const val MIN_LINES = 30
     private val VIDEO = setOf("mkv", "mp4", "avi", "webm", "m4v", "mov", "ts")
     private val SUBS = setOf("srt", "ass", "ssa")
     private val JA = Regex("""(?i)[._-](ja|jp|jpn|japanese)[._-]""")
@@ -75,32 +81,54 @@ object LocalFiles {
         settings.prefs.edit().putString(MATCHES, o.toString()).apply()
     }
 
-    suspend fun search(settings: Settings, text: String): List<Found> = runCatching {
+    private suspend fun lookup(settings: Settings, text: String): List<Found>? = runCatching {
         AniListBrowse.page(AniListBrowse.Query(search = text, sort = listOf("SEARCH_MATCH")), 1, settings.anilistToken, settings.prefs).items.mapNotNull { it.found() }
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 
-    suspend fun refresh(settings: Settings) {
+    suspend fun search(settings: Settings, text: String): List<Found> = lookup(settings, text).orEmpty()
+
+    private fun misses(settings: Settings): Map<String, Long> = runCatching {
+        JSONObject(settings.prefs.getString(MISSES, "{}")).let { o -> o.keys().asSequence().associateWith { o.getLong(it) } }
+    }.getOrDefault(emptyMap())
+
+    private fun keepMisses(settings: Settings, all: Map<String, Long>) = settings.prefs.edit().putString(MISSES, JSONObject(all).toString()).apply()
+
+    suspend fun refresh(settings: Settings, force: Boolean = false) {
         if (scanning) return
         val root = folder(settings)?.let(::File)?.takeIf { it.isDirectory } ?: run { groups = emptyList(); return }
         scanning = true
         try {
             withContext(Dispatchers.IO) { matches = stored(settings); groups = scan(root) }
-            if (System.getProperty("kumapie.shot") == null) for (g in groups.filter { it.key !in matches }) search(settings, g.query).firstOrNull()?.let { keep(settings, matches + (g.key to it)) }
+            if (System.getProperty("kumapie.shot") == null) {
+                var missed = misses(settings)
+                var asked = false
+                for (g in groups.filter { it.key !in matches && (force || System.currentTimeMillis() - (missed[it.key] ?: 0) > RETRY_MS) }) {
+                    if (asked) delay(SEARCH_GAP_MS)
+                    asked = true
+                    val hits = lookup(settings, g.query) ?: break
+                    hits.firstOrNull()?.let { keep(settings, matches + (g.key to it)) } ?: run { missed = missed + (g.key to System.currentTimeMillis()); keepMisses(settings, missed) }
+                }
+            }
         } finally { scanning = false }
     }
 
     suspend fun fix(settings: Settings, addons: Addons, key: String, found: Found) {
         val old = matches[key]
         keep(settings, matches + (key to found))
-        if (old != null && matches.values.none { it.id == old.id }) runCatching { addons.save(old, false) }
+        keepMisses(settings, misses(settings) - key)
+        val added = settings.prefs.getStringSet(ADDED, emptySet()).orEmpty()
+        if (old != null && old.id in added && matches.values.none { it.id == old.id }) {
+            runCatching { addons.save(old, false) }
+            settings.prefs.edit().putStringSet(ADDED, added - old.id).apply()
+        }
     }
 
-    suspend fun query(addons: Addons, pick: StreamPick): Map<String, String>? {
+    suspend fun query(addons: Addons, settings: Settings, pick: StreamPick): Map<String, String>? {
         val title = Addons.titleOf(pick.episode)
         val n = pick.episode.takeIf { it != title }?.substringAfterLast(':')?.toIntOrNull() ?: return null
         val found = matches.values.firstOrNull { it.id == title } ?: return null
         val file = groups.filter { matches[it.key]?.id == title }.flatMap { it.eps }.firstOrNull { it.number == n && it.file.isFile }?.file ?: return null
-        if (addons.saved().none { it.id == title }) runCatching { addons.save(found, true) }
+        if (addons.saved().none { it.id == title }) runCatching { addons.save(found, true) }.onSuccess { settings.prefs.edit().putStringSet(ADDED, settings.prefs.getStringSet(ADDED, emptySet()).orEmpty() + title).apply() }
         return mapOf("lang" to "ja", "type" to "series", "id" to pick.episode, "title" to pick.name, "show" to found.name, "url" to file.toURI().toString(), "file" to file.name)
     }
 

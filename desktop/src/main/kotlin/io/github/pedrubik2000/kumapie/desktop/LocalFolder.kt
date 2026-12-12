@@ -34,7 +34,7 @@ private fun pickFolder(): File? = JFileChooser().apply { fileSelectionMode = JFi
     .let { if (it.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) it.selectedFile else null }
 
 internal suspend fun chooseFolder(settings: Settings): String? =
-    withContext(Dispatchers.IO) { pickFolder() }?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
+    withContext(Dispatchers.IO) { runCatching { var f: File? = null; javax.swing.SwingUtilities.invokeAndWait { f = pickFolder() }; f }.getOrNull() }?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
 
 @Composable
 internal fun FolderRows(settings: Settings) {
@@ -49,7 +49,7 @@ internal fun FolderRows(settings: Settings) {
     if (folder == null) return
     val groups = LocalFiles.groups
     Choice("Scan again", if (LocalFiles.scanning) "Looking at your files and matching them to AniList…" else "${groups.size} shows · ${groups.sumOf { it.eps.size }} files",
-        if (LocalFiles.scanning) "…" else "Scan") { scope.launch { LocalFiles.refresh(settings) } }
+        if (LocalFiles.scanning) "…" else "Scan") { scope.launch { LocalFiles.refresh(settings, force = true) } }
     groups.forEach { g ->
         val match = LocalFiles.matches[g.key]
         Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

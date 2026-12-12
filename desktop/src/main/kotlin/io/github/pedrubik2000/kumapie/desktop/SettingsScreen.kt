@@ -117,6 +117,8 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
             }
             SubtitleStyleLinkRow(settings) { openPage("style") }
             WordColouringLinkRow(settings) { openPage("colours") }
+            var torrents by remember { mutableStateOf(settings.torrents) }
+            Choice("Torrents", "Stream torrents without Real-Debrid", if (torrents) "On" else "Off") { torrents = !torrents; settings.streamTorrents(torrents) }
             Field("TMDB key", settings.tmdbKey, mask = true) { settings.tmdbKey = it }
         }
         "hachidori" -> Choice("Hachidori popup when I tap a word", Hd.problem ?: when { !Hd.ready -> "Starting…"; Hd.on -> "Yomitan's popup, same settings as the tablet"; else -> "Off: kumapie's own popup" },

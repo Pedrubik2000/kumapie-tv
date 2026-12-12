@@ -72,6 +72,9 @@ func main() {
 	cfg.LocalServiceDiscovery = nil
 	cfg.MaxUnverifiedBytes = *capacity / 2
 	client, err := torrent.NewClient(cfg)
+	for try := 0; err != nil && try < 8; try++ {
+		client, err = torrent.NewClient(cfg)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "client:", err)
 		os.Exit(1)

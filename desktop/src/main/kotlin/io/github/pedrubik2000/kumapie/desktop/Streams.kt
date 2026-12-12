@@ -61,6 +61,8 @@ import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.StreamStart
+import io.github.pedrubik2000.kumapie.torrent.TorrentEngine
+import io.github.pedrubik2000.kumapie.torrent.TorrentRef
 import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.lang.EpisodeBuilder
 import io.github.pedrubik2000.kumapie.ui.Colors
@@ -281,7 +283,12 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     LaunchedEffect(pick) {
         runCatching {
             val query = pick.query ?: PcShare.source(addons, settings).let { it.find(pick.title, it.query(pick.title, pick.episode, pick.name)) } ?: error("No file plays for this episode")
-            val start = StreamStart.of(query, settings.prefs) as? StreamStart.Alone ?: error("This file is a torrent: the PC app plays Real-Debrid links only")
+            val first = StreamStart.of(query, settings.prefs) ?: error("No file plays for this episode")
+            val ref = TorrentRef.parse(first.url)
+            val start = if (ref == null) first else {
+                if (!settings.torrents) error("Torrent streaming is off: turn it on in Settings.")
+                first.copy(url = TorrentEngine.open(ref, android.content.Context().cacheDir) { step = it }.url)
+            }
             step = "Looking for subtitles…"
             streamEpisode(settings, pick, query, start) { step = it }.let { s ->
                 try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit) } catch (e: Exception) { s.fit?.close(); throw e }
@@ -290,7 +297,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     }
     DisposableEffect(pick) {
         keys = { e -> if (started == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
-        onDispose { keys = null; PcShare.store.sweep(settings.prefs, pick.episode) }
+        onDispose { keys = null; TorrentEngine.release(); PcShare.store.sweep(settings.prefs, pick.episode) }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val s = started

@@ -1,0 +1,122 @@
+package io.github.pedrubik2000.kumapie.torrent
+
+import io.github.pedrubik2000.kumapie.i18n.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
+
+object TorrentEngine {
+    const val NO_PEERS_MS = 60_000L
+    const val STALL_MS = 60_000L
+    private const val UPLOAD_BYTES_PER_S = 50_000
+    private const val CONNECTIONS = 50
+    private const val POLL_MS = 500L
+    private const val PORT_WAIT_S = 10L
+    private const val BINARY = "torrsrv.exe"
+
+    private val lock = Any()
+    private var sidecar: Sidecar? = null
+
+    init {
+        Runtime.getRuntime().addShutdownHook(Thread { stopNow() })
+    }
+
+    fun megabytes(bytes: Long): String =
+        if (bytes >= 1L shl 30) String.format(Locale.ROOT, "%.1f GB", bytes / 1073741824.0) else String.format(Locale.ROOT, "%.1f MB", bytes / 1048576.0)
+
+    suspend fun open(ref: TorrentRef, cache: File, binary: File = find(), step: (String) -> Unit = {}): TorrentStream = withContext(Dispatchers.IO) {
+        release()
+        step(tr("Finding peers…"))
+        val car = spawn(ref, cache, binary)
+        try {
+            stream(car, ref, step)
+        } catch (e: Throwable) {
+            release()
+            throw e
+        }
+    }
+
+    fun release() {
+        val car = synchronized(lock) { sidecar.also { sidecar = null } } ?: return
+        Thread(car::stop, "torrsrv-stop").apply { isDaemon = true }.start()
+    }
+
+    private fun stopNow() {
+        synchronized(lock) { sidecar.also { sidecar = null } }?.stop()
+    }
+
+    private fun find(): File = listOfNotNull(System.getProperty("compose.application.resources.dir"), *System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).toTypedArray())
+        .map { File(it, BINARY) }.firstOrNull { it.isFile } ?: throw TorrentException(tr("The torrent engine did not start."))
+
+    private fun spawn(ref: TorrentRef, cache: File, binary: File): Sidecar {
+        val dir = File(cache, "torrent/${UUID.randomUUID()}").apply { mkdirs() }
+        val token = UUID.randomUUID().toString()
+        val cap = TorrentPlan.cap(true, cache.usableSpace)
+        val process = ProcessBuilder(binary.path, "-dir", dir.path, "-cap", cap.toString(), "-hash", ref.hash, "-token", token,
+            "-upload", UPLOAD_BYTES_PER_S.toString(), "-conns", CONNECTIONS.toString(), "-tr", ref.trackers.joinToString(","))
+            .redirectError(File(cache, "torrsrv.log")).start()
+        try {
+            val first = FutureTask { process.inputStream.bufferedReader().readLine().orEmpty() }
+            Thread(first, "torrsrv-port").apply { isDaemon = true }.start()
+            val port = first.get(PORT_WAIT_S, TimeUnit.SECONDS).removePrefix("PORT ").trim().toIntOrNull()
+                ?: throw TorrentException(tr("The torrent engine did not start."))
+            return Sidecar(process, port, token, dir).also { synchronized(lock) { sidecar = it } }
+        } catch (e: Throwable) {
+            process.destroy()
+            process.waitFor(PORT_WAIT_S, TimeUnit.SECONDS)
+            dir.deleteRecursively()
+            throw if (e is TorrentException) e else TorrentException(tr("The torrent engine did not start.")).also { it.initCause(e) }
+        }
+    }
+
+    private suspend fun stream(car: Sidecar, ref: TorrentRef, step: (String) -> Unit): TorrentStream {
+        val deadline = System.currentTimeMillis() + NO_PEERS_MS
+        var s = car.status()
+        while (!s.optBoolean("hasInfo")) {
+            coroutineContext.ensureActive()
+            if (!car.alive) throw TorrentException(tr("The torrent engine did not start."))
+            val peers = s.optInt("peers")
+            if (System.currentTimeMillis() > deadline) {
+                val none = peers == 0
+                throw TorrentException(if (none) tr("No peers found for this video. Try another source.") else tr("Found peers but they sent nothing. Try another source."),
+                    if (none) TorrentFault.NO_PEERS else TorrentFault.STALLED)
+            }
+            step(tr("Finding peers…") + if (peers > 0) " · " + peerCount(peers) else "")
+            delay(POLL_MS)
+            s = car.status()
+        }
+        val files = car.status(files = true).optJSONArray("files")
+        val count = files?.length() ?: 0
+        val names = (0 until count).map { files?.optJSONObject(it)?.optString("name").orEmpty() }
+        val sizes = (0 until count).map { files?.optJSONObject(it)?.optLong("size") ?: 0L }
+        val index = TorrentPlan.pick(names, sizes, ref.index)
+        if (index < 0) throw TorrentException(tr("This torrent has no video file."))
+        val need = TorrentStatus.startNeed(sizes[index])
+        val head = TorrentStream(ref, car, index, sizes[index])
+        Thread {
+            runCatching { java.net.URL(head.url + "&ra=$need").openStream().use { it.readNBytes(need.toInt()) } }
+        }.apply { isDaemon = true; name = "torrsrv-warm" }.start()
+        var best = -1L
+        var advanced = System.currentTimeMillis()
+        while (true) {
+            coroutineContext.ensureActive()
+            if (!car.alive) throw TorrentException(tr("The torrent engine did not start."))
+            s = car.status()
+            val ahead = s.optLong("ahead")
+            if (ahead >= need) break
+            if (ahead > best) { best = ahead; advanced = System.currentTimeMillis() }
+            if (System.currentTimeMillis() - advanced > STALL_MS) throw TorrentException(tr("Found peers but they sent nothing. Try another source."), TorrentFault.STALLED)
+            val d = TorrentStatus(TorrentPhase.DOWNLOADING, peers = s.optInt("peers"), rate = s.optLong("rate"), have = ahead, need = need, ahead = ahead, size = sizes[index])
+            step(tr("Downloading %1\$d%% · %2\$s/s", d.percent, megabytes(d.rate)) + " · " + peerCount(d.peers))
+            delay(POLL_MS)
+        }
+        return head
+    }
+}

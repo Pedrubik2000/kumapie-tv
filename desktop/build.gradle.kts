@@ -12,8 +12,6 @@ kotlin {
         resources.include("font/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/update/**")
         kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentLine.kt")
-        kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStatus.kt")
-        kotlin.exclude("io/github/pedrubik2000/kumapie/torrent/TorrentStream.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/data/SetupCheck.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/ui/CardPicture.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/ui/Fonts.kt")

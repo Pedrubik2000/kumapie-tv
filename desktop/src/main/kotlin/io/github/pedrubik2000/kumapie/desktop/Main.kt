@@ -116,7 +116,7 @@ internal sealed interface Screen {
 @Composable
 internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     val context = remember { android.content.Context() }
-    val settings = remember { Settings(context).also { Jimaku.cache = context.cacheDir } }
+    val settings = remember { Settings(context).also { Jimaku.cache = context.cacheDir; if (!it.prefs.contains(Settings.TORRENTS)) it.streamTorrents(true) } }
     LaunchedEffect(Unit) { PcShare.store.sweep(settings.prefs) }
     val urls = settings.addons
     val addons = remember(urls) { Addons(urls, settings.prefs) }

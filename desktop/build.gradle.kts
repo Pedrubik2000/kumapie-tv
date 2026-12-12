@@ -51,12 +51,11 @@ compose.desktop {
         mainClass = "io.github.pedrubik2000.kumapie.desktop.MainKt"
         jvmArgs += listOf("-Xmx1g", "-XX:+ExplicitGCInvokesConcurrent")
         jvmArgs += "-Djava.library.path=${"$"}APPDIR/resources"
-        System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.hdext=" + it.replace('\\', '/') }
         System.getenv("KUMAPIE_VLC")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.vlc=" + it.replace('\\', '/') }
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
-            packageVersion = "1.0.35"
+            packageVersion = "1.0.36"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
             vendor = "kumapie"
             modules("jdk.unsupported", "java.sql", "jdk.httpserver")
@@ -70,6 +69,15 @@ compose.desktop {
         }
     }
 }
+
+val hdExt by tasks.registering(Sync::class) {
+    val ext = System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }
+    onlyIf { ext != null }
+    ext?.let { from(it) { exclude("android/lib/**", "android/pc/**") } }
+    into(layout.projectDirectory.dir("appResources/windows/hachidori-ext"))
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(hdExt) }
 
 tasks.withType<JavaExec>().configureEach {
     jvmArgs("-Djava.library.path=" + file("appResources/windows").path)

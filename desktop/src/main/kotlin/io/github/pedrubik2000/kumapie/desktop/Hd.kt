@@ -42,7 +42,8 @@ object Hd {
     }.apply { isDaemon = true }.start()
 
     private fun launch() {
-        val ext = System.getProperty("kumapie.hdext")?.let(::File)?.takeIf { File(it, "manifest.json").isFile }
+        val ext = listOfNotNull(System.getProperty("kumapie.hdext"), System.getProperty("compose.application.resources.dir")?.let { "$it/hachidori-ext" })
+            .map(::File).firstOrNull { File(it, "manifest.json").isFile }
             ?: return run { problem = "Hachidori isn't packaged in this build" }
         val dll = System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map { File(it, "hachidori_native.dll") }.firstOrNull { it.isFile }
             ?: return run { problem = "hachidori_native.dll is missing" }

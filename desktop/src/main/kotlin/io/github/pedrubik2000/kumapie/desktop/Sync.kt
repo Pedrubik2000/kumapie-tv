@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.NonCancellable
+import kumahub.srs.hub.relayHachidori
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -131,6 +132,7 @@ object PcHub {
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
             cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() })
         ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC")
+        h.server.relayHachidori()
         h.start()
         hub = h
         if (!(PcSync.peer.paired() && PcSync.peer.hub() == loopback && h.store.secretOf(PcSync.peer.deviceName()) == PcSync.prefsForHub.get(PeerSync.SECRET))) h.join(PcSync.peer)

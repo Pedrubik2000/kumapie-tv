@@ -12,7 +12,7 @@ import java.net.InetSocketAddress
 object LoopbackCards {
     const val PORT = 8773
     private const val MAX_BODY = 8 shl 20
-    private val api by lazy { CardApi(Store.own, { Store.mediaDir }) { android.util.Log.i("kumapie", it) } }
+    private val api by lazy { CardApi(Store.own, { Store.mediaDir }, log = { android.util.Log.i("kumapie", it) }) }
     private val token by lazy { LocalToken.read(File(android.content.Context.dataDir, "local-token")) { android.util.Log.w("kumapie", it) } }
     private val pool by lazy { java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "loopback-cards").apply { isDaemon = true } } }
 

@@ -16,7 +16,8 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-class CardApi(private val own: OwnCards, private val mediaDir: () -> File, private val log: (String) -> Unit = {}) {
+class CardApi(private val own: OwnCards, private val mediaDir: () -> File, private val log: (String) -> Unit = {},
+              private val roots: List<String> = listOfNotNull(System.getProperty("user.home"), System.getProperty("java.io.tmpdir"), System.getenv("APPDATA"), System.getenv("LOCALAPPDATA"))) {
     companion object {
         const val MAX_MEDIA = 64L shl 20
         const val MAX_FILES = 50
@@ -75,6 +76,7 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
         if (n.substringAfterLast('.', "").lowercase() !in TYPES) return n to "refused: not audio, picture or video"
         if (!f.isFile) return n to "refused: no such file"
         if (link(f.toPath())) return n to "refused: link"
+        if (!inside(f)) return n to "refused: outside your user and temp folders"
         if (f.length() > MAX_MEDIA) return n to "refused: over 64 MB"
         val dir = mediaDir().apply { mkdirs() }
         val target = File(dir, n)
@@ -89,6 +91,10 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
             n to if (target.exists()) "kept" else "refused: ${e.message}"
         } finally { tmp.delete() }
     }
+
+    private fun inside(f: File): Boolean = runCatching { f.toPath().toRealPath() }.getOrNull()?.let { real ->
+        roots.filter { it.isNotBlank() }.any { r -> runCatching { real.startsWith(File(r).toPath().toRealPath()) }.getOrDefault(false) }
+    } ?: false
 
     private fun link(p: java.nio.file.Path): Boolean = Files.isSymbolicLink(p) || runCatching {
         !p.toRealPath().toString().equals(p.toAbsolutePath().parent.toRealPath().resolve(p.fileName.toString()).toString(), ignoreCase = true)

@@ -50,6 +50,13 @@ class CardApiTest {
         assertFalse(File(media, "x.exe").exists())
     }
 
+    @Test fun filesOutsideTheAllowedFoldersAreRefused() {
+        val inside = Files.createTempDirectory("cardapi-in").toFile()
+        val fenced = CardApi(own, { media }, roots = listOf(inside.path))
+        assertEquals("b.png" to "refused: outside your user and temp folders", fenced.copy(File(dir, "b.png").apply { writeBytes(ByteArray(1)) }.path))
+        assertEquals("c.png" to "added", fenced.copy(File(inside, "c.png").apply { writeBytes(ByteArray(1)) }.path))
+    }
+
     @Test fun answerTwiceWithTheSameIdRatesOnce() {
         val w = api.put(wire("猫[ねこ]"))
         val c = api.find(w.key, w.word)!!

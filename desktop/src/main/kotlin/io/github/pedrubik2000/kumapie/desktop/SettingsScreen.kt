@@ -44,7 +44,7 @@ import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
 
 internal val SECTIONS = listOf(
-    "anilist" to "AniList", "review" to "Review", "dicts" to "Dictionaries & word audio",
+    "anilist" to "AniList", "folder" to "My folder", "review" to "Review", "dicts" to "Dictionaries & word audio",
     "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
 )
 
@@ -87,6 +87,7 @@ private fun summaries(settings: Settings): Map<String, String> {
     val limits = SettingsSync.limits(settings.prefs)
     return mapOf(
         "anilist" to settings.anilist,
+        "folder" to (LocalFiles.folder(settings)?.let { java.io.File(it).name } ?: "Not set"),
         "review" to "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
         "dicts" to "Japanese ${dicts.count { it.enabled }}",
         "watching" to if (NoSpoilers.on) "No spoilers on" else "No spoilers off",
@@ -100,6 +101,7 @@ private fun summaries(settings: Settings): Map<String, String> {
 private fun SectionContent(settings: Settings, key: String, openPage: (String) -> Unit) {
     when (key) {
         "anilist" -> Field("AniList user name", settings.anilist) { settings.anilist = it }
+        "folder" -> FolderRows(settings)
         "review" -> {
             ReviewRows(settings)
             val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }

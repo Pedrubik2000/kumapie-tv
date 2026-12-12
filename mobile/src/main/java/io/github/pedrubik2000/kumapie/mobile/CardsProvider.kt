@@ -23,10 +23,10 @@ import kotlin.concurrent.thread
 
 class CardsProvider : ContentProvider() {
     companion object {
-        val COLUMNS = arrayOf("key", "id", "word", "sentence", "meaning", "fields", "tags", "show", "episode", "scene", "created", "modified", "due")
+        val COLUMNS = arrayOf("key", "id", "word", "sentence", "meaning", "fields", "tags", "show", "episode", "scene", "created", "modified", "due", "stability", "difficulty", "lastReview")
 
         fun row(c: Srs.Card): Array<Any?> =
-            arrayOf(PeerSync.keyOf(c), c.id, c.word, c.sentence, c.meaning, c.fields, c.tags, c.show, c.episode, c.scene, c.created, c.modified, c.due)
+            arrayOf(PeerSync.keyOf(c), c.id, c.word, c.sentence, c.meaning, c.fields, c.tags, c.show, c.episode, c.scene, c.created, c.modified, c.due, c.stability, c.difficulty, c.lastReview)
     }
 
     private val own: OwnCards get() = Cards.get(requireNotNull(context)).srs.own(Lang.JAPANESE)
@@ -52,6 +52,13 @@ class CardsProvider : ContentProvider() {
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
         allowed()
+        if (uri.pathSegments == listOf("context")) {
+            val context = values?.getAsString("context")?.let { runCatching { JSONObject(it) }.getOrNull() } ?: throw IllegalArgumentException("context: JSON")
+            require(!File(context.optString("image")).isAbsolute) { "image: write it to media/<name> first, then send the name" }
+            val added = api().addContext(values.getAsString("key") ?: throw IllegalArgumentException("key"),
+                values.getAsString("word")?.ifEmpty { null } ?: throw IllegalArgumentException("word"), context)
+            return uri.buildUpon().appendQueryParameter("added", "$added").build()
+        }
         if (uri.pathSegments != listOf("card")) return null
         val w = api().put(values?.getAsString("card")?.let { runCatching { JSONObject(it) }.getOrNull() } ?: throw IllegalArgumentException("card: CardWire JSON"))
         return uri.buildUpon().clearQuery().appendQueryParameter("key", w.key).appendQueryParameter("word", w.word).build()

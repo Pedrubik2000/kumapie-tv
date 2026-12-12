@@ -246,7 +246,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val show = query["show"] ?: pick.title.name
     val number = id.substringAfterLast(':').toIntOrNull()
     val file = query["file"].orEmpty()
-    val lines = runCatching { Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics) }.getOrDefault(emptyList())
+    val lines = LocalFiles.subtitles(start.url) ?: runCatching { Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics) }.getOrDefault(emptyList())
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
         ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }
@@ -282,7 +282,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     var error by remember(pick) { mutableStateOf<String?>(null) }
     LaunchedEffect(pick) {
         runCatching {
-            val query = pick.query ?: PcShare.source(addons, settings).let { it.find(pick.title, it.query(pick.title, pick.episode, pick.name)) } ?: error("No file plays for this episode")
+            val query = pick.query ?: LocalFiles.query(addons, pick) ?: PcShare.source(addons, settings).let { it.find(pick.title, it.query(pick.title, pick.episode, pick.name)) } ?: error("No file plays for this episode")
             val first = StreamStart.of(query, settings.prefs) ?: error("No file plays for this episode")
             val ref = TorrentRef.parse(first.url)
             val start = if (ref == null) first else {

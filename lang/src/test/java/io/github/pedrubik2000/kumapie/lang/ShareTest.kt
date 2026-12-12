@@ -69,6 +69,25 @@ class ShareTest {
         assertArrayEquals(bytes, mine.file(meta.id)!!.readBytes())
     }
 
+    @Test fun aLocalFileIsListedAndServedAndTheSweepNeverSeesIt() {
+        val video = File(root, "mine/Dandadan - 05.mkv").apply { parentFile.mkdirs(); writeBytes(bytes) }
+        val local = SavedEpisodes.Meta("kitsu:9:5", "kitsu:9", "Dandadan", 5, bytes.size.toLong(), 1L, "mkv")
+        val store = saved("pc")
+        val h = HubServer(HubStore(File(root, "hub.json"), "PC"), 0, InetAddress.getLoopbackAddress())
+        h.store.addPeer("Tab", "sec")
+        ShareRoutes.add(h, store, File(root, "none"), File(root, "cache"), local = { listOf(local to video) }) { emptyList() }
+        h.start()
+        server = h
+        val address = "127.0.0.1:${h.localPort}"
+        assertEquals(listOf(meta.id, local.id), ShareClient.list(address, "Tab", "sec").episodes.map { it.id })
+        val mine = SavedEpisodes(File(root, "tab"))
+        assertEquals(bytes.size.toLong(), ShareClient.download(mine, local, ShareClient.fromPeer(address, "Tab", "sec", local.id), minFree = 0)?.size)
+        assertArrayEquals(bytes, mine.file(local.id)!!.readBytes())
+        val marks = SeenMarks.write(mapOf(local.id to SeenMarks.Mark(true, 2L), meta.id to SeenMarks.Mark(true, 2L)))
+        assertEquals(listOf(meta.id), DeleteWatched.run(store, marks, 10 * DeleteWatched.AFTER_MS))
+        assertTrue(video.isFile)
+    }
+
     @Test fun aPartOfAnotherFileIsDroppedAndTheCopyRestarts() {
         val address = hub(saved("pc"), File(root, "none"))
         val mine = SavedEpisodes(File(root, "tab"))
@@ -115,7 +134,7 @@ class ShareTest {
         val again = other.copy(savedAt = now)
         s.part(again.id, again.ext).writeBytes(bytes)
         s.finish(again, s.part(again.id, again.ext))
-        assertTrue(DeleteWatched.run(s, SeenMarks.write(mapOf(other.id to SeenMarks.Mark(true, 1L))), now + DeleteWatched.AFTER_MS * 2).isEmpty())
+        assertTrue(DeleteWatched.run(s, SeenMarks.write(mapOf(other.id to SeenMarks.Mark(true, 2L))), now + DeleteWatched.AFTER_MS * 2).isEmpty())
     }
 
     @Test fun anUpperCaseExtStillListsAndCopyingAgainReplacesTheVideo() {

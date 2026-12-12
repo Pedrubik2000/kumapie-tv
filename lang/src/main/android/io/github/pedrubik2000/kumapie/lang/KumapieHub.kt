@@ -42,7 +42,7 @@ object KumapieHub {
         s = HubServer(store, port, bind, log = { runCatching { Log.i("kumapie", it) } }, gate = gateRule, setup = setupRule,
             tr = { tr(it) }, onChange = { mirror(s) }, merger = mergeRule,
             cards = kumahub.srs.hub.CardHub({ Cards.get(context).srs.own(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).srs }, { CardMedia.dir(context) },
-                { runCatching { Log.i("kumapie", it) } }) { Cards.get(context).srs.own(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).let { o -> runCatching { o.ranks?.fill() }; o.limits() } })
+                { runCatching { Log.i("kumapie", it) } }) { Cards.get(context).srs.own(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).let { o -> kotlin.concurrent.thread(isDaemon = true) { runCatching { o.ranks?.fill() } }; o.limits() } })
         current = s
         return s
     }

@@ -126,7 +126,7 @@ object PcHub {
         if (hub != null) return
         val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
-            cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { runCatching { Store.own.ranks?.fill() }; Store.own.limits() })
+            cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() })
         ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC")
         h.start()
         hub = h

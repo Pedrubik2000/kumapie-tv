@@ -33,8 +33,8 @@ class LocalFilesTest {
         val video = File(dir, "ep01.mkv").apply { writeText("") }
         File(dir, "ep01.en.srt").writeText("1\n00:00:01,000 --> 00:00:02,000\nHello there\n")
         File(dir, "ep01.ja.srt").writeText("1\n00:00:01,000 --> 00:00:02,000\nこんにちは\n")
-        assertEquals(listOf("こんにちは"), LocalFiles.sidecar(video.toURI().toString())?.map { it.text })
-        assertEquals(null, LocalFiles.sidecar("https://example.com/a.mkv"))
+        assertEquals(listOf("こんにちは"), LocalFiles.subtitles(video.toURI().toString())?.map { it.text })
+        assertEquals(null, LocalFiles.subtitles("https://example.com/a.mkv"))
         dir.deleteRecursively()
     }
 }

@@ -244,7 +244,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val show = query["show"] ?: pick.title.name
     val number = id.substringAfterLast(':').toIntOrNull()
     val file = query["file"].orEmpty()
-    val lines = LocalFiles.sidecar(start.url) ?: runCatching { Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics) }.getOrDefault(emptyList())
+    val lines = LocalFiles.subtitles(start.url) ?: runCatching { Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics) }.getOrDefault(emptyList())
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
         ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }

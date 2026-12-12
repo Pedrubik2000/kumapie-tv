@@ -8,6 +8,7 @@ import io.github.pedrubik2000.kumapie.data.AniListBrowse
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Jimaku
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.lang.SavedEpisodes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -103,8 +104,24 @@ object LocalFiles {
         return mapOf("lang" to "ja", "type" to "series", "id" to pick.episode, "title" to pick.name, "show" to found.name, "url" to file.toURI().toString(), "file" to file.name)
     }
 
-    fun sidecar(url: String): List<Jimaku.Line>? {
+    fun shared(): List<Pair<SavedEpisodes.Meta, File>> = groups.flatMap { g ->
+        val f = matches[g.key] ?: return@flatMap emptyList()
+        g.eps.filter { it.file.isFile }.map { SavedEpisodes.Meta("${f.id}:${it.number}", f.id, f.name, it.number, it.file.length(), it.file.lastModified(), it.file.extension) to it.file }
+    }.distinctBy { it.first.id }
+
+    fun subtitles(url: String): List<Jimaku.Line>? {
         val video = runCatching { File(java.net.URI(url)) }.getOrNull()?.takeIf { it.isFile } ?: return null
+        return embedded(video) ?: sidecar(video)
+    }
+
+    private fun embedded(video: File): List<Jimaku.Line>? {
+        if (video.extension.lowercase() !in setOf("mkv", "webm")) return null
+        val tracks = runCatching { Mkv.read(video) }.getOrNull().orEmpty()
+        fun lines(t: Mkv.Track) = runCatching { Jimaku.japanese(Jimaku.cues(if (t.codec == "S_TEXT/UTF8") "x.srt" else "x.ass", Mkv.text(t).toByteArray())) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        return tracks.sortedBy { it.lang !in setOf("jpn", "ja", "jp") }.firstNotNullOfOrNull(::lines)
+    }
+
+    private fun sidecar(video: File): List<Jimaku.Line>? {
         return video.parentFile.listFiles { f -> f.extension.lowercase() in SUBS && f.name.startsWith(video.nameWithoutExtension + ".") }.orEmpty()
             .sortedBy { if (JA.containsMatchIn(it.name)) 0 else 1 }
             .firstNotNullOfOrNull { f -> runCatching { Jimaku.japanese(Jimaku.cues(f.name, f.readBytes())) }.getOrNull()?.takeIf { it.isNotEmpty() } }

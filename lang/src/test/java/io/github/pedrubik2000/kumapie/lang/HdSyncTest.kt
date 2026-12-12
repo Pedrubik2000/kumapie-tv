@@ -1,0 +1,59 @@
+package io.github.pedrubik2000.kumapie.lang
+
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HdSyncTest {
+    private val file = JSONObject()
+        .put("hd.g.theme", JSONObject().put("v", "dark").put("t", 5L).put("by", "Tab-aaaaaa"))
+        .put(HdSync.SORT, JSONObject().put("v", "JPDB").put("t", 7L).put("by", "PC-bbbbbb"))
+        .put("other", JSONObject().put("v", 1).put("t", 1L).put("by", "x"))
+    private val given = mutableListOf<JSONObject>()
+
+    @After fun tearDown() { HdSync.store = null; HdSync.changed = {} }
+
+    private fun wire() { HdSync.store = { theirs -> given += theirs; file }; HdSync.sortDictionary(0) }
+
+    @Test fun outgoingCarriesEachHachidoriNameWithItsOwnStamp() {
+        wire()
+        val out = JSONObject().put("kumapie.slow", JSONObject())
+        HdSync.outgoing(out)
+        assertEquals(setOf("kumapie.slow", "shared.hd.g.theme", "shared.${HdSync.SORT}"), out.keys().asSequence().toSet())
+        assertEquals(5L, out.getJSONObject("shared.hd.g.theme").getLong("t"))
+        assertEquals("Tab-aaaaaa", out.getJSONObject("shared.hd.g.theme").getString("by"))
+    }
+
+    @Test fun incomingHandsExactlyTheHachidoriNamesToTheStore() {
+        wire()
+        var told = 0
+        HdSync.changed = { told++ }
+        given.clear()
+        HdSync.incoming(JSONObject().put("shared.hd.g.theme", JSONObject().put("v", "light").put("t", 9L).put("by", "PC-bbbbbb"))
+            .put("shared.rd_token", JSONObject().put("v", "x")).put("kumapie.slow", JSONObject().put("v", true)))
+        assertEquals(1, given.size)
+        assertEquals(setOf("hd.g.theme"), given[0].keys().asSequence().toSet())
+        assertEquals(9L, given[0].getJSONObject("hd.g.theme").getLong("t"))
+        assertEquals(1, told)
+        HdSync.incoming(JSONObject().put("shared.rd_token", JSONObject().put("v", "x")))
+        assertEquals(1, given.size)
+    }
+
+    @Test fun aDeviceWithoutTheStoreSkipsThem() {
+        val out = JSONObject()
+        HdSync.outgoing(out)
+        HdSync.incoming(JSONObject().put("shared.hd.g.theme", JSONObject().put("v", "light").put("t", 9L)))
+        assertEquals(0, out.length())
+        assertNull(HdSync.sortDictionary(100_000))
+    }
+
+    @Test fun theFrequencySortingDictionaryIsRead() {
+        wire()
+        assertEquals("JPDB", HdSync.sortDictionary(200_000))
+        assertTrue(given.isNotEmpty())
+        assertEquals(900, CardFrequency.rank(linkedMapOf("BCCWJ" to 100, "JPDB" to 900), CardFrequency.FOLLOW, HdSync.sortDictionary(200_001)))
+    }
+}

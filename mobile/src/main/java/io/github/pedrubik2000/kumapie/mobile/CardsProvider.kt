@@ -105,7 +105,7 @@ class CardsProvider : ContentProvider() {
         }
     }
 
-    override fun onCreate() = true
+    override fun onCreate(): Boolean { HachidoriMode.wireSettings(requireNotNull(context)); return true }
     override fun getType(uri: Uri): String? = null
     override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
 }

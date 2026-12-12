@@ -26,6 +26,13 @@ object HachidoriMode {
         if (it.backend == null) it.backend = LocalBackend.get(context, YomitanDictionaries.get(context).base)
     }
 
+    fun wireSettings(context: Context) {
+        val app = context.applicationContext
+        io.github.pedrubik2000.kumapie.lang.HdSync.store = { theirs -> io.github.pedrubik2000.hachidori.HachidoriSettings.exchange(LocalBackend.get(app, YomitanDictionaries.get(app).base), theirs) }
+        io.github.pedrubik2000.kumapie.lang.HdSync.changed = { Hachidori.get(app).dictionariesChanged() }
+        io.github.pedrubik2000.kumapie.lang.HdSync.log = { android.util.Log.w("kumapie", it) }
+    }
+
     class Scene(val line: String, val surface: String, val cut: suspend (surface: String) -> Map<String, String>) {
         @Volatile var ready: kotlinx.coroutines.Deferred<Map<String, String>>? = null
     }

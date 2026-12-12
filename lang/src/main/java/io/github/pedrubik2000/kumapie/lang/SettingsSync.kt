@@ -42,11 +42,13 @@ object SettingsSync {
         }
         state.parentFile?.mkdirs()
         state.replaceText(out.toString())
+        HdSync.outgoing(out)
         return out
     }
 
     fun incoming(prefs: SharedPreferences, state: File, theirs: JSONObject?): Set<String> = synchronized(DictProfiles.LOCK) {
         if (theirs == null || theirs.length() == 0) return emptySet()
+        HdSync.incoming(theirs)
         val mine = read(state)
         val all = prefs.all
         val edit = prefs.edit()

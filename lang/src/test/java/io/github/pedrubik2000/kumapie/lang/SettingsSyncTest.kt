@@ -42,6 +42,22 @@ class SettingsSyncTest {
         assertEquals("RD", pc.map["rd_token"])
     }
 
+    @Test fun aHubValueNewerThanOneJustTakenStillComes() {
+        val tab = Prefs(mapOf(SettingsSync.MAX_PER_DAY to 200))
+        val pc = Prefs(mapOf(SettingsSync.MAX_PER_DAY to 200))
+        val ts = state(); val ps = state()
+        var hub = hub(SettingsSync.outgoing(tab, ts, "SM-T970", 1000), SettingsSync.outgoing(pc, ps, "kumapie DESKTOP", 1000))
+        pc.map[SettingsSync.MAX_PER_DAY] = 201
+        hub = hub(hub, SettingsSync.outgoing(pc, ps, "kumapie DESKTOP", 2000))
+        repeat(3) { hub = hub(hub, SettingsSync.outgoing(tab, ts, "SM-T970", 3000L + it)); SettingsSync.incoming(tab, ts, hub) }
+        assertEquals(201, tab.map[SettingsSync.MAX_PER_DAY])
+        pc.map[SettingsSync.MAX_PER_DAY] = 200
+        hub = hub(hub, SettingsSync.outgoing(pc, ps, "kumapie DESKTOP", 4000))
+        hub = hub(hub, SettingsSync.outgoing(tab, ts, "SM-T970", 5000))
+        SettingsSync.incoming(tab, ts, hub)
+        assertEquals(200, tab.map[SettingsSync.MAX_PER_DAY])
+    }
+
     @Test fun newestChangeWinsAndDeletesTravel() {
         val a = Prefs(mapOf("jimaku_key" to "J1", "slow" to true))
         val b = Prefs(mapOf("jimaku_key" to "J1", "slow" to true))

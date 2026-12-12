@@ -47,6 +47,11 @@ internal fun ReviewLimitsSection(library: Library) {
 @Composable
 private fun DayLimit(prefs: android.content.SharedPreferences, label: String, key: String, now: Int) {
     var text by remember { mutableStateOf(now.toString()) }
+    androidx.compose.runtime.DisposableEffect(prefs, key) {
+        val follow = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, k -> if (k == key) p.all[key]?.toString()?.let { if (it != text) text = it } }
+        prefs.registerOnSharedPreferenceChangeListener(follow)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(follow) }
+    }
     Text(label, fontSize = 14.sp)
     LookTextField(text, { v -> text = v.filter(Char::isDigit).take(4); text.toIntOrNull()?.let { prefs.edit().putInt(key, it).apply() } },
         singleLine = true, modifier = Modifier.width(80.dp))

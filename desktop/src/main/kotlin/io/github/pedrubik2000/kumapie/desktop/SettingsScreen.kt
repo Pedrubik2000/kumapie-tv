@@ -56,6 +56,10 @@ fun SettingsScreen() {
             WordColouringLinkRow(settings) { page = "colours" }
         }
         Section("Dictionaries") { DictionariesLinkRow { page = "dicts" } }
+        Section("Hachidori") {
+            Choice("Hachidori popup when I tap a word", Hd.problem ?: when { !Hd.ready -> "Starting…"; Hd.on -> "Yomitan's popup, same settings as the tablet"; else -> "Off: kumapie's own popup" },
+                if (Hd.on) "On" else "Off", Hd::flip.takeIf { Hd.ready })
+        }
         Section("Watching") {
             Choice("No spoilers", "Blur pictures of episodes you haven't watched", if (NoSpoilers.on) "On" else "Off", NoSpoilers::flip)
             Choice("Subtitles", "Click to cycle", subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }

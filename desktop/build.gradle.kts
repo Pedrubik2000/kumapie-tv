@@ -39,6 +39,7 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation("org.json:json:20260814")
     implementation(project(":kumahub"))
+    implementation(project(":hachidori-pc"))
     implementation("org.xerial:sqlite-jdbc:3.46.1.3")
     implementation("com.worksap.nlp:sudachi:0.8.2")
     implementation("uk.co.caprica:vlcj:4.12.1")
@@ -50,6 +51,7 @@ compose.desktop {
         mainClass = "io.github.pedrubik2000.kumapie.desktop.MainKt"
         jvmArgs += listOf("-Xmx1g", "-XX:+ExplicitGCInvokesConcurrent")
         jvmArgs += "-Djava.library.path=${"$"}APPDIR/resources"
+        System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.hdext=" + it.replace('\\', '/') }
         System.getenv("KUMAPIE_VLC")?.takeIf { it.isNotBlank() }?.let { jvmArgs += "-Dkumapie.vlc=" + it.replace('\\', '/') }
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
@@ -69,4 +71,17 @@ compose.desktop {
     }
 }
 
-tasks.withType<JavaExec>().configureEach { jvmArgs("-Djava.library.path=" + file("appResources/windows").path) }
+tasks.withType<JavaExec>().configureEach {
+    jvmArgs("-Djava.library.path=" + file("appResources/windows").path)
+    System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
+}
+
+dependencies { testImplementation(kotlin("test")) }
+
+tasks.test {
+    useJUnitPlatform()
+    jvmArgs("-Djava.awt.headless=false", "-Djava.library.path=" + file("appResources/windows").path)
+    System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
+    System.getenv("KUMAPIE_TEST_APPDATA")?.takeIf { it.isNotBlank() }?.let { environment("APPDATA", it) }
+    testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}

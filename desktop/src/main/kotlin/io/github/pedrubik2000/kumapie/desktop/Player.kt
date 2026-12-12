@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +40,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,7 +80,20 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val chrome = !ctl.playing || now - moved < 2_500
 
     fun close() { picker.close(); if (resumeAfter && !ctl.playing) ctl.togglePlay(); resumeAfter = false }
+    var hdLine by remember { mutableIntStateOf(-1) }
+    var area by remember { mutableStateOf(Rect.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
     fun tap(line: Int, seg: Int) { if (!picker.isOpen) resumeAfter = ctl.playing; picker.tap(line, seg) }
+    fun hdTap(t: SubtitleTap.Word): Boolean {
+        val r = t.onScreen ?: return false
+        val segments = ctl.scene.cues.getOrNull(t.line)?.segments?.map { it.text } ?: return false
+        Hd.pc.resizePopup((area.width / density).toInt(), (area.height / density).toInt())
+        if (!Hd.show(segments, t.seg, ((r.left - area.left) / density).toInt(), ((r.top - area.top) / density).toInt())) return false
+        picker.close()
+        hdLine = t.line
+        if (ctl.playing) { resumeAfter = true; ctl.togglePlay() }
+        return true
+    }
     fun word(): String? = picker.selected?.word
     fun mine() {
         if (!picker.isOpen || !picker.cardOpen) return
@@ -111,6 +127,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         player.volume = volume
         ctl.begin(paused = System.getProperty("kumapie.shot") != null)
     }
+    LaunchedEffect(Hd.showing) { if (!Hd.showing && resumeAfter && !picker.isOpen) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
     LaunchedEffect(Unit) { while (true) { ctl.tick(); fit?.landed(ctl); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
     LaunchedEffect(picker.line, picker.seg, picker.isOpen) { status = null }
     LaunchedEffect(picker.line, picker.seg, picker.cardOpen) {
@@ -118,23 +135,34 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (picker.cardOpen && picker.selected?.word != null) entry = withContext(Dispatchers.Default) { PcLookup.look(ctl, picker.line, picker.seg) }
     }
     DisposableEffect(Unit) {
+        Hd.pc.scenePicture = {
+            val f = java.io.File.createTempFile("kumapie-hd", ".jpg")
+            try { if (player.snapshot(f, 640)) f.readBytes() else null } finally { f.delete() }
+        }
+        Hd.pc.sceneAudio = {
+            ctl.scene.cues.getOrNull(hdLine)?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
+                ?.let { f -> try { f.readBytes() } finally { f.delete() } }
+        }
         keys = handler@{ e ->
             if (e.type != KeyEventType.KeyDown) return@handler false
             when (e.key) {
-                Key.Spacebar -> if (picker.isOpen) close() else ctl.togglePlay()
+                Key.Spacebar -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
                 Key.DirectionRight -> { picker.close(); ctl.step(true) }
                 Key.DirectionLeft -> { picker.close(); ctl.step(false) }
                 Key.DirectionUp -> setVolume(volume + 10)
                 Key.DirectionDown -> setVolume(volume - 10)
                 Key.F -> toggleFullscreen()
                 Key.M -> mine()
-                Key.Escape -> if (picker.isOpen) close() else if (fullScreen) toggleFullscreen() else onClose()
+                Key.Escape -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else if (fullScreen) toggleFullscreen() else onClose()
                 else -> return@handler false
             }
             moved = android.os.SystemClock.uptimeMillis()
             true
         }
         onDispose {
+            Hd.pc.hidePopup()
+            Hd.pc.scenePicture = null
+            Hd.pc.sceneAudio = null
             keys = null
             ctl.tick()
             ctl.report()
@@ -146,7 +174,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     }
 
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Move) { moved = android.os.SystemClock.uptimeMillis() }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInRoot() }.onPointerEvent(PointerEventType.Move) { moved = android.os.SystemClock.uptimeMillis() }) {
         VideoFrame(player, Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures(onTap = { if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
         })
@@ -158,7 +186,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         }
         Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { t ->
             when (t) {
-                is SubtitleTap.Word -> tap(t.line, t.seg)
+                is SubtitleTap.Word -> if (!hdTap(t)) tap(t.line, t.seg)
                 SubtitleTap.Box -> if (picker.isOpen) close() else ctl.togglePlay()
             }
         }, onHover = { _, r -> hover = r })
@@ -174,6 +202,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 },
                 footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) })
         }
+        if (Hd.on && Hd.ready) HdOverlay()
         if (chrome && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, Modifier.align(Alignment.BottomCenter))
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
             FinishScreen(settings, titleId, "${label.ifEmpty { "Episode" }} finished", onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
@@ -230,4 +259,11 @@ private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key
         Line("M add · Esc close", Look.mono)
     }
     status?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp)) }
+}
+
+@Composable
+private fun HdOverlay() {
+    val panel = remember { javax.swing.JPanel(java.awt.BorderLayout()) }
+    LaunchedEffect(Hd.showing) { if (panel.componentCount == 0) Hd.pc.popupComponent()?.let { panel.add(it); panel.revalidate() } }
+    androidx.compose.ui.awt.SwingPanel(factory = { panel }, modifier = if (Hd.showing) Modifier.fillMaxSize() else Modifier.size(0.dp))
 }

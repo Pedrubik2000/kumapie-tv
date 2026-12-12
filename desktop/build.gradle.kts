@@ -46,6 +46,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
 }
 
+configurations.configureEach {
+    exclude(group = "me.friwi", module = "jogl-all")
+    exclude(group = "me.friwi", module = "gluegen-rt")
+}
+
 compose.desktop {
     application {
         mainClass = "io.github.pedrubik2000.kumapie.desktop.MainKt"

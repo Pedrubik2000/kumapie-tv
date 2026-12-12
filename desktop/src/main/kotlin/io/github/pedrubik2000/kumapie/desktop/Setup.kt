@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -37,10 +41,17 @@ import kotlinx.coroutines.launch
 
 object Setup {
     const val DONE = "desktop_setup_done"
+    const val PENDING = "desktop_setup_pending"
     var open by mutableStateOf(false)
 
-    fun due(s: Settings) = !s.prefs.getBoolean(DONE, false) && s.anilistToken.isEmpty() && LocalFiles.folder(s) == null &&
-        listOf(Settings.TORRENTS, "addons", "rd_token").none(s.prefs::contains)
+    fun due(s: Settings): Boolean {
+        val p = s.prefs
+        if (p.getBoolean(DONE, false)) return false
+        if (p.getBoolean(PENDING, false)) return true
+        val fresh = s.anilistToken.isEmpty() && LocalFiles.folder(s) == null && listOf(Settings.TORRENTS, "addons", "rd_token").none(p::contains)
+        if (fresh) p.edit().putBoolean(PENDING, true).apply()
+        return fresh
+    }
 
     fun finish(s: Settings) { s.prefs.edit().putBoolean(DONE, true).apply(); open = false }
 }
@@ -50,6 +61,11 @@ private val STEPS = listOf("AniList", "Videos", "Downloads")
 @Composable
 internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.Device? = null, onDone: () -> Unit = { Setup.finish(settings) }) {
     var step by remember { mutableStateOf(start) }
+    val canClose = settings.prefs.getBoolean(Setup.DONE, false)
+    DisposableEffect(canClose) {
+        if (canClose) keys = { e -> (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) Setup.open = false } }
+        onDispose { keys = null }
+    }
     var anilist by remember { mutableStateOf(settings.anilistToken.isNotEmpty()) }
     var rd by remember { mutableStateOf(RdAccount.state(settings) != RdAccount.State.OUT) }
     var torrents by remember { mutableStateOf(settings.torrents) }
@@ -85,6 +101,7 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (canClose) Line("CLOSE", Look.caps(14.sp, Look.muted, true), Modifier.clicks { Setup.open = false }.padding(vertical = 10.dp))
             if (step > 0 && step < 3) Line("BACK", Look.caps(14.sp, Look.ink, true), Modifier.clicks { step-- }.padding(vertical = 10.dp))
             if (step == 3) Button("Start watching", primary = true, modifier = Modifier.padding(vertical = 4.dp), onClick = onDone)
             else if (step == 0 && !anilist) Button("Skip for now") { step++ }
@@ -128,7 +145,6 @@ private fun RowScope.TorrentTile(settings: Settings, on: Boolean, changed: (Bool
 @Composable
 private fun RowScope.FolderTile(settings: Settings, folder: String?, changed: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
-    LaunchedEffect(folder) { if (folder != null) LocalFiles.refresh(settings) }
     Tile("My folder", folder != null, null, "Video files you already have. Each file is matched to a show by its name.") {
         if (folder != null) Line(folder, Look.mono.copy(color = Look.ink, fontSize = 14.sp), Modifier.fillMaxWidth().background(block(8)).padding(horizontal = 14.dp, vertical = 10.dp))
         Button(if (folder == null) "Choose folder" else "Change folder") { scope.launch { chooseFolder(settings)?.let(changed) } }

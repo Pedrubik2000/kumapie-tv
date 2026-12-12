@@ -21,6 +21,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 
 fun shot(args: Array<String>) = runBlocking {
+    if (System.getenv("KUMAPIE_TEST_APPDATA").isNullOrBlank()) return@runBlocking println("--shots writes settings: set KUMAPIE_TEST_APPDATA to a scratch folder first")
     Look.apply()
     System.setProperty("kumapie.shot", "1")
     val out = File(args[0]).apply { mkdirs() }

@@ -100,6 +100,7 @@ tasks.withType<JavaExec>().configureEach {
     jvmArgs("-Djava.library.path=" + file("appResources/windows").path)
     System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }?.let { jvmArgs("-Dkumapie.hdext=$it") }
     environment("APPDATA", scratchAppData)
+    environment("KUMAPIE_TEST_APPDATA", scratchAppData)
 }
 
 dependencies { testImplementation(kotlin("test")) }

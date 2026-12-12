@@ -18,7 +18,8 @@ object Hd {
     val pc = HachidoriPc()
     private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
     private val home = File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"), "kumapie")
-    var on by mutableStateOf(File(home, "hachidori/hachidori-enabled").isFile)
+    private val fresh = !File(home, "hachidori").exists()
+    var on by mutableStateOf(fresh || File(home, "hachidori/hachidori-enabled").isFile)
         private set
     var ready by mutableStateOf(false)
         private set
@@ -48,7 +49,7 @@ object Hd {
         val dll = System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map { File(it, "hachidori_native.dll") }.firstOrNull { it.isFile }
             ?: return run { problem = "hachidori_native.dll is missing" }
         pc.log = { System.err.println("hachidori: $it") }
-        val store = PcShared(PcStore.defaultDir(), log = pc.log) { PcStore(PcStore.defaultDir(), dll, languages = File(ext, "vendor/languages")) }
+        val store = PcShared(PcStore.defaultDir(), log = pc.log) { PcStore(PcDicts.yomitan.base, dll, languages = File(ext, "vendor/languages")) }
         Runtime.getRuntime().addShutdownHook(Thread { runCatching { store.close() } })
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; box = null }
@@ -56,7 +57,7 @@ object Hd {
         pc.appAnki = anki::answer
         HdSync.local = { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
-        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, app = "kumapie")
+        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie")
         ready = true
         followProfile()
     }
@@ -71,7 +72,7 @@ object Hd {
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {
-        if (!on || !ready) return false
+        if (!on || !ready || PcDicts.yomitan.all.value.none { it.enabled }) return false
         val sentence = segments.joinToString("")
         return pc.showPopup(sentence, segments.take(seg).sumOf { it.length }, x, y, true)
     }

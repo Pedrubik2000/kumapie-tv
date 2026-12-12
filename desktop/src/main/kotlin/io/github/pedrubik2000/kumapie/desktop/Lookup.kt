@@ -108,7 +108,7 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
     if (hw == null) {
         Line(surface, Look.mincho(34.sp))
         Line(if (entry == null) "Dictionaries loading…" else "No entry in your dictionaries", Look.mono)
-        if (entry != null && PcDicts.yomitan.all.value.isEmpty()) Line("Import dictionaries in Settings to see meanings here.", Look.mono)
+        if (entry != null && PcDicts.yomitan.all.value.none { it.enabled }) Line("No dictionaries yet: get them in Settings › Dictionaries & word audio.", Look.mono)
         return
     }
     val downsteps = hw.pitches.flatMap { it.second }.distinct()

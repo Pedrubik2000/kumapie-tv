@@ -250,12 +250,12 @@ private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: 
     }
 }
 
-private class Started(val query: Map<String, String>, val episode: EpisodeDetail, val fit: PcFit?, val subsProblem: String? = null)
+private class Started(val query: Map<String, String>, val episode: EpisodeDetail, val fit: PcFit?, val subsProblem: String? = null, val unaligned: Boolean = false)
 
 internal const val JIMAKU_NAME = "jimaku_name"
 internal const val JIMAKU_URL = "jimaku_url"
 
-private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone, step: (String) -> Unit): Started {
+private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone, torrent: Boolean, step: (String) -> Unit): Started {
     val id = query["id"].orEmpty()
     val show = query["show"] ?: pick.title.name
     val number = id.substringAfterLast(':').toIntOrNull()
@@ -273,8 +273,9 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
         ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }
     var words: EpisodeDetail? = null
+    var aligned = true
     try {
-        fit?.let { step("Matching the subtitles to the video…"); it.fit(start.url) }
+        fit?.let { step("Aligning subtitles…"); aligned = it.fit(start.url, torrent) }
         step("Splitting the subtitles into words…")
         words = fit?.let { f ->
             val fitted = f.lines.ifEmpty { lines.map { Triple(it.start, it.end, it.text) } }
@@ -286,7 +287,15 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val plain = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }
         .mapIndexed { i, s -> s.copy(id = "$i", index = i) }
     return Started(query, words ?: EpisodeDetail(StreamedEpisode.id(id), pick.title.shownName, pick.name, "ja", 0.0, start.url, start.resumeAt, plain, emptyMap()), fit.takeIf { words != null },
-        problem.takeIf { lines.isEmpty() || chosen != null })
+        problem.takeIf { lines.isEmpty() || chosen != null }, torrent && !aligned && words != null)
+}
+
+@Composable
+private fun AlignNote(modifier: Modifier) {
+    var shown by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(10_000); shown = false }
+    if (shown) Line("Couldn't align the subtitles. Z and X move them.", Look.body.copy(color = Look.ink, fontSize = 14.sp),
+        modifier.background(Color.Black).padding(horizontal = 16.dp, vertical = 10.dp))
 }
 
 private const val NO_LINES_END = 6 * 3600.0
@@ -313,8 +322,8 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
                 first.copy(url = TorrentEngine.open(pick, ref, android.content.Context().cacheDir) { step = it }.url)
             }
             step = "Looking for subtitles…"
-            streamEpisode(settings, pick, query, start) { step = it }.let { s ->
-                try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit, s.subsProblem) } catch (e: Exception) { s.fit?.close(); throw e }
+            streamEpisode(settings, pick, query, start, ref != null) { step = it }.let { s ->
+                try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit, s.subsProblem, s.unaligned) } catch (e: Exception) { s.fit?.close(); throw e }
             }
         }.onSuccess { started = it }.onFailure { error = it.message ?: "$it" }
     }
@@ -337,6 +346,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
             else -> {
                 ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, next?.let { n -> { onPlay(n) } }, onClose,
                     remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
+                if (s.unaligned && s.subsProblem == null) AlignNote(Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
                 s.subsProblem?.let { why ->
                     SubsProblem(settings, pick, s.query["show"] ?: pick.title.name, s.query["file"].orEmpty(), why, Modifier.align(Alignment.TopCenter).padding(top = 72.dp),
                         retry = { onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query - JIMAKU_NAME - JIMAKU_URL)) },

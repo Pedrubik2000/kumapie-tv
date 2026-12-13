@@ -26,15 +26,18 @@ class PcFit(private val prefs: SharedPreferences, id: String, key: String, show:
     val lines: List<Triple<Double, Double, String>> get() = basis
     val offset: Double get() = built
 
-    suspend fun fit(video: String) {
+    suspend fun fit(video: String, torrent: Boolean): Boolean {
         live.withoutPlayer()
         scope.launch { live.run() }
-        fitter.start(scope, video, refit = false)
-        fitter.waitForFit()
+        val t0 = System.currentTimeMillis()
+        fitter.start(scope, video, refit = false) { android.util.Log.i("kumapie", "mkv index: ${it.starts.size} line starts in ${System.currentTimeMillis() - t0} ms${if (torrent) " (torrent)" else ""}") }
+        val aligned = fitter.waitForFit(torrent)
+        android.util.Log.i("kumapie", "start fit: ${if (aligned) "aligned" else "none"} after ${System.currentTimeMillis() - t0} ms")
         built = live.offset
         basis = live.lines
         fitter.built = built - fitter.startNudge
         fitter.save()
+        return aligned
     }
 
     fun landed(ctl: SceneController) {

@@ -96,10 +96,9 @@ object MkvIndex {
     }.getOrDefault(emptyList())
 
     fun dialogue(tracks: List<Track>): Track? {
-        val subs = tracks.filter { it.type == SUBTITLES }
+        val subs = tracks.filter { it.type == SUBTITLES && it.codec.startsWith("S_TEXT") }
         val spoken = subs.filter { !it.forced && !LiveLines.notDialogue(it.name) }
-        val one = spoken.firstOrNull { it.language.startsWith("ja") || it.language == "jpn" } ?: spoken.firstOrNull() ?: subs.singleOrNull()?.takeIf { tracks.all(Track::forced) && !LiveLines.notDialogue(it.name) }
-        return one?.takeIf { it.codec.startsWith("S_TEXT") }
+        return spoken.firstOrNull { it.language.startsWith("ja") || it.language == "jpn" } ?: spoken.firstOrNull() ?: subs.singleOrNull()?.takeIf { tracks.all(Track::forced) && !LiveLines.notDialogue(it.name) }
     }
 
     fun times(b: ByteArray, track: Long, scale: Long): List<Long> = elements(b, 0, b.size).filter { it.id == CUE_POINT && it.whole }.mapNotNull { p ->
@@ -212,7 +211,7 @@ object MkvIndex {
     private const val HEAD = 256 * 1024
     private const val MAX_TRACKS = 1024 * 1024
     private const val MAX_CUES = 8 * 1024 * 1024
-    private const val TIMEOUT = 8_000
+    private const val TIMEOUT = 30_000
     private const val RUN = 4
     internal const val FRAME = 120L
 }

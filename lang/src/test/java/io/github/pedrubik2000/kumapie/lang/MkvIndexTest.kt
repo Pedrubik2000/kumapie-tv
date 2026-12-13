@@ -53,7 +53,7 @@ class MkvIndexTest {
         assertEquals(5L, MkvIndex.dialogue(MkvIndex.tracks(english + track(5, 17, "S_TEXT/UTF8", "", "ja")))?.number)
         assertNull(MkvIndex.dialogue(MkvIndex.tracks(track(4, 17, "S_TEXT/ASS", "Signs", "eng") + track(5, 17, "S_HDMV/PGS", "", "ja"))))
         assertNull(MkvIndex.dialogue(MkvIndex.tracks(track(3, 17, "S_TEXT/ASS", "Signs & Songs", "eng"))))
-        assertNull(MkvIndex.dialogue(MkvIndex.tracks(track(3, 17, "S_HDMV/PGS", "English", "eng") + track(4, 17, "S_TEXT/ASS", "English", "eng"))))
+        assertEquals(4L, MkvIndex.dialogue(MkvIndex.tracks(track(3, 17, "S_HDMV/PGS", "English", "eng") + track(4, 17, "S_TEXT/ASS", "English", "eng")))?.number)
         assertEquals(4L, MkvIndex.dialogue(MkvIndex.tracks(english + track(5, 17, "S_TEXT/ASS", "Signs", "jpn")))?.number)
     }
 

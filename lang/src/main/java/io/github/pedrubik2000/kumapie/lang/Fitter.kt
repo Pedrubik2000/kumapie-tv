@@ -18,6 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val FIT_WAIT = 20_000L
 private const val BORROWED_WAIT = 6_000L
 private const val INDEX_WAIT = 3_000L
+private const val TORRENT_WAIT = 30_000L
 private const val LANDING = 600L
 private const val FIT = "|fit"
 private val CHECKSUM = Regex("""[\[(][0-9A-Fa-f]{8}[\])]""")
@@ -128,24 +129,25 @@ class Fitter(private val prefs: SharedPreferences, val id: String, private val f
 
     val settled get() = FitKeys.isTrue(prefs.all[FitKeys.offKey(id, file) + FIT]) || FitKeys.handed(prefs, id)
 
-    fun start(scope: CoroutineScope, video: String, refit: Boolean = true, onIndex: suspend (MkvIndex.Index) -> Unit = {}) {
+    fun start(scope: CoroutineScope, video: String, refit: Boolean = true, resolve: suspend (String) -> String? = { it }, onIndex: suspend (MkvIndex.Index) -> Unit = {}) {
         scope.launch(Dispatchers.IO) {
-            val index = MkvIndex.read(video)
+            val url = resolve(video) ?: run { indexDone.complete(null); return@launch }
+            val index = MkvIndex.read(url)
             if (refit || !settled) live.seed(index.starts)
             onIndex(index)
             val ahead = index.ahead?.takeIf { !settled && !closed }?.let { a ->
-                launch { MkvAhead.run(video, a, live::addAhead) { closed || live.fitted != null || live.noLines || !isActive } }
+                launch { MkvAhead.run(url, a, live::addAhead) { closed || live.fitted != null || live.noLines || !isActive } }
             }
             seeded = index.starts.isNotEmpty()
             indexDone.complete(ahead)
         }
     }
 
-    suspend fun waitForFit() {
+    suspend fun waitForFit(torrent: Boolean = false): Boolean {
         val cap = FitKeys.fitWait(!lent, borrowed, true)
-        if (cap == 0L) return
-        withTimeoutOrNull(cap) {
-            val reading = withTimeoutOrNull(INDEX_WAIT) { indexDone.await() }
+        if (cap == 0L) return true
+        withTimeoutOrNull(if (torrent) TORRENT_WAIT else cap) {
+            val reading = withTimeoutOrNull(if (torrent) TORRENT_WAIT else INDEX_WAIT) { indexDone.await() }
             if (reading == null) { if (seeded) withTimeoutOrNull(LANDING) { while (live.fitted == null) delay(50) }; return@withTimeoutOrNull }
             live.waitingFit = true
             try {
@@ -153,6 +155,7 @@ class Fitter(private val prefs: SharedPreferences, val id: String, private val f
                 withTimeoutOrNull(LANDING) { while (live.fitted == null && !live.noLines) delay(50) }
             } finally { live.waitingFit = false }
         }
+        return live.fitted != null
     }
 
     fun save() {

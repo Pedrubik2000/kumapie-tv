@@ -23,6 +23,7 @@ internal val esTorrent: Map<String, String> = mapOf(
     "Colouring the words…" to "Coloreando las palabras…",
     "Loading your saved cards…" to "Cargando tus tarjetas guardadas…",
     "Loading the subtitle font…" to "Cargando la fuente de los subtítulos…",
+    "Aligning subtitles…" to "Alineando los subtítulos…",
     "Reading all your cards…" to "Leyendo todas tus tarjetas…",
     "Fitting the subtitles…" to "Ajustando los subtítulos…",
     "WHILE YOU WAIT" to "MIENTRAS ESPERAS",

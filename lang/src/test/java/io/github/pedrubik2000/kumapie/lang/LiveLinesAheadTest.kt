@@ -45,4 +45,10 @@ class LiveLinesAheadTest {
         assertEquals(null, MkvIndex.dialogue(listOf(t(1, 1, false), t(2, 2, false), t(3, 17, true))))
         assertEquals(3L, MkvIndex.dialogue(listOf(t(1, 1, false), t(3, 17, false)))?.number)
     }
+
+    @Test fun pictureSubtitlesBeforeTextOnesDoNotHideTheTextTrack() {
+        fun s(n: Long, codec: String, name: String) = MkvIndex.Track(n, 17, codec, name, "eng", false)
+        val tracks = listOf(s(4, "S_HDMV/PGS", "Signs and Songs"), s(5, "S_HDMV/PGS", "Full Subs"), s(6, "S_TEXT/ASS", "Signs and Songs(FFF)"), s(7, "S_TEXT/ASS", "Full Subs (FFF)"))
+        assertEquals(7L, MkvIndex.dialogue(tracks)?.number)
+    }
 }

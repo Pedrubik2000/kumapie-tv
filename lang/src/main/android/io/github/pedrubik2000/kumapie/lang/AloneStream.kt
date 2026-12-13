@@ -35,8 +35,16 @@ class AloneStream(
 
     private val fit = Fitter(prefs, id, file, keepsPlace, live)
 
+    private val torrent = video.startsWith("${io.github.pedrubik2000.kumapie.torrent.TorrentRef.SCHEME}://")
+
+    private suspend fun local(v: String): String? = if (!torrent) v else kotlinx.coroutines.withTimeoutOrNull(TORRENT_OPEN_MS) {
+        var url: String? = null
+        while (url == null) { url = runCatching { io.github.pedrubik2000.kumapie.torrent.TorrentEngine.local(v) }.getOrNull(); if (url == null) delay(250) }
+        url
+    }
+
     init {
-        fit.start(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO), video) { index ->
+        fit.start(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO), video, resolve = ::local) { index ->
             android.util.Log.i("kumapie", "mkv index: " + index.starts.size + " line starts, " + index.frameRate + " fps, " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms after open")
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { frameRate.value = index.frameRate }
         }
@@ -44,7 +52,10 @@ class AloneStream(
 
     fun close() = fit.close()
 
-    private suspend fun waitForFit() = fit.waitForFit()
+    private suspend fun waitForFit() {
+        step.value = tr("Aligning subtitles…")
+        if (!fit.waitForFit(torrent)) android.util.Log.i("kumapie", "start fit: none before play" + if (torrent) " (torrent, waited up to 30 s)" else "")
+    }
 
     val frameRate = androidx.compose.runtime.mutableStateOf<Float?>(null)
 
@@ -170,6 +181,8 @@ class AloneStream(
         const val PLACE_EVERY = 30_000L
 
         const val CAP_SAVED_MS = 5_000L
+
+        const val TORRENT_OPEN_MS = 180_000L
 
         const val CAP_FONT_MS = 5_000L
 

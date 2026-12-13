@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PickTest {
     private fun t(name: String, seeders: Int) = JSONObject().put("file", name).put("torrent", true).put("seeders", seeders)
@@ -77,5 +78,19 @@ class PickTest {
         assertEquals("old", old.resolve("ep2/video.mkv").readText())
         moveSaved(target, target)
         assertEquals("a", target.resolve("ep1/video.mkv").readText())
+    }
+
+    @Test
+    fun logLinesAreScrubbedAndCapped() {
+        val f = kotlin.io.path.createTempFile("log", ".txt").toFile()
+        val out = java.io.PrintStream(LogOut(f, cap = 200, home = "C:\\Users\\Mara"), true, Charsets.UTF_8)
+        out.println("stream http://127.0.0.1:5000/stream?idx=4&t=abc123secret failed")
+        out.println("open C:\\Users\\Mara\\Videos\\ep01.mkv and C:/Users/Mara/x.mkv")
+        repeat(20) { out.println("x".repeat(50)) }
+        val text = f.readText()
+        assertTrue("abc123secret" !in text)
+        assertTrue("Mara" !in text)
+        assertTrue("%USERPROFILE%\\Videos\\ep01.mkv" in text)
+        assertTrue(f.length() < 300)
     }
 }

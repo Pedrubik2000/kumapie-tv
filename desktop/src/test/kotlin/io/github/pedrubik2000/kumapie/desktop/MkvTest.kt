@@ -46,7 +46,7 @@ class MkvTest {
     @Test
     fun japaneseTrackBecomesLines() {
         val video = mkv()
-        val lines = LocalFiles.subtitles(video.toURI().toString())!!
+        val lines = LocalFiles.subtitles(video.toPath().toUri().toASCIIString())!!
         assertEquals(listOf("こんにちは 世界", "元気ですか"), lines.map { it.text })
         assertEquals(1.5, lines[0].start)
         assertEquals(3.5, lines[0].end)
@@ -56,7 +56,7 @@ class MkvTest {
     fun englishOnlyTrackIsNotUsed() {
         val data = el(0x18538067, el(0x1654AE6B, track(1, "S_TEXT/UTF8", "eng")) + el(0x1F43B675, el(0xE7, byteArrayOf(0)) + block(1, 0, 1000, "Hello there")))
         val f = File.createTempFile("eng", ".mkv").apply { writeBytes(data); deleteOnExit() }
-        assertEquals(null, LocalFiles.subtitles(f.toURI().toString()))
+        assertEquals(null, LocalFiles.subtitles(f.toPath().toUri().toASCIIString()))
     }
 
     private val clusterId = byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75)

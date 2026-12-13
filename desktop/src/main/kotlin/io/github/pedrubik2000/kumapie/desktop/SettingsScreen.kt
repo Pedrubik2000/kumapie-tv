@@ -143,7 +143,7 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
             SavedFolderRow()
             DeleteWatchedRow(settings)
             Choice("Log for bug reports", "Click to open its folder, then send log.txt", logFile.path) {
-                runCatching { java.awt.Desktop.getDesktop().open(logFile.parentFile) }
+                runCatching { java.awt.Desktop.getDesktop().open(logFile.parentFile.apply { mkdirs() }) }
             }
         }
     }

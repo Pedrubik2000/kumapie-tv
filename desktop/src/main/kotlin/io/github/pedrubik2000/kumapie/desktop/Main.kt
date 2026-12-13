@@ -57,11 +57,26 @@ fun main(args: Array<String>) {
 
 internal val logFile get() = java.io.File(android.content.Context.dataDir, "log.txt")
 private const val LOG_MAX = 2L shl 20
+private const val LOG_CAP = LOG_MAX * 5
+
+internal class LogOut(private val file: java.io.File, private val cap: Long = LOG_CAP, private val home: String = System.getProperty("user.home").orEmpty()) : java.io.OutputStream() {
+    private val out = java.io.FileOutputStream(file, true)
+    private val line = java.io.ByteArrayOutputStream()
+
+    @Synchronized override fun write(b: Int) { if (b == '\n'.code) writeLine() else line.write(b) }
+
+    private fun writeLine() {
+        val text = io.github.pedrubik2000.kumapie.lang.CrashReports.scrub(line.toString(Charsets.UTF_8).trimEnd('\r'))
+            .let { if (home.length > 3) it.replace(home, "%USERPROFILE%", ignoreCase = true).replace(home.replace('\\', '/'), "%USERPROFILE%", ignoreCase = true) else it }
+        line.reset()
+        if (file.length() < cap) { out.write((text + "\n").toByteArray(Charsets.UTF_8)); out.flush() }
+    }
+}
 
 private fun logToFile() = runCatching {
     val f = logFile.apply { parentFile.mkdirs() }
-    if (f.length() > LOG_MAX) java.nio.file.Files.move(f.toPath(), java.io.File(f.parentFile, "log.old.txt").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-    val out = java.io.PrintStream(java.io.FileOutputStream(f, true), true, Charsets.UTF_8)
+    if (f.length() > LOG_MAX) runCatching { java.nio.file.Files.move(f.toPath(), java.io.File(f.parentFile, "log.old.txt").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+    val out = java.io.PrintStream(LogOut(f), true, Charsets.UTF_8)
     System.setOut(out)
     System.setErr(out)
     println("--- kumapie ${System.getProperty("jpackage.app-version") ?: "dev"} started ${java.time.LocalDateTime.now()} on ${System.getProperty("os.name")} ${System.getProperty("os.version")}")

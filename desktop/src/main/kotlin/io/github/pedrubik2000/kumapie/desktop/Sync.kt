@@ -39,6 +39,7 @@ object PcSync {
         ?.takeIf { peer.paired() && io.github.pedrubik2000.kumapie.lang.hubTakesCards(peer.hub(), peer.deviceName(), it) { m -> android.util.Log.i("kumapie", m) } }
         ?.let { carded } ?: peer
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val asks = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
 
     var status by mutableStateOf(said())
         private set
@@ -70,12 +71,13 @@ object PcSync {
 
     fun start() {
         AniListSync(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs).retry()
+        scope.launch { for (ask in asks) sync() }
         scope.launch {
             var last = 0L
             var seen = runCatching { shared() }.getOrDefault("")
             while (true) {
                 val now = runCatching { shared() }.getOrDefault(seen)
-                if (peer.paired() && (now != seen || System.currentTimeMillis() - last >= EVERY_MS)) { seen = now; last = System.currentTimeMillis(); sync() }
+                if (peer.paired() && (now != seen || System.currentTimeMillis() - last >= EVERY_MS)) { seen = now; last = System.currentTimeMillis(); syncNow() }
                 delay(CHECK_MS)
             }
         }
@@ -102,7 +104,7 @@ object PcSync {
         }
     }
 
-    fun syncNow() { scope.launch { sync() } }
+    fun syncNow() { asks.trySend(Unit) }
 
     private suspend fun sync() {
         try { working { syncing().sync() } } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; System.err.println("sync: $e") } finally { withContext(NonCancellable) { show() } }

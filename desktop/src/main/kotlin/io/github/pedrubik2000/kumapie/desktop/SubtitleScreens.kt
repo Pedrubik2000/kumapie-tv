@@ -123,4 +123,5 @@ fun WordColouringPage(settings: Settings, onBack: () -> Unit) = SubtitlePage("Wo
         }
     }
     if (on) Line("kumapie's own cards always count (known = card reviewed once).", Look.mono, Modifier.padding(top = 8.dp), maxLines = 2)
+    if (on) KnownWordsRows(settings)
 }

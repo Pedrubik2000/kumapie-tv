@@ -62,7 +62,7 @@ object WordColours {
                 val cards = k.cards[t.base].orEmpty().ifEmpty { k.cards[t.surface].orEmpty() }
                 val elsewhere = t.base in k.elsewhere || t.surface in k.elsewhere
                 val s = status(t.base, marks[t.base]?.first, cardState(cards, now), k.facts[t.base], elsewhere) {
-                    it in k.removed || Noise.isNoise(it, Lang.JAPANESE) || srs.isKnown(it, t.reading) || t.pos == "感動詞" || t.sub == "固有名詞" ||
+                    it in k.removed || KnownSources.has(it) || Noise.isNoise(it, Lang.JAPANESE) || srs.isKnown(it, t.reading) || t.pos == "感動詞" || t.sub == "固有名詞" ||
                         runCatching { names.characterName(Lang.JAPANESE, it) != null }.getOrDefault(false)
                 }
                 put(JSONArray().put(t.begin).put(t.surface.length).put(s))

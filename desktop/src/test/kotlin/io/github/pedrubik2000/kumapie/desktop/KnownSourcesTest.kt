@@ -1,6 +1,8 @@
 package io.github.pedrubik2000.kumapie.desktop
 
 import com.sun.net.httpserver.HttpServer
+import io.github.pedrubik2000.kumapie.lang.Jiten
+import io.github.pedrubik2000.kumapie.lang.Reply as JitenReply
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
@@ -57,4 +59,40 @@ class KnownSourcesTest {
 
     private fun info(word: String, reading: String) = JSONObject().put("fields", JSONObject()
         .put("Word", JSONObject().put("value", word)).put("Reading", JSONObject().put("value", reading)))
+
+    @Test
+    fun jitenChoiceRoundTripsTheTabletFormat() {
+        assertEquals(5000 to setOf("particles", "grammar"), Jiten.choice(Jiten.encode(5000, setOf("particles", "grammar"))))
+        assertEquals(1000 to emptySet(), Jiten.choice("1000|"))
+        assertEquals(null, Jiten.choice(null))
+        assertEquals(null, Jiten.choice("junk"))
+    }
+
+    @Test
+    fun jitenFixtureGivesTheTopWordsAndCategories() {
+        val csv = "word,reading,rank\n猫,ねこ,1\n犬,いぬ,2\n鳥,とり,3\n"
+        val top = Jiten.top(2) { _, _ -> JitenReply(200, csv.byteInputStream(), null) }
+        assertEquals(setOf("猫", "犬"), top)
+        assertEquals(setOf("は", "が"), Jiten.lists(sequenceOf("# x", "particles\tは", "particles\tが", "counters\t個"), setOf("particles")))
+    }
+
+    @Test
+    fun followsTheSyncedChoiceAndDropsItWhenCleared() {
+        val settings = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context())
+        val asked = ArrayList<Pair<Int, Set<String>>>()
+        val fetch = { n: Int, s: Set<String> -> asked += n to s; setOf("猫") }
+        KnownSources.chooseJiten(settings, 2000 to setOf("grammar"))
+        KnownSources.followJiten(settings, fetch)
+        KnownSources.followJiten(settings, fetch)
+        assertEquals(listOf(2000 to setOf("grammar")), asked)
+        assertTrue(KnownSources.has("猫"))
+        KnownSources.chooseJiten(settings, null)
+        KnownSources.followJiten(settings, fetch)
+        assertTrue(!KnownSources.has("猫"))
+        KnownSources.chooseJiten(settings, 1000 to emptySet())
+        KnownSources.followJiten(settings) { _, _ -> error("jiten.moe: HTTP 503") }
+        assertEquals("jiten.moe: HTTP 503", KnownSources.jitenProblem)
+        KnownSources.chooseJiten(settings, null)
+        KnownSources.followJiten(settings, fetch)
+    }
 }

@@ -79,8 +79,8 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
 
     var jitenChoice: Pair<Int, Set<String>>?
-        get() = settings.prefs.getString("jiten_choice_${lang.code}", null)?.split('|')?.let { (n, s) -> n.toInt() to s.split(',').filter(String::isNotEmpty).toSet() }
-        set(v) = settings.prefs.edit().putString("jiten_choice_${lang.code}", v?.let { "${it.first}|${it.second.joinToString(",")}" }).apply()
+        get() = Jiten.choice(settings.prefs.getString("jiten_choice_${lang.code}", null))
+        set(v) = settings.prefs.edit().putString("jiten_choice_${lang.code}", v?.let { Jiten.encode(it.first, it.second) }).apply()
 
     suspend fun importJiten(top: Int, sets: Set<String>): Int {
         val words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Jiten.words(top, sets) }

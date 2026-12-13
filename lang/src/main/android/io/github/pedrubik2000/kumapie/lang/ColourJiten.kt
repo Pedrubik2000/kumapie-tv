@@ -71,6 +71,6 @@ class ColourJiten(private val known: KnownWords, private val scope: CoroutineSco
     }
 
     companion object {
-        val TOPS = listOf(1000, 2000, 5000, 10000)
+        val TOPS = Jiten.TOPS
     }
 }

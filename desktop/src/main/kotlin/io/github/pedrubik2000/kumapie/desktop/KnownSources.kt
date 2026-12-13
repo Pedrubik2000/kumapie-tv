@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.desktop
 import io.github.pedrubik2000.kumapie.data.AnkiSource
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.lang.Jiten
 import kumahub.srs.WordKey
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,18 +14,59 @@ import java.net.URL
 object KnownSources {
     const val ANKI_ON = "pc_anki_connect"
     const val ANKI_URL = "http://127.0.0.1:8765"
+    const val JITEN_KEY = "jiten_choice_ja"
+    private const val RETRY_MS = 10 * 60_000L
     private val dir = File(android.content.Context.dataDir, "known-ja")
     private val listFile = File(dir, "imported.txt")
     private val ankiFile = File(dir, "anki-known.txt")
+    private val jitenFile = File(dir, "jiten.txt")
+    private val jitenFrom = File(dir, "jiten.from")
+    private val fetching = java.util.concurrent.atomic.AtomicBoolean()
+    @Volatile private var lastTry = 0L
 
     @Volatile var imported: Set<String> = read(listFile)
         private set
     @Volatile var anki: Set<String> = read(ankiFile)
         private set
 
-    fun has(word: String) = word in imported || word in anki
+    @Volatile var jiten: Set<String> = read(jitenFile)
+        private set
+    @Volatile var jitenProblem = ""
+        private set
+
+    fun has(word: String) = word in imported || word in anki || word in jiten
 
     fun ankiAge() = System.currentTimeMillis() - ankiFile.lastModified()
+
+    fun jitenChoice(settings: Settings) = Jiten.choice(settings.prefs.getString(JITEN_KEY, null))
+
+    fun chooseJiten(settings: Settings, choice: Pair<Int, Set<String>>?) =
+        settings.prefs.edit().putString(JITEN_KEY, choice?.let { Jiten.encode(it.first, it.second) }).apply()
+
+    private fun jitenStale(settings: Settings): Boolean {
+        val want = jitenChoice(settings) ?: return jiten.isNotEmpty()
+        return runCatching { jitenFrom.readText() }.getOrNull() != Jiten.encode(want.first, want.second) || jiten.isEmpty()
+    }
+
+    @Synchronized
+    fun followJiten(settings: Settings, fetch: (Int, Set<String>) -> Set<String> = { n, s -> Jiten.words(n, s) }) {
+        val want = jitenChoice(settings)
+        jitenProblem = ""
+        if (want == null) {
+            jiten = save(jitenFile, emptySet())
+            jitenFrom.delete()
+        } else if (jitenStale(settings)) {
+            runCatching { fetch(want.first, want.second) }
+                .onSuccess { jiten = save(jitenFile, it); jitenFrom.writeText(Jiten.encode(want.first, want.second)) }
+                .onFailure { jitenProblem = it.message ?: "$it" }
+        }
+    }
+
+    fun followJitenInBackground(settings: Settings) {
+        if (!jitenStale(settings) || System.currentTimeMillis() - lastTry < RETRY_MS || !fetching.compareAndSet(false, true)) return
+        lastTry = System.currentTimeMillis()
+        Thread { try { followJiten(settings) } finally { fetching.set(false) } }.apply { isDaemon = true }.start()
+    }
 
     fun importFile(file: File): Int = parse(file.readLines().asSequence()).also { imported = save(listFile, it) }.size
 

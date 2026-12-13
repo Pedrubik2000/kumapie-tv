@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.lang.Jiten
 import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +55,31 @@ fun KnownWordsRows(settings: Settings) {
         }
     }
     LaunchedEffect(Unit) { if (ankiOn && KnownSources.ankiAge() > DAY) readAnki() }
+    var choice by remember { mutableStateOf(KnownSources.jitenChoice(settings)) }
+    var jitenBusy by remember { mutableStateOf(false) }
+    var jitenSaid by remember { mutableStateOf("") }
+    fun follow() {
+        jitenBusy = true
+        scope.launch {
+            withContext(Dispatchers.IO) { KnownSources.followJiten(settings) }
+            jitenSaid = KnownSources.jitenProblem
+            jitenBusy = false
+        }
+    }
+    fun choose(c: Pair<Int, Set<String>>?) { KnownSources.chooseJiten(settings, c); choice = c; follow() }
+    LaunchedEffect(Unit) { follow() }
+
+    Choice("Jiten frequency list", "Words up to a rank count as known; the same choice as on the tablet",
+        choice?.let { (top, _) -> if (jitenBusy) "Downloading…" else "Top $top · ${KnownSources.jiten.size} words" } ?: "Off") {
+        if (!jitenBusy) choose(if (choice == null) Jiten.TOPS[2] to Jiten.SETS.keys else null)
+    }
+    choice?.let { (top, sets) ->
+        Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Jiten.TOPS.forEach { Chip("Top $it", it == top) { if (!jitenBusy) choose(it to sets) } }
+            Jiten.SETS.forEach { (key, label) -> Chip(label, key in sets) { if (!jitenBusy) choose(top to if (key in sets) sets - key else sets + key) } }
+        }
+    }
+    if (jitenSaid.isNotEmpty()) Line(jitenSaid, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
 
     Choice("Known words list", "A Jiten known-words export: .csv, or one word per line", if (imported > 0) "$imported words  ›" else "Choose a file  ›") {
         pickList()?.let { f -> said = runCatching { imported = KnownSources.importFile(f); "" }.getOrElse { "Couldn't read that file: ${it.message}" } }

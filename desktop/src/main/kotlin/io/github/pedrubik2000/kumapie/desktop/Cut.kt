@@ -8,7 +8,18 @@ import java.util.concurrent.TimeUnit
 
 object PcCut {
     fun line(src: String, startMs: Long, endMs: Long, opus: Boolean = false): File? = runCatching {
-        val out = File.createTempFile("kumapie-cut-", ".ogg")
+        val wav = pass(src, startMs, endMs, "acodec=s16l,channels=2,samplerate=48000", "wav", ".wav") ?: return@runCatching null
+        try {
+            val skip = (wav.length() - WAV_HEADER) * 1000 / BYTES_PER_S - (endMs - startMs)
+            val codec = if (opus) "acodec=opus,ab=96,channels=2,samplerate=48000" else "acodec=vorb,ab=96,channels=2,samplerate=44100"
+            val out = pass(wav.path, skip.coerceAtLeast(0), skip.coerceAtLeast(0) + (endMs - startMs), codec, "ogg", ".ogg") ?: return@runCatching null
+            if (opus) runCatching { withoutSkeleton(out.readBytes()) }.onSuccess { out.writeBytes(it) }
+            out.takeIf { it.length() > 2048 } ?: run { out.delete(); null }
+        } finally { wav.delete() }
+    }.getOrNull()
+
+    private fun pass(src: String, startMs: Long, endMs: Long, transcode: String, mux: String, suffix: String): File? {
+        val out = File.createTempFile("kumapie-cut-", suffix)
         val done = CountDownLatch(1)
         val mp = Vlc.factory.mediaPlayers().newMediaPlayer()
         mp.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
@@ -18,20 +29,17 @@ object PcCut {
         })
         val dst = out.absolutePath.replace("\\", "/")
         val finished = try {
-            mp.media().play(
-                src,
-                ":no-sout-video",
-                ":start-time=${startMs / 1000.0}",
-                ":stop-time=${endMs / 1000.0}",
-                ":sout=#transcode{" + (if (opus) "acodec=opus,ab=96,channels=2,samplerate=48000" else "acodec=vorb,ab=96,channels=2,samplerate=44100") + "}:std{access=file,mux=ogg,dst=$dst}",
-            ) && done.await(60, TimeUnit.SECONDS)
+            mp.media().play(src, ":no-sout-video", ":no-sout-all", ":start-time=${startMs / 1000.0}", ":stop-time=${endMs / 1000.0}",
+                ":sout=#transcode{$transcode}:std{access=file,mux=$mux,dst=$dst}") && done.await(60, TimeUnit.SECONDS)
         } finally {
             mp.controls().stop()
             mp.release()
         }
-        if (finished && opus) runCatching { withoutSkeleton(out.readBytes()) }.onSuccess { out.writeBytes(it) }
-        out.takeIf { finished && it.length() > 2048 } ?: run { out.delete(); null }
-    }.getOrNull()
+        return out.takeIf { finished && it.length() > 2048 } ?: run { out.delete(); null }
+    }
+
+    private const val WAV_HEADER = 44L
+    private const val BYTES_PER_S = 48_000L * 2 * 2
 
     internal fun withoutSkeleton(ogg: ByteArray): ByteArray {
         val pages = generateSequence(0) { at -> at + pageSize(ogg, at) }.takeWhile { it + 27 <= ogg.size && it + 27 + (ogg[it + 26].toInt() and 0xff) <= ogg.size && it + pageSize(ogg, it) <= ogg.size }.map { at -> at to pageSize(ogg, at) }.toList()

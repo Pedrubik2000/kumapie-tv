@@ -10,8 +10,10 @@ class CutTest {
         for (at in listOf(0L, 99_000L)) {
             val f = checkNotNull(PcCut.line(clip, at, at + 2500, opus = true)) { "no audio cut at $at ms" }
             val head = f.readBytes().take(64).toByteArray().toString(Charsets.ISO_8859_1)
+            val size = f.length()
             f.delete()
             assertTrue(head.startsWith("OggS") && "OpusHead" in head, head)
+            assertTrue(size < 100_000, "a 2.5 s cut at $at ms is $size bytes")
         }
     }
 }

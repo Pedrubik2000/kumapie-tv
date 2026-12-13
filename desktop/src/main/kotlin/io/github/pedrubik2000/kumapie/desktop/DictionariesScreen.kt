@@ -81,14 +81,14 @@ fun DictionariesPage(onBack: () -> Unit) = SubtitlePage("Dictionaries", onBack) 
         }
     }
     Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(if (busy) "Working…" else "Import Japanese dictionaries (.zip)", primary = true) {
+        if (Recommended.of(lang).isNotEmpty()) Button(if (busy) "Working…" else "Download the recommended Japanese dictionaries", primary = true) {
+            if (!busy) run { dicts.installRecommended(lang) { said = it }.joinToString("\n") }
+        }
+        Button("Import Japanese dictionaries (.zip)") {
             if (!busy) run {
                 val zips = withContext(Dispatchers.IO) { pickZips() }
                 if (zips.isEmpty()) said else dicts.import(zips.map { android.net.Uri.fromFile(it) }, lang) { said = it }.joinToString("\n")
             }
-        }
-        if (Recommended.of(lang).isNotEmpty()) Button("Download the recommended Japanese dictionaries") {
-            if (!busy) run { dicts.installRecommended(lang) { said = it }.joinToString("\n") }
         }
         if (all.any { it.updatable }) Button("Check dictionaries for updates") {
             if (!busy) run { dicts.update { said = it }.ifEmpty { listOf("Every dictionary is up to date.") }.joinToString("\n") }

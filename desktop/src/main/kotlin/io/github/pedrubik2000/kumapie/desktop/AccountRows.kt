@@ -77,6 +77,56 @@ internal fun AniListRows(settings: Settings, onChange: () -> Unit = {}) {
 }
 
 @Composable
+internal fun JimakuRows(settings: Settings, onChange: () -> Unit = {}) {
+    val scope = rememberCoroutineScope()
+    var saved by remember { mutableStateOf(settings.jimakuKey.isNotEmpty()) }
+    var pasted by remember { mutableStateOf("") }
+    var said by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    if (saved) {
+        Choice("Jimaku key", "Japanese lines for streamed episodes come from jimaku.cc", "Saved", null)
+        Row(Modifier.padding(top = 3.dp)) { Button("Change key") { saved = false; said = null } }
+        return
+    }
+    Panel {
+        Line("Jimaku gives kumapie the Japanese lines you tap to look up words. The key is free.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
+        Line("1. Make a free account on jimaku.cc. 2. Open Account and copy your API key. 3. Paste it below.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button("Open jimaku.cc", primary = true) { browse(JIMAKU_ACCOUNT) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
+                textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
+                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line("Paste your Jimaku key", Look.mono.copy(fontSize = 13.sp)); inner() } })
+            Button(if (busy) "Checking…" else "Save") {
+                val key = pasted.trim()
+                if (busy) return@Button
+                if (key.isEmpty() || ' ' in key) { said = "That does not look like a Jimaku key. Copy it again from Account."; return@Button }
+                busy = true
+                scope.launch {
+                    if (jimakuRefuses(key)) said = "Jimaku did not accept that key. Copy it again from Account, whole."
+                    else { settings.jimakuKey = key; pasted = ""; saved = true; onChange() }
+                    busy = false
+                }
+            }
+        }
+        said?.let { Line(it, Look.mono.copy(color = Colors.unknown, fontSize = 12.sp), maxLines = 2) }
+    }
+}
+
+private const val JIMAKU_ACCOUNT = "https://jimaku.cc/account"
+
+private suspend fun jimakuRefuses(key: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    runCatching {
+        val c = java.net.URI("https://jimaku.cc/api/entries/search?query=a").toURL().openConnection() as java.net.HttpURLConnection
+        c.setRequestProperty("Authorization", key)
+        c.setRequestProperty("User-Agent", "kumapie (github.com/Pedrubik2000/kumapie-tv)")
+        c.connectTimeout = 8000; c.readTimeout = 8000
+        try { c.responseCode in setOf(401, 403) } finally { c.disconnect() }
+    }.getOrDefault(false)
+}
+
+@Composable
 internal fun RdRows(settings: Settings, tile: Boolean = false, showing: RdAuth.Device? = null, onState: (RdAccount.State) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(RdAccount.state(settings)) }

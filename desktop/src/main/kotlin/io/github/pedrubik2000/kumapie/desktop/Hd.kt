@@ -18,7 +18,9 @@ object Hd {
     val pc = HachidoriPc()
     private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
     private val home = File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"), "kumapie")
-    private val fresh = !File(home, "hachidori").exists()
+    private val offMark = File(home, "hachidori/hachidori-off")
+    private val fresh = !File(home, "hachidori/hachidori-enabled").isFile && !offMark.isFile &&
+        Setup.due(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()))
     var on by mutableStateOf(fresh || File(home, "hachidori/hachidori-enabled").isFile)
         private set
     var ready by mutableStateOf(false)
@@ -68,7 +70,7 @@ object Hd {
         if (!ready) return
         on = !on
         val want = on
-        switcher.execute { runCatching { pc.enabled = want }.onFailure { on = false; runCatching { pc.enabled = false }; problem = "Hachidori didn't start: ${it.message}" } }
+        switcher.execute { runCatching { if (want) offMark.delete() else offMark.apply { parentFile.mkdirs() }.writeText("1"); pc.enabled = want }.onFailure { on = false; runCatching { pc.enabled = false }; problem = "Hachidori didn't start: ${it.message}" } }
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {

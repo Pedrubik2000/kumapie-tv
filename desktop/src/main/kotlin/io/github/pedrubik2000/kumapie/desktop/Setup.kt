@@ -56,7 +56,8 @@ object Setup {
     fun finish(s: Settings) { s.prefs.edit().putBoolean(DONE, true).apply(); open = false }
 }
 
-private val STEPS = listOf("AniList", "Videos", "Downloads")
+private val STEPS = listOf("AniList", "Videos", "Subtitles", "Downloads")
+private val ALL_SET = STEPS.size
 
 @Composable
 internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.Device? = null, onDone: () -> Unit = { Setup.finish(settings) }) {
@@ -70,17 +71,19 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
     var rd by remember { mutableStateOf(RdAccount.state(settings) != RdAccount.State.OUT) }
     var torrents by remember { mutableStateOf(settings.torrents) }
     var folder by remember { mutableStateOf(LocalFiles.folder(settings)) }
-    val title = listOf("Log in to AniList", "Where do your videos come from?", "Where do your episodes go?", "You're ready to watch.")[step]
+    var jimaku by remember { mutableStateOf(settings.jimakuKey.isNotEmpty()) }
+    val title = listOf("Log in to AniList", "Where do your videos come from?", "Get Japanese subtitles", "Where do your episodes go?", "You're ready to watch.")[step]
     val sub = listOf("Your progress and scores are saved to your list. You can skip this and log in later.",
         "Tick any of them. kumapie plays the first one that has the episode.",
+        "kumapie finds the Japanese lines on Jimaku. It needs your free key.",
         "Episodes copied from your other devices stay on this PC.", "Change any of this later in Settings.")[step]
     Column(Modifier.fillMaxSize().padding(horizontal = 150.dp).padding(top = 70.dp, bottom = 110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             STEPS.indices.forEach { i ->
-                Box(Modifier.weight(1f).height(3.dp).background(if (step > i || step == 3) Look.ink else if (step == i) Look.accent else block(12)))
+                Box(Modifier.weight(1f).height(3.dp).background(if (step > i || step == ALL_SET) Look.ink else if (step == i) Look.accent else block(12)))
             }
         }
-        Caps(if (step == 3) "All set" else "Step ${step + 1} of 3 · ${STEPS[step]}", Modifier.padding(top = 14.dp), Look.accent)
+        Caps(if (step == ALL_SET) "All set" else "Step ${step + 1} of ${STEPS.size} · ${STEPS[step]}", Modifier.padding(top = 14.dp), Look.accent)
         Line(title, Look.mincho(44.sp), Modifier.padding(top = 22.dp))
         Line(sub, Look.body.copy(color = Look.muted, fontSize = 18.sp), Modifier.padding(top = 10.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.TopCenter) {
@@ -91,23 +94,26 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
                     TorrentTile(settings, torrents) { torrents = it }
                     FolderTile(settings, folder) { folder = it }
                 }
-                2 -> DownloadsRows(settings)
+                2 -> Column(Modifier.widthIn(max = 760.dp)) { JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() } }
+                3 -> DownloadsRows(settings)
                 else -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Choice("AniList", if (anilist) "Progress and scores go to your list" else "Log in later in Settings", if (anilist) "Logged in as ${settings.anilist}" else "Skipped", null)
                     Choice("Videos", "Plays the first source that has the episode",
                         listOfNotNull("Real-Debrid".takeIf { rd }, "Torrents".takeIf { torrents }, "My folder".takeIf { folder != null }).joinToString(" · ").ifEmpty { "None yet" }, null)
+                    Choice("Japanese subtitles", if (jimaku) "Lines you tap to look up words" else "Add your Jimaku key later in Settings", if (jimaku) "Jimaku" else "Skipped", null)
                     Choice("Downloads", "Saved episodes and the torrent cache", "Automatic", null)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
             if (canClose) Line("CLOSE", Look.caps(14.sp, Look.muted, true), Modifier.clicks { Setup.open = false }.padding(vertical = 10.dp))
-            if (step > 0 && step < 3) Line("BACK", Look.caps(14.sp, Look.ink, true), Modifier.clicks { step-- }.padding(vertical = 10.dp))
-            if (step == 3) Button("Start watching", primary = true, modifier = Modifier.padding(vertical = 4.dp), onClick = onDone)
-            else if (step == 0 && !anilist) Button("Skip for now") { step++ }
+            if (step > 0 && step < ALL_SET) Line("BACK", Look.caps(14.sp, Look.ink, true), Modifier.clicks { step-- }.padding(vertical = 10.dp))
+            if (step == ALL_SET) Button("Start watching", primary = true, modifier = Modifier.padding(vertical = 4.dp), onClick = onDone)
+            else if ((step == 0 && !anilist) || (step == 2 && !jimaku)) Button("Skip for now") { step++ }
             else Button("Continue", primary = true, modifier = Modifier.padding(vertical = 4.dp)) { step++ }
         }
-        if (step == 1 && !rd && !torrents && folder == null) Line("Nothing ticked: add a source in Settings before you can play.", Look.mono, Modifier.padding(top = 12.dp))
+        if (step == 2 && !jimaku) Line("Without a key, streamed episodes have no Japanese lines to tap.", Look.mono, Modifier.padding(top = 12.dp))
+        else if (step == 1 && !rd && !torrents && folder == null) Line("Nothing ticked: add a source in Settings before you can play.", Look.mono, Modifier.padding(top = 12.dp))
         else if (step == 1) Line("Change this later in Settings › Real-Debrid, My folder and Watching.", Look.mono, Modifier.padding(top = 12.dp))
     }
 }

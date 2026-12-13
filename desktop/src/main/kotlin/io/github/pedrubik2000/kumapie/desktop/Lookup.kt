@@ -155,7 +155,7 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
         Caps(first.label.substringBefore(": "))
         Line(first.gloss, Look.body.copy(fontSize = 18.sp), Modifier.padding(top = 4.dp), maxLines = 4)
     }
-    Line("Tap more · ${glossaries.size} dictionaries", Look.mono, Modifier.clicks { more = true }.padding(vertical = 4.dp))
+    Line("Tap more · ${glossaries.size} ${if (glossaries.size == 1) "dictionary" else "dictionaries"}", Look.mono, Modifier.clicks { more = true }.padding(vertical = 4.dp))
 }
 
 @Composable

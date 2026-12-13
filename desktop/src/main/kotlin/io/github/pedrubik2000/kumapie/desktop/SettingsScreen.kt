@@ -44,7 +44,7 @@ import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
 
 internal val SECTIONS = listOf(
-    "anilist" to "AniList", "rd" to "Real-Debrid (optional)", "folder" to "My folder", "review" to "Review", "dicts" to "Dictionaries & word audio",
+    "anilist" to "AniList", "rd" to "Real-Debrid (optional)", "folder" to "My folder", "jimaku" to "Japanese subtitles", "review" to "Review", "dicts" to "Dictionaries",
     "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
 )
 
@@ -89,6 +89,7 @@ private fun summaries(settings: Settings): Map<String, String> {
         "anilist" to if (settings.anilistToken.isEmpty()) "Not logged in" else settings.anilist.ifEmpty { "Logged in" },
         "rd" to if (settings.rdToken.isEmpty()) "Torrents only" else "Logged in",
         "folder" to (LocalFiles.folder(settings)?.let { java.io.File(it).name } ?: "Not set"),
+        "jimaku" to if (settings.jimakuKey.isEmpty()) "No Jimaku key" else "Jimaku key saved",
         "review" to "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
         "dicts" to "Japanese ${dicts.count { it.enabled }}",
         "watching" to if (NoSpoilers.on) "No spoilers on" else "No spoilers off",
@@ -107,6 +108,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
         }
         "rd" -> RdRows(settings)
         "folder" -> FolderRows(settings)
+        "jimaku" -> JimakuRows(settings)
         "review" -> {
             ReviewRows(settings)
             val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }

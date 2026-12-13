@@ -41,7 +41,7 @@ fun shot(args: Array<String>) = runBlocking {
         "subtitle-style" to { SubtitleStylePage(settings) {} },
         "word-colouring" to { WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
-        *(0..3).map { "setup-${it + 1}" to @Composable { SetupScreen(settings, it) } }.toTypedArray(),
+        *(0..4).map { "setup-${it + 1}" to @Composable { SetupScreen(settings, it) } }.toTypedArray(),
         "setup-rd-code" to { SetupScreen(settings, 1, RdAuth.Device("x", "ABCD1234EFGH", "https://real-debrid.com/device", 5, 600)) },
         "setup-folder" to { remember { LocalFiles.setFolder(settings, demo) }; SetupScreen(settings, 1) },
         *SECTIONS.map { (key, _) -> "settings-$key" to @Composable { SettingsScreen(key) } }.toTypedArray(),

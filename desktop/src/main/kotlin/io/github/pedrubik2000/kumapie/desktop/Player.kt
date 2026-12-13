@@ -151,6 +151,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.seekable) delay(50) } == null) { failed = true; backend.opened(false, 0); return@LaunchedEffect }
         backend.opened(true, player.duration)
         player.volume = volume
+        player.loadAudio(pickJapanese = true)
         ctl.begin(paused = System.getProperty("kumapie.shot") != null)
     }
     LaunchedEffect(Hd.showing) { if (!Hd.showing && resumeAfter && !picker.isOpen) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }

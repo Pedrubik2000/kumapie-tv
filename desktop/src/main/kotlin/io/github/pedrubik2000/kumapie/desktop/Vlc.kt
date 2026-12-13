@@ -42,12 +42,15 @@ object Vlc {
         folder?.let { System.setProperty("jna.library.path", it) }
         val found = NativeDiscovery().discover()
         check(found) { "libVLC not found: reinstall kumapie, or install VLC 3" }
-        MediaPlayerFactory(*listOfNotNull("--no-video-title-show", "--quiet", "--no-sub-autodetect-file", "--no-audio".takeIf { System.getProperty("kumapie.shot") != null }).toTypedArray())
+        MediaPlayerFactory(*listOfNotNull("--no-video-title-show", "--quiet", "--no-sub-autodetect-file", "--audio-language=ja,jpn", "--no-audio".takeIf { System.getProperty("kumapie.shot") != null }).toTypedArray())
     }
 }
 
 private val ENGLISH = Regex("""(?i)\b(english|eng|en)\b""")
 private val PARTIAL = Regex("""(?i)sign|song|forced""")
+private val JAPANESE_AUDIO = Regex("""(?i)japanese|\bjpn\b|\bja\b|日本語""")
+
+internal fun japaneseAudio(tracks: List<Pair<Int, String>>): Int? = tracks.firstOrNull { JAPANESE_AUDIO.containsMatchIn(it.second) }?.first
 
 class VlcPlayer : ExoPlayer {
     private val mp = Vlc.factory.mediaPlayers().newEmbeddedMediaPlayer()
@@ -124,6 +127,22 @@ class VlcPlayer : ExoPlayer {
         val tracks = mp.subpictures().trackDescriptions().filter { it.id() != -1 }.sortedBy { PARTIAL.containsMatchIn(it.description().orEmpty()) }
         return (tracks.firstOrNull { ENGLISH.containsMatchIn(it.description().orEmpty()) } ?: tracks.firstOrNull())?.id() ?: -1
     }
+
+    var audioTracks by androidx.compose.runtime.mutableStateOf<List<Pair<Int, String>>>(emptyList())
+        private set
+    var audioTrack by androidx.compose.runtime.mutableIntStateOf(-1)
+        private set
+
+    fun loadAudio(pickJapanese: Boolean) = mp.submit {
+        val tracks = mp.audio().trackDescriptions().filter { it.id() != -1 }.map { it.id() to it.description().orEmpty() }
+        audioTracks = tracks
+        val pick = japaneseAudio(tracks).takeIf { pickJapanese && tracks.size > 1 }
+        if (pick != null && pick != mp.audio().track()) mp.audio().setTrack(pick)
+        audioTrack = mp.audio().track()
+        android.util.Log.i("kumapie", "player audio: track $audioTrack of $tracks")
+    }
+
+    fun setAudio(id: Int) = mp.submit { mp.audio().setTrack(id); audioTrack = mp.audio().track() }
 
     init {
         mp.events().addMediaPlayerEventListener(object : uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter() {

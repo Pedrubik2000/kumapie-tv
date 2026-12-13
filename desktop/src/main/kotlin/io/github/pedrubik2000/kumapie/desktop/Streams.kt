@@ -191,7 +191,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
             }
         }
         page.picking?.let { at ->
-            val local = remember(at.first, LocalFiles.groups) { LocalFiles.fileFor(at.first) }
+            val local = remember(at.first, LocalFiles.groups, LocalFiles.matches) { LocalFiles.fileFor(at.first) }
             Files(page, at.second, local, onLocal = { page.closeFiles(); play(StreamPick(title, at.first, at.second)) }, onClose = { page.closeFiles() }) { f ->
                 page.closeFiles()
                 scope.launch {
@@ -221,7 +221,7 @@ private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: 
                     Line("PC", Look.mono.copy(color = Look.accent))
                     Column(Modifier.weight(1f)) {
                         Line(f.name, Look.mono.copy(color = Look.ink, fontSize = 13.sp))
-                        Line("On this PC  ·  %.1f GB".format(f.length() / 1e9), Look.mono, Modifier.padding(top = 3.dp))
+                        Line("On this PC  ·  " + f.length().let { if (it >= 1e9) "%.2f GB".format(it / 1e9) else "%d MB".format(it / 1_000_000) }, Look.mono, Modifier.padding(top = 3.dp))
                     }
                 }
             }

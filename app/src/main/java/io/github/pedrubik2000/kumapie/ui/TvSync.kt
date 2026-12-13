@@ -105,11 +105,14 @@ private fun SyncStatus(settings: Settings, first: FocusRequester, setupRow: Focu
         ActionRow(tr("Sync now"), message.ifEmpty { p.address }, tr("OK"), entry()) { message = tr("Syncing…"); scope.launch { message = DeviceSync.syncNow(context) } }
     }
     if (state == SyncState.HUB) {
-        var paired by remember(asking.size) { mutableStateOf(DeviceSync.pairedDevices(context)) }
+        var paired by remember { mutableStateOf(emptyList<String>()) }
+        LaunchedEffect(Unit) { while (true) { paired = withContext(kotlinx.coroutines.Dispatchers.IO) { DeviceSync.pairedDevices(context) }; delay(2_000) } }
         if (paired.isNotEmpty()) SetHeading(tr("Paired devices"))
         paired.forEach { d ->
             ConfirmRow(d, tr("Syncs with this device"), tr("Forget"), tr("Forget %s? It stops syncing until you pair it again.", d), tr("Yes, forget"), entry()) {
-                DeviceSync.forgetPeer(context, d); paired = DeviceSync.pairedDevices(context)
+                paired = paired - d
+                runCatching { setupRow.requestFocus() }
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { DeviceSync.forgetPeer(context, d) }
             }
         }
     }

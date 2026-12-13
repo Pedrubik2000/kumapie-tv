@@ -24,6 +24,10 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URI
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -116,9 +120,9 @@ internal fun JimakuRows(settings: Settings, onChange: () -> Unit = {}) {
 
 private const val JIMAKU_ACCOUNT = "https://jimaku.cc/account"
 
-private suspend fun jimakuRefuses(key: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+private suspend fun jimakuRefuses(key: String): Boolean = withContext(Dispatchers.IO) {
     runCatching {
-        val c = java.net.URI("https://jimaku.cc/api/entries/search?query=a").toURL().openConnection() as java.net.HttpURLConnection
+        val c = URI("https://jimaku.cc/api/entries/search?query=a").toURL().openConnection() as HttpURLConnection
         c.setRequestProperty("Authorization", key)
         c.setRequestProperty("User-Agent", "kumapie (github.com/Pedrubik2000/kumapie-tv)")
         c.connectTimeout = 8000; c.readTimeout = 8000

@@ -7,6 +7,7 @@ import io.github.pedrubik2000.hachidori.HachidoriPc
 import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
 import io.github.pedrubik2000.hachidori.SETTINGS
+import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.AnkiConnect
 import io.github.pedrubik2000.kumapie.lang.HdSync
 import io.github.pedrubik2000.kumapie.lang.followHachidori
@@ -19,9 +20,10 @@ object Hd {
     private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
     private val home = File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"), "kumapie")
     private val offMark = File(home, "hachidori/hachidori-off")
-    private val fresh = !File(home, "hachidori/hachidori-enabled").isFile && !offMark.isFile &&
-        Setup.due(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()))
-    var on by mutableStateOf(fresh || File(home, "hachidori/hachidori-enabled").isFile)
+    private val enabledMark = File(home, "hachidori/hachidori-enabled")
+    private val fresh = (!enabledMark.isFile && !offMark.isFile && Setup.due(Settings(android.content.Context())))
+        .also { if (it) runCatching { enabledMark.parentFile.mkdirs(); enabledMark.writeText("1") } }
+    var on by mutableStateOf(fresh || enabledMark.isFile)
         private set
     var ready by mutableStateOf(false)
         private set
@@ -70,7 +72,7 @@ object Hd {
         if (!ready) return
         on = !on
         val want = on
-        switcher.execute { runCatching { if (want) offMark.delete() else offMark.apply { parentFile.mkdirs() }.writeText("1"); pc.enabled = want }.onFailure { on = false; runCatching { pc.enabled = false }; problem = "Hachidori didn't start: ${it.message}" } }
+        switcher.execute { runCatching { pc.enabled = want; if (want) offMark.delete() else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; problem = "Hachidori didn't start: ${it.message}" } }
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {

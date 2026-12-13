@@ -53,11 +53,12 @@ fun SettingsScreen(start: String = SECTIONS.first().first) {
     val settings = remember { Settings(android.content.Context()) }
     var open by remember { mutableStateOf(start) }
     var page by remember { mutableStateOf<String?>(null) }
+    var changed by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Line("Settings", Look.mincho(26.sp))
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                val summaries = summaries(settings)
+                val summaries = androidx.compose.runtime.key(changed) { summaries(settings) }
                 SECTIONS.forEach { (key, title) ->
                     Row(Modifier.fillMaxWidth().padding(bottom = 3.dp).background(block(6))
                         .drawBehind { if (key == open) drawRect(Look.accent, size = size.copy(width = 3.dp.toPx())) }
@@ -74,7 +75,7 @@ fun SettingsScreen(start: String = SECTIONS.first().first) {
                     "style" -> SubtitleStylePage(settings) { page = null }
                     "dicts" -> DictionariesPage { page = null }
                     "colours" -> WordColouringPage(settings) { page = null }
-                    else -> SectionContent(settings, open) { page = it }
+                    else -> SectionContent(settings, open, { changed++ }) { page = it }
                 }
             }
         }
@@ -100,7 +101,7 @@ private fun summaries(settings: Settings): Map<String, String> {
 }
 
 @Composable
-private fun SectionContent(settings: Settings, key: String, openPage: (String) -> Unit) {
+private fun SectionContent(settings: Settings, key: String, changed: () -> Unit, openPage: (String) -> Unit) {
     when (key) {
         "anilist" -> {
             AniListRows(settings)
@@ -108,7 +109,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
         }
         "rd" -> RdRows(settings)
         "folder" -> FolderRows(settings)
-        "jimaku" -> JimakuRows(settings)
+        "jimaku" -> JimakuRows(settings, changed)
         "review" -> {
             ReviewRows(settings)
             val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }
@@ -135,7 +136,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
         "device" -> {
             SyncRows()
             HubRows()
-            Choice("Run setup again", "AniList, where your videos come from, and downloads", "Run") { Setup.open = true }
+            Choice("Run setup again", "AniList, where your videos come from, subtitles and downloads", "Run") { Setup.open = true }
             Choice("Keep syncing when kumapie is closed", "Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows", if (Background.on) "On" else "Off", Background::flip)
         }
         "storage" -> {

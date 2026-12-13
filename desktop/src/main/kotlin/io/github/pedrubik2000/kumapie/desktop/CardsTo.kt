@@ -29,7 +29,7 @@ internal object CardsTo {
         private set
     val copied: Boolean get() = prefs.getBoolean(COPIED, false)
 
-    fun refresh() { (prefs.getString(KEY, null) == "anki").let { if (it != anki) { anki = it; route() } } }
+    fun refresh() { (prefs.getString(KEY, null) == "anki").let { if (it != anki) choose(it) } }
 
     fun choose(toAnki: Boolean) {
         prefs.edit().putString(KEY, if (toAnki) "anki" else "kumapie").apply()

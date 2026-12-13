@@ -123,6 +123,7 @@ object PcShare {
 
 internal fun moveSaved(old: File, target: File) {
     if (old.canonicalPath == target.canonicalPath) return
+    File(target.parentFile, "saved-moving").deleteRecursively()
     val inside = target.canonicalPath + File.separator
     old.listFiles().orEmpty().filter { File(it, "meta.json").isFile && !inside.startsWith(it.canonicalPath + File.separator) }.forEach { d ->
         val to = File(target, d.name)

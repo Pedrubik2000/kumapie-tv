@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 object TorrentEngine {
-    const val NO_PEERS_MS = 60_000L
+    const val NO_PEERS_MS = 90_000L
     const val STALL_MS = 60_000L
     private const val UPLOAD_BYTES_PER_S = 50_000
     private const val CONNECTIONS = 50
@@ -83,7 +83,7 @@ object TorrentEngine {
             val peers = s.optInt("peers")
             if (System.currentTimeMillis() > deadline) {
                 val none = peers == 0
-                throw TorrentException(if (none) tr("No peers found for this video. Try another source.") else tr("Found peers but they sent nothing. Try another source."),
+                throw TorrentException(if (none) tr("No peers found for this video. Try another source.") + " " + tr("If you clicked Cancel when Windows asked about torrsrv, allow it in Windows Security > Firewall > Allow an app.") else tr("Found peers but they sent nothing. Try another source."),
                     if (none) TorrentFault.NO_PEERS else TorrentFault.STALLED)
             }
             step(tr("Finding peers…") + if (peers > 0) " · " + peerCount(peers) else "")
@@ -101,16 +101,14 @@ object TorrentEngine {
         Thread {
             runCatching { java.net.URL(head.url + "&ra=$need").openStream().use { it.readNBytes(need.toInt()) } }
         }.apply { isDaemon = true; name = "torrsrv-warm" }.start()
-        var best = -1L
-        var advanced = System.currentTimeMillis()
+        val stall = Stall(STALL_MS, System.currentTimeMillis())
         while (true) {
             coroutineContext.ensureActive()
             if (!car.alive) throw TorrentException(tr("The torrent engine did not start."))
             s = car.status()
             val ahead = s.optLong("ahead")
             if (ahead >= need) break
-            if (ahead > best) { best = ahead; advanced = System.currentTimeMillis() }
-            if (System.currentTimeMillis() - advanced > STALL_MS) throw TorrentException(tr("Found peers but they sent nothing. Try another source."), TorrentFault.STALLED)
+            if (stall.stuck(System.currentTimeMillis(), ahead, s.optLong("rate"))) throw TorrentException(tr("Found peers but they sent nothing. Try another source."), TorrentFault.STALLED)
             val d = TorrentStatus(TorrentPhase.DOWNLOADING, peers = s.optInt("peers"), rate = s.optLong("rate"), have = ahead, need = need, ahead = ahead, size = sizes[index])
             step(tr("Downloading %1\$d%% · %2\$s/s", d.percent, megabytes(d.rate)) + " · " + peerCount(d.peers))
             delay(POLL_MS)
@@ -153,4 +151,14 @@ class Slot<T : Any>(private val stop: (T) -> Unit) {
     @Synchronized fun takeAll(): T? = item.also { gen++; item = null }
 
     @Synchronized fun busy(): Boolean = item != null
+}
+
+class Stall(private val windowMs: Long, start: Long) {
+    private var best = -1L
+    private var moved = start
+
+    fun stuck(now: Long, ahead: Long, rate: Long): Boolean {
+        if (ahead > best || rate > 0) { best = maxOf(best, ahead); moved = now }
+        return now - moved > windowMs
+    }
 }

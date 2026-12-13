@@ -1,0 +1,39 @@
+package io.github.pedrubik2000.kumapie.desktop
+
+import io.github.pedrubik2000.kumapie.torrent.Stall
+import org.json.JSONObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class PickTest {
+    private fun t(name: String, seeders: Int) = JSONObject().put("file", name).put("torrent", true).put("seeders", seeders)
+
+    @Test
+    fun skipsTheEmptySwarmForTheSeededOne() {
+        val list = listOf(t("Salieri", 2), t("Judas", 85), t("Other", 40))
+        assertEquals("Judas", seededPick(list)?.getString("file"))
+    }
+
+    @Test
+    fun noneSeededTakesTheBiggestSwarm() {
+        assertEquals("B", seededPick(listOf(t("A", 2), t("B", 7), t("C", 3)))?.getString("file"))
+        assertNull(seededPick(emptyList()))
+    }
+
+    @Test
+    fun directLinksKeepPriority() {
+        val direct = JSONObject().put("file", "RD").put("url", "https://x")
+        assertEquals("RD", seededPick(listOf(t("Judas", 85), direct))?.getString("file"))
+    }
+
+    @Test
+    fun stallCountsOnlySilence() {
+        val s = Stall(60_000, 0)
+        assertEquals(false, s.stuck(30_000, 0, 0))
+        assertEquals(false, s.stuck(80_000, 0, 5_000))
+        assertEquals(false, s.stuck(120_000, 4_000, 0))
+        assertEquals(false, s.stuck(170_000, 4_000, 0))
+        assertEquals(true, s.stuck(181_000, 4_000, 0))
+    }
+}

@@ -77,7 +77,7 @@ object PcShare {
     fun source(addons: Discovery, settings: Settings) = EpisodeSource(store, object : EpisodeSource.Peer {
         override suspend fun listed(fresh: Boolean) = peers(fresh)
         override fun fileUrl(id: String) = peerUrl(id)
-    }, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name) } })
+    }, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); picking = id to name; loadFiles(); val chosen = seededPick(files.orEmpty().filter { missing(it).isEmpty() }); picking = null; chosen?.let { pick(id to name, it) } } })
 
     private fun copy(meta: SavedEpisodes.Meta, url: String) {
         val turn = queue.add(meta.id) ?: return
@@ -101,3 +101,8 @@ object PcShare {
         said = if (count == 0) "Nothing to download" else "Downloading $count episodes"
     } }
 }
+
+internal const val SEEDED = 10
+
+internal fun seededPick(files: List<org.json.JSONObject>): org.json.JSONObject? =
+    files.firstOrNull { !it.optBoolean("torrent") } ?: files.firstOrNull { it.optInt("seeders") >= SEEDED } ?: files.maxByOrNull { it.optInt("seeders") }

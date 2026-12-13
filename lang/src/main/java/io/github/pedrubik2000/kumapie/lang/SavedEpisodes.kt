@@ -35,7 +35,7 @@ class SavedEpisodes(private val root: () -> File) {
 
     @Synchronized fun finish(given: Meta, part: File): Meta {
         val meta = given.copy(ext = safeExt(given.ext), device = "", label = "")
-        val f = folder(meta.id)
+        val f = part.parentFile
         val video = File(f, "video.${meta.ext}")
         Files.move(part.toPath(), video.toPath(), StandardCopyOption.REPLACE_EXISTING)
         val tmp = File(f, "meta.json.part")

@@ -58,4 +58,19 @@ class PickTest {
         warm(ByteArrayInputStream(ByteArray(1_000)), 200_000, short)
         assertEquals(1_000, short.get())
     }
+
+    @Test
+    fun savedEpisodesMoveToTheNewFolderAndNothingIsOverwritten() {
+        val old = kotlin.io.path.createTempDirectory("saved-old").toFile()
+        val target = kotlin.io.path.createTempDirectory("saved-new").toFile()
+        java.io.File(old, "ep1").apply { mkdirs() }.resolve("video.mkv").writeText("a")
+        java.io.File(old, "ep2").apply { mkdirs() }.resolve("video.mkv").writeText("old")
+        java.io.File(target, "ep2").apply { mkdirs() }.resolve("video.mkv").writeText("new")
+        moveSaved(old, target)
+        assertEquals("a", target.resolve("ep1/video.mkv").readText())
+        assertEquals("new", target.resolve("ep2/video.mkv").readText())
+        assertEquals("old", old.resolve("ep2/video.mkv").readText())
+        moveSaved(target, target)
+        assertEquals("a", target.resolve("ep1/video.mkv").readText())
+    }
 }

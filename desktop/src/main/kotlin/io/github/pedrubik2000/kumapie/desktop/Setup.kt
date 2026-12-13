@@ -158,11 +158,19 @@ private fun RowScope.FolderTile(settings: Settings, folder: String?, changed: (S
     }
 }
 
+private const val MOVING = "Moving your saved episodes…"
+
 @Composable
 internal fun SavedFolderRow() {
     val scope = rememberCoroutineScope()
-    Choice("Saved episodes", "Episodes copied from your other devices are kept here. Click to change the folder.", remember(PcShare.root) { PcShare.store.dir.path }) {
-        scope.launch { askFolder("Choose where saved episodes go")?.let(PcShare::useFolder) }
+    var said by remember { mutableStateOf<String?>(null) }
+    Choice("Saved episodes", said ?: "Episodes copied from your other devices go in a \"saved\" folder here. Click to change.", PcShare.root.path) {
+        if (said == MOVING) return@Choice
+        scope.launch {
+            val picked = askFolder("Choose where saved episodes go") ?: return@launch
+            said = MOVING
+            said = PcShare.useFolder(picked)
+        }
     }
 }
 

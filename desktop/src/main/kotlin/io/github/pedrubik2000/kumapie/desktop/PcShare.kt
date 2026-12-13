@@ -40,7 +40,15 @@ object PcShare {
         private set
     val store = SavedEpisodes { root }
 
-    fun useFolder(f: File) { prefs.edit().putString(ROOT, f.path).apply(); root = f }
+    suspend fun useFolder(picked: File): String? = withContext(Dispatchers.IO) {
+        val f = if (picked.name.equals("saved", ignoreCase = true)) picked.parentFile ?: picked else picked
+        val target = File(f, "saved").apply { mkdirs() }
+        if (!runCatching { File.createTempFile("kumapie", null, target).delete() }.getOrDefault(false)) return@withContext "kumapie can't write in that folder. Choose another one."
+        moveSaved(store.dir, target)
+        prefs.edit().putString(ROOT, f.path).apply()
+        withContext(Dispatchers.Main) { root = f }
+        null
+    }
     var said by mutableStateOf("")
     private const val KEEP_MS = 60_000L
     @Volatile private var last: Pair<Long, Map<String, SavedEpisodes.Meta>>? = null
@@ -109,6 +117,14 @@ object PcShare {
         val count = SeriesDownload.queue(title, items, { id, n -> page.best(id, pickName(title.name, n), ::seededPick) }) { m, url -> url?.let { copy(m, it) } }
         said = if (count == 0) "Nothing to download" else "Downloading $count episodes"
     } }
+}
+
+internal fun moveSaved(old: File, target: File) {
+    if (old.canonicalPath == target.canonicalPath) return
+    old.listFiles().orEmpty().filter { it.canonicalPath != target.canonicalPath }.forEach { d ->
+        val to = File(target, d.name)
+        if (!to.exists()) runCatching { java.nio.file.Files.move(d.toPath(), to.toPath()) }.recoverCatching { d.copyRecursively(to); d.deleteRecursively() }
+    }
 }
 
 internal fun seededPick(files: List<JSONObject>): JSONObject? =

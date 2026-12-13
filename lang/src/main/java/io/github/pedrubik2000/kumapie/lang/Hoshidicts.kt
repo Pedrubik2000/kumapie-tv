@@ -273,10 +273,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     private fun edit(change: (List<Dict>) -> List<Dict>) {
         closeAll()
-        synchronized(listLock) {
-            if (stamp.changed(force = true)) { stamp.mark(); _all.value = load() }
-            save(change(_all.value))
-        }
+        synchronized(listLock) { if (stamp.changed(force = true)) { stamp.mark(); _all.value = load() }; save(change(_all.value)) }
         kotlin.concurrent.thread(isDaemon = true, name = "hd-dicts-changed") { runCatching { HdSync.changed() }.onFailure { HdSync.log("hachidori: dictionary change not sent: $it") } }
     }
 

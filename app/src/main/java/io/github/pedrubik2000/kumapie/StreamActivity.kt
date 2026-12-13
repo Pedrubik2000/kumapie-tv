@@ -147,11 +147,9 @@ class StreamActivity : ComponentActivity() {
         val label = shownLabel(live); val context = androidx.compose.ui.platform.LocalContext.current
         LaunchedEffect(live.lines) {
             if (live.lines.isEmpty()) return@LaunchedEffect
-            shown = runCatching {
-                s.build(context, io.github.pedrubik2000.kumapie.ui.TvMining.languages(context, settings), (p.duration.takeIf { it > 0 } ?: 0L) / 1000.0, { p.currentPosition / 1000.0 }) {
-                    note = tr("Words: downloading the Japanese dictionary (once)…")
-                }
-            }.getOrElse { note = wordsFailed(it); return@LaunchedEffect }
+            val languages = io.github.pedrubik2000.kumapie.ui.TvMining.languages(context, settings)
+            shown = runCatching { s.build(context, languages, (p.duration.takeIf { it > 0 } ?: 0L) / 1000.0, { p.currentPosition / 1000.0 }) { note = tr("Words: downloading the Japanese dictionary (once)…") } }
+                .getOrElse { note = wordsFailed(it); return@LaunchedEffect }
         }
         var ctl by remember { mutableStateOf<io.github.pedrubik2000.kumapie.player.SceneController?>(null) }
         LaunchedEffect(live.fitted, live.pieces, live.english, live.englishOpen, ctl, ctl?.scenes) { ctl?.let { s.fitLanded(it::shift); s.piecesLanded(it::shift); s.englishLanded(it) } }

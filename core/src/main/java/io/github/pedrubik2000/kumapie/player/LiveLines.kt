@@ -156,8 +156,7 @@ class LiveLines(
         if (needJimaku) source = "jimaku"
         while (true) {
             if (feed(ahead, refs, heard, fitted == null) > 0) tried = -1
-            pending?.let { ms ->
-                pending = null
+            pending?.let { ms -> pending = null
                 if (fitted == null) { ms.forEach { addRef(refs, heard, it, it / 1000.0) }; seeded = true; tried = -1 }
             }
             if (fitted == null && refs.size >= LineFit.MIN_REFS && (refs.size % 2 == 0 || tried < 0) && refs.size != tried) {

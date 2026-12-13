@@ -61,7 +61,7 @@ private const val LOG_CAP = LOG_MAX * 5
 private const val LINE_MAX = 8192
 
 internal class LogOut(private val file: java.io.File, private val cap: Long = LOG_CAP, private val home: String = System.getProperty("user.home").orEmpty()) : java.io.OutputStream() {
-    private val out = java.io.FileOutputStream(file, true)
+    private var out = java.io.FileOutputStream(file, true)
     private val line = java.io.ByteArrayOutputStream()
 
     @Synchronized override fun write(b: Int) { if (b == '\n'.code) writeLine() else { line.write(b); if (line.size() > LINE_MAX) writeLine() } }
@@ -70,6 +70,11 @@ internal class LogOut(private val file: java.io.File, private val cap: Long = LO
         val text = io.github.pedrubik2000.kumapie.lang.CrashReports.scrub(line.toString(Charsets.UTF_8).trimEnd('\r'))
             .let { if (home.length > 3) it.replace(home, "%USERPROFILE%", ignoreCase = true).replace(home.replace('\\', '/'), "%USERPROFILE%", ignoreCase = true) else it }
         line.reset()
+        if (file.length() >= cap) {
+            out.close()
+            runCatching { java.nio.file.Files.move(file.toPath(), java.io.File(file.parentFile, "log.old.txt").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+            out = java.io.FileOutputStream(file, true)
+        }
         if (file.length() < cap) { out.write((text + "\n").toByteArray(Charsets.UTF_8)); out.flush() }
     }
 }
@@ -83,6 +88,11 @@ private fun logToFile() = runCatching {
     println("--- kumapie ${System.getProperty("jpackage.app-version") ?: "dev"} started ${java.time.LocalDateTime.now()} on ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
 }
 
+private fun androidx.compose.ui.window.ApplicationScope.quit() {
+    Thread({ Thread.sleep(3000); println("kumapie: exit still running after 3 s, forcing it"); kotlin.system.exitProcess(0) }, "quit-watchdog").apply { isDaemon = true }.start()
+    exitApplication()
+}
+
 @Composable
 private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boolean) {
     var open by remember { mutableStateOf(shown || !Background.on) }
@@ -90,10 +100,13 @@ private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boo
     val state = rememberWindowState(width = 1600.dp, height = 900.dp)
     if (Background.on) Tray(TrayIcon, tooltip = "kumapie: syncing", onAction = { open = true }) {
         Item("Open kumapie") { open = true }
-        Item("Quit") { exitApplication() }
+        Item("Quit") { quit() }
     }
     if (!open) return
-    Window(onCloseRequest = { if (Background.on) { if (fullScreen) toggleFullscreen(); open = false } else exitApplication() }, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
+    Window(onCloseRequest = {
+        println("kumapie: close request, background=${Background.on}")
+        if (Background.on) { if (fullScreen) toggleFullscreen(); open = false } else quit()
+    }, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
         keys?.invoke(e) == true || e.type == KeyEventType.KeyDown && when {
             e.key == Key.F11 -> { toggleFullscreen(); true }
             e.key == Key.Escape && fullScreen -> { toggleFullscreen(); true }

@@ -82,15 +82,19 @@ class PickTest {
 
     @Test
     fun logLinesAreScrubbedAndCapped() {
-        val f = kotlin.io.path.createTempFile("log", ".txt").toFile()
+        val f = kotlin.io.path.createTempDirectory("log").toFile().resolve("log.txt")
         val out = java.io.PrintStream(LogOut(f, cap = 200, home = "C:\\Users\\Mara"), true, Charsets.UTF_8)
         out.println("stream http://127.0.0.1:5000/stream?idx=4&t=abc123secret failed")
         out.println("open C:\\Users\\Mara\\Videos\\ep01.mkv and C:/Users/Mara/x.mkv")
-        repeat(20) { out.println("x".repeat(50)) }
         val text = f.readText()
         assertTrue("abc123secret" !in text)
         assertTrue("Mara" !in text)
         assertTrue("%USERPROFILE%\\Videos\\ep01.mkv" in text)
+        repeat(20) { out.println("x".repeat(50)) }
+        out.println("last line")
+        val old = f.resolveSibling("log.old.txt")
         assertTrue(f.length() < 300)
+        assertTrue(old.exists() && old.length() < 300)
+        assertTrue("last line" in f.readText())
     }
 }

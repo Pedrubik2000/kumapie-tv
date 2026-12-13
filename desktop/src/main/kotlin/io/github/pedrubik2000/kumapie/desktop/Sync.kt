@@ -102,7 +102,7 @@ object PcSync {
                 }
             } } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; error = e.message ?: e.toString() }
             finally { withContext(NonCancellable) { show() } }
-            done(error)
+            withContext(Dispatchers.Main) { done(error) }
         }
     }
 
@@ -155,7 +155,7 @@ object PcHub {
 
     fun snapshot(): Map<String, String?> {
         val p = PcSync.prefsForHub
-        return (SAVED + PeerSync.PAIRED).flatMap { listOf(it, "$TABLET.$it") }.associateWith { p.get(it) } + (KEY to on.toString())
+        return (SAVED + listOf(PeerSync.PAIRED, PeerSync.PENDING_HUB, PeerSync.PENDING_SECRET)).flatMap { listOf(it, "$TABLET.$it") }.associateWith { p.get(it) } + (KEY to on.toString())
     }
 
     fun restore(was: Map<String, String?>) {
@@ -163,6 +163,11 @@ object PcHub {
             hub?.stop(); hub = null
             val p = PcSync.prefsForHub
             was.forEach { (k, v) -> if (k != KEY) p.put(k, v) }
+            val hubAt = was[PeerSync.HUB]; val secret = was[PeerSync.SECRET]
+            if (was[PeerSync.PAIRED] == "true" && hubAt != null && secret != null) {
+                PcSync.peer.adopt(hubAt, secret, was[PeerSync.NAME] ?: "kumapie", was[PeerSync.HUB_APP])
+                p.put(PeerSync.PENDING_HUB, was[PeerSync.PENDING_HUB]); p.put(PeerSync.PENDING_SECRET, was[PeerSync.PENDING_SECRET])
+            }
             val wasOn = was[KEY] == "true"
             prefs.edit().putBoolean(KEY, wasOn).apply()
             withContext(Dispatchers.Main) { on = wasOn }

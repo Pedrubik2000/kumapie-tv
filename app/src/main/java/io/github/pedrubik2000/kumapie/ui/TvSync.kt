@@ -96,6 +96,8 @@ private fun SyncStatus(settings: Settings, first: FocusRequester, setupRow: Focu
         SyncState.NONE -> tr("Everything stays on this TV")
     }
     if (line.isNotEmpty()) SetStatus(line)
+    val taking by io.github.pedrubik2000.kumapie.lang.OnboardingDicts.state.collectAsState()
+    taking?.let { SetStatus(tvDictLine(it)) }
     var needFirst = true
     fun entry(): Modifier = if (needFirst) { needFirst = false; Modifier.focusRequester(first) } else Modifier
     if (state == SyncState.HUB) asking.forEach { a ->
@@ -159,7 +161,7 @@ internal fun SyncSetup(settings: Settings, first: FocusRequester, onClose: () ->
         code = ""
         note = ""
         val err = try { askAndWait(context, pairing, name, address) { code = it } } catch (c: CancellationException) { keep(before); throw c }
-        if (err.isEmpty()) onClose() else { keep(before); waiting = null; note = err }
+        if (err.isEmpty()) { io.github.pedrubik2000.kumapie.lang.OnboardingDicts.start(context); onClose() } else { keep(before); waiting = null; note = err }
     }
     LaunchedEffect(round) {
         looking = true
@@ -260,3 +262,6 @@ private fun setHub(context: Context, settings: Settings, on: Boolean) {
     settings.prefs.edit().putBoolean(DeviceSync.ANSWERS, on).putBoolean(DeviceSync.BACKGROUND, on).apply()
     if (on) { SyncListener.start(context); SyncService.start(context) } else { SyncListener.quiet(context); SyncService.stop(context) }
 }
+
+internal fun tvDictLine(s: io.github.pedrubik2000.kumapie.lang.OnboardingDicts.State) =
+    if (s.failed) tr("Couldn't take the dictionaries from %s: pair again from Settings › Sync to retry", s.device) else s.line

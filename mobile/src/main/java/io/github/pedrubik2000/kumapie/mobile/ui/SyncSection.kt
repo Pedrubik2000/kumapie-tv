@@ -50,6 +50,7 @@ internal fun SyncSection(settings: Settings) {
         scope.launch {
             message = runCatching { DeviceSync.pair(context, a) }.getOrElse { tr("Couldn't pair: %s", it.message ?: it.toString()) }
             peer = DeviceSync.with(settings)
+            if (peer != null) io.github.pedrubik2000.kumapie.lang.OnboardingDicts.start(context)
         }
     }
     peer?.let { p ->
@@ -69,6 +70,8 @@ internal fun SyncSection(settings: Settings) {
         LookButton(enabled = address.isNotBlank(), onClick = { pair(address.trim()) }) { CapsText(tr("Pair")) }
     }
     if (message.isNotEmpty()) Text(message, fontSize = 15.sp)
+    val taking by io.github.pedrubik2000.kumapie.lang.OnboardingDicts.state.collectAsState()
+    taking?.let { Text(it.line, color = Colors.dim, fontSize = 14.sp) }
     var answers by remember { mutableStateOf(settings.prefs.getBoolean(DeviceSync.ANSWERS, false)) }
     var background by remember { mutableStateOf(settings.prefs.getBoolean(DeviceSync.BACKGROUND, false)) }
     fun answer(on: Boolean) = withLan {

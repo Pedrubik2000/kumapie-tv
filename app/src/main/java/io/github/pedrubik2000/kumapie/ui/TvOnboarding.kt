@@ -311,7 +311,7 @@ private fun TvDownloads(settings: Settings) {
     LaunchedEffect(Unit) { while (true) { dicts = dictionariesState(context, settings); free = yomitan.base.usableSpace; kotlinx.coroutines.delay(1000) } }
     Text(tr("Dictionaries: %s", dicts), color = Colors.text, fontSize = 18.sp)
     val taking by io.github.pedrubik2000.kumapie.lang.OnboardingDicts.state.collectAsState()
-    taking?.let { Text(if (it.failed) tr("Couldn't take the dictionaries from %s: pair again from Settings › Sync to retry", it.device) else it.line, color = Colors.text, fontSize = 18.sp) }
+    taking?.let { Text(tvDictLine(it), color = Colors.text, fontSize = 18.sp) }
     Text(tr("Word splitter: %s", modelState ?: if (model.isReady) tr("✓ ready") else tr("Starting…")), color = Colors.text, fontSize = 18.sp)
     Text(tr("Free on this TV: %d MB", io.github.pedrubik2000.kumapie.lang.Recommended.mb(free)), color = Colors.text, fontSize = 18.sp)
 }

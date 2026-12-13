@@ -41,7 +41,7 @@ class CardsProvider : ContentProvider() {
         val ctx = requireNotNull(context)
         if (method == "sibling") return android.os.Bundle().apply {
             runCatching { io.github.pedrubik2000.kumapie.lang.DeviceSync.sibling(ctx, extras?.getString("secret").orEmpty()) }
-                .onSuccess { (hub, name) -> putString("hub", hub); putString("name", name); putString("hubApp", kumahub.srs.SyncProtocol.KUMAPIE) }
+                .onSuccess { (hub, name) -> putString("hub", hub); putString("name", name); putString("hubApp", kumahub.srs.SyncProtocol.KUMAPIE); putString("hubName", io.github.pedrubik2000.kumapie.lang.DeviceSync.mainHub(io.github.pedrubik2000.kumapie.data.Settings(ctx), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, io.github.pedrubik2000.kumapie.lang.KumapieHub.current?.localPort)?.second) }
                 .onFailure { putString("error", it.message ?: it.toString()) }
         }
         val hub = io.github.pedrubik2000.kumapie.lang.DeviceSync.mainHub(io.github.pedrubik2000.kumapie.data.Settings(ctx), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, io.github.pedrubik2000.kumapie.lang.KumapieHub.current?.localPort)

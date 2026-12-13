@@ -2,7 +2,7 @@
 
 Learn Japanese from the anime you watch. kumapie streams an episode with its Japanese lines on screen, every word
 coloured by what you know. Pick a word to see its meaning, keep it as a card, and review your cards while you watch.
-For Android TV / Google TV, and Android phones and tablets.
+For Android TV / Google TV, Android phones and tablets, and Windows.
 
 kumapie is built around **Japanese** and **your [AniList](https://anilist.co) account**: your AniList lists are
 what it shows, and what you watch goes back to AniList. Without an AniList login Home, the Library and Discover's
@@ -37,13 +37,16 @@ picks stay empty.
 
 ## Get it
 
-Both apps are on the [Releases page](https://github.com/Pedrubik2000/kumapie-tv/releases) (no Play Store):
+The apps are on the [Releases page](https://github.com/Pedrubik2000/kumapie-tv/releases) (no Play Store):
 
 - **Phone or tablet**: `kumapie-vX.Y.Z-mobile.apk`. [Obtainium](https://github.com/ImranR98/Obtainium) keeps it
   up to date: add `https://github.com/Pedrubik2000/kumapie-tv`.
 - **Android TV / Google TV**: `kumapie-tv-vX.Y.Z.apk`, for example with the Downloader app and the release's link.
+- **Windows**: `kumapie-X.Y.Z.msi` on the newest `desktop-X.Y.Z` release. Its notes cover the setup, the Windows
+  boxes and the free Jimaku key it needs for Japanese lines.
 
-Both apps look for a newer release when they start and offer to update.
+The Android apps look for a newer release when they start and offer to update. The Windows app doesn't update
+itself yet: install a newer `.msi` over it.
 
 ## What you need
 

@@ -164,7 +164,7 @@ private const val MOVING = "Moving your saved episodes…"
 internal fun SavedFolderRow() {
     val scope = rememberCoroutineScope()
     var said by remember { mutableStateOf<String?>(null) }
-    Choice("Saved episodes", said ?: "Episodes copied from your other devices go in a \"saved\" folder here. Click to change.", PcShare.root.path) {
+    Choice("Saved episodes", said ?: "Click to choose another folder", PcShare.root.path) {
         if (said == MOVING) return@Choice
         scope.launch {
             val picked = askFolder("Choose where saved episodes go") ?: return@launch

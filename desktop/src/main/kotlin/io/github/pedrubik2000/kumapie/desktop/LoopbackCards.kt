@@ -48,7 +48,7 @@ object LoopbackCards {
         if (x.requestMethod == "GET" && path == "/version")
             return 200 to JSONObject().put("app", "kumapie").put("version", System.getProperty("jpackage.app-version") ?: "dev").put("api", 1)
         if (x.requestMethod == "GET" && path == "/hub")
-            return 200 to PcHub.main().let { JSONObject().put("hub", it?.first ?: JSONObject.NULL).put("hubName", it?.second ?: JSONObject.NULL) }
+            return 200 to PcHub.main().let { JSONObject().put("hub", it?.first ?: JSONObject.NULL).put("hubName", it?.second ?: JSONObject.NULL).put("hubApp", it?.let { PcHub.mainApp() } ?: JSONObject.NULL) }
         if (x.requestMethod != "POST") return 405 to JSONObject().put("error", "POST")
         val raw = x.requestBody.use { it.readNBytes(MAX_BODY + 1) }
         require(raw.size <= MAX_BODY) { "body over 8 MB" }

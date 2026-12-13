@@ -186,6 +186,7 @@ object PcHub {
     fun forget(device: String) { if (device != PcSync.peer.deviceName()) hub?.store?.removePeer(device) }
     fun main(): Pair<String, String>? = if (on) hub?.server?.localPort?.takeIf { it > 0 }?.let { "127.0.0.1:$it" to PcSync.peer.deviceName() }
         else PcSync.peer.takeIf { it.paired() }?.let { it.hub() to PcSync.prefsForHub.get(PeerSync.NAME).orEmpty() }
+    fun mainApp(): String = if (on) SyncProtocol.KUMAPIE else PcSync.prefsForHub.get(PeerSync.HUB_APP)?.ifBlank { null } ?: SyncProtocol.KUMAPIE
 }
 
 object Firewall {

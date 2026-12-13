@@ -20,7 +20,10 @@ import java.io.File
 import java.io.FileNotFoundException
 
 internal object DictRows {
-    val ALLOWED = mapOf("app.kumahon" to "1ab292450fd9b9d6788c4315ff84f6ab6e17725dac069b06ebcd10f616d937c7")
+    val ALLOWED = mapOf(
+        "app.kumahon" to "1ab292450fd9b9d6788c4315ff84f6ab6e17725dac069b06ebcd10f616d937c7",
+        "app.kumahon.dev" to "33e879992202debe802aeb31d0f65ea9de3e7568058895c2183738a481e35ed6",
+    )
     val COLUMNS = arrayOf("folder", "title", "lang", "kind", "revision", "rank", "on", "files")
 
     fun digest(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()

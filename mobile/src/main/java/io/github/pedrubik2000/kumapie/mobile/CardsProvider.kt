@@ -40,7 +40,7 @@ class CardsProvider : ContentProvider() {
         allowed()
         val ctx = requireNotNull(context)
         val hub = io.github.pedrubik2000.kumapie.lang.DeviceSync.mainHub(io.github.pedrubik2000.kumapie.data.Settings(ctx), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, io.github.pedrubik2000.kumapie.lang.KumapieHub.current?.localPort)
-        return android.os.Bundle().apply { putString("hub", hub?.first); putString("hubName", hub?.second) }
+        return android.os.Bundle().apply { putString("hub", hub?.first); putString("hubName", hub?.second); putString("hubApp", hub?.let { kumahub.srs.SyncProtocol.KUMAPIE }) }
     }
 
     private fun card(uri: Uri): Srs.Card? {

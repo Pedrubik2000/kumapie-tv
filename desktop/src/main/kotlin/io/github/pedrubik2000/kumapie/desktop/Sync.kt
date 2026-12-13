@@ -184,6 +184,8 @@ object PcHub {
     fun deny(device: String) { hub?.server?.deny(device) }
     fun paired(): List<String> = hub?.store?.let { s -> (s.peers() - PcSync.peer.deviceName()).filter { s.secretOf(it) != null }.sorted() }.orEmpty()
     fun forget(device: String) { if (device != PcSync.peer.deviceName()) hub?.store?.removePeer(device) }
+    fun main(): Pair<String, String>? = if (on) loopback to PcSync.peer.deviceName()
+        else PcSync.peer.takeIf { it.paired() }?.let { it.hub() to PcSync.prefsForHub.get(PeerSync.NAME).orEmpty() }
 }
 
 object Firewall {

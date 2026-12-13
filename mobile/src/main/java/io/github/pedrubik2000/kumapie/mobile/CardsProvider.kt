@@ -35,6 +35,14 @@ class CardsProvider : ContentProvider() {
 
     private fun allowed() = DictRows.requireAllowedCaller(requireNotNull(context))
 
+    override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
+        if (method != "hub") return super.call(method, arg, extras)
+        allowed()
+        val ctx = requireNotNull(context)
+        val hub = io.github.pedrubik2000.kumapie.lang.DeviceSync.mainHub(io.github.pedrubik2000.kumapie.data.Settings(ctx), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device)
+        return android.os.Bundle().apply { putString("hub", hub?.first); putString("hubName", hub?.second) }
+    }
+
     private fun card(uri: Uri): Srs.Card? {
         val key = uri.getQueryParameter("key") ?: return null
         return own.srs.cardByKey(key, uri.getQueryParameter("word") ?: return null)

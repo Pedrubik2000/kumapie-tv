@@ -123,6 +123,9 @@ object DeviceSync {
         WorkManager.getInstance(context).run { cancelUniqueWork(WORK); cancelUniqueWork("$WORK-now") }
     }
 
+    fun mainHub(settings: Settings, me: String): Pair<String, String>? =
+        with(settings)?.let { withPort(it.address) to it.name } ?: if (runsHub(settings)) "127.0.0.1:$PORT" to me else null
+
     fun pairedDevices(context: Context): List<String> = KumapieHub.store(context).let { s -> (s.peers() - Progress.of(context).device).filter { s.secretOf(it) != null }.sorted() }
 
     fun forgetPeer(context: Context, device: String) {

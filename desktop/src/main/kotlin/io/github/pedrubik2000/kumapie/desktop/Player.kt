@@ -114,7 +114,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (!picker.isOpen || !picker.cardOpen) return
         val key = word() ?: return
         val w = ctl.words[key]
-        if (w?.card != null && w.card != "u") { status = "Already in your reviews"; return }
+        if (!CardsTo.anki && w?.card != null && w.card != "u") { status = "Already in your reviews"; return }
         val scene = ctl.scene
         val line = picker.line
         val surface = picker.selected?.text.orEmpty()
@@ -129,7 +129,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 val card = look?.let { PcLookup.card(it, surface, cue?.text.orEmpty()) }
                 Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
             } }
-                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = "Added to your reviews" }
+                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) "Sent to Anki · ${CardsTo.deck}" else "Added to your reviews" }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
         }
     }
@@ -317,7 +317,7 @@ private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key
     val w = ctl.words[key] ?: Word("u", "")
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(if (w.marked) "Not known" else "Known") { picker.toggleKnown() }
-        Button("Add to reviews", primary = true, onClick = onMine)
+        Button(if (CardsTo.anki) "Add to Anki" else "Add to reviews", primary = true, onClick = onMine)
         Spacer(Modifier.width(10.dp))
         Line("M add · Esc close", Look.mono)
     }

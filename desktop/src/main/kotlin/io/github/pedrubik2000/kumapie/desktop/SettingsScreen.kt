@@ -91,7 +91,7 @@ private fun summaries(settings: Settings): Map<String, String> {
         "rd" to if (settings.rdToken.isEmpty()) "Torrents only" else "Logged in",
         "folder" to (LocalFiles.folder(settings)?.let { java.io.File(it).name } ?: "Not set"),
         "jimaku" to if (settings.jimakuKey.isEmpty()) "No Jimaku key" else "Jimaku key saved",
-        "review" to "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
+        "review" to if (CardsTo.anki) "Cards go to Anki · ${CardsTo.deck}" else "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
         "dicts" to "Japanese ${dicts.count { it.enabled }}",
         "watching" to if (NoSpoilers.on) "No spoilers on" else "No spoilers off",
         "hachidori" to if (Hd.on) "On" else "Off",
@@ -111,6 +111,8 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
         "folder" -> FolderRows(settings)
         "jimaku" -> JimakuRows(settings, onChange = changed)
         "review" -> {
+            CardsToRows()
+            if (CardsTo.anki) return
             ReviewRows(settings)
             val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }
             Choice("Cards", "In your reviews", cards?.toString() ?: "…", null)

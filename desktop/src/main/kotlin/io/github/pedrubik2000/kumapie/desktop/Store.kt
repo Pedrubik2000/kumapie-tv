@@ -52,12 +52,15 @@ object Store {
 
     fun mine(episode: EpisodeDetail, scene: Scene, line: Int, word: String, surface: String, reading: String, meaning: String,
              audio: File?, picture: File?, mono: String? = null): Long = synchronized(srs.mineLock) {
-        if (cardWords(word, reading).any { srs.cardId(it) != null }) throw AlreadyThere()
+        val anki = CardsTo.anki
+        if (!anki && cardWords(word, reading).any { srs.cardId(it) != null }) throw AlreadyThere()
         val fields = MinedCard.sceneWord(episode.show, episode.title, scene, line.coerceIn(0, scene.cues.lastIndex), word, word, surface.ifEmpty { word }, reading, null, meaning, mono)
         val stem = "${episode.id.replace(Regex("[^A-Za-z0-9_-]"), "_")}_${scene.ms}_${System.currentTimeMillis()}"
         keep(audio, "$stem.ogg")?.let { fields["Sentence Audio"] = "[audio:$it]" }
         keep(picture, "$stem.jpg")?.let { fields["Image"] = "<img src=\"$it\">" }
-        own.add(fields, MinedCard.tags(episode.show, Lang.JAPANESE, true).joinToString(" "))
+        val tags = MinedCard.tags(episode.show, Lang.JAPANESE, true).joinToString(" ")
+        if (!anki) return@synchronized own.add(fields, tags)
+        runCatching { CardsTo.send(fields, tags, mediaDir) }.getOrElse { throw if (CardsTo.duplicate(it)) AlreadyThere() else it }
     }
 
     fun local(e: EpisodeDetail, resume: Double?): EpisodeDetail {

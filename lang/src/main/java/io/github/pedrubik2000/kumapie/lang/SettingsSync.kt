@@ -17,7 +17,7 @@ object SettingsSync {
         "anilist_user", "anilist_format", "anilist_viewer", "anilist_logged_out", "jimaku_key", "tmdb_key",
         "addons", "torrents_on", "ui_lang", "speaks", "learning", "skip_songs", "song_lyrics",
         "play_through_known", "pause_at_scene_start", "pause_at_scene_end", "slow", "seek_step", "subtitles", "plain_words",
-        "frequency_style", "accent", "series_characters", "show_help", "blur_unwatched", AudioSources.KEY,
+        "frequency_style", "accent", "series_characters", "show_help", "blur_unwatched", "cards_to", AudioSources.KEY,
     )
     private val PREFIXES = listOf("anki_decks_", "anki_word_", "anki_reading_", "jiten_choice_")
 

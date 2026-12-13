@@ -63,12 +63,12 @@ object Hd {
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; box = null }
         pc.onPopupBounds = { box = it }
-        pc.appAnki = anki::answer
         HdSync.local = { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
         HdSync.log = pc.log
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie")
+        CardsTo.route()
         ready = true
         followProfile()
     }
@@ -79,7 +79,7 @@ object Hd {
         if (!ready) return
         on = !on
         val want = on
-        switcher.execute { runCatching { pc.enabled = want; if (want) offMark.delete() else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; failed(it) } }
+        switcher.execute { runCatching { pc.enabled = want; if (want) { offMark.delete(); CardsTo.route() } else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; failed(it) } }
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {

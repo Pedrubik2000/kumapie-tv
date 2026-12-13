@@ -64,7 +64,7 @@ object PcSync {
 
     private fun addProgress(req: JSONObject) { parts.putAll(req, own = true) }
 
-    private fun took(answer: JSONObject) { parts.takeAll(answer) }
+    private fun took(answer: JSONObject) { parts.takeAll(answer); CardsTo.refresh() }
 
     private fun said(): String = peer.status()
         .replace("tap to pair", "use Pair below").replace("tap Allow", "allow").replace("then tap here again", "then click Pair again")

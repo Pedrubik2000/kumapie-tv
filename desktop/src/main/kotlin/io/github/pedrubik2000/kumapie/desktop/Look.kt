@@ -104,7 +104,7 @@ enum class Tab(val label: String, val icon: String) { HOME("Home", "⌂"), LIBRA
 @Composable
 fun Rail(current: Tab?, onTab: (Tab) -> Unit) {
     Column(Modifier.width(76.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-        Tab.entries.forEach { t ->
+        Tab.entries.filter { it != Tab.REVIEW || !CardsTo.anki }.forEach { t ->
             val on = t == current
             Column(Modifier.fillMaxWidth().clicks { onTab(t) }.drawBehind { if (on) drawRect(Look.accent, size = Size(3.dp.toPx(), size.height)) }
                 .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {

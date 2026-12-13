@@ -85,22 +85,24 @@ object PcSync {
 
     suspend fun find(): String? = withContext(Dispatchers.IO) { HubScan.find().firstOrNull() }
 
-    fun pair(address: String) {
+    fun pair(address: String, done: (String?) -> Unit = {}) {
         scope.launch {
-            if (running.get() > 0) { show("Syncing, try again in a moment"); return@launch }
-            working {
+            if (running.get() > 0) { show("Syncing, try again in a moment"); done("Syncing, try again in a moment"); return@launch }
+            var error: String? = "Pairing did not finish"
+            try { working {
                 val until = System.currentTimeMillis() + WAIT_MS
                 while (true) {
                     when (val s = peer.pair(address.trim().let { if (':' in it) it else "$it:${HubScan.PORT}" })) {
-                        is PeerSync.PairState.Paired -> { show("Paired with ${s.name}. Syncing…"); syncing().sync(); break }
+                        is PeerSync.PairState.Paired -> { show("Paired with ${s.name}. Syncing…"); syncing().sync(); error = null; break }
                         is PeerSync.PairState.Waiting -> show("On the other device, allow ${peer.deviceName()} (code ${s.code})")
-                        is PeerSync.PairState.Failed -> { show(s.why); return@working }
+                        is PeerSync.PairState.Failed -> { show(s.why); error = s.why; return@working }
                     }
-                    if (System.currentTimeMillis() > until) { show("Nobody allowed ${peer.deviceName()} on the tablet. Pair again."); return@working }
+                    if (System.currentTimeMillis() > until) { error = "Nobody allowed ${peer.deviceName()} on the other device. Pair again."; show(error); return@working }
                     delay(POLL_MS)
                 }
-            }
-            show()
+            } } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; error = e.message ?: e.toString() }
+            finally { withContext(NonCancellable) { show() } }
+            done(error)
         }
     }
 
@@ -149,6 +151,23 @@ object PcHub {
         hub = h
         if (!(PcSync.peer.paired() && PcSync.peer.hub() == loopback && h.store.secretOf(PcSync.peer.deviceName()) == PcSync.prefsForHub.get(PeerSync.SECRET))) h.join(PcSync.peer)
         PcSync.syncNow()
+    }
+
+    fun snapshot(): Map<String, String?> {
+        val p = PcSync.prefsForHub
+        return (SAVED + PeerSync.PAIRED).flatMap { listOf(it, "$TABLET.$it") }.associateWith { p.get(it) } + (KEY to on.toString())
+    }
+
+    fun restore(was: Map<String, String?>) {
+        scope.launch {
+            hub?.stop(); hub = null
+            val p = PcSync.prefsForHub
+            was.forEach { (k, v) -> if (k != KEY) p.put(k, v) }
+            val wasOn = was[KEY] == "true"
+            prefs.edit().putBoolean(KEY, wasOn).apply()
+            withContext(Dispatchers.Main) { on = wasOn }
+            if (wasOn) opened() else PcSync.syncNow()
+        }
     }
 
     fun turnOn() {

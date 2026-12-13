@@ -33,6 +33,7 @@ internal fun PeerDicts() {
     val peer = PcSync.peer
     val secret = PcSync.prefsForHub.get(PeerSync.SECRET)
     if (!peer.paired() || secret.isNullOrBlank()) return
+    if (DictsCopy.line.isNotEmpty()) Line(DictsCopy.line, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(bottom = 8.dp), maxLines = 3)
     val dicts = PcDicts.yomitan
     val scope = rememberCoroutineScope()
     val mine by dicts.all.collectAsState()
@@ -72,13 +73,16 @@ object DictsCopy {
     var line by mutableStateOf("")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private var job: kotlinx.coroutines.Job? = null
+
     fun start() {
+        if (job?.isActive == true) return
         val peer = PcSync.peer
         val secret = PcSync.prefsForHub.get(PeerSync.SECRET) ?: return
         val hub = peer.hub()
         val me = peer.deviceName()
         val dicts = PcDicts.yomitan
-        scope.launch {
+        job = scope.launch {
             runCatching {
                 val theirs = ShareClient.list(hub, me, secret).dicts
                 val todo = DictTake.missing(dicts.all.value, theirs)

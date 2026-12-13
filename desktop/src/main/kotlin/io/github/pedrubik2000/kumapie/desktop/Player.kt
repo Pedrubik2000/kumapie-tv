@@ -66,6 +66,8 @@ import kotlinx.coroutines.withContext
 internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, last: Boolean, onOpen: (Found) -> Unit, titleId: String? = null, fit: PcFit? = null) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) { if (!focused && player.showSubs) player.showSubs = false }
     var resumeAfter by remember { mutableStateOf(false) }
     val ctl = remember { SceneController(episode, player, settings, backend) }
     val picker = remember { WordPicker(ctl, backend, scope) }

@@ -42,11 +42,12 @@ object Vlc {
         folder?.let { System.setProperty("jna.library.path", it) }
         val found = NativeDiscovery().discover()
         check(found) { "libVLC not found: reinstall kumapie, or install VLC 3" }
-        MediaPlayerFactory(*listOfNotNull("--no-video-title-show", "--quiet", "--no-audio".takeIf { System.getProperty("kumapie.shot") != null }).toTypedArray())
+        MediaPlayerFactory(*listOfNotNull("--no-video-title-show", "--quiet", "--no-sub-autodetect-file", "--no-audio".takeIf { System.getProperty("kumapie.shot") != null }).toTypedArray())
     }
 }
 
 private val ENGLISH = Regex("""(?i)\b(english|eng|en)\b""")
+private val PARTIAL = Regex("""(?i)sign|song|forced""")
 
 class VlcPlayer : ExoPlayer {
     private val mp = Vlc.factory.mediaPlayers().newEmbeddedMediaPlayer()
@@ -116,7 +117,7 @@ class VlcPlayer : ExoPlayer {
         }
 
     private fun subTrack(): Int {
-        val tracks = mp.subpictures().trackDescriptions().filter { it.id() != -1 }
+        val tracks = mp.subpictures().trackDescriptions().filter { it.id() != -1 }.sortedBy { PARTIAL.containsMatchIn(it.description().orEmpty()) }
         return (tracks.firstOrNull { ENGLISH.containsMatchIn(it.description().orEmpty()) } ?: tracks.firstOrNull())?.id() ?: -1
     }
 

@@ -140,6 +140,7 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
             Choice("Keep syncing when kumapie is closed", "Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows", if (Background.on) "On" else "Off", Background::flip)
         }
         "storage" -> {
+            SavedFolderRow()
             DeleteWatchedRow(settings)
         }
     }
@@ -190,7 +191,7 @@ private fun SyncRows() {
         Line("Your cards stay on each device; reviews, known words and progress sync. The tablet must have kumapie open or its sync switch on.",
             Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(address, { address = it }, Modifier.widthIn(min = 260.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
+            BasicTextField(address, { address = it }, Modifier.widthIn(min = 260.dp, max = 360.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
                 decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (address.isEmpty()) Line("Tablet address, e.g. 192.168.0.154", Look.mono.copy(fontSize = 13.sp)); inner() } })
             Button(if (finding) "Looking…" else "Find") {
@@ -233,7 +234,7 @@ internal fun Choice(label: String, hint: String, value: String, onClick: (() -> 
             Line(label, Look.body.copy(fontSize = 16.sp))
             Line(hint, Look.body.copy(color = Look.muted, fontSize = 12.sp))
         }
-        Line(value, Look.mono.copy(color = if (onClick != null) Look.accent else Look.muted, fontSize = 13.sp))
+        Line(value, Look.mono.copy(color = if (onClick != null) Look.accent else Look.muted, fontSize = 13.sp), Modifier.padding(start = 16.dp).widthIn(max = 380.dp))
     }
 
 @Composable
@@ -241,7 +242,7 @@ private fun Field(label: String, initial: String, mask: Boolean = false, filter:
     var text by remember { mutableStateOf(initial) }
     Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Line(label, Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
-        BasicTextField(text, { text = filter(it); save(text) }, Modifier.widthIn(min = width).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp),
+        BasicTextField(text, { text = filter(it); save(text) }, Modifier.width(width).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp),
             textStyle = Look.body.copy(fontSize = 14.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
             visualTransformation = if (mask) PasswordVisualTransformation() else VisualTransformation.None)
     }

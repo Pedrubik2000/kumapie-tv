@@ -159,11 +159,19 @@ private fun RowScope.FolderTile(settings: Settings, folder: String?, changed: (S
 }
 
 @Composable
+internal fun SavedFolderRow() {
+    val scope = rememberCoroutineScope()
+    Choice("Saved episodes", "Episodes copied from your other devices are kept here. Click to change the folder.", remember(PcShare.root) { PcShare.store.dir.path }) {
+        scope.launch { askFolder("Choose where saved episodes go")?.let(PcShare::useFolder) }
+    }
+}
+
+@Composable
 private fun DownloadsRows(settings: Settings) {
     val store = PcShare.store
     Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Choice("Saved episodes", "Episodes copied from your other devices are kept here", store.dir.path, null)
-        Choice("Free space", "Copies wait when less than ${ShareClient.MIN_FREE shr 30} GB is free", "${store.freeBytes() shr 30} GB", null)
+        SavedFolderRow()
+        Choice("Free space", "Copies wait when less than ${ShareClient.MIN_FREE shr 30} GB is free", "${remember(PcShare.root) { store.freeBytes() } shr 30} GB", null)
         Choice("Torrent cache", "Streamed torrents use a temporary cache that kumapie clears when it starts", "Automatic", null)
         DeleteWatchedRow(settings)
     }

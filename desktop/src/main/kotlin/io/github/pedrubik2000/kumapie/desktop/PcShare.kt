@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URLDecoder
@@ -32,7 +33,14 @@ object PcShare {
     private const val SPACE_CHECK_MS = 60_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queue = CopyQueue()
-    val store by lazy { SavedEpisodes.of(Japanese.context) }
+    private const val ROOT = "desktop_saved_root"
+    private val prefs = android.content.Context().getSharedPreferences("kumapie", 0)
+    private val defaultRoot get() = Japanese.context.getExternalFilesDir(null) ?: Japanese.context.filesDir
+    var root by mutableStateOf(prefs.getString(ROOT, null)?.let(::File) ?: defaultRoot)
+        private set
+    val store = SavedEpisodes { root }
+
+    fun useFolder(f: File) { prefs.edit().putString(ROOT, f.path).apply(); root = f }
     var said by mutableStateOf("")
     private const val KEEP_MS = 60_000L
     @Volatile private var last: Pair<Long, Map<String, SavedEpisodes.Meta>>? = null

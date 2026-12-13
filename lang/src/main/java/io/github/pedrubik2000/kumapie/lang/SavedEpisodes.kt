@@ -13,8 +13,9 @@ import java.net.URLEncoder
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-class SavedEpisodes(files: File) {
-    val dir = File(files, "saved")
+class SavedEpisodes(private val root: () -> File) {
+    constructor(files: File) : this({ files })
+    val dir: File get() = File(root(), "saved")
 
     data class Meta(val id: String, val titleId: String, val show: String, val number: Int, val size: Long, val savedAt: Long, val ext: String, val device: String = "", val label: String = "") {
         fun json(): JSONObject = JSONObject().put("id", id).put("titleId", titleId).put("show", show).put("number", number).put("size", size).put("savedAt", savedAt).put("ext", ext)

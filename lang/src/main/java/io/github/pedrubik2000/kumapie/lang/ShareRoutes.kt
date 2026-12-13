@@ -12,9 +12,9 @@ import java.util.zip.ZipOutputStream
 object ShareRoutes {
     private val none = ByteArray(0)
 
-    fun add(server: HubServer, context: Context, label: String, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() }) {
+    fun add(server: HubServer, context: Context, label: String, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() }, saved: SavedEpisodes = SavedEpisodes.of(context)) {
         val y = YomitanDictionaries.get(context)
-        add(server, SavedEpisodes.of(context), y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label, audio = FastAudio.dir(context), local = local) { y.all.value.map { it.folder to it.title } }
+        add(server, saved, y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label, audio = FastAudio.dir(context), local = local) { y.all.value.map { it.folder to it.title } }
     }
 
     fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, meta: (String) -> JSONObject? = { null }, label: String = "",

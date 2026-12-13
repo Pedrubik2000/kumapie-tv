@@ -60,7 +60,7 @@ internal fun AniListRows(settings: Settings, onChange: () -> Unit = {}) {
             Button("Log in with AniList", primary = true) { browse(AniList.loginUrl(AniList.TV_CLIENT)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
+            BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp, max = 480.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
                 decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line("Paste the AniList code here", Look.mono.copy(fontSize = 13.sp)); inner() } })
             Button(if (busy) "Checking…" else "Connect") {
@@ -99,7 +99,7 @@ internal fun JimakuRows(settings: Settings, onChange: () -> Unit = {}) {
             Button("Open jimaku.cc", primary = true) { browse(JIMAKU_ACCOUNT) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
+            BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp, max = 480.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
                 decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line("Paste your Jimaku key", Look.mono.copy(fontSize = 13.sp)); inner() } })
             Button(if (busy) "Checking…" else "Save") {

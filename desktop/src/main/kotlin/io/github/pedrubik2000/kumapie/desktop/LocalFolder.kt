@@ -30,11 +30,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.swing.JFileChooser
 
-private fun pickFolder(): File? = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY; dialogTitle = "Choose your videos folder" }
+private fun pickFolder(title: String): File? = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY; dialogTitle = title }
     .let { if (it.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) it.selectedFile else null }
 
+internal suspend fun askFolder(title: String): File? =
+    withContext(Dispatchers.IO) { runCatching { var f: File? = null; javax.swing.SwingUtilities.invokeAndWait { f = pickFolder(title) }; f }.getOrNull() }
+
 internal suspend fun chooseFolder(settings: Settings): String? =
-    withContext(Dispatchers.IO) { runCatching { var f: File? = null; javax.swing.SwingUtilities.invokeAndWait { f = pickFolder() }; f }.getOrNull() }?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
+    askFolder("Choose your videos folder")?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
 
 @Composable
 internal fun FolderRows(settings: Settings) {

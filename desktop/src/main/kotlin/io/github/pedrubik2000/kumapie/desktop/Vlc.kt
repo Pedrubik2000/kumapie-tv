@@ -46,6 +46,8 @@ object Vlc {
     }
 }
 
+private val ENGLISH = Regex("""(?i)\b(english|eng|en)\b""")
+
 class VlcPlayer : ExoPlayer {
     private val mp = Vlc.factory.mediaPlayers().newEmbeddedMediaPlayer()
     var frame: Image? = null
@@ -101,6 +103,30 @@ class VlcPlayer : ExoPlayer {
     val seekable: Boolean get() = mp.status().isSeekable
 
     fun open(url: String) { mp.media().startPaused(url) }
+
+    @Volatile var showSubs = false
+        set(v) {
+            field = v
+            mp.submit {
+                val track = if (v) subTrack() else -1
+                android.util.Log.i("kumapie", "player subtitles: track $track of ${mp.subpictures().trackDescriptions().map { "${it.id()}=${it.description()}" }}")
+                mp.subpictures().setTrack(track)
+                if (track != -1 && mp.status().isSeekable) mp.controls().setTime(mp.status().time())
+            }
+        }
+
+    private fun subTrack(): Int {
+        val tracks = mp.subpictures().trackDescriptions().filter { it.id() != -1 }
+        return (tracks.firstOrNull { ENGLISH.containsMatchIn(it.description().orEmpty()) } ?: tracks.firstOrNull())?.id() ?: -1
+    }
+
+    init {
+        mp.events().addMediaPlayerEventListener(object : uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter() {
+            override fun elementaryStreamSelected(mediaPlayer: MediaPlayer, type: uk.co.caprica.vlcj.media.TrackType, id: Int) {
+                if (type == uk.co.caprica.vlcj.media.TrackType.TEXT && id != -1 && !showSubs) mediaPlayer.submit { mediaPlayer.subpictures().setTrack(-1) }
+            }
+        })
+    }
 
     fun snapshot(file: java.io.File, width: Int): Boolean {
         val img = frame ?: return false

@@ -149,6 +149,11 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             hdCue?.let { (start, end) -> PcCut.line(episode.video, start, end, opus = true) }?.let { f -> try { f.readBytes() } finally { f.delete() } }
         }
         keys = handler@{ e ->
+            if (e.key == Key.Tab) {
+                val held = e.type == KeyEventType.KeyDown
+                if (player.showSubs != held) player.showSubs = held
+                return@handler true
+            }
             if (e.type != KeyEventType.KeyDown) return@handler false
             when (e.key) {
                 Key.Spacebar -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()

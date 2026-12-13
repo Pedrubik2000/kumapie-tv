@@ -14,6 +14,7 @@ internal val esOnboarding: Map<String, String> = mapOf(
     "Do you already use kumapie on another device?" to "¿Ya usas kumapie en otro dispositivo?",
     "This is my first device" to "Este es mi primer dispositivo",
     "Dictionaries from %1\$s: %2\$d of %3\$d…" to "Diccionarios de %1\$s: %2\$d de %3\$d…",
+    "Couldn't take the dictionaries from %s: pair again from Settings › Sync to retry" to "No se pudieron traer los diccionarios de %s: vuelve a emparejar en Ajustes › Sincronizar",
     "Dictionaries from %s: done" to "Diccionarios de %s: listos",
     "Couldn't take the dictionaries from %s: try again in Settings" to "No se pudieron traer los diccionarios de %s: reintenta en Ajustes",
     "Step %1\$d of %2\$d" to "Paso %1\$d de %2\$d",

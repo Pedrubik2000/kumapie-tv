@@ -113,6 +113,8 @@ class YomitanDictionaries private constructor(private val context: Context) {
         return importFile(zip, lang, replacing, replacing?.group ?: "")
     }
 
+    suspend fun exclusive(block: suspend () -> Unit) = work.withLock { withContext(Dispatchers.IO) { block() } }
+
     suspend fun installRecommended(lang: Lang, progress: (String) -> Unit): List<String> = work.withLock { withContext(Dispatchers.IO) {
         Recommended.of(lang).map { indexUrl ->
             runCatching {

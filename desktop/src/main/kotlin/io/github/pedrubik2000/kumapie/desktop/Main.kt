@@ -185,7 +185,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
             Box(Modifier.weight(1f).fillMaxSize()) {
                 when (s) {
                     is Screen.Tabbed -> when (s.tab) {
-                        Tab.HOME -> Home(addons, streams, mines, hidden, { hidden = it }, settings, openFound = { open(it, Tab.HOME) }, play = ::play)
+                        Tab.HOME -> Home(addons, streams, mines, hidden, { hidden = it }, settings, openFound = { open(it, Tab.HOME) }, play = ::play, playFound = { f, n -> screen = Screen.Stream(StreamPick(f, "${f.id}:$n", pickName(f.name, n)), screen) })
                         Tab.LIBRARY -> Library(mines, (saved + LocalFiles.founds).distinctBy { it.id }, playedAt) { open(it, Tab.LIBRARY) }
                         Tab.DISCOVER -> DiscoverScreen(addons, settings, mines) { open(it, Tab.DISCOVER) }
                         Tab.REVIEW -> ReviewScreen()

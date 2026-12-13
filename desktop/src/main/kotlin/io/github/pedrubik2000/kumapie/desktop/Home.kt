@@ -54,7 +54,7 @@ private fun label(s: Show, e: Episode) = "Episode ${e.number ?: (s.episodes.inde
 
 @Composable
 internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: List<Mine>, hidden: Map<String, Long>,
-                  onHidden: (Map<String, Long>) -> Unit, settings: Settings, openFound: (Found) -> Unit, play: (Show, Episode) -> Unit) {
+                  onHidden: (Map<String, Long>) -> Unit, settings: Settings, openFound: (Found) -> Unit, play: (Show, Episode) -> Unit, playFound: (Found, Int) -> Unit) {
     val going = ContinueHidden.row(emptyList(), streams, hidden, mines)
     var menu by remember { mutableStateOf<String?>(null) }
     var removed by remember { mutableStateOf<Show?>(null) }
@@ -69,6 +69,9 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
         going.firstOrNull()?.let { (s, e) -> item("hero") {
             Hero(addons, s, e, open = { openFound(s.found()) }, play = { play(s, e) }, menu = menu == "hero", onMenu = { menu = if (it) "hero" else null }, actions = actions(s, e)) } }
+        if (going.isEmpty()) mines.firstNotNullOfOrNull { m -> nextAired(m)?.takeIf { m.watching && m.kitsuId.isNotEmpty() }?.let { m to it } }?.let { (m, next) ->
+            item("ani-hero") { MineHero(m, "Continue watching", next, openFound, playFound) }
+        }
         if (going.size > 1) item("continue") {
             Section("Continue watching", "${going.size - 1} more")
             DragRow {
@@ -88,7 +91,7 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
                 }
             }
         }
-        if (going.isEmpty() && lists.isEmpty()) item("empty") { Caps("Nothing to continue yet: find something in Discover", Modifier.padding(start = 48.dp, top = 48.dp)) }
+        if (going.isEmpty() && lists.isEmpty()) item("new") { NewHome(settings, openFound, playFound) }
     }
     removed?.let { s ->
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black)) {

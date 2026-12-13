@@ -109,7 +109,7 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
         }
         "rd" -> RdRows(settings)
         "folder" -> FolderRows(settings)
-        "jimaku" -> JimakuRows(settings, changed)
+        "jimaku" -> JimakuRows(settings, onChange = changed)
         "review" -> {
             ReviewRows(settings)
             val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }

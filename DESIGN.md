@@ -195,6 +195,11 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   right with the accent line on its left edge. That accent line is the edge of the band, not an outline.
 - **Empty state.** A caps line, one sentence, at most one primary button. The only empty Home is "not logged in
   to AniList". There is no "main kumapie offline" state and no Japanese dictionary screen on phone or tablet.
+- **New-user Home (desktop, his pick B · Watch first, 2026-12-13; plans/mockups/kumapie-desktop-new-home).** Nothing
+  watched and no AniList lists: a hero with one easy show (label EASY TO START · NEW TO JAPANESE, PLAY EPISODE 1,
+  ABOUT THIS SHOW), a muted line "Words in the subtitles need a free Jimaku key." with ADD IT, which opens the
+  Settings key block in place (its button secondary there), then POPULAR NOW. With AniList and nothing played on
+  this PC, the hero is CONTINUE WATCHING with the next aired episode of the first Watching show.
 - **Accent picker.** A row of square swatches in setup (Language step) and in Settings; the chosen one carries a
   black check and its name is marked (phone: light underline; TV: accent caption block).
 

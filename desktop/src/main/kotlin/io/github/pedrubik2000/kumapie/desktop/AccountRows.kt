@@ -81,7 +81,7 @@ internal fun AniListRows(settings: Settings, onChange: () -> Unit = {}) {
 }
 
 @Composable
-internal fun JimakuRows(settings: Settings, onChange: () -> Unit = {}) {
+internal fun JimakuRows(settings: Settings, primary: Boolean = true, onChange: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var saved by remember { mutableStateOf(settings.jimakuKey.isNotEmpty()) }
     var pasted by remember { mutableStateOf("") }
@@ -96,7 +96,7 @@ internal fun JimakuRows(settings: Settings, onChange: () -> Unit = {}) {
         Line("Jimaku gives kumapie the Japanese lines you tap to look up words. The key is free.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
         Line("1. Make a free account on jimaku.cc. 2. Open Account and copy your API key. 3. Paste it below.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Open jimaku.cc", primary = true) { browse(JIMAKU_ACCOUNT) }
+            Button("Open jimaku.cc", primary = primary) { browse(JIMAKU_ACCOUNT) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp, max = 480.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),

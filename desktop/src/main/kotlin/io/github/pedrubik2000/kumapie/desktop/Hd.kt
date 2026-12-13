@@ -66,6 +66,8 @@ object Hd {
         pc.appAnki = anki::answer
         HdSync.local = { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
+        HdSync.log = pc.log
+        io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie")
         ready = true
         followProfile()

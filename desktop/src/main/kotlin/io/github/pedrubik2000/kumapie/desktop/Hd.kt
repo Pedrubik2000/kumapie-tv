@@ -15,9 +15,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-private const val PUMP_MS = 33
-private const val PUMP_MAX = 200
-
 object Hd {
     val pc = HachidoriPc()
     private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
@@ -72,20 +69,8 @@ object Hd {
         HdSync.log = pc.log
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie")
-        javax.swing.Timer(PUMP_MS) { pumpCefWindows() }.start()
         ready = true
         followProfile()
-    }
-
-    private val msg = com.sun.jna.platform.win32.WinUser.MSG()
-
-    private fun pumpCefWindows() {
-        val user = com.sun.jna.platform.win32.User32.INSTANCE
-        repeat(PUMP_MAX) {
-            if (!user.PeekMessage(msg, null, 0, 0, 1)) return
-            user.TranslateMessage(msg)
-            user.DispatchMessage(msg)
-        }
     }
 
     fun followProfile() = switcher.execute { runCatching { PcDicts.yomitan.followHachidori() }.onFailure { System.err.println("hachidori: profile: $it") } }

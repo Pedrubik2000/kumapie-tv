@@ -88,7 +88,9 @@ class LiveLines(
 
     private val position get() = player?.currentPosition ?: 0L
 
-    private val lead get() = if (needJimaku) LineFit.LEAD_IN else 0.0
+    @Volatile var japaneseRefs = false
+
+    private val lead get() = if (needJimaku && !japaneseRefs) LineFit.LEAD_IN else 0.0
 
     private fun led(pieces: List<Pair<Double, Double?>>) = pieces.map { (at, o) -> at to o?.plus(lead) }
 

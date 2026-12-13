@@ -87,6 +87,16 @@ class MkvIndexTest {
         assertEquals(pgsMs, starts(few))
         val even = el(0x1C53BB6B, (lineMs.map { cue(it, 3) } + lineMs.flatMap { listOf(cue(it, 4), cue(it + 2_000, 4)) }).reduce(ByteArray::plus))
         assertEquals(lineMs, starts(even))
+        val pgsFirst = track(3, 17, "S_HDMV/PGS", "Full Subs", "eng") + track(4, 17, "S_TEXT/ASS", "English", "eng")
+        val tie = el(0x1C53BB6B, (lineMs.flatMap { listOf(cue(it, 3), cue(it + 2_000, 3)) } + pgsMs.take(6).map { cue(it, 4) }).reduce(ByteArray::plus))
+        val g = java.io.File.createTempFile("episode", ".mkv").apply { writeBytes(file(pgsFirst, cues = tie)); deleteOnExit() }
+        assertEquals(pgsMs.take(6), MkvIndex.read(g.toURI().toString()).starts)
+    }
+
+    @Test fun theIndexSaysWhetherItsLinesAreJapanese() {
+        fun read(tracks: ByteArray) = MkvIndex.read(java.io.File.createTempFile("episode", ".mkv").apply { writeBytes(file(tracks)); deleteOnExit() }.toURI().toString())
+        assertTrue(read(track(4, 17, "S_TEXT/ASS", "", "jpn")).japanese)
+        assertTrue(!read(english).japanese)
     }
 
     @Test fun aSavedFileReadsLikeTheSameFileOverHttp() {

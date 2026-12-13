@@ -133,6 +133,7 @@ class Fitter(private val prefs: SharedPreferences, val id: String, private val f
         scope.launch(Dispatchers.IO) {
             val url = resolve(video) ?: run { indexDone.complete(null); return@launch }
             val index = MkvIndex.read(url)
+            live.japaneseRefs = index.japanese
             if (refit || !settled) live.seed(index.starts)
             onIndex(index)
             val ahead = index.ahead?.takeIf { !settled && !closed }?.let { a ->

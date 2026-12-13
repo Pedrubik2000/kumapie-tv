@@ -29,6 +29,17 @@ class FitterTest {
     private val own = listOf(4.07, 7.93, 10.56, 11.40, 13.96, 18.07, 20.83, 23.02, 28.44, 30.39, 31.84, 122.30)
     private val jimaku = (own.map { it + 1.1 } + listOf(50.0, 61.2, 75.5, 90.1)).map { Triple(it, it + 1.5, "これはテストです") }
 
+    @Test fun japaneseReferenceLinesGetNoLeadIn() = runBlocking {
+        val live = LiveLines(null, jimaku = { jimaku })
+        live.withoutPlayer()
+        live.japaneseRefs = true
+        val job = launch(Dispatchers.Default) { live.run() }
+        own.forEach { live.addAhead(listOf((it * 1000).toLong())) }
+        withTimeout(10_000) { while (live.fitted == null) delay(50) }
+        job.cancel()
+        assertEquals(-1.1, requireNotNull(live.fitted), 0.01)
+    }
+
     @Test fun aFitIsSavedAndTheSecondStartIsSettledWithoutFitting() = runBlocking {
         val live = LiveLines(null, jimaku = { jimaku })
         val first = Fitter(prefs, id, file, true, live)

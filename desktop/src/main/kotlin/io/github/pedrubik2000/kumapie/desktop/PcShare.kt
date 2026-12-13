@@ -41,6 +41,7 @@ object PcShare {
     val store = SavedEpisodes { root }
 
     suspend fun useFolder(picked: File): String? = withContext(Dispatchers.IO) {
+        if (queue.busy()) return@withContext "Episodes are still copying. Change the folder when they finish."
         val f = if (picked.name.equals("saved", ignoreCase = true)) picked.parentFile ?: picked else picked
         val target = File(f, "saved").apply { mkdirs() }
         if (!runCatching { File.createTempFile("kumapie", null, target).delete() }.getOrDefault(false)) return@withContext "kumapie can't write in that folder. Choose another one."
@@ -121,9 +122,14 @@ object PcShare {
 
 internal fun moveSaved(old: File, target: File) {
     if (old.canonicalPath == target.canonicalPath) return
-    old.listFiles().orEmpty().filter { it.canonicalPath != target.canonicalPath }.forEach { d ->
+    val inside = target.canonicalPath + File.separator
+    old.listFiles().orEmpty().filter { File(it, "meta.json").isFile && !inside.startsWith(it.canonicalPath + File.separator) }.forEach { d ->
         val to = File(target, d.name)
-        if (!to.exists()) runCatching { java.nio.file.Files.move(d.toPath(), to.toPath()) }.recoverCatching { d.copyRecursively(to); d.deleteRecursively() }
+        if (to.exists()) return@forEach
+        runCatching { java.nio.file.Files.move(d.toPath(), to.toPath()) }.onFailure {
+            val temp = File(target, d.name + ".moving")
+            runCatching { d.copyRecursively(temp, overwrite = true); check(temp.renameTo(to)); d.deleteRecursively() }.onFailure { temp.deleteRecursively() }
+        }
     }
 }
 

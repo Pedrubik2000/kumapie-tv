@@ -48,6 +48,8 @@ class CopyQueue(private val waitMs: Long = 500L) {
 
     fun drop(id: String) = synchronized(queued) { queued.remove(id) }
 
+    fun busy(): Boolean = synchronized(queued) { queued.isNotEmpty() }
+
     suspend fun <T> inTurn(turn: Long, block: suspend () -> T): T {
         synchronized(waiting) { waiting.add(turn) }
         try {

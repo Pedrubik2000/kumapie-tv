@@ -169,7 +169,7 @@ internal fun SavedFolderRow() {
         scope.launch {
             val picked = askFolder("Choose where saved episodes go") ?: return@launch
             said = MOVING
-            said = PcShare.useFolder(picked)
+            said = runCatching { PcShare.useFolder(picked) }.getOrElse { "Couldn't move the episodes: ${it.message}" }
         }
     }
 }

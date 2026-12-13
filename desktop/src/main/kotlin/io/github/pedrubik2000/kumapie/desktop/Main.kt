@@ -58,12 +58,13 @@ fun main(args: Array<String>) {
 internal val logFile get() = java.io.File(android.content.Context.dataDir, "log.txt")
 private const val LOG_MAX = 2L shl 20
 private const val LOG_CAP = LOG_MAX * 5
+private const val LINE_MAX = 8192
 
 internal class LogOut(private val file: java.io.File, private val cap: Long = LOG_CAP, private val home: String = System.getProperty("user.home").orEmpty()) : java.io.OutputStream() {
     private val out = java.io.FileOutputStream(file, true)
     private val line = java.io.ByteArrayOutputStream()
 
-    @Synchronized override fun write(b: Int) { if (b == '\n'.code) writeLine() else line.write(b) }
+    @Synchronized override fun write(b: Int) { if (b == '\n'.code) writeLine() else { line.write(b); if (line.size() > LINE_MAX) writeLine() } }
 
     private fun writeLine() {
         val text = io.github.pedrubik2000.kumapie.lang.CrashReports.scrub(line.toString(Charsets.UTF_8).trimEnd('\r'))

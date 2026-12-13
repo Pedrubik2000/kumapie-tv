@@ -60,7 +60,8 @@ object Store {
         keep(picture, "$stem.jpg")?.let { fields["Image"] = "<img src=\"$it\">" }
         val tags = MinedCard.tags(episode.show, Lang.JAPANESE, true).joinToString(" ")
         if (!anki) return@synchronized own.add(fields, tags)
-        runCatching { CardsTo.send(fields, tags, mediaDir) }.getOrElse { throw if (CardsTo.duplicate(it)) AlreadyThere() else it }
+        try { runCatching { CardsTo.send(fields, tags, mediaDir) }.getOrElse { throw if (CardsTo.duplicate(it)) AlreadyThere() else it } }
+        finally { mediaDir.listFiles { f -> f.name.startsWith(stem) }?.forEach { it.delete() } }
     }
 
     fun local(e: EpisodeDetail, resume: Double?): EpisodeDetail {

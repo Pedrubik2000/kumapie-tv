@@ -17,17 +17,15 @@ import java.io.File
 
 internal object CardsTo {
     const val KEY = "cards_to"
-    private const val DECK = "pc_anki_deck"
     private const val COPIED = "pc_cards_copied_to_anki"
     private const val PRESET = "pc_hd_anki_preset"
     val model: String = Lang.JAPANESE.noteTypes.first()
+    val deck: String = Lang.JAPANESE.deck
     val preset = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", MinedCard.DEF_BI to "{main-definition}",
         "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
 
     private val prefs by lazy { io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs }
     var anki by mutableStateOf(prefs.getString(KEY, null) == "anki")
-        private set
-    var deck by mutableStateOf(prefs.getString(DECK, null) ?: Lang.JAPANESE.deck)
         private set
     val copied: Boolean get() = prefs.getBoolean(COPIED, false)
 
@@ -36,12 +34,7 @@ internal object CardsTo {
     fun choose(toAnki: Boolean) {
         prefs.edit().putString(KEY, if (toAnki) "anki" else "kumapie").apply()
         anki = toAnki
-        route()
-    }
-
-    fun pickDeck(name: String) {
-        prefs.edit().putString(DECK, name).apply()
-        deck = name
+        if (!toAnki && !prefs.getBoolean(KnownSources.ANKI_ON, false)) KnownSources.clearAnki()
         route()
     }
 
@@ -49,16 +42,22 @@ internal object CardsTo {
         private set
 
     fun route() {
-        if (anki) Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
         Hd.pc.appAnki = if (anki) null else Hd.anki::answer
-        val target = if (anki) deck else Lang.JAPANESE.deck
-        val mark = "$target|$model|${preset.hashCode()}"
-        if (prefs.getString(PRESET, null) == mark) return
-        presetFailed = !Hd.pc.presetAnki(target, model, preset) && Hd.pc.enabled
-        if (!presetFailed && Hd.pc.enabled) prefs.edit().putString(PRESET, mark).apply()
+        if (!anki) return
+        Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
+        val mark = "$deck|$model|${preset.hashCode()}"
+        if (prefs.getString(PRESET, null) == mark || !Hd.pc.enabled) return
+        presetFailed = !Hd.pc.presetAnki(deck, model, preset)
+        if (!presetFailed) prefs.edit().putString(PRESET, mark).apply()
     }
 
-    fun decks(): List<String> = KnownSources.call("deckNames", JSONObject()).let { a -> (a as JSONArray).let { (0 until it.length()).map(it::getString) } }
+    class Check(val deck: Boolean, val model: Boolean)
+
+    fun check(): Check = Check(deck in names("deckNames"), model in names("modelNames"))
+
+    fun createDeck() { KnownSources.call("createDeck", JSONObject().put("deck", deck)) }
+
+    private fun names(action: String): List<String> = (KnownSources.call(action, JSONObject()) as JSONArray).let { a -> (0 until a.length()).map(a::getString) }
 
     fun send(fields: Map<String, String>, tags: String, media: File): Long {
         val sent = fields.mapValues { (_, v) -> anki(v, media) }
@@ -67,14 +66,18 @@ internal object CardsTo {
         return (KnownSources.call("addNote", JSONObject().put("note", note)) as Number).toLong()
     }
 
-    fun copyAll(notes: List<AnkiConnect.Note>, media: File): Int {
-        var n = 0
+    class Copied(val sent: Int, val failed: Int, val first: String?)
+
+    fun copyAll(notes: List<AnkiConnect.Note>, media: File): Copied {
+        var sent = 0
+        var failed = 0
+        var first: String? = null
         notes.forEach { note ->
-            runCatching { send(note.fields, note.tags.joinToString(" "), media) }.onSuccess { n++ }
-                .onFailure { if (!duplicate(it)) throw it }
+            runCatching { send(note.fields, note.tags.joinToString(" "), media) }.onSuccess { sent++ }
+                .onFailure { if (!duplicate(it)) { failed++; first = first ?: it.message } }
         }
-        prefs.edit().putBoolean(COPIED, true).apply()
-        return n
+        if (failed == 0) prefs.edit().putBoolean(COPIED, true).apply()
+        return Copied(sent, failed, first)
     }
 
     fun duplicate(t: Throwable) = t.message.orEmpty().contains("duplicate", ignoreCase = true)
@@ -97,25 +100,34 @@ internal object CardsTo {
 @androidx.compose.runtime.Composable
 internal fun CardsToRows() {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var decks by androidx.compose.runtime.remember { mutableStateOf<List<String>?>(null) }
+    var check by androidx.compose.runtime.remember { mutableStateOf<CardsTo.Check?>(null) }
     var note by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
     var mine by androidx.compose.runtime.remember { mutableStateOf<List<AnkiConnect.Note>>(emptyList()) }
-    androidx.compose.runtime.LaunchedEffect(CardsTo.anki) {
+    var again by androidx.compose.runtime.remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(CardsTo.anki, again) {
         if (!CardsTo.anki) return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { CardsTo.decks() }.onSuccess { decks = it; note = null }.onFailure { note = it.message }
+            runCatching { CardsTo.check() }.onSuccess { check = it; note = null }.onFailure { check = null; note = it.message }
             if (!CardsTo.copied) mine = runCatching { AnkiConnect.Own({ Store.own }, Store.mediaDir, File(android.content.Context.dataDir, "tmp")).notes(null) }.getOrDefault(emptyList())
         }
     }
     Choice("Cards go to", "Add to reviews and Hachidori's + send new cards here", if (CardsTo.anki) "Anki" else "kumapie") { CardsTo.choose(!CardsTo.anki) }
     if (!CardsTo.anki) return
-    Choice("Anki deck", "Click to pick the next deck", CardsTo.deck, decks?.takeIf { it.size > 1 }?.let { d -> { CardsTo.pickDeck(d[(d.indexOf(CardsTo.deck) + 1) % d.size]) } })
-    if (decks != null && CardsTo.deck !in decks.orEmpty()) Line("Anki has no deck called ${CardsTo.deck}: click Anki deck to pick one.", Look.body.copy(color = Look.accent, fontSize = 13.sp), Modifier.padding(start = 20.dp, top = 4.dp))
-    if (CardsTo.presetFailed) Line("Couldn't set Hachidori's Anki fields: open Hachidori's settings › Anki.", Look.body.copy(color = Look.accent, fontSize = 13.sp), Modifier.padding(start = 20.dp, top = 4.dp))
-    if (mine.isNotEmpty() && !CardsTo.copied) Choice("Copy my ${mine.size} kumapie cards to Anki", "Once. They stay in kumapie, hidden while cards go to Anki", "Copy") {
+    val warn = Look.body.copy(color = Look.accent, fontSize = 13.sp)
+    val c = check
+    Choice("Anki deck", "Same deck and note type as on your tablet: ${CardsTo.model}", CardsTo.deck, null)
+    if (c != null && !c.deck) Choice("Anki has no ${CardsTo.deck} deck", "Click to make it in Anki", "Make it") {
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { CardsTo.createDeck() }.onFailure { note = it.message }; again++ }
+    }
+    if (c != null && !c.model) Line("Anki has no ${CardsTo.model} note type, so cards can't be added. Import it into Anki first.", warn, Modifier.padding(start = 20.dp, top = 4.dp), maxLines = 2)
+    if (CardsTo.presetFailed) Line("Couldn't set Hachidori's Anki fields: open Hachidori's settings › Anki.", warn, Modifier.padding(start = 20.dp, top = 4.dp))
+    if (mine.isNotEmpty() && !CardsTo.copied && c?.deck == true && c.model) Choice("Copy my ${mine.size} kumapie cards to Anki", "Once. They stay in kumapie, hidden while cards go to Anki", "Copy") {
         note = "Copying…"
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { CardsTo.copyAll(mine, Store.mediaDir) }.onSuccess { n -> note = "Copied $n cards to ${CardsTo.deck}"; mine = emptyList() }.onFailure { note = it.message }
+            runCatching { CardsTo.copyAll(mine, Store.mediaDir) }.onSuccess { r ->
+                note = "Copied ${r.sent} cards to ${CardsTo.deck}" + if (r.failed > 0) "; ${r.failed} failed (${r.first}). Copy again to retry them." else ""
+                if (r.failed == 0) mine = emptyList()
+            }.onFailure { note = it.message }
         }
     }
     note?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(start = 20.dp, top = 4.dp), maxLines = 2) }

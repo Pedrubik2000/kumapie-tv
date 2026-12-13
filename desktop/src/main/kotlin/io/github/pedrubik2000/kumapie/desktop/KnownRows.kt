@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -74,7 +75,7 @@ fun KnownWordsRows(settings: Settings) {
         if (!jitenBusy) choose(if (choice == null) Jiten.TOPS[2] to Jiten.SETS.keys else null)
     }
     choice?.let { (top, sets) ->
-        Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Jiten.TOPS.forEach { Chip("Top $it", it == top) { if (!jitenBusy) choose(it to sets) } }
             Jiten.SETS.forEach { (key, label) -> Chip(label, key in sets) { if (!jitenBusy) choose(top to if (key in sets) sets - key else sets + key) } }
         }
@@ -85,21 +86,23 @@ fun KnownWordsRows(settings: Settings) {
         pickList()?.let { f -> said = runCatching { imported = KnownSources.importFile(f); "" }.getOrElse { "Couldn't read that file: ${it.message}" } }
     }
     if (imported > 0) Choice("Remove the known words list", "Its words go back to unknown", "Remove") { KnownSources.clearImported(); imported = 0 }
-    Choice("Count words from Anki", "Reads a deck from Anki on this PC through AnkiConnect; Anki must be running",
+    if (CardsTo.anki) Line("Cards go to Anki, so the ${CardsTo.deck} deck counts by itself.", Look.mono, Modifier.padding(start = 20.dp, top = 4.dp))
+    else Choice("Count words from Anki", "Reads decks from Anki on this PC through AnkiConnect; Anki must be running",
         if (!ankiOn) "Off" else if (ankiCount > 0) "On · $ankiCount words" else "On") {
         ankiOn = !ankiOn
         settings.prefs.edit().putBoolean(KnownSources.ANKI_ON, ankiOn).apply()
         if (ankiOn) readAnki() else { KnownSources.clearAnki(); ankiCount = 0; said = "" }
     }
-    if (ankiOn) {
-        var deck by remember { mutableStateOf(settings.ankiDecks(lang).first()) }
+    if (ankiOn && !CardsTo.anki) {
+        var decks by remember { mutableStateOf(settings.ankiDecks(lang).joinToString(", ")) }
+        fun save() = decks.split(',').map(String::trim).filter(String::isNotEmpty).let { if (it.isNotEmpty() && it != settings.ankiDecks(lang)) settings.setAnkiDecks(lang, it) }
         Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line("Anki deck", Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
-            BasicTextField(deck, { deck = it; settings.setAnkiDecks(lang, listOf(it).filter(String::isNotBlank)) },
-                Modifier.width(320.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp),
+            Line("Anki decks", Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
+            BasicTextField(decks, { decks = it },
+                Modifier.width(320.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp).onFocusChanged { if (!it.isFocused) save() },
                 textStyle = Look.body.copy(fontSize = 14.sp), singleLine = true, cursorBrush = SolidColor(Look.accent))
         }
-        if (!busy) Choice("Read Anki again", "Reviewed cards only; also re-read once a day when you open this page", "Read  ›") { readAnki() }
+        if (!busy) Choice("Read Anki again", "Reviewed cards only; also re-read once a day when you open this page", "Read  ›") { save(); readAnki() }
     }
     if (said.isNotEmpty()) Line(said, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
 }

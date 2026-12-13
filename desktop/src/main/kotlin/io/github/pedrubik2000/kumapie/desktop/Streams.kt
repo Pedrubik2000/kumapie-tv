@@ -272,7 +272,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
         r.getOrNull()?.takeIf { it.isNotEmpty() } ?: run { problem = Jimaku.why(show, number, r.exceptionOrNull()); own.orEmpty() }
     }
     step(Stage.SUBS, if (problem != null) "0 lines" else "${lines.size} lines" + if (ownUsed != null) " · from the video" else "")
-    val chars = PcCharacters.open(settings, id)
+    val chars = withContext(Dispatchers.IO) { PcCharacters.open(settings, id) }
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
         ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }

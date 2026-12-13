@@ -127,7 +127,7 @@ object DeviceSync {
         with(settings)?.let { withPort(it.address) to it.name } ?: port?.takeIf { it > 0 && runsHub(settings) }?.let { "127.0.0.1:$it" to me }
 
     fun sibling(context: Context, secret: String): Pair<String, String> {
-        require(secret.length >= 32) { "secret: at least 32 characters" }
+        require(secret.length in 32..256) { "secret: 32 to 256 characters" }
         val settings = Settings(context)
         val me = Progress.of(context).device
         val peer = with(settings)

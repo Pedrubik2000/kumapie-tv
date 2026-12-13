@@ -188,7 +188,7 @@ object PcHub {
         else PcSync.peer.takeIf { it.paired() }?.let { it.hub() to PcSync.prefsForHub.get(PeerSync.NAME).orEmpty() }
     fun mainApp(): String = if (on) SyncProtocol.KUMAPIE else PcSync.prefsForHub.get(PeerSync.HUB_APP)?.ifBlank { null } ?: SyncProtocol.KUMAPIE
     fun sibling(secret: String): Pair<String, String> {
-        require(secret.length >= 32) { "secret: at least 32 characters" }
+        require(secret.length in 32..256) { "secret: 32 to 256 characters" }
         val me = PcSync.peer.deviceName()
         if (!on) {
             val mine = PcSync.prefsForHub.get(PeerSync.SECRET)?.takeIf { PcSync.peer.paired() } ?: error("no main hub")

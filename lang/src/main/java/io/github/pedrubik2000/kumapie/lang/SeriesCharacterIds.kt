@@ -16,7 +16,7 @@ object SeriesCharacterIds {
     private val GONE = setOf("COMPLETED", "DROPPED")
 
     fun idOf(title: String) = title.takeIf { it.startsWith(TITLE) }?.removePrefix(TITLE)?.trimStart(':', '-')?.substringBefore(' ')?.toIntOrNull()
-    fun title(anilistId: Int, name: String) = "$TITLE-$anilistId ${name.replace(Regex("""[<>:"/\\|?*]"""), " ").trim()}"
+    fun title(anilistId: Int, name: String) = "$TITLE-$anilistId ${name.replace(Regex("""[<>:"/\\|?*]"""), " ")}".trimEnd(' ', '.')
 
     fun workOf(s: Settings, kitsu: String): Pair<Int, Mine?>? {
         val work = AniListLists.cached(s.prefs, s.anilist).firstOrNull { "kitsu:" + it.kitsuId == kitsu }

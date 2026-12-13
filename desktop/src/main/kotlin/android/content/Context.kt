@@ -22,8 +22,8 @@ open class Context {
 }
 
 class SharedPreferences private constructor(private val file: File) {
-    private val map: MutableMap<String, Any?> = runCatching { file.readParsed { JSONObject(it).toMap() } }
-        .onFailure { System.err.println("kumapie: prefs: $it") }.getOrNull() ?: mutableMapOf()
+    private val read = runCatching { file.readParsed { JSONObject(it).toMap() } }.onFailure { System.err.println("kumapie: prefs: $it (not saved until restart)") }
+    private val map: MutableMap<String, Any?> = read.getOrNull() ?: mutableMapOf()
 
     val all: Map<String, *> get() = synchronized(map) { map.mapValues { (_, v) -> if (v is List<*>) v.map { it.toString() }.toSet() else v } }
     fun contains(key: String) = synchronized(map) { key in map }
@@ -51,7 +51,7 @@ class SharedPreferences private constructor(private val file: File) {
         fun commit(): Boolean = synchronized(map) {
             if (clear) map.clear()
             puts.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v }
-            file.replaceText(JSONObject(map.mapValues { (_, v) -> if (v is List<*>) JSONArray(v) else v }).toString())
+            if (read.isSuccess) file.replaceText(JSONObject(map.mapValues { (_, v) -> if (v is List<*>) JSONArray(v) else v }).toString())
             true
         }
         fun apply() { commit() }

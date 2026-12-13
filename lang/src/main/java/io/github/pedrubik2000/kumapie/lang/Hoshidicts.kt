@@ -57,7 +57,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     private fun reload() { synchronized(this) {
         if (!stamp.changed(force = true)) return
-        (synchronized(listLock) { stamp.mark(); runCatching { load() }.onFailure { Log.w("kumapie", "yomitan list: $it") }.getOrNull() } ?: return).let { closeAll(); _all.value = it; _shown.value = it.filterNot { d -> d.hidden }; version++ }
+        (synchronized(listLock) { runCatching { load() }.onFailure { Log.w("kumapie", "yomitan list: $it") }.getOrNull()?.also { stamp.mark() } } ?: return).let { closeAll(); _all.value = it; _shown.value = it.filterNot { d -> d.hidden }; version++ }
     } }
 
     suspend fun importSeries(zip: File) = work.withLock { withContext(Dispatchers.IO) { importFile(zip, Lang.JAPANESE, null) } }
@@ -273,7 +273,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     private fun edit(change: (List<Dict>) -> List<Dict>) {
         closeAll()
-        synchronized(listLock) { stamp.mark(); _all.value = runCatching { load() }.getOrElse { Log.w("kumapie", "yomitan list not changed: $it"); return }; save(change(_all.value)) }
+        synchronized(listLock) { _all.value = load(); stamp.mark(); save(change(_all.value)) }
         kotlin.concurrent.thread(isDaemon = true, name = "hd-dicts-changed") { runCatching { HdSync.changed() }.onFailure { HdSync.log("hachidori: dictionary change not sent: $it") } }
     }
 

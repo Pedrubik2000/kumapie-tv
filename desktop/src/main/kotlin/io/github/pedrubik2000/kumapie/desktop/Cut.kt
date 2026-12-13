@@ -29,12 +29,12 @@ object PcCut {
             mp.controls().stop()
             mp.release()
         }
-        if (finished && opus) out.writeBytes(withoutSkeleton(out.readBytes()))
+        if (finished && opus) runCatching { withoutSkeleton(out.readBytes()) }.onSuccess { out.writeBytes(it) }
         out.takeIf { finished && it.length() > 2048 } ?: run { out.delete(); null }
     }.getOrNull()
 
     internal fun withoutSkeleton(ogg: ByteArray): ByteArray {
-        val pages = generateSequence(0) { at -> at + pageSize(ogg, at) }.takeWhile { it + 27 <= ogg.size }.map { at -> at to pageSize(ogg, at) }.toList()
+        val pages = generateSequence(0) { at -> at + pageSize(ogg, at) }.takeWhile { it + 27 <= ogg.size && it + 27 + (ogg[it + 26].toInt() and 0xff) <= ogg.size && it + pageSize(ogg, it) <= ogg.size }.map { at -> at to pageSize(ogg, at) }.toList()
         fun serial(at: Int) = (14..17).fold(0L) { v, i -> v or ((ogg[at + i].toLong() and 0xff) shl (8 * (i - 14))) }
         fun body(at: Int) = at + 27 + (ogg[at + 26].toInt() and 0xff)
         val skeleton = pages.firstOrNull { (at, _) -> String(ogg, body(at), minOf(8, ogg.size - body(at)), Charsets.ISO_8859_1) == "fishead\u0000" }?.let { serial(it.first) }

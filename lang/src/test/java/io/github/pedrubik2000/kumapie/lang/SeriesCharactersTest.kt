@@ -30,5 +30,7 @@ class SeriesCharactersTest {
         assertEquals(21709, SeriesCharacterIds.idOf("kumapie series characters · al:21709"))
         assertEquals("kumapie series characters · al-20946 Re Zero  a b", SeriesCharacterIds.title(20946, "Re:Zero? a\\b"))
         assertEquals(20946, SeriesCharacterIds.idOf(SeriesCharacterIds.title(20946, "Re:Zero")))
+        assertEquals("kumapie series characters · al-7", SeriesCharacterIds.title(7, ""))
+        assertEquals("kumapie series characters · al-7 Show", SeriesCharacterIds.title(7, "Show..."))
     }
 }

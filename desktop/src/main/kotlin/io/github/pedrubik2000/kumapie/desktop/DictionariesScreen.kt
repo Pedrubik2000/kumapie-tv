@@ -54,7 +54,7 @@ fun DictionariesPage(onBack: () -> Unit) = SubtitlePage("Dictionaries", onBack) 
 
     Line("Dictionaries (Yomitan)", Look.mincho(20.sp), Modifier.padding(bottom = 8.dp))
     val mine = all.filter { it.lang == lang.code }
-    if (mine.isEmpty()) Line("No Japanese dictionaries yet. Import Yomitan .zip files (e.g. Jitendex).",
+    if (mine.isEmpty()) Line("No Japanese dictionaries yet. Download the recommended ones, or import Yomitan .zip files.",
         Look.body.copy(color = Look.muted, fontSize = 14.sp), Modifier.padding(bottom = 8.dp), maxLines = 2)
     mine.forEachIndexed { i, d ->
         Row(Modifier.fillMaxWidth().background(block(if (i % 2 == 0) 6 else 3)).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),

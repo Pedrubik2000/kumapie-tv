@@ -185,27 +185,6 @@ class AloneStream(
             return maxOf(done, p.size)
         }
 
-        fun shift(ctl: io.github.pedrubik2000.kumapie.player.SceneController, prefs: SharedPreferences, by: Double) {
-            ctl.shift(by)
-            nudge(prefs, ctl.episode.id, by)
-        }
-
-        fun nudge(prefs: SharedPreferences, id: String, by: Double) {
-            val total = nudge(prefs, id) + by
-            prefs.edit().putFloat(nudgeKey(prefs, id), total.toFloat()).putBoolean(handKey(prefs, id), isHand(total)).apply()
-        }
-
-        fun clearNudge(prefs: SharedPreferences, id: String): Double {
-            val was = nudge(prefs, id)
-            prefs.edit().remove(nudgeKey(prefs, id)).remove(handKey(prefs, id)).apply()
-            return was
-        }
-
-        fun isHand(total: Double) = kotlin.math.abs(total) > 1.0
-
-        fun reset(ctl: io.github.pedrubik2000.kumapie.player.SceneController, prefs: SharedPreferences) {
-            ctl.shift(-clearNudge(prefs, ctl.episode.id))
-        }
 
         fun prefetch(context: android.content.Context, prefs: SharedPreferences, going: List<Pair<io.github.pedrubik2000.kumapie.data.Show, io.github.pedrubik2000.kumapie.data.Episode>>, max: Int = 5) {
             val key = prefs.getString("jimaku_key", "").orEmpty()

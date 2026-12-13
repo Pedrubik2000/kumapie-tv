@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -125,6 +127,24 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         }
     }
     fun setVolume(v: Int) { volume = v.coerceIn(0, 150); player.volume = volume }
+    var note by remember { mutableStateOf<String?>(null) }
+    var noteAt by remember { mutableLongStateOf(0L) }
+    var timing by remember { mutableStateOf(io.github.pedrubik2000.kumapie.lang.FitKeys.kept(settings.prefs, episode.id)) }
+    fun say(s: String) { note = s; noteAt = android.os.SystemClock.uptimeMillis() }
+    fun nudge(by: Double) {
+        io.github.pedrubik2000.kumapie.lang.FitKeys.shift(ctl, settings.prefs, by)
+        timing = io.github.pedrubik2000.kumapie.lang.FitKeys.kept(settings.prefs, episode.id)
+        say("Subtitles %s %.1f s · timing %s".format(java.util.Locale.ROOT, if (by < 0) "earlier" else "later", kotlin.math.abs(by), offsetText(timing)))
+    }
+    fun resetTiming() {
+        io.github.pedrubik2000.kumapie.lang.FitKeys.reset(ctl, settings.prefs)
+        timing = 0.0
+        say("Subtitle timing reset")
+    }
+    fun togglePause() {
+        ctl.togglePauseAtSceneEnd()
+        say(if (ctl.pauseAtSceneEnd) "Pause after each line: on" else "Pause after each line: off")
+    }
 
     LaunchedEffect(Unit) {
         player.open(episode.video)
@@ -165,6 +185,9 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 Key.DirectionDown -> setVolume(volume - 10)
                 Key.F -> toggleFullscreen()
                 Key.M -> mine()
+                Key.P -> togglePause()
+                Key.Z -> if (e.isCtrlPressed) return@handler false else nudge(if (e.isShiftPressed) -1.0 else -0.1)
+                Key.X -> if (e.isCtrlPressed) return@handler false else nudge(if (e.isShiftPressed) 1.0 else 0.1)
                 Key.Escape -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else if (fullScreen) toggleFullscreen() else onClose()
                 else -> return@handler false
             }
@@ -193,6 +216,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         })
         if (chrome || picker.isOpen) TopBar(ctl, label, onClose)
         Japanese.status?.let { Line(it, Look.mono, Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) }
+        note?.takeIf { now - noteAt < 1_800 }?.let { Line(it, Look.mono.copy(color = Look.ink), Modifier.align(Alignment.TopCenter).padding(top = 96.dp).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 8.dp)) }
         if (failed) Column(Modifier.align(Alignment.Center).background(Color.Black).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Caps("Can't open the video", color = Look.ink, size = 16.sp)
             Button("Back", primary = true, onClick = onClose)
@@ -216,7 +240,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) })
         }
         if (Hd.on && Hd.ready) HdOverlay(density)
-        if (chrome && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, Modifier.align(Alignment.BottomCenter))
+        if (chrome && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, timing, ::nudge, ::resetTiming, ::togglePause, Modifier.align(Alignment.BottomCenter))
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
             FinishScreen(settings, titleId, "${label.ifEmpty { "Episode" }} finished", onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
         }
@@ -237,10 +261,12 @@ private fun TopBar(ctl: SceneController, label: String, onClose: () -> Unit) {
     }
 }
 
+internal fun offsetText(s: Double): String = "%+.1f s".format(java.util.Locale.ROOT, if (kotlin.math.abs(s) < 0.05) 0.0 else s)
+
 private fun clock(s: Double): String { val t = s.toInt().coerceAtLeast(0); return "%d:%02d".format(t / 60, t % 60) }
 
 @Composable
-private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setVolume: (Int) -> Unit, modifier: Modifier) {
+private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setVolume: (Int) -> Unit, timing: Double, nudge: (Double) -> Unit, reset: () -> Unit, togglePause: () -> Unit, modifier: Modifier) {
     val total = player.duration / 1000.0
     val at = ctl.position
     Row(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
@@ -254,6 +280,14 @@ private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setV
             Progress(if (total > 0) (at / total).toFloat() else 0f, Modifier.fillMaxWidth())
         }
         Line("← → line", Look.mono)
+        Line(if (ctl.pauseAtSceneEnd) "P pause after line: on" else "P pause after line: off", Look.mono.copy(color = if (ctl.pauseAtSceneEnd) Look.ink else Look.muted), Modifier.clicks(togglePause))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Line("−0.5", Look.mono, Modifier.clicks { nudge(-0.5) })
+            Line("timing ${offsetText(timing)}", Look.mono.copy(color = Look.ink))
+            Line("+0.5", Look.mono, Modifier.clicks { nudge(0.5) })
+            Line("Z X ±0.1", Look.mono)
+            if (kotlin.math.abs(timing) >= 0.05) Line("Reset", Look.mono.copy(color = Look.accent), Modifier.clicks(reset))
+        }
         Line("🔈", Look.body, Modifier.clicks { setVolume(if (volume > 0) 0 else 100) })
         Box(Modifier.width(70.dp).height(16.dp).pointerInput(Unit) {
             detectTapGestures { p -> setVolume((150 * p.x / size.width).toInt()) }

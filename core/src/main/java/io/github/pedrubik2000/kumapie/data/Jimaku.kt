@@ -48,14 +48,31 @@ object Jimaku {
 
     @Volatile var cache: java.io.File? = null
 
-    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false): List<Line> {
+    suspend fun files(key: String, show: String, season: Int?, episode: Int?, videoName: String = ""): List<Pair<String, String>> {
+        if (key.isBlank()) error("Jimaku needs your API key (free, jimaku.cc): add it in Settings")
         val media = runCatching { anilist(show, season) }.getOrNull()
         fun search(q: String) = "$API/entries/search?anime=true&$q"
         var entries = JSONArray(BodyText.text(get(search(media?.let { "anilist_id=${it.first}" } ?: "query=${enc(show)}"), key)))
         if (entries.length() == 0 && media != null) entries = JSONArray(BodyText.text(get(search("query=${enc(media.second)}"), key)))
         if (entries.length() == 0) return emptyList()
         val files = JSONArray(BodyText.text(get("$API/entries/${entries.getJSONObject(0).getInt("id")}/files", key)))
-        val ranked = rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
+        return rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
+    }
+
+    suspend fun picked(key: String, file: Pair<String, String>, show: String, season: Int?, episode: Int?, videoName: String = "", songs: Boolean = false): List<Line> {
+        val all = read(key, file, episode, songs)
+        val ja = japanese(all)?.takeIf { it.isNotEmpty() } ?: error(tr("%s has no Japanese lines", file.first))
+        lastName = file.first
+        keep(show, season, episode, videoName, ja, songs = songs)
+        return ja
+    }
+
+    fun why(show: String, episode: Int?, error: Throwable?): String = error?.message?.takeIf { it.isNotBlank() }
+        ?: if (episode == null) tr("Jimaku has no Japanese subtitles for %s", show) else tr("Jimaku has no Japanese subtitles for %1\$s episode %2\$d", show, episode)
+
+    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false): List<Line> {
+        val ranked = files(key, show, season, episode, videoName)
+        if (ranked.isEmpty()) return emptyList()
         if (skip > 0) return ranked.getOrNull(skip)?.let { f -> japanese(attempt(key, f, episode, songs).orEmpty()).orEmpty().also { lastName = f.first } }.orEmpty()
         var best: Triple<Int, String, List<Line>>? = null
         var failed = 0

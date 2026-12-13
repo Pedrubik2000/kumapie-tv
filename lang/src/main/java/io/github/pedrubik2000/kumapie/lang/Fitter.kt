@@ -52,6 +52,28 @@ open class FitKeys {
 
     fun kept(prefs: SharedPreferences, id: String): Double = nudge(prefs, id)
 
+    fun nudge(prefs: SharedPreferences, id: String, by: Double) {
+        val total = nudge(prefs, id) + by
+        prefs.edit().putFloat(nudgeKey(prefs, id), total.toFloat()).putBoolean(handKey(prefs, id), isHand(total)).apply()
+    }
+
+    fun clearNudge(prefs: SharedPreferences, id: String): Double {
+        val was = nudge(prefs, id)
+        prefs.edit().remove(nudgeKey(prefs, id)).remove(handKey(prefs, id)).apply()
+        return was
+    }
+
+    fun isHand(total: Double) = kotlin.math.abs(total) > 1.0
+
+    fun shift(ctl: io.github.pedrubik2000.kumapie.player.SceneController, prefs: SharedPreferences, by: Double) {
+        ctl.shift(by)
+        nudge(prefs, ctl.episode.id, by)
+    }
+
+    fun reset(ctl: io.github.pedrubik2000.kumapie.player.SceneController, prefs: SharedPreferences) {
+        ctl.shift(-clearNudge(prefs, ctl.episode.id))
+    }
+
     fun fileKey(id: String) = "alone_file_" + Addons.titleOf(StreamedEpisode.addonId(id))
 
     fun episodeNumber(id: String) = id.substringAfterLast(':').toIntOrNull()

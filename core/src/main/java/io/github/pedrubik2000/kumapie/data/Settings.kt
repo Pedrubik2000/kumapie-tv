@@ -9,6 +9,7 @@ class Settings(context: Context) {
     val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
 
     init {
+        if (!prefs.contains(PAUSE_END_DEFAULT)) prefs.edit().putBoolean(PAUSE_END_DEFAULT, prefs.contains("onboarded") || prefs.contains("desktop_setup_done")).apply()
         io.github.pedrubik2000.kumapie.i18n.Tr.use(menuLanguage)
         Lang.speaker = speaks
     }
@@ -101,7 +102,7 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putBoolean("pause_at_scene_start", value).apply()
 
     var pauseAtSceneEnd: Boolean
-        get() = prefs.getBoolean("pause_at_scene_end", true)
+        get() = prefs.getBoolean("pause_at_scene_end", prefs.getBoolean(PAUSE_END_DEFAULT, false))
         set(value) = prefs.edit().putBoolean("pause_at_scene_end", value).apply()
 
     var playThroughKnown: Boolean
@@ -192,6 +193,7 @@ class Settings(context: Context) {
     fun setAnkiReadingField(lang: Lang, field: String) = prefs.edit().putString("anki_reading_${lang.code}", field).apply()
 
     companion object {
+        const val PAUSE_END_DEFAULT = "pause_end_default"
         const val TORRENTS = "torrents_on"
         const val SONG_LYRICS = "song_lyrics"
     }

@@ -101,7 +101,9 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     DisposableEffect(Unit) { onDispose { s?.leave(); s?.close() } }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { s?.leave() }
     LaunchedEffect(live) { live.run() }
-    LaunchedEffect(live.noLines) { if (live.noLines && error == null) error = tr("No Japanese subtitles: none in this file, none on Jimaku") }
+    val fix = remember(live) { io.github.pedrubik2000.kumapie.player.JimakuFix(live, library.settings.prefs, query["show"].orEmpty(), io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(query["id"].orEmpty()), file) }
+    var why by remember(live) { mutableStateOf<String?>(null) }
+    LaunchedEffect(live.noLines) { if (live.noLines) why = error ?: io.github.pedrubik2000.kumapie.data.Jimaku.why(query["show"].orEmpty(), io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(query["id"].orEmpty()), null) }
     DisposableEffect(Unit) {
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -182,6 +184,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             }
             WaitPanel(library, query, shown, error, playing && !videoFailed && !(s != null && loaded), torrent, d, live.noLines, onBack)
         }
+        if (s != null && live.noLines && d == null) JimakuPanel(fix, why, { why = it }, Modifier.align(Alignment.Center))
     }
 }
 

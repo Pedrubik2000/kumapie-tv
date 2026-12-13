@@ -153,7 +153,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                     if (page.episodes.isNotEmpty()) Row(Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                         Caps("Episodes", color = Look.ink, size = 13.sp)
                         Line("${page.episodes.size}", Look.mono.copy(color = Look.accent))
-                        Line("click = choose a file · right-click = mark watched", Look.mono)
+                        Line("click = play · right-click = other files, mark watched", Look.mono)
                         SpoilerSwitch()
                     }
                 }
@@ -162,7 +162,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                 val id = e.getString("id")
                 val hide = NoSpoilers.hides(e.optBoolean("watched"), page.resuming?.id == id)
                 Box {
-                    Column(Modifier.onClick { page.others(e) }.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = id }) {
+                    Column(Modifier.onClick { auto(e) }.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary)) { menu = id }) {
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                             UrlImage(e.optString("thumb"), Modifier.fillMaxSize().spoiler(hide)) {
                                 UrlImage(shown.background.ifEmpty { shown.poster }, Modifier.fillMaxSize(), Alignment.TopCenter)
@@ -179,7 +179,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                         Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
                         Line(listOf(if (hide) "" else e.optString("title"), e.optString("source")).filter { it.isNotBlank() }.joinToString(" · "), Look.mono, Modifier.padding(top = 2.dp))
                     }
-                    if (menu == id) EpisodeMenu(e.optBoolean("watched"), onDismiss = { menu = null }) {
+                    if (menu == id) EpisodeMenu(e.optBoolean("watched"), onDismiss = { menu = null }, others = { menu = null; page.others(e) }) {
                         menu = null
                         val was = e.optBoolean("watched")
                         scope.launch {
@@ -250,7 +250,10 @@ private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: 
     }
 }
 
-private class Started(val query: Map<String, String>, val episode: EpisodeDetail, val fit: PcFit?)
+private class Started(val query: Map<String, String>, val episode: EpisodeDetail, val fit: PcFit?, val subsProblem: String? = null)
+
+internal const val JIMAKU_NAME = "jimaku_name"
+internal const val JIMAKU_URL = "jimaku_url"
 
 private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone, step: (String) -> Unit): Started {
     val id = query["id"].orEmpty()
@@ -258,7 +261,14 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val number = id.substringAfterLast(':').toIntOrNull()
     val file = query["file"].orEmpty()
     val own = withContext(Dispatchers.IO) { LocalFiles.subtitles(start.url) }
-    val lines = own?.takeIf { it.size >= LocalFiles.MIN_LINES } ?: runCatching { Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics) }.getOrDefault(emptyList()).ifEmpty { own.orEmpty() }
+    val chosen = query[JIMAKU_URL]?.let { (query[JIMAKU_NAME] ?: it) to it }
+    var problem: String? = null
+    val lines = own?.takeIf { it.size >= LocalFiles.MIN_LINES && chosen == null } ?: runCatching {
+        if (chosen != null) Jimaku.picked(settings.jimakuKey, chosen, show, null, number, file, settings.songLyrics)
+        else Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics)
+    }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.let { r ->
+        r.getOrNull()?.takeIf { it.isNotEmpty() } ?: run { problem = Jimaku.why(show, number, r.exceptionOrNull()); own.orEmpty() }
+    }
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
         ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }
@@ -275,7 +285,8 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     } finally { if (words == null) fit?.close() }
     val plain = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }
         .mapIndexed { i, s -> s.copy(id = "$i", index = i) }
-    return Started(query, words ?: EpisodeDetail(StreamedEpisode.id(id), pick.title.shownName, pick.name, "ja", 0.0, start.url, start.resumeAt, plain, emptyMap()), fit.takeIf { words != null })
+    return Started(query, words ?: EpisodeDetail(StreamedEpisode.id(id), pick.title.shownName, pick.name, "ja", 0.0, start.url, start.resumeAt, plain, emptyMap()), fit.takeIf { words != null },
+        problem.takeIf { lines.isEmpty() || chosen != null })
 }
 
 private const val NO_LINES_END = 6 * 3600.0
@@ -303,7 +314,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
             }
             step = "Looking for subtitles…"
             streamEpisode(settings, pick, query, start) { step = it }.let { s ->
-                try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit) } catch (e: Exception) { s.fit?.close(); throw e }
+                try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit, s.subsProblem) } catch (e: Exception) { s.fit?.close(); throw e }
             }
         }.onSuccess { started = it }.onFailure { error = it.message ?: "$it" }
     }
@@ -323,16 +334,24 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
                 Line(pick.title.shownName, Look.mincho(28.sp))
                 Caps(step, Modifier.padding(top = 12.dp))
             }
-            else -> ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, next?.let { n -> { onPlay(n) } }, onClose,
-                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
+            else -> {
+                ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, next?.let { n -> { onPlay(n) } }, onClose,
+                    remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
+                s.subsProblem?.let { why ->
+                    SubsProblem(settings, pick, s.query["show"] ?: pick.title.name, s.query["file"].orEmpty(), why, Modifier.align(Alignment.TopCenter).padding(top = 72.dp),
+                        retry = { onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query - JIMAKU_NAME - JIMAKU_URL)) },
+                        use = { f -> onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query + (JIMAKU_NAME to f.first) + (JIMAKU_URL to f.second))) })
+                }
+            }
         }
     }
 }
 
 @Composable
-internal fun EpisodeMenu(watched: Boolean, onDismiss: () -> Unit, toggle: () -> Unit) {
+internal fun EpisodeMenu(watched: Boolean, onDismiss: () -> Unit, others: () -> Unit, toggle: () -> Unit) {
     Popup(alignment = Alignment.BottomStart, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true), content = {
         Column(Modifier.width(220.dp).background(Color.Black).drawBehind { drawRect(Look.accent, size = Size(3.dp.toPx(), size.height)) }.padding(vertical = 6.dp)) {
+            Line("Other files…", Look.body, Modifier.fillMaxWidth().clicks(others).padding(horizontal = 16.dp, vertical = 9.dp))
             Line(if (watched) "Mark as not watched" else "Mark as watched", Look.body,
                 Modifier.fillMaxWidth().clicks(toggle).padding(horizontal = 16.dp, vertical = 9.dp))
         }

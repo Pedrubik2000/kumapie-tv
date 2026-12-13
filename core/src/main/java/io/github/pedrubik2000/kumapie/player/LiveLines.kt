@@ -74,6 +74,9 @@ class LiveLines(
         ahead.addAll(startsMs)
     }
     private var triedOthers = false
+    private val offered = kotlinx.coroutines.channels.Channel<List<Triple<Double, Double, String>>>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    fun offer(found: List<Triple<Double, Double, String>>) { offered.trySend(found) }
 
     init {
         player?.let {
@@ -139,10 +142,17 @@ class LiveLines(
     }
 
     suspend fun run() = kotlinx.coroutines.coroutineScope {
-        val got = japanese(runCatching { jimaku() }.getOrDefault(emptyList()))
+        var got = japanese(runCatching { jimaku() }.getOrDefault(emptyList()))
         if (got.isNotEmpty()) { starts = said(got); lines = got }
         while (source.isEmpty() && !needJimaku) delay(50)
-        if (got.isEmpty()) { noLines = needJimaku; return@coroutineScope }
+        if (got.isEmpty()) {
+            noLines = needJimaku
+            if (!needJimaku) return@coroutineScope
+            while (got.isEmpty()) got = japanese(offered.receive())
+            noLines = false
+            starts = said(got)
+            lines = got
+        }
         if (needJimaku) source = "jimaku"
         while (true) {
             if (feed(ahead, refs, heard, fitted == null) > 0) tried = -1

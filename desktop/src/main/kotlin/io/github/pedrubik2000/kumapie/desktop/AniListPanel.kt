@@ -47,10 +47,11 @@ internal fun entryLine(e: AniList.Entry, format: String) = listOfNotNull(statusL
 
 
 @Composable
-fun AniListLine(settings: Settings, titleId: String, modifier: Modifier = Modifier) {
+fun AniListLine(settings: Settings, titleId: String, modifier: Modifier = Modifier, onProgress: (Int?) -> Unit = {}) {
     val token = settings.anilistToken
     var media by remember(titleId, token) { mutableStateOf<Int?>(if (token.isEmpty()) 0 else null) }
     var entry by remember(titleId, token) { mutableStateOf<AniList.Entry?>(null) }
+    LaunchedEffect(entry?.progress) { entry?.progress?.let(onProgress) }
     var tried by remember(titleId, token) { mutableStateOf(false) }
     LaunchedEffect(titleId, token) {
         if (token.isEmpty() || !titleId.startsWith("kitsu:")) return@LaunchedEffect

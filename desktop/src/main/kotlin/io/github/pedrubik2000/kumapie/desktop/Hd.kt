@@ -43,8 +43,13 @@ object Hd {
     })
 
     fun start() = Thread {
-        runCatching { launch() }.onFailure { problem = "Hachidori didn't start: ${it.message}"; System.err.println("hachidori: $it") }
+        runCatching { launch() }.onFailure { failed(it) }
     }.apply { isDaemon = true }.start()
+
+    private fun failed(t: Throwable) {
+        problem = "Hachidori didn't start: ${startReason(t)}"
+        t.printStackTrace()
+    }
 
     private fun launch() {
         val ext = listOfNotNull(System.getProperty("kumapie.hdext"), System.getProperty("compose.application.resources.dir")?.let { "$it/hachidori-ext" })
@@ -72,7 +77,7 @@ object Hd {
         if (!ready) return
         on = !on
         val want = on
-        switcher.execute { runCatching { pc.enabled = want; if (want) offMark.delete() else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; problem = "Hachidori didn't start: ${it.message}" } }
+        switcher.execute { runCatching { pc.enabled = want; if (want) offMark.delete() else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; failed(it) } }
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {
@@ -80,4 +85,9 @@ object Hd {
         val sentence = segments.joinToString("")
         return pc.showPopup(sentence, segments.take(seg).sumOf { it.length }, x, y, true)
     }
+}
+
+internal fun startReason(t: Throwable): String {
+    val root = generateSequence(t) { it.cause }.take(16).last()
+    return root.message?.takeIf { it.isNotBlank() }?.let { "${root.javaClass.simpleName}: $it" } ?: root.javaClass.simpleName
 }

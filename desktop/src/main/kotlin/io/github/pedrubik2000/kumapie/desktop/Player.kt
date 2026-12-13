@@ -202,7 +202,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 is SubtitleTap.Word -> if (!hdTap(t)) tap(t.line, t.seg)
                 SubtitleTap.Box -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
             }
-        }, onHover = { _, r -> hover = r })
+        }, onHover = { _, r -> hover = r }, lift = englishLift(player, area, density, settings.subtitleStyle.position))
         hover?.takeIf { !picker.isOpen }?.let { r ->
             Box(Modifier.offset { IntOffset(r.left.toInt(), (r.bottom + 2.dp.toPx()).toInt()) }
                 .width(with(androidx.compose.ui.platform.LocalDensity.current) { r.width.toDp() }).height(2.dp).background(Look.ink))
@@ -281,4 +281,18 @@ private fun HdOverlay(density: Float) {
     val b = Hd.box.takeIf { Hd.showing }
     androidx.compose.ui.awt.SwingPanel(factory = { panel }, modifier = if (b == null) Modifier.size(0.dp)
         else Modifier.offset { IntOffset((b.x * density).toInt(), (b.y * density).toInt()) }.size(b.width.dp, b.height.dp))
+}
+
+private fun englishLift(player: VlcPlayer, area: Rect, density: Float, position: Int): androidx.compose.ui.unit.Dp {
+    if (!player.englishOn) return 0.dp
+    val img = player.frame ?: return 0.dp
+    return englishLift(area.width, area.height, img.width, img.height, density, position)
+}
+
+internal fun englishLift(w: Float, h: Float, videoW: Int, videoH: Int, density: Float, position: Int): androidx.compose.ui.unit.Dp {
+    if (w <= 0f || h <= 0f || videoW <= 0 || videoH <= 0) return 0.dp
+    val video = minOf(w / videoW, h / videoH) * videoH
+    val english = (h - video) / 2 + video * 0.22f
+    val chosen = h * io.github.pedrubik2000.kumapie.data.SubtitleStyle.LIFT[position]
+    return (maxOf(english / density - 40f, chosen / density)).coerceAtLeast(0f).dp
 }

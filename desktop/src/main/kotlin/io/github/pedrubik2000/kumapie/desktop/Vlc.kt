@@ -105,6 +105,9 @@ class VlcPlayer : ExoPlayer {
 
     fun open(url: String) { mp.media().startPaused(url) }
 
+    var englishOn by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
     @Volatile var showSubs = false
         set(v) {
             field = v
@@ -112,6 +115,7 @@ class VlcPlayer : ExoPlayer {
                 val track = if (v) subTrack() else -1
                 android.util.Log.i("kumapie", "player subtitles: track $track of ${mp.subpictures().trackDescriptions().map { "${it.id()}=${it.description()}" }}")
                 mp.subpictures().setTrack(track)
+                englishOn = track != -1
                 if (track != -1 && mp.status().isSeekable) mp.controls().setTime(mp.status().time())
             }
         }

@@ -146,7 +146,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                         }
                         if (title.type == "series" && page.episodes.size > 1) Button("Download series") { PcShare.series(addons, title, next) }
                     }
-                    AniListLine(settings, title.id, Modifier.padding(top = 12.dp))
+                    AniListLine(settings, title.id, Modifier.padding(top = 12.dp)) { page.aniProgress = it }
                     (failed ?: page.error ?: PcShare.said.ifEmpty { null })?.let { Line(it, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 12.dp)) }
                     if (shown.description.isNotBlank()) Line(shown.description, Look.body.copy(lineHeight = 21.sp), Modifier.padding(top = 18.dp), maxLines = 5)
                     if (page.meta == null && page.error == null) Caps("Loading episodes…", Modifier.padding(top = 18.dp))

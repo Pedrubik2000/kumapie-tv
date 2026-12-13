@@ -1,9 +1,9 @@
 package io.github.pedrubik2000.kumapie.lang
 
 import android.os.SystemClock
-import android.util.AtomicFile
 import java.io.File
-import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 internal class FileStamp(private val file: File, private val gapMs: Long = 1000L) {
     @Volatile private var seen = now()
@@ -21,15 +21,9 @@ internal class FileStamp(private val file: File, private val gapMs: Long = 1000L
     fun mark() { seen = now() }
 
     fun write(text: String) {
-        val f = AtomicFile(file)
-        val out = f.startWrite()
-        try {
-            out.write(text.toByteArray())
-            f.finishWrite(out)
-        } catch (e: IOException) {
-            f.failWrite(out)
-            throw e
-        }
+        val tmp = File(file.path + ".new")
+        tmp.outputStream().use { it.write(text.toByteArray()); it.fd.sync() }
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         mark()
     }
 }

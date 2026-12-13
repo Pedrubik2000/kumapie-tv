@@ -59,6 +59,11 @@ internal val esSettings: Map<String, String> = mapOf(
         "%d palabras conocidas (como en Inicio: tarjetas, palabras marcadas como conocidas y listas importadas).",
     "From your cards: %s" to "De tus tarjetas: %s",
     "Stop syncing this device?" to "¿Dejar de sincronizar este dispositivo?",
+    "Paired devices" to "Dispositivos emparejados",
+    "Syncs with this device" to "Se sincroniza con este dispositivo",
+    "Forget" to "Olvidar",
+    "Forget %s? It stops syncing until you pair it again." to "¿Olvidar %s? Deja de sincronizar hasta que lo vuelvas a emparejar.",
+    "Yes, forget" to "Sí, olvidar",
     "Stop syncing" to "Dejar de sincronizar",
 
     "Word colours from Anki" to "Colores de palabras desde Anki",

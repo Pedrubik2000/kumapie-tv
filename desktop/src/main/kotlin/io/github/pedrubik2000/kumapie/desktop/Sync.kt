@@ -182,6 +182,8 @@ object PcHub {
     fun asked(): List<kumahub.srs.hub.HubServer.Asking> = hub?.server?.asked().orEmpty()
     fun allow(device: String) { hub?.allow(device) }
     fun deny(device: String) { hub?.server?.deny(device) }
+    fun paired(): List<String> = hub?.store?.let { s -> (s.peers() - PcSync.peer.deviceName()).filter { s.secretOf(it) != null }.sorted() }.orEmpty()
+    fun forget(device: String) { if (device != PcSync.peer.deviceName()) hub?.store?.removePeer(device) }
 }
 
 object Firewall {

@@ -104,6 +104,15 @@ private fun SyncStatus(settings: Settings, first: FocusRequester, setupRow: Focu
     if (state == SyncState.DEVICE || state == SyncState.HUB) peer?.let { p ->
         ActionRow(tr("Sync now"), message.ifEmpty { p.address }, tr("OK"), entry()) { message = tr("Syncing…"); scope.launch { message = DeviceSync.syncNow(context) } }
     }
+    if (state == SyncState.HUB) {
+        var paired by remember(asking.size) { mutableStateOf(DeviceSync.pairedDevices(context)) }
+        if (paired.isNotEmpty()) SetHeading(tr("Paired devices"))
+        paired.forEach { d ->
+            ConfirmRow(d, tr("Syncs with this device"), tr("Forget"), tr("Forget %s? It stops syncing until you pair it again.", d), tr("Yes, forget"), entry()) {
+                DeviceSync.forgetPeer(context, d); paired = DeviceSync.pairedDevices(context)
+            }
+        }
+    }
     val none = state == SyncState.NONE
     SetRow(if (none) tr("Set up sync") else tr("Set up sync again"), if (none) tr("Find your main hub on the Wi-Fi") else tr("Pick another hub, or stop syncing"),
         Modifier.focusRequester(setupRow).then(entry()), RowHint.OPEN, onOk = onSetup) { SetValue("›", it) }

@@ -123,6 +123,15 @@ object DeviceSync {
         WorkManager.getInstance(context).run { cancelUniqueWork(WORK); cancelUniqueWork("$WORK-now") }
     }
 
+    fun pairedDevices(context: Context): List<String> = KumapieHub.store(context).let { s -> (s.peers() - Progress.of(context).device).filter { s.secretOf(it) != null }.sorted() }
+
+    fun forgetPeer(context: Context, device: String) {
+        KumapieHub.store(context).removePeer(device)
+        forgetPeer(Settings(context).prefs, device)
+    }
+
+    internal fun forgetPeer(prefs: SharedPreferences, device: String) = prefs.edit().putString(PEERS, peers(prefs).apply { remove(device) }.toString()).apply()
+
     private fun peers(prefs: SharedPreferences) = runCatching { JSONObject(prefs.getString(PEERS, "{}").orEmpty()) }.getOrDefault(JSONObject())
 
     internal fun files(context: Context) = DeviceFiles(context, LangKit.get(context, Settings(context)).languages.all)

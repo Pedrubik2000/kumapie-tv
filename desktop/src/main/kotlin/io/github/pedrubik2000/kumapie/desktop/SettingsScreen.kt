@@ -161,10 +161,12 @@ internal fun DeleteWatchedRow(settings: Settings) {
 private fun HubRows() {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var asked by remember { mutableStateOf(PcHub.asked()) }
+    var paired by remember { mutableStateOf(PcHub.paired()) }
+    var forgetting by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(PcHub.on) {
         open = withContext(Dispatchers.IO) { Firewall.allowed() }
-        while (PcHub.on) { asked = PcHub.asked(); kotlinx.coroutines.delay(2_000) }
+        while (PcHub.on) { asked = PcHub.asked(); paired = PcHub.paired(); kotlinx.coroutines.delay(2_000) }
     }
     Choice("This PC is the main hub", if (PcHub.on) "Other devices sync through this PC: pair them with ${PcHub.addresses.joinToString(" or ")}"
         else "Off: this PC syncs through the tablet", if (PcHub.on) "On" else "Off") { if (PcHub.on) PcHub.turnOff() else PcHub.turnOn() }
@@ -179,6 +181,17 @@ private fun HubRows() {
                 Line("${a.device} wants to sync (code ${a.code})", Look.body.copy(fontSize = 15.sp), Modifier.weight(1f))
                 Button("Allow", primary = true) { PcHub.allow(a.device); asked = PcHub.asked() }
                 Button("Refuse") { PcHub.deny(a.device); asked = PcHub.asked() }
+            }
+        }
+        if (paired.isNotEmpty()) Line("Paired devices", Look.body.copy(color = Look.muted, fontSize = 12.sp), Modifier.padding(start = 20.dp, top = 6.dp))
+        paired.forEach { d ->
+            Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Line(if (forgetting == d) "Forget $d? It stops syncing until you pair it again." else d, Look.body.copy(fontSize = 15.sp), Modifier.weight(1f))
+                if (forgetting == d) {
+                    Button("Yes, forget", primary = true) { PcHub.forget(d); forgetting = null; paired = PcHub.paired() }
+                    Button("Cancel") { forgetting = null }
+                } else Button("Forget") { forgetting = d }
             }
         }
     }

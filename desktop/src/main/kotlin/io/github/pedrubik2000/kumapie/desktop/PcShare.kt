@@ -10,6 +10,7 @@ import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.fileUsed
 import io.github.pedrubik2000.kumapie.lang.CopyQueue
 import io.github.pedrubik2000.kumapie.lang.EpisodeSource
+import org.json.JSONObject
 import io.github.pedrubik2000.kumapie.lang.SavedEpisodes
 import io.github.pedrubik2000.kumapie.lang.SeriesDownload
 import io.github.pedrubik2000.kumapie.lang.ShareClient
@@ -77,7 +78,7 @@ object PcShare {
     fun source(addons: Discovery, settings: Settings) = EpisodeSource(store, object : EpisodeSource.Peer {
         override suspend fun listed(fresh: Boolean) = peers(fresh)
         override fun fileUrl(id: String) = peerUrl(id)
-    }, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name) } })
+    }, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name, ::seededPick) } })
 
     private fun copy(meta: SavedEpisodes.Meta, url: String) {
         val turn = queue.add(meta.id) ?: return
@@ -97,7 +98,12 @@ object PcShare {
         val page = TitlePage(d, title)
         page.load()
         val items = SeriesDownload.plan(page.episodes, from ?: page.next?.optString("id"), store.list().map { it.id }.toSet(), emptyMap())
-        val count = SeriesDownload.queue(title, items, { id, n -> page.best(id, pickName(title.name, n)) }) { m, url -> url?.let { copy(m, it) } }
+        val count = SeriesDownload.queue(title, items, { id, n -> page.best(id, pickName(title.name, n), ::seededPick) }) { m, url -> url?.let { copy(m, it) } }
         said = if (count == 0) "Nothing to download" else "Downloading $count episodes"
     } }
 }
+
+internal const val SEEDED = 10
+
+internal fun seededPick(files: List<JSONObject>): JSONObject? =
+    files.firstOrNull { !it.optBoolean("torrent") } ?: files.firstOrNull { it.optInt("seeders") >= SEEDED } ?: files.maxByOrNull { it.optInt("seeders") }

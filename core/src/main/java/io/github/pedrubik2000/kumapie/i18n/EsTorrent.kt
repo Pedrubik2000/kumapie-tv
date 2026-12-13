@@ -6,6 +6,7 @@ internal val esTorrent: Map<String, String> = mapOf(
     "Downloading %1\$d%% · %2\$s/s" to "Descargando %1\$d%% · %2\$s/s",
     "The torrent engine did not start." to "El motor de torrents no arrancó.",
     "No peers found for this video. Try another source." to "No se encontraron fuentes para este video. Prueba otro origen.",
+    "If you clicked Cancel when Windows asked about torrsrv, allow it in Windows Security > Firewall > Allow an app." to "Si pulsaste Cancelar cuando Windows preguntó por torrsrv, permítelo en Seguridad de Windows > Firewall > Permitir una aplicación.",
     "Found peers but they sent nothing. Try another source." to "Hay fuentes, pero no enviaron nada. Prueba otro origen.",
     "This torrent has no video file." to "Este torrent no tiene ningún archivo de video.",
     "This is not a torrent link." to "Este no es un enlace de torrent.",

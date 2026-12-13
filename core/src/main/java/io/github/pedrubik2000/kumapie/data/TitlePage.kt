@@ -83,10 +83,10 @@ class TitlePage(
             .onFailure { error = it.message ?: it.toString() }
     }
 
-    suspend fun best(id: String, name: String): Map<String, String>? {
+    suspend fun best(id: String, name: String, choose: (List<JSONObject>) -> JSONObject? = { it.firstOrNull() }): Map<String, String>? {
         picking = id to name
         loadFiles()
-        val f = files?.firstOrNull { missing(it).isEmpty() }
+        val f = choose(files.orEmpty().filter { missing(it).isEmpty() })
         picking = null
         return f?.let { pick(id to name, it) }
     }

@@ -29,6 +29,21 @@ object PcCut {
             mp.controls().stop()
             mp.release()
         }
+        if (finished && opus) out.writeBytes(withoutSkeleton(out.readBytes()))
         out.takeIf { finished && it.length() > 2048 } ?: run { out.delete(); null }
     }.getOrNull()
+
+    internal fun withoutSkeleton(ogg: ByteArray): ByteArray {
+        val pages = generateSequence(0) { at -> at + pageSize(ogg, at) }.takeWhile { it + 27 <= ogg.size }.map { at -> at to pageSize(ogg, at) }.toList()
+        fun serial(at: Int) = (14..17).fold(0L) { v, i -> v or ((ogg[at + i].toLong() and 0xff) shl (8 * (i - 14))) }
+        fun body(at: Int) = at + 27 + (ogg[at + 26].toInt() and 0xff)
+        val skeleton = pages.firstOrNull { (at, _) -> String(ogg, body(at), minOf(8, ogg.size - body(at)), Charsets.ISO_8859_1) == "fishead\u0000" }?.let { serial(it.first) }
+            ?: return ogg
+        return pages.filter { (at, _) -> serial(at) != skeleton }.fold(java.io.ByteArrayOutputStream()) { o, (at, n) -> o.apply { write(ogg, at, n) } }.toByteArray()
+    }
+
+    private fun pageSize(ogg: ByteArray, at: Int): Int {
+        val segments = ogg[at + 26].toInt() and 0xff
+        return 27 + segments + (0 until segments).sumOf { ogg[at + 27 + it].toInt() and 0xff }
+    }
 }

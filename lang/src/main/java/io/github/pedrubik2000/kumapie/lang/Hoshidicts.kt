@@ -46,7 +46,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     }
 
     private val stamp = FileStamp(listFile)
-    private val _all = MutableStateFlow(load())
+    private val _all = MutableStateFlow(runCatching { load() }.onFailure { Log.w("kumapie", "yomitan list: $it") }.getOrDefault(emptyList()))
     private val _shown = MutableStateFlow(_all.value.filterNot { it.hidden })
     val all: StateFlow<List<Dict>> = _shown
     val series get() = _all.value.filter { it.hidden && it.owner.isEmpty() }
@@ -57,7 +57,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     private fun reload() { synchronized(this) {
         if (!stamp.changed(force = true)) return
-        closeAll(); synchronized(listLock) { stamp.mark(); load() }.let { _all.value = it; _shown.value = it.filterNot { d -> d.hidden }; version++ }
+        (synchronized(listLock) { stamp.mark(); runCatching { load() }.onFailure { Log.w("kumapie", "yomitan list: $it") }.getOrNull() } ?: return).let { closeAll(); _all.value = it; _shown.value = it.filterNot { d -> d.hidden }; version++ }
     } }
 
     suspend fun importSeries(zip: File) = work.withLock { withContext(Dispatchers.IO) { importFile(zip, Lang.JAPANESE, null) } }
@@ -273,7 +273,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     private fun edit(change: (List<Dict>) -> List<Dict>) {
         closeAll()
-        synchronized(listLock) { if (stamp.changed(force = true)) { stamp.mark(); _all.value = load() }; save(change(_all.value)) }
+        synchronized(listLock) { stamp.mark(); _all.value = runCatching { load() }.getOrElse { Log.w("kumapie", "yomitan list not changed: $it"); return }; save(change(_all.value)) }
         kotlin.concurrent.thread(isDaemon = true, name = "hd-dicts-changed") { runCatching { HdSync.changed() }.onFailure { HdSync.log("hachidori: dictionary change not sent: $it") } }
     }
 
@@ -285,10 +285,9 @@ class YomitanDictionaries private constructor(private val context: Context) {
 
     fun addCopied(d: Dict, at: (List<Dict>) -> Int = { it.size }) = synchronized(this) { if (_all.value.none { it.folder == d.folder }) edit { l -> l.toMutableList().apply { add(at(l).coerceIn(0, l.size), d) } } }
 
-    private fun load(): List<Dict> = runCatching {
-        val a = JSONArray(listFile.readText())
-        (0 until a.length()).map { i -> DictJson.fromJson(a.getJSONObject(i)) }.filter { File(base, it.folder).isDirectory }
-    }.onFailure { if (listFile.exists()) Log.w("kumapie", "yomitan list: $it") }.getOrDefault(emptyList())
+    private fun load(): List<Dict> = (listFile.readParsed { JSONArray(it) } ?: JSONArray()).let { a ->
+        (0 until a.length()).map { i -> DictJson.fromJson(a.getJSONObject(i)) }.filter { d -> File(base, d.folder).isDirectory.also { if (!it) Log.w("kumapie", "yomitan list: ${d.folder} has no folder, left out") } }
+    }
 
     data class Term(val expression: String, val reading: String, val glossaries: List<Glossary>,
                     val frequencies: List<Pair<String, String>>, val pitches: List<Pair<String, List<Int>>>,

@@ -1,5 +1,6 @@
 package android.content
 
+import io.github.pedrubik2000.kumapie.lang.readParsed
 import io.github.pedrubik2000.kumapie.lang.replaceText
 
 import org.json.JSONArray
@@ -21,7 +22,8 @@ open class Context {
 }
 
 class SharedPreferences private constructor(private val file: File) {
-    private val map: MutableMap<String, Any?> = runCatching { JSONObject(file.readText()).toMap() }.getOrNull() ?: mutableMapOf()
+    private val map: MutableMap<String, Any?> = runCatching { file.readParsed { JSONObject(it).toMap() } }
+        .onFailure { System.err.println("kumapie: prefs: $it") }.getOrNull() ?: mutableMapOf()
 
     val all: Map<String, *> get() = synchronized(map) { map.mapValues { (_, v) -> if (v is List<*>) v.map { it.toString() }.toSet() else v } }
     fun contains(key: String) = synchronized(map) { key in map }

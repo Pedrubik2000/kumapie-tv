@@ -1,6 +1,7 @@
 package io.github.pedrubik2000.kumapie.desktop
 
 import io.github.pedrubik2000.kumapie.torrent.Stall
+import io.github.pedrubik2000.kumapie.torrent.warm
 import org.json.JSONObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,5 +45,15 @@ class PickTest {
         assertEquals(false, s.stuck(0, 1, 0))
         for (t in 30_000L..180_000L step 30_000) assertEquals(false, s.stuck(t, 1, 100))
         assertEquals(true, s.stuck(181_000, 1, 100))
+    }
+
+    @Test
+    fun warmCountsWhatArrivedAndStopsAtNeed() {
+        val read = java.util.concurrent.atomic.AtomicLong()
+        warm(java.io.ByteArrayInputStream(ByteArray(300_000)), 200_000, read)
+        assertEquals(200_000, read.get())
+        val short = java.util.concurrent.atomic.AtomicLong()
+        warm(java.io.ByteArrayInputStream(ByteArray(1_000)), 200_000, short)
+        assertEquals(1_000, short.get())
     }
 }

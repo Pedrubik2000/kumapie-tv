@@ -65,7 +65,7 @@ class Japanese(context: Context, private val settings: Settings, val yomitan: Yo
     }
 
     private val auto = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-    @Volatile var series = SeriesCharacters.ANY
+    @Volatile var series = SeriesCharacterIds.ANY
     @Volatile private var dictsSeen = -1
 
     private fun fresh() {
@@ -87,7 +87,7 @@ class Japanese(context: Context, private val settings: Settings, val yomitan: Yo
 
     override fun joinNames(episode: EpisodeDetail): EpisodeDetail {
         fresh()
-        val at = SeriesCharacters.playing(settings, episode.id).also { series = it }
+        val at = SeriesCharacterIds.playing(settings, episode.id).also { series = it }
         val started = System.currentTimeMillis()
         val scenes = episode.scenes.map { s -> s.copy(cues = s.cues.map { c ->
             c.copy(segments = JapaneseLookup.joinNames(c.segments) { yomitan.characterName(lang, it, at) })

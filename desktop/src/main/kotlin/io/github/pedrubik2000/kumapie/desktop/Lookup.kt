@@ -85,6 +85,7 @@ internal object PcLookup {
         val key = segment.word.orEmpty()
         val word = ctl.words[key]
         val lemma = ctl.scene.def(line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() } ?: key
+        if (key in ctl.episode.portraits) JapaneseLookup.nameHeadword(PcDicts.yomitan, segment.text, key, PcCharacters.series)?.let { return Entry(it, WordChoices.japaneseChoices(PcDicts.yomitan, it, SensePick.english(ctl.scene, line))) }
         val offset = cue.segments.take(seg).sumOf { it.text.length }
         val forms = if (Japanese.model.isReady) runCatching { PcDicts.finder.forms(cue.text, offset) }.getOrDefault(emptyList()) else emptyList()
         val head = WordChoices.headword(forms, word?.reading.orEmpty(), segment.text, lemma) { PcDicts.yomitan.query(Lang.JAPANESE, it) }

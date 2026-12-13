@@ -131,6 +131,10 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
             WordColouringLinkRow(settings) { openPage("colours") }
             var torrents by remember { mutableStateOf(settings.torrents) }
             Choice("Torrents", "Stream torrents without Real-Debrid", if (torrents) "On" else "Off") { torrents = !torrents; settings.streamTorrents(torrents) }
+            var characters by remember { mutableStateOf(settings.seriesCharacters) }
+            Choice("Characters of each series", "Faces and names, made when it first opens", if (characters) "On" else "Off") {
+                characters = !characters; settings.seriesCharacters = characters; PcCharacters.prune(settings)
+            }
             Field("TMDB key", settings.tmdbKey, mask = true) { settings.tmdbKey = it }
         }
         "hachidori" -> Choice("Hachidori popup when I tap a word", Hd.problem ?: when { !Hd.ready -> "Starting…"; Hd.on -> "Yomitan's popup, same settings as the tablet"; else -> "Off: kumapie's own popup" },

@@ -16,7 +16,8 @@ class PickTest {
     }
 
     @Test
-    fun noneSeededTakesTheBiggestSwarm() {
+    fun takesTheBiggestSwarmNotTheFirstSeededOne() {
+        assertEquals("Rebirth", seededPick(listOf(t("AnimeIn4K", 19), t("Rebirth", 258), t("Batch", 155)))?.getString("file"))
         assertEquals("B", seededPick(listOf(t("A", 2), t("B", 7), t("C", 3)))?.getString("file"))
         assertNull(seededPick(emptyList()))
     }

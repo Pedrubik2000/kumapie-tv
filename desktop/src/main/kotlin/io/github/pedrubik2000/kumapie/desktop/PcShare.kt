@@ -103,7 +103,5 @@ object PcShare {
     } }
 }
 
-internal const val SEEDED = 10
-
 internal fun seededPick(files: List<JSONObject>): JSONObject? =
-    files.firstOrNull { !it.optBoolean("torrent") } ?: files.firstOrNull { it.optInt("seeders") >= SEEDED } ?: files.maxByOrNull { it.optInt("seeders") }
+    files.firstOrNull { !it.optBoolean("torrent") } ?: files.maxByOrNull { it.optInt("seeders") }

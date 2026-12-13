@@ -69,7 +69,7 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
 
     fun copy(path: String): Pair<String, String> {
         val f = File(path)
-        val n = f.name
+        val n = path.substringAfterLast('/').substringAfterLast('\\')
         if (path.startsWith("\\\\") || path.startsWith("//")) return n to "refused: network path"
         if (!f.isAbsolute) return n to "refused: not an absolute path"
         if (!CardWire.safe(n)) return n to "refused: name"

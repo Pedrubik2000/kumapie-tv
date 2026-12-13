@@ -7,10 +7,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 
 object TorrentEngine {
@@ -98,14 +101,16 @@ object TorrentEngine {
         if (index < 0) throw TorrentException(tr("This torrent has no video file."))
         val need = TorrentStatus.startNeed(sizes[index])
         val head = TorrentStream(ref, car, index, sizes[index])
-        val warmed = java.util.concurrent.atomic.AtomicLong()
+        val warmed = AtomicLong()
+        val failed = AtomicReference<Throwable>()
         Thread {
-            runCatching { java.net.URL(head.url + "&ra=$need").openStream().use { warm(it, need, warmed) } }
+            runCatching { java.net.URL(head.url + "&ra=$need").openStream().use { warm(it, need, warmed) } }.onFailure(failed::set)
         }.apply { isDaemon = true; name = "torrsrv-warm" }.start()
         val stall = Stall(STALL_MS, System.currentTimeMillis())
         while (true) {
             coroutineContext.ensureActive()
             if (!car.alive) throw TorrentException(tr("The torrent engine did not start."))
+            failed.get()?.let { throw TorrentException(tr("The torrent engine did not start.")).apply { initCause(it) } }
             s = car.status()
             val ahead = warmed.get()
             if (ahead >= need) break
@@ -154,7 +159,7 @@ class Slot<T : Any>(private val stop: (T) -> Unit) {
     @Synchronized fun busy(): Boolean = item != null
 }
 
-fun warm(input: java.io.InputStream, need: Long, read: java.util.concurrent.atomic.AtomicLong) {
+fun warm(input: InputStream, need: Long, read: AtomicLong) {
     val buf = ByteArray(1 shl 16)
     while (read.get() < need) {
         val n = input.read(buf, 0, minOf(buf.size.toLong(), need - read.get()).toInt())

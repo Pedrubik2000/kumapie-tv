@@ -117,6 +117,13 @@ class JapaneseLookup(private val model: JapaneseModel, private val dicts: Yomita
         if (t.reading.isEmpty() || (t.reading == t.expression && t.expression.any { it.code in 0x4E00..0x9FFF })) "" else hiragana(t.reading)
 
     companion object {
+        fun nameHeadword(dicts: YomitanDictionaries, written: String, word: String, series: Int): Headword? {
+            val (w, chars) = listOf(written, word).filter { it == written || (written.length > it.length && written.startsWith(it)) }
+                .firstNotNullOfOrNull { w -> dicts.characterTerms(Lang.JAPANESE, w, series).takeIf { it.isNotEmpty() }?.let { w to it } } ?: return null
+            val terms = dicts.query(Lang.JAPANESE, w).filter { it.expression == w } + chars
+            return Headword(w, terms.first().reading, terms)
+        }
+
         fun bilingualMeanings(entry: String): List<String> = meanings(entry.replace(Regex("""｟[^｠]*｠|〔[^〕]*〕|〖[^〗]*〗|（[぀-ヿ㐀-鿿][^）]*）"""), ""), Int.MAX_VALUE).filter { m ->
             m.any { it in 'a'..'z' } && !(m.first().isUpperCase() && m.count { it == ' ' } >= 4 && m.trimEnd().last() in ".?!")
         }.flatMap { m ->

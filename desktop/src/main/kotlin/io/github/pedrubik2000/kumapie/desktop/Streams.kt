@@ -272,6 +272,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
         r.getOrNull()?.takeIf { it.isNotEmpty() } ?: run { problem = Jimaku.why(show, number, r.exceptionOrNull()); own.orEmpty() }
     }
     step(Stage.SUBS, if (problem != null) "0 lines" else "${lines.size} lines" + if (ownUsed != null) " · from the video" else "")
+    val chars = PcCharacters.open(settings, id)
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
         ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }
@@ -284,7 +285,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
             val fitted = f.lines.ifEmpty { lines.map { Triple(it.start, it.end, it.text) } }
             runCatching { EpisodeBuilder.fromLines(Japanese.context, StreamedEpisode.id(id), pick.title.shownName, pick.name, start.url, 0.0, fitted, f.offset, start.resumeAt ?: 0.0) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; if (it.stackTrace.any { e -> e.className.startsWith("com.worksap.nlp.sudachi") }) Japanese.model.dic.delete() }
-                .getOrNull()?.takeIf { it.scenes.isNotEmpty() }
+                .getOrNull()?.takeIf { it.scenes.isNotEmpty() }?.let { withContext(Dispatchers.IO) { PcCharacters.join(settings, it, chars) } }
         }
     } finally { if (words == null) fit?.close() }
     val plain = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }

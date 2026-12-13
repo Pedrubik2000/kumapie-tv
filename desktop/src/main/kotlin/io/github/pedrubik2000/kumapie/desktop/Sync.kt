@@ -93,7 +93,7 @@ object PcSync {
                 while (true) {
                     when (val s = peer.pair(address.trim().let { if (':' in it) it else "$it:${HubScan.PORT}" })) {
                         is PeerSync.PairState.Paired -> { show("Paired with ${s.name}. Syncing…"); syncing().sync(); break }
-                        is PeerSync.PairState.Waiting -> show("On the tablet, allow ${peer.deviceName()} (code ${s.code})")
+                        is PeerSync.PairState.Waiting -> show("On the other device, allow ${peer.deviceName()} (code ${s.code})")
                         is PeerSync.PairState.Failed -> { show(s.why); return@working }
                     }
                     if (System.currentTimeMillis() > until) { show("Nobody allowed ${peer.deviceName()} on the tablet. Pair again."); return@working }

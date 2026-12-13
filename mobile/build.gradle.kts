@@ -136,3 +136,5 @@ dependencies {
 }
 
 tasks.configureEach { if (name.startsWith("lintVital") && name.endsWith("Dev")) enabled = false }
+
+tasks.matching { it.javaClass.name.startsWith("com.chaquo.") }.configureEach { notCompatibleWithConfigurationCache("Chaquopy tasks hold Gradle Configurations") }

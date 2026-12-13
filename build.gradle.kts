@@ -20,6 +20,7 @@ listOf(":app", ":core").forEach { path ->
             ignoreFailures.set(true)
         }
         tasks.withType<dev.detekt.gradle.Detekt>().matching { it.name == "detekt" }.configureEach {
+            notCompatibleWithConfigurationCache("the finding check reads detekt.yml through the build script")
             val xml = reports.checkstyle.outputLocation
             doLast {
                 val found = Regex("""source="detekt\.(\w+)"""").findAll(xml.get().asFile.takeIf { it.exists() }?.readText().orEmpty()).map { it.groupValues[1] }.toList()
@@ -125,6 +126,7 @@ fun kotlinCode(src: String): Pair<String, Int> {
 tasks.register("slopCheck") {
     group = "verification"
     description = "Comment ban and ratchets, file size cap, no Foo2.kt, forbidden text (against slop.baseline)"
+    notCompatibleWithConfigurationCache("walks the source tree with the build script's helpers")
     doLast {
         val baseFile = file("slop.baseline")
         val base = baseFile.takeIf { it.exists() }?.readLines().orEmpty().filter { it.isNotBlank() && !it.startsWith("#") }

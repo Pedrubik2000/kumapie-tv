@@ -62,7 +62,6 @@ class SceneController(
     var slow by mutableStateOf(settings.slow)
         private set
     var subtitles by mutableStateOf(settings.subtitles)
-        private set
     val showTarget: Boolean get() = subtitles != Subtitles.ENGLISH
     val blurTarget: Boolean get() = subtitles == Subtitles.BLURRED || subtitles == Subtitles.BOTH_BLURRED
     val showEnglish: Boolean get() = subtitles == Subtitles.ENGLISH || subtitles == Subtitles.BOTH_BLURRED || subtitles == Subtitles.BOTH || subtitles == Subtitles.BOTH_HIDDEN

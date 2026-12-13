@@ -71,8 +71,9 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     var resumeAfter by remember { mutableStateOf(false) }
     val ctl = remember {
-        if (!settings.prefs.contains("subtitles")) settings.subtitles = io.github.pedrubik2000.kumapie.data.Subtitles.TARGET
-        SceneController(episode, player, settings, backend)
+        SceneController(episode, player, settings, backend).apply {
+            if (!settings.prefs.contains("subtitles")) subtitles = io.github.pedrubik2000.kumapie.data.Subtitles.TARGET
+        }
     }
     val vlcEnglish = remember { ctl.scenes.all { it.english.isEmpty() } }
     val sticky = vlcEnglish && ctl.showEnglish

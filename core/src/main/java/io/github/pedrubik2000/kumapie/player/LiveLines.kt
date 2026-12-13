@@ -88,6 +88,10 @@ class LiveLines(
 
     private val position get() = player?.currentPosition ?: 0L
 
+    private val lead get() = if (needJimaku) LineFit.LEAD_IN else 0.0
+
+    private fun led(pieces: List<Pair<Double, Double?>>) = pieces.map { (at, o) -> at to o?.plus(lead) }
+
     fun withoutPlayer() {
         needJimaku = true
         canFit = true
@@ -164,8 +168,8 @@ class LiveLines(
                 val all = refs.toList()
                 val (to, whole) = starts to seeded
                 val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LineFit.first(all, to, whole) }
-                if (whole) { pieced = all.size; if (f.pieces == null) otherCut = true else pieces = f.pieces }
-                f.offset?.let { if (LineFit.replaceable(hand(), offset, guess)) offset = it; fitted = it; android.util.Log.i("LiveLines", "fitted $it s from ${refs.size} lines") }
+                if (whole) { pieced = all.size; if (f.pieces == null) otherCut = true else pieces = led(f.pieces) }
+                f.offset?.plus(lead)?.let { if (LineFit.replaceable(hand(), offset, guess)) offset = it; fitted = it; android.util.Log.i("LiveLines", "fitted $it s from ${refs.size} lines") }
             }
             if (fitted == null && !triedOthers && refs.size >= OTHERS_AFTER) {
                 triedOthers = true
@@ -173,7 +177,7 @@ class LiveLines(
                     val other = japanese(runCatching { others(i) }.getOrDefault(emptyList())).takeIf { it.isNotEmpty() } ?: break
                     val all = refs.toList()
                     val whole = seeded
-                    val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LineFit.first(all, said(other), whole).offset } ?: continue
+                    val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LineFit.first(all, said(other), whole).offset }?.plus(lead) ?: continue
                     pieced = 0
                     otherCut = false
                     pieces = emptyList()
@@ -190,7 +194,7 @@ class LiveLines(
                 pieced = refs.size
                 val heard = refs.toList()
                 val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LineFit.pieces(heard, starts) }
-                if (got == null) otherCut = true else pieces = got
+                if (got == null) otherCut = true else pieces = led(got)
             }
             val at = position / 1000.0
             unfitted = otherCut || pieces.lastOrNull { it.first <= at }?.let { it.second == null } == true

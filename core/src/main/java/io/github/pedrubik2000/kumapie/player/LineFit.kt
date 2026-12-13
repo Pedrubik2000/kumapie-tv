@@ -12,6 +12,7 @@ object LineFit {
         if (fitted == null) 0.0 else (pieces.lastOrNull { it.first <= at && it.second != null }?.second ?: fitted) - fitted
 
     const val MIN_REFS = 8
+    const val LEAD_IN = 0.2
     private const val CHUNK = 180.0
 
     fun place(japanese: List<Double>, other: List<Double>): List<Double>? {

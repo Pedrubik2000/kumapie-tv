@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.FitKeys
 import io.github.pedrubik2000.kumapie.lang.Fitter
+import io.github.pedrubik2000.kumapie.player.LineFit
 import io.github.pedrubik2000.kumapie.player.LiveLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -39,14 +40,14 @@ class FitterTest {
         job.cancel()
         first.built = live.offset
         first.save()
-        assertEquals(-1.1, prefs.getFloat(FitKeys.offKey(id, file), 0f).toDouble(), 0.01)
+        assertEquals(-1.1 + LineFit.LEAD_IN, prefs.getFloat(FitKeys.offKey(id, file), 0f).toDouble(), 0.01)
         assertTrue(prefs.getBoolean(FitKeys.offKey(id, file) + "|fit", false))
 
         val again = LiveLines(null, jimaku = { jimaku })
         val second = Fitter(prefs, id, file, true, again)
         assertTrue(second.settled)
         assertEquals(0L, FitKeys.fitWait(!second.lent, second.borrowed, true))
-        assertEquals(-1.1, again.offset, 0.01)
+        assertEquals(-1.1 + LineFit.LEAD_IN, again.offset, 0.01)
         assertNull(again.fitted)
     }
 }

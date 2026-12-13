@@ -110,10 +110,10 @@ object TorrentEngine {
         while (true) {
             coroutineContext.ensureActive()
             if (!car.alive) throw TorrentException(tr("The torrent engine did not start."))
-            failed.get()?.let { throw TorrentException(tr("The torrent engine did not start.")).apply { initCause(it) } }
             s = car.status()
             val ahead = warmed.get()
             if (ahead >= need) break
+            failed.get()?.let { throw TorrentException(tr("Found peers but they sent nothing. Try another source."), TorrentFault.STALLED).apply { initCause(it) } }
             if (stall.stuck(System.currentTimeMillis(), ahead, s.optLong("rate"))) throw TorrentException(tr("Found peers but they sent nothing. Try another source."), TorrentFault.STALLED)
             val d = TorrentStatus(TorrentPhase.DOWNLOADING, peers = s.optInt("peers"), rate = s.optLong("rate"), have = ahead, need = need, ahead = ahead, size = sizes[index])
             step(tr("Downloading %1\$d%% · %2\$s/s", d.percent, megabytes(d.rate)) + " · " + peerCount(d.peers))

@@ -10,13 +10,13 @@ import kotlinx.coroutines.runBlocking
 import kumahub.chardict.CharacterDictionaryBuilder
 
 object SeriesCharacterIds {
-    const val TITLE = "kumapie series characters · al:"
+    const val TITLE = "kumapie series characters · al"
     const val ANY = 0
     const val NONE = -1
     private val GONE = setOf("COMPLETED", "DROPPED")
 
-    fun idOf(title: String) = title.takeIf { it.startsWith(TITLE) }?.removePrefix(TITLE)?.substringBefore(' ')?.toIntOrNull()
-    fun title(anilistId: Int, name: String) = "$TITLE$anilistId $name"
+    fun idOf(title: String) = title.takeIf { it.startsWith(TITLE) }?.removePrefix(TITLE)?.trimStart(':', '-')?.substringBefore(' ')?.toIntOrNull()
+    fun title(anilistId: Int, name: String) = "$TITLE-$anilistId ${name.replace(Regex("""[<>:"/\\|?*]"""), " ").trim()}"
 
     fun workOf(s: Settings, kitsu: String): Pair<Int, Mine?>? {
         val work = AniListLists.cached(s.prefs, s.anilist).firstOrNull { "kitsu:" + it.kitsuId == kitsu }

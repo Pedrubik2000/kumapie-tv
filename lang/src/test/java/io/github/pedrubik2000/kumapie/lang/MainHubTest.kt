@@ -14,9 +14,11 @@ class MainHubTest {
     })
 
     @Test fun aClientNamesItsHub() = assertEquals("192.168.0.10:${DeviceSync.PORT}" to "PC",
-        DeviceSync.mainHub(settings("sync_with" to JSONObject().put("name", "PC").put("address", "192.168.0.10").put("secret", "s").toString()), "Tab"))
+        DeviceSync.mainHub(settings("sync_with" to JSONObject().put("name", "PC").put("address", "192.168.0.10").put("secret", "s").toString()), "Tab", null))
 
-    @Test fun theHubItselfIsLoopback() = assertEquals("127.0.0.1:${DeviceSync.PORT}" to "Tab", DeviceSync.mainHub(settings(DeviceSync.ANSWERS to true), "Tab"))
+    @Test fun theHubItselfIsLoopbackOnItsRealPort() = assertEquals("127.0.0.1:51234" to "Tab", DeviceSync.mainHub(settings(DeviceSync.ANSWERS to true), "Tab", 51234))
 
-    @Test fun aLoneDeviceHasNoHub() = assertNull(DeviceSync.mainHub(settings(), "Tab"))
+    @Test fun aHubWhoseServerIsDownHasNoAddress() = assertNull(DeviceSync.mainHub(settings(DeviceSync.ANSWERS to true), "Tab", null))
+
+    @Test fun aLoneDeviceHasNoHub() = assertNull(DeviceSync.mainHub(settings(), "Tab", 47823))
 }

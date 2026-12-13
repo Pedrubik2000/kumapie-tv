@@ -94,7 +94,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
                 File(base, folder).deleteRecursively()
                 if (!File(tmp, folder).renameTo(File(base, folder))) throw IOException(tr("couldn't move %s into place", folder))
                 var gone = emptyList<Dict>()
-                edit { l -> withImported(l, d, replacing?.folder).let { gone = it.second; it.first } }
+                edit(strict = true) { l -> withImported(l, d, replacing?.folder).let { gone = it.second; it.first } }
                 gone.filter { it.folder != folder }.forEach { removeFolder(base, it.folder) }
             }
             return tr("%1\$s %2\$s: imported (%3\$s)", r.getString("title"), r.optString("revision"), listOf(r.optLong("terms") to tr("words"),
@@ -271,9 +271,9 @@ class YomitanDictionaries private constructor(private val context: Context) {
         handles.clear()
     }
 
-    private fun edit(change: (List<Dict>) -> List<Dict>) {
+    private fun edit(strict: Boolean = false, change: (List<Dict>) -> List<Dict>) {
         closeAll()
-        synchronized(listLock) { _all.value = load(); stamp.mark(); save(change(_all.value)) }
+        synchronized(listLock) { _all.value = runCatching { load() }.getOrElse { if (strict) throw it; Log.w("kumapie", "yomitan list not changed: $it"); return }; stamp.mark(); save(change(_all.value)) }
         kotlin.concurrent.thread(isDaemon = true, name = "hd-dicts-changed") { runCatching { HdSync.changed() }.onFailure { HdSync.log("hachidori: dictionary change not sent: $it") } }
     }
 

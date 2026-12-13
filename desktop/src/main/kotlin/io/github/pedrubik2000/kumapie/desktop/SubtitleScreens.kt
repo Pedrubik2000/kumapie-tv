@@ -78,11 +78,9 @@ fun SubtitleStylePage(settings: Settings, onBack: () -> Unit) = SubtitlePage("Su
 }
 
 @Composable
-internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, file: String, why: String, modifier: Modifier, retry: () -> Unit, use: (Pair<String, String>) -> Unit) {
-    var hidden by remember(pick) { mutableStateOf(false) }
+internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, file: String, why: String, cancel: () -> Unit, retry: () -> Unit, without: () -> Unit, use: (Pair<String, String>) -> Unit) {
     var list by remember(pick) { mutableStateOf<Result<List<Pair<String, String>>>?>(null) }
     var picking by remember(pick) { mutableStateOf(false) }
-    if (hidden) return
     LaunchedEffect(picking) {
         if (picking && list == null) list = try {
             Result.success(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -90,19 +88,12 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
             })
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
     }
-    Column(modifier.widthIn(max = 720.dp).background(androidx.compose.ui.graphics.Color.Black).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Line("No Japanese subtitles", Look.body.copy(color = Look.ink, fontSize = 15.sp))
-        Line(why, Look.body.copy(color = Look.muted, fontSize = 13.sp), maxLines = 3)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Try again", primary = true, onClick = retry)
-            Button("Pick a subtitle") { picking = !picking }
-            Button("Watch without") { hidden = true }
-        }
+    ErrorBand("Subtitles", "No Japanese subtitles", why, cancel, retry, above = {
         if (picking) when (val l = list) {
             null -> Line("Asking Jimaku…", Look.mono)
             else -> l.fold({ files ->
                 if (files.isEmpty()) Line("Jimaku has no files for $show", Look.mono, maxLines = 2)
-                else androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                else androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 220.dp)) {
                     items(files.size) { i ->
                         Line(files[i].first, Look.mono.copy(color = Look.ink, fontSize = 13.sp),
                             Modifier.fillMaxWidth().background(if (i % 2 == 0) block(6) else androidx.compose.ui.graphics.Color.Transparent).clicks { use(files[i]) }.padding(horizontal = 10.dp, vertical = 8.dp), maxLines = 2)
@@ -110,6 +101,9 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
                 }
             }, { Line(it.message ?: "$it", Look.body.copy(color = Look.muted, fontSize = 13.sp), maxLines = 3) })
         }
+    }) {
+        Button("Play without subtitles", onClick = without)
+        Button("Pick a subtitle") { picking = !picking }
     }
 }
 

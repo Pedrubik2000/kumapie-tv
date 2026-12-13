@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -255,7 +256,7 @@ private class Started(val query: Map<String, String>, val episode: EpisodeDetail
 internal const val JIMAKU_NAME = "jimaku_name"
 internal const val JIMAKU_URL = "jimaku_url"
 
-private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone, torrent: Boolean, step: (String) -> Unit): Started {
+private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: Map<String, String>, start: StreamStart.Alone, torrent: Boolean, step: (Stage, String?) -> Unit): Started {
     val id = query["id"].orEmpty()
     val show = query["show"] ?: pick.title.name
     val number = id.substringAfterLast(':').toIntOrNull()
@@ -263,20 +264,22 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val own = withContext(Dispatchers.IO) { LocalFiles.subtitles(start.url) }
     val chosen = query[JIMAKU_URL]?.let { (query[JIMAKU_NAME] ?: it) to it }
     var problem: String? = null
-    val lines = own?.takeIf { it.size >= LocalFiles.MIN_LINES && chosen == null } ?: runCatching {
+    val ownUsed = own?.takeIf { it.size >= LocalFiles.MIN_LINES && chosen == null }
+    val lines = ownUsed ?: runCatching {
         if (chosen != null) Jimaku.picked(settings.jimakuKey, chosen, show, null, number, file, settings.songLyrics)
         else Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics)
     }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.let { r ->
         r.getOrNull()?.takeIf { it.isNotEmpty() } ?: run { problem = Jimaku.why(show, number, r.exceptionOrNull()); own.orEmpty() }
     }
+    step(Stage.SUBS, if (problem != null) "0 lines" else "${lines.size} lines" + if (ownUsed != null) " · from the video" else "")
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
         ?.let { PcFit(settings.prefs, id, settings.jimakuKey, show, number, file, settings.songLyrics, it) }
     var words: EpisodeDetail? = null
     var aligned = true
     try {
-        fit?.let { step("Aligning subtitles…"); aligned = it.fit(start.url, torrent) }
-        step("Splitting the subtitles into words…")
+        fit?.let { step(Stage.WORDS, "Aligning subtitles"); aligned = it.fit(start.url, torrent) }
+        if (fit != null) step(Stage.WORDS, "Splitting into words")
         words = fit?.let { f ->
             val fitted = f.lines.ifEmpty { lines.map { Triple(it.start, it.end, it.text) } }
             runCatching { EpisodeBuilder.fromLines(Japanese.context, StreamedEpisode.id(id), pick.title.shownName, pick.name, start.url, 0.0, fitted, f.offset, start.resumeAt ?: 0.0) }
@@ -310,50 +313,60 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     var next by remember(pick) { mutableStateOf<StreamPick?>(null) }
     LaunchedEffect(pick) { next = runCatching { nextPick(addons, pick) }.getOrNull() }
     var started by remember(pick) { mutableStateOf<Started?>(null) }
-    var step by remember(pick) { mutableStateOf("Looking for a file…") }
+    val finding = remember(pick) { pick.query == null && LocalFiles.fileFor(pick.episode) == null }
+    val wait = remember(pick) { Wait(listOfNotNull(Stage.SOURCES.takeIf { finding }, Stage.SUBS, Stage.WORDS)) }
     var error by remember(pick) { mutableStateOf<String?>(null) }
+    var without by remember(pick) { mutableStateOf(false) }
     LaunchedEffect(pick) {
         runCatching {
             val query = pick.query ?: LocalFiles.query(addons, settings, pick) ?: PcShare.source(addons, settings).let { it.find(pick.title, it.query(pick.title, pick.episode, pick.name)) } ?: error("No file plays for this episode")
+            if (finding) wait.detail[Stage.SOURCES] = query["file"].orEmpty()
             val first = StreamStart.of(query, settings.prefs) ?: error("No file plays for this episode")
             val ref = TorrentRef.parse(first.url)
             val start = if (ref == null) first else {
                 if (!settings.torrents) error("Torrent streaming is off: turn it on in Settings.")
-                first.copy(url = TorrentEngine.open(pick, ref, android.content.Context().cacheDir) { step = it }.url)
+                wait.reach(Stage.TORRENT)
+                if (pick.query == null && settings.rdToken.isNotEmpty()) wait.note = "No Real-Debrid copy of this episode, so it plays from the torrent."
+                first.copy(url = TorrentEngine.open(pick, ref, android.content.Context().cacheDir) { wait.torrentStep(it) }.url)
             }
-            step = "Looking for subtitles…"
-            streamEpisode(settings, pick, query, start, ref != null) { step = it }.let { s ->
+            wait.reach(Stage.SUBS)
+            streamEpisode(settings, pick, query, start, ref != null) { stage, text -> wait.reach(stage, text) }.let { s ->
                 try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit, s.subsProblem, s.unaligned) } catch (e: Exception) { s.fit?.close(); throw e }
             }
-        }.onSuccess { started = it }.onFailure { error = it.message ?: "$it" }
+        }.onSuccess { started = it; if (it.subsProblem != null) wait.failed = Stage.SUBS }.onFailure { wait.failed = wait.at; error = it.message ?: "$it" }
     }
+    val s = started
+    val ready = s != null && (s.subsProblem == null || without)
+    val played by rememberUpdatedState(without)
+    DisposableEffect(s) { onDispose { if (s?.subsProblem != null && !played) s.fit?.close() } }
+    val again = {
+        onPlay(StreamPick(pick.title, pick.episode, pick.name, if (error != null) pick.query else s?.query?.minus(JIMAKU_NAME)?.minus(JIMAKU_URL)))
+    }
+    val live by rememberUpdatedState(ready to again.takeIf { error != null || s?.subsProblem != null })
+    val close by rememberUpdatedState { if (fullScreen) toggleFullscreen() else onClose() }
     DisposableEffect(pick) {
-        keys = { e -> if (started == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { if (fullScreen) toggleFullscreen() else onClose(); true } else false }
+        keys = { e ->
+            val (done, retry) = live
+            if (done || e.type != KeyEventType.KeyDown) false
+            else if (e.key == Key.Escape) { close(); true }
+            else if (e.key == Key.Enter && retry != null) { retry(); true }
+            else false
+        }
         onDispose { keys = null; TorrentEngine.release(pick); PcShare.store.sweep(settings.prefs, pick.episode) }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val s = started
-        when {
-            error != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Caps("Can't play ${pick.name}", color = Look.ink, size = 16.sp)
-                Line(error!!, Look.body.copy(color = Look.muted), Modifier.padding(top = 10.dp, bottom = 18.dp))
-                Button("Back", primary = true, onClick = onClose)
-            }
-            s == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Line(pick.title.shownName, Look.mincho(28.sp))
-                Caps(step, Modifier.padding(top = 12.dp))
-            }
-            else -> {
-                ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, next?.let { n -> { onPlay(n) } }, onClose,
-                    remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
-                if (s.unaligned && s.subsProblem == null) AlignNote(Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
-                s.subsProblem?.let { why ->
-                    SubsProblem(settings, pick, s.query["show"] ?: pick.title.name, s.query["file"].orEmpty(), why, Modifier.align(Alignment.TopCenter).padding(top = 72.dp),
-                        retry = { onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query - JIMAKU_NAME - JIMAKU_URL)) },
-                        use = { f -> onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query + (JIMAKU_NAME to f.first) + (JIMAKU_URL to f.second))) })
-                }
-            }
-        }
+        if (s != null && ready) {
+            ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, next?.let { n -> { onPlay(n) } }, onClose,
+                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
+            if (s.unaligned && s.subsProblem == null) AlignNote(Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
+        } else WaitScreen(pick.title, pick.episode.substringAfterLast(':').toIntOrNull(), wait, onClose, when {
+            error != null -> ({ ErrorBand(wait.failed?.let { if (it == Stage.TORRENT) "Torrent" else if (it == Stage.SOURCES) "Sources" else "Playback" } ?: "Playback", "Can't play ${pick.name}", error!!, onClose, again) })
+            s?.subsProblem != null -> ({
+                SubsProblem(settings, pick, s.query["show"] ?: pick.title.name, s.query["file"].orEmpty(), s.subsProblem, onClose, again, { without = true },
+                    { f -> onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query + (JIMAKU_NAME to f.first) + (JIMAKU_URL to f.second))) })
+            })
+            else -> null
+        })
     }
 }
 

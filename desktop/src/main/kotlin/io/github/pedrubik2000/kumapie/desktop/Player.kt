@@ -69,9 +69,15 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(focused) { if (!focused && player.showSubs) player.showSubs = false }
     var resumeAfter by remember { mutableStateOf(false) }
-    val ctl = remember { SceneController(episode, player, settings, backend) }
+    val ctl = remember {
+        if (!settings.prefs.contains("subtitles")) settings.subtitles = io.github.pedrubik2000.kumapie.data.Subtitles.TARGET
+        SceneController(episode, player, settings, backend)
+    }
+    val vlcEnglish = remember { ctl.scenes.all { it.english.isEmpty() } }
+    val sticky = vlcEnglish && ctl.showEnglish
+    LaunchedEffect(focused, sticky) { if (player.showSubs != sticky) player.showSubs = sticky }
+    var menu by remember { mutableStateOf(false) }
     val picker = remember { WordPicker(ctl, backend, scope) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var hover by remember { mutableStateOf<Rect?>(null) }
@@ -145,6 +151,11 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         ctl.togglePauseAtSceneEnd()
         say(if (ctl.pauseAtSceneEnd) "Pause after each line: on" else "Pause after each line: off")
     }
+    fun slow() { ctl.toggleSlow(); say(if (ctl.slow) "Speed 0.75×" else "Speed 1×") }
+    fun mode(m: io.github.pedrubik2000.kumapie.data.Subtitles) { ctl.changeSubtitles(m); say("Subtitles: " + MENU_MODES.first { it.first == m }.second) }
+    fun replay() { Hd.pc.hidePopup(); close(); ctl.replayLine(); if (!ctl.playing) ctl.togglePlay() }
+    fun skip(s: io.github.pedrubik2000.kumapie.player.Song) { ctl.seekTo(s.end); say(if (s.ending) "Ending skipped" else "Intro skipped") }
+    val actions = MenuActions(::togglePause, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::skip)
 
     LaunchedEffect(Unit) {
         player.open(episode.video)
@@ -152,6 +163,8 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         backend.opened(true, player.duration)
         player.volume = volume
         player.loadAudio(pickJapanese = true)
+        if (player.showSubs) player.showSubs = true
+        if (ctl.slow) player.setPlaybackSpeed(0.75f)
         ctl.begin(paused = System.getProperty("kumapie.shot") != null)
     }
     LaunchedEffect(Hd.showing) { if (!Hd.showing && resumeAfter && !picker.isOpen) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
@@ -173,7 +186,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         }
         keys = handler@{ e ->
             if (e.key == Key.Tab) {
-                val held = e.type == KeyEventType.KeyDown
+                val held = e.type == KeyEventType.KeyDown || (vlcEnglish && ctl.showEnglish)
                 if (player.showSubs != held) player.showSubs = held
                 return@handler true
             }
@@ -185,11 +198,15 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 Key.DirectionUp -> setVolume(volume + 10)
                 Key.DirectionDown -> setVolume(volume - 10)
                 Key.F -> toggleFullscreen()
-                Key.M -> mine()
+                Key.M -> if (picker.isOpen && picker.cardOpen) mine() else { Hd.pc.hidePopup(); menu = !menu }
                 Key.P -> togglePause()
+                Key.S -> slow()
+                Key.V -> mode(nextMode(ctl.subtitles))
+                Key.R -> replay()
+                Key.I -> nextSong(ctl.songs, ctl.position)?.let(::skip) ?: return@handler false
                 Key.Z -> if (e.isCtrlPressed) return@handler false else nudge(if (e.isShiftPressed) -1.0 else -0.1)
                 Key.X -> if (e.isCtrlPressed) return@handler false else nudge(if (e.isShiftPressed) 1.0 else 0.1)
-                Key.Escape -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else if (fullScreen) toggleFullscreen() else onClose()
+                Key.Escape -> if (menu) menu = false else if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else if (fullScreen) toggleFullscreen() else onClose()
                 else -> return@handler false
             }
             moved = android.os.SystemClock.uptimeMillis()
@@ -213,7 +230,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     Box(Modifier.fillMaxSize().onGloballyPositioned { area = it.boundsInRoot(); place[0] = it }.onPointerEvent(PointerEventType.Move) { moved = android.os.SystemClock.uptimeMillis() }) {
         VideoFrame(player, Modifier.fillMaxSize().pointerInput(Unit) {
-            detectTapGestures(onTap = { if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
+            detectTapGestures(onTap = { if (menu) menu = false else if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay() }, onDoubleTap = { toggleFullscreen() })
         })
         if (chrome || picker.isOpen) TopBar(ctl, label, onClose)
         Japanese.status?.let { Line(it, Look.mono, Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) }
@@ -241,7 +258,12 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) })
         }
         if (Hd.on && Hd.ready) HdOverlay(density)
-        if (chrome && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, timing, ::nudge, ::resetTiming, ::togglePause, Modifier.align(Alignment.BottomCenter))
+        val target = ctl.skipTarget()
+        if (target != null && !picker.isOpen && !menu) ctl.songs.firstOrNull { it.end == target }?.let { s ->
+            Button(if (s.ending) "Skip ending" else "Skip intro", Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp), primary = true) { skip(s) }
+        }
+        if ((chrome || menu) && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, menu, { Hd.pc.hidePopup(); menu = !menu }, Modifier.align(Alignment.BottomCenter))
+        if (menu && !picker.isOpen) PlayerMenu(ctl, player, timing, actions, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 72.dp))
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
             FinishScreen(settings, titleId, "${label.ifEmpty { "Episode" }} finished", onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
         }
@@ -264,10 +286,8 @@ private fun TopBar(ctl: SceneController, label: String, onClose: () -> Unit) {
 
 internal fun offsetText(s: Double): String = "%+.1f s".format(java.util.Locale.ROOT, if (kotlin.math.abs(s) < 0.05) 0.0 else s)
 
-private fun clock(s: Double): String { val t = s.toInt().coerceAtLeast(0); return "%d:%02d".format(t / 60, t % 60) }
-
 @Composable
-private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setVolume: (Int) -> Unit, timing: Double, nudge: (Double) -> Unit, reset: () -> Unit, togglePause: () -> Unit, modifier: Modifier) {
+private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setVolume: (Int) -> Unit, menu: Boolean, toggleMenu: () -> Unit, modifier: Modifier) {
     val total = player.duration / 1000.0
     val at = ctl.position
     Row(modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
@@ -281,19 +301,13 @@ private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setV
             Progress(if (total > 0) (at / total).toFloat() else 0f, Modifier.fillMaxWidth())
         }
         Line("← → line", Look.mono)
-        Line(if (ctl.pauseAtSceneEnd) "P pause after line: on" else "P pause after line: off", Look.mono.copy(color = if (ctl.pauseAtSceneEnd) Look.ink else Look.muted), Modifier.clicks(togglePause))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Line("−0.5", Look.mono, Modifier.clicks { nudge(-0.5) })
-            Line("timing ${offsetText(timing)}", Look.mono.copy(color = Look.ink))
-            Line("+0.5", Look.mono, Modifier.clicks { nudge(0.5) })
-            Line("Z X ±0.1", Look.mono)
-            if (kotlin.math.abs(timing) >= 0.05) Line("Reset", Look.mono.copy(color = Look.accent), Modifier.clicks(reset))
-        }
         Line("🔈", Look.body, Modifier.clicks { setVolume(if (volume > 0) 0 else 100) })
         Box(Modifier.width(70.dp).height(16.dp).pointerInput(Unit) {
             detectTapGestures { p -> setVolume((150 * p.x / size.width).toInt()) }
         }, contentAlignment = Alignment.Center) { Progress(volume / 150f, Modifier.fillMaxWidth()) }
         Line("⛶", Look.body.copy(fontSize = 16.sp), Modifier.clicks { toggleFullscreen() })
+        Line("⚙", Look.body.copy(fontSize = 16.sp, color = if (menu) Color.Black else Look.ink),
+            Modifier.background(if (menu) Look.accent else Color.Transparent).clicks(toggleMenu).padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 

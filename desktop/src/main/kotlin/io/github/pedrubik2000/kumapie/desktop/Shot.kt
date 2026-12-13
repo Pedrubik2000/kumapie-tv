@@ -34,12 +34,21 @@ fun shot(args: Array<String>) = runBlocking {
         going.map { (sh, e) -> "player" to Screen.Stream(StreamPick(sh.found(), e.id, pickName(sh.title, e.number)), Screen.Tabbed(Tab.HOME)) }
     if (!settings.prefs.contains(Settings.TORRENTS)) settings.streamTorrents(true)
     val demo = File(out, "demo-videos").apply { File(this, "Frieren").mkdirs(); (1..3).forEach { File(this, "Frieren/Frieren - 0$it.mkv").writeText("x") } }
+    val sample = found ?: io.github.pedrubik2000.kumapie.data.Found("kitsu:1", "series", "Death Note", "", "")
     val pages: List<Triple<String, Int, @Composable () -> Unit>> = screens.map { (name, screen) ->
         Triple(name, when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 160 }) @Composable { App(screen) }
     } + listOf<Pair<String, @Composable () -> Unit>>(
         "finish" to { found?.let { FinishScreen(settings, it.id, "Episode 4 finished", {}, {}, {}) } },
         "subtitle-style" to { SubtitleStylePage(settings) {} },
         "word-colouring" to { WordColouringPage(settings) {} },
+        "wait-steps" to { WaitScreen(sample, 1, remember { Wait(listOf(Stage.SOURCES, Stage.SUBS, Stage.WORDS)).apply {
+            detail[Stage.SOURCES] = "Death.Note.S01E01.1080p.mkv"; reach(Stage.TORRENT); torrentStep("Downloading 34% · 6.2 MB/s · 41 peers")
+            note = "No Real-Debrid copy of this episode, so it plays from the torrent."
+        } }, {}, null) },
+        "wait-error" to { WaitScreen(sample, 1, remember { Wait(listOf(Stage.SOURCES, Stage.SUBS, Stage.WORDS)).apply {
+            detail[Stage.SOURCES] = "Death.Note.S01E01.1080p.mkv"; reach(Stage.TORRENT); torrentStep("Downloading 100% · 6.2 MB/s · 41 peers"); reach(Stage.SUBS, "0 lines"); failed = Stage.SUBS
+        } }, {}, { SubsProblem(settings, StreamPick(sample, "x:1", "Death Note 1"), "Death Note", "", "Jimaku has no Japanese subtitles for Death Note episode 1", {}, {}, {}, {}) }) },
+        "word-colouring-off" to { remember { settings.plainWords = true }; WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
         *(0..4).map { "setup-${it + 1}" to @Composable { SetupScreen(settings, it) } }.toTypedArray(),
         "setup-rd-code" to { SetupScreen(settings, 1, RdAuth.Device("x", "ABCD1234EFGH", "https://real-debrid.com/device", 5, 600)) },

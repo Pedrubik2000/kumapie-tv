@@ -51,7 +51,10 @@ class PcFit(private val prefs: SharedPreferences, id: String, key: String, show:
         fitter.save()
     }
 
+    private val closed = java.util.concurrent.atomic.AtomicBoolean()
+
     fun close() {
+        if (!closed.compareAndSet(false, true)) return
         fitter.close()
         scope.cancel()
     }

@@ -16,6 +16,12 @@ object Jiten {
         "interjections" to "Interjections",
     )
 
+    val TOPS = listOf(1000, 2000, 5000, 10000)
+
+    fun choice(raw: String?): Pair<Int, Set<String>>? = runCatching { raw?.split('|')?.let { (n, s) -> n.toInt() to s.split(',').filter(String::isNotEmpty).toSet() } }.getOrNull()
+
+    fun encode(top: Int, sets: Set<String>) = "$top|${sets.joinToString(",")}"
+
     fun words(n: Int, sets: Collection<String>): Set<String> =
         top(n) + if (sets.isEmpty()) emptySet() else open(LISTS).inputStream.bufferedReader().useLines { lists(it, sets.toSet()) }
 

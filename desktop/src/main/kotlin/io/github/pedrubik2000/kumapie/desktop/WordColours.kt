@@ -1,6 +1,7 @@
 package io.github.pedrubik2000.kumapie.desktop
 
 import io.github.pedrubik2000.kumapie.data.Lang
+import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.JapaneseModel
 import io.github.pedrubik2000.kumapie.lang.Noise
 import io.github.pedrubik2000.kumapie.lang.WordFacts
@@ -55,6 +56,7 @@ object WordColours {
 
     fun rows(text: String, srs: Srs = Store.srs, model: JapaneseModel = Japanese.model, now: Long = System.currentTimeMillis()): JSONArray {
         check(model.isReady) { "the Japanese dictionary isn't downloaded yet" }
+        KnownSources.followJitenInBackground(Settings(android.content.Context()))
         val k = known(srs, model)
         val marks = srs.myMarks()
         return JSONArray().apply {
@@ -62,7 +64,7 @@ object WordColours {
                 val cards = k.cards[t.base].orEmpty().ifEmpty { k.cards[t.surface].orEmpty() }
                 val elsewhere = t.base in k.elsewhere || t.surface in k.elsewhere
                 val s = status(t.base, marks[t.base]?.first, cardState(cards, now), k.facts[t.base], elsewhere) {
-                    it in k.removed || Noise.isNoise(it, Lang.JAPANESE) || srs.isKnown(it, t.reading) || t.pos == "感動詞" || t.sub == "固有名詞" ||
+                    it in k.removed || KnownSources.has(it) || Noise.isNoise(it, Lang.JAPANESE) || srs.isKnown(it, t.reading) || t.pos == "感動詞" || t.sub == "固有名詞" ||
                         runCatching { names.characterName(Lang.JAPANESE, it) != null }.getOrDefault(false)
                 }
                 put(JSONArray().put(t.begin).put(t.surface.length).put(s))

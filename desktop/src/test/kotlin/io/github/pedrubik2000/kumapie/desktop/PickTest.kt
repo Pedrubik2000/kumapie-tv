@@ -36,4 +36,12 @@ class PickTest {
         assertEquals(false, s.stuck(170_000, 4_000, 0))
         assertEquals(true, s.stuck(181_000, 4_000, 0))
     }
+
+    @Test
+    fun tricklingRateStillEndsWithoutGrowth() {
+        val s = Stall(60_000, 0)
+        assertEquals(false, s.stuck(0, 1, 0))
+        for (t in 30_000L..180_000L step 30_000) assertEquals(false, s.stuck(t, 1, 100))
+        assertEquals(true, s.stuck(181_000, 1, 100))
+    }
 }

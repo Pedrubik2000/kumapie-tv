@@ -156,9 +156,10 @@ class Slot<T : Any>(private val stop: (T) -> Unit) {
 class Stall(private val windowMs: Long, start: Long) {
     private var best = -1L
     private var moved = start
+    private var grew = start
 
     fun stuck(now: Long, ahead: Long, rate: Long): Boolean {
-        if (ahead > best || rate > 0) { best = maxOf(best, ahead); moved = now }
-        return now - moved > windowMs
+        if (ahead > best) { best = ahead; grew = now; moved = now } else if (rate > 0) moved = now
+        return now - moved > windowMs || now - grew > 3 * windowMs
     }
 }

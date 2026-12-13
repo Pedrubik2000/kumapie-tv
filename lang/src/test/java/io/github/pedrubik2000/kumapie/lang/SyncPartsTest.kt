@@ -45,4 +45,16 @@ class SyncPartsTest {
         val old = JSONObject().put("tab", JSONObject().put("done", JSONObject().put("x", 1_000_000_000_000L)))
         assertEquals(mine.getJSONObject("tab").toString(), SyncParts.others(mine, "pc", old).getJSONObject("tab").toString())
     }
+
+    @Test fun personalEntriesTravelBothWays() {
+        val mine = PersonalDictionary(dir.resolve("personal.json"))
+        val withPersonal = SyncParts(prefs, Progress(dir, null), dir.resolve("settings.json"), { "pc" }, { 1000L }, mine)
+        mine.save(PersonalDictionary.Entry("ja", "壬氏", meaning = "Jinshi"))
+        assertEquals("壬氏", withPersonal.putAll(JSONObject()).getJSONArray("personal").getJSONObject(0).getString("text"))
+        val theirs = PersonalDictionary.toJson(listOf(PersonalDictionary.Entry("ja", "可可阿", target = "カカオ", time = 5), PersonalDictionary.Entry("ja", "壬氏", meaning = "old", time = 1)))
+        withPersonal.takeAll(JSONObject().put("personal", theirs))
+        assertEquals("カカオ", mine.entry("ja", "可可阿")?.target)
+        assertEquals("Jinshi", mine.entry("ja", "壬氏")?.meaning)
+        assertEquals(setOf("settings", "streams", "progress"), parts.putAll(JSONObject()).keys().asSequence().toSet())
+    }
 }

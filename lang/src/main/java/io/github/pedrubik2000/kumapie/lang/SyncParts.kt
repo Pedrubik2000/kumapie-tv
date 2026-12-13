@@ -12,6 +12,7 @@ class SyncParts(
     private val settingsState: File,
     private val device: () -> String,
     private val now: () -> Long = System::currentTimeMillis,
+    private val personal: PersonalDictionary? = null,
 ) {
     class Part(val name: String, val out: (own: Boolean) -> Any?, val take: (JSONObject?) -> Set<String>)
 
@@ -32,9 +33,15 @@ class SyncParts(
 
     val all = listOf(settings, streams, progressPart)
 
-    fun putAll(req: JSONObject, own: Boolean = false): JSONObject = req.apply { all.forEach { put(it.name, it.out(own)) } }
+    fun putAll(req: JSONObject, own: Boolean = false): JSONObject = req.apply {
+        all.forEach { put(it.name, it.out(own)) }
+        personal?.let { put("personal", it.entries()) }
+    }
 
-    fun takeAll(answer: JSONObject): Set<String> = all.flatMap { it.take(answer.optJSONObject(it.name)) }.toSet()
+    fun takeAll(answer: JSONObject): Set<String> {
+        personal?.let { p -> answer.optJSONArray("personal")?.let { p.absorb(it) } }
+        return all.flatMap { it.take(answer.optJSONObject(it.name)) }.toSet()
+    }
 
     companion object {
         fun others(mine: JSONObject, device: String, theirs: JSONObject): JSONObject {

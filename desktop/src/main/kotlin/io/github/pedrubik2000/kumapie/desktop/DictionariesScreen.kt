@@ -53,6 +53,7 @@ fun DictionariesPage(onBack: () -> Unit) = SubtitlePage("Dictionaries", onBack) 
     fun run(work: suspend () -> String) { busy = true; scope.launch { said = runCatching { work() }.getOrElse { it.message.orEmpty() }; busy = false } }
 
     Line("Dictionaries (Yomitan)", Look.mincho(20.sp), Modifier.padding(bottom = 8.dp))
+    DictProfilesRow()
     val mine = all.filter { it.lang == lang.code }
     if (mine.isEmpty()) Line("No Japanese dictionaries yet. Download the recommended ones, or import Yomitan .zip files.",
         Look.body.copy(color = Look.muted, fontSize = 14.sp), Modifier.padding(bottom = 8.dp), maxLines = 2)

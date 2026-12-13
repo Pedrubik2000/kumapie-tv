@@ -57,6 +57,8 @@ class PersonalDictionary internal constructor(private val file: File) {
 
     @Synchronized internal fun take(list: List<Entry>) = store(list)
 
+    @Synchronized internal fun absorb(theirs: JSONArray) = merge(all, fromJson(theirs)).takeIf { it != all }?.let(::store)
+
     companion object {
         const val TITLE = "Personal"
         const val READINGS = "ja-yomi"

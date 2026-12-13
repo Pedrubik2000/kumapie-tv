@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.Density
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.AniListLists
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.lang.newProfile
+import io.github.pedrubik2000.kumapie.lang.profiles
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
@@ -50,6 +52,8 @@ fun shot(args: Array<String>) = runBlocking {
         } }, {}, { SubsProblem(settings, StreamPick(sample, "x:1", "Death Note 1"), "Death Note", "", "Jimaku has no Japanese subtitles for Death Note episode 1", {}, {}, {}, {}) }) },
         "word-colouring-off" to { remember { settings.plainWords = true }; WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
+        "dict-profiles" to { remember { PcDicts.yomitan.let { if (it.profiles().size < 2) it.newProfile("Anime") } }; Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
+        "personal-entry" to { PersonalEditor("壬氏") {} },
         *(0..4).map { "setup-${it + 1}" to @Composable { SetupScreen(settings, it) } }.toTypedArray(),
         "setup-rd-code" to { SetupScreen(settings, 1, RdAuth.Device("x", "ABCD1234EFGH", "https://real-debrid.com/device", 5, 600)) },
         "setup-folder" to { remember { LocalFiles.setFolder(settings, demo) }; SetupScreen(settings, 1) },

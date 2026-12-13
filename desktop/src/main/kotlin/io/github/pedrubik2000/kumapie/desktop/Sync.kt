@@ -56,7 +56,7 @@ object PcSync {
 
     private val parts by lazy {
         val prefs = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs
-        SyncParts(prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() })
+        SyncParts(prefs, Store.progress, File(android.content.Context.dataDir, "sync/settings.json"), { peer.deviceName() }, personal = PcDicts.yomitan.personal)
     }
 
     private fun shared(): String = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all

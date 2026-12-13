@@ -11,7 +11,7 @@ class EpisodeSource(
     private val peer: Peer?,
     private val remembered: (String) -> Map<String, String>?,
     private val lookup: suspend (Found, String, String) -> Map<String, String>?,
-    private val fileUrl: (File) -> String = { it.toURI().toString() },
+    private val fileUrl: (File) -> String = { it.toPath().toUri().toASCIIString() },
 ) {
     interface Peer {
         suspend fun listed(fresh: Boolean): Map<String, SavedEpisodes.Meta>

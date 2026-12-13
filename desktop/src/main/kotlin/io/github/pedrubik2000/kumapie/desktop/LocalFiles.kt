@@ -129,7 +129,7 @@ object LocalFiles {
         val found = matches.values.firstOrNull { it.id == title } ?: return null
         val file = groups.filter { matches[it.key]?.id == title }.flatMap { it.eps }.firstOrNull { it.number == n && it.file.isFile }?.file ?: return null
         if (addons.saved().none { it.id == title }) runCatching { addons.save(found, true) }.onSuccess { settings.prefs.edit().putStringSet(ADDED, settings.prefs.getStringSet(ADDED, emptySet()).orEmpty() + title).apply() }
-        return mapOf("lang" to "ja", "type" to "series", "id" to pick.episode, "title" to pick.name, "show" to found.name, "url" to file.toURI().toString(), "file" to file.name)
+        return mapOf("lang" to "ja", "type" to "series", "id" to pick.episode, "title" to pick.name, "show" to found.name, "url" to file.toPath().toUri().toASCIIString(), "file" to file.name)
     }
 
     fun shared(): List<Pair<SavedEpisodes.Meta, File>> = groups.flatMap { g ->

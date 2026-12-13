@@ -42,6 +42,7 @@ fun main(args: Array<String>) {
     kotlin.concurrent.fixedRateTimer("free-skia", daemon = true, period = 10_000) { System.gc() }
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
     if (!Single.first()) return
+    logToFile()
     Look.apply()
     Setup.open = Setup.due(Settings(android.content.Context()))
     PcHub.start()
@@ -52,6 +53,18 @@ fun main(args: Array<String>) {
     Japanese.keepFresh()
     Thread { runCatching { Vlc.factory } }.start()
     application { KumapieWindow("--tray" !in args) }
+}
+
+internal val logFile get() = java.io.File(android.content.Context.dataDir, "log.txt")
+private const val LOG_MAX = 2L shl 20
+
+private fun logToFile() = runCatching {
+    val f = logFile.apply { parentFile.mkdirs() }
+    if (f.length() > LOG_MAX) java.nio.file.Files.move(f.toPath(), java.io.File(f.parentFile, "log.old.txt").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    val out = java.io.PrintStream(java.io.FileOutputStream(f, true), true, Charsets.UTF_8)
+    System.setOut(out)
+    System.setErr(out)
+    println("--- kumapie ${System.getProperty("jpackage.app-version") ?: "dev"} started ${java.time.LocalDateTime.now()} on ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
 }
 
 @Composable

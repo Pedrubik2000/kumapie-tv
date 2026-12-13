@@ -14,15 +14,12 @@ import io.github.pedrubik2000.kumapie.lang.MinedCard
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URI
 
 internal object CardsTo {
     const val KEY = "cards_to"
     private const val DECK = "pc_anki_deck"
     private const val COPIED = "pc_cards_copied_to_anki"
     private const val PRESET = "pc_hd_anki_preset"
-    private const val URL = "http://127.0.0.1:8765"
     val model: String = Lang.JAPANESE.noteTypes.first()
     val preset = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", MinedCard.DEF_BI to "{main-definition}",
         "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
@@ -52,6 +49,7 @@ internal object CardsTo {
         private set
 
     fun route() {
+        if (anki) Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
         Hd.pc.appAnki = if (anki) null else Hd.anki::answer
         val target = if (anki) deck else Lang.JAPANESE.deck
         val mark = "$target|$model|${preset.hashCode()}"
@@ -60,13 +58,13 @@ internal object CardsTo {
         if (!presetFailed && Hd.pc.enabled) prefs.edit().putString(PRESET, mark).apply()
     }
 
-    fun decks(): List<String> = call("deckNames", JSONObject()).let { a -> (a as JSONArray).let { (0 until it.length()).map(it::getString) } }
+    fun decks(): List<String> = KnownSources.call("deckNames", JSONObject()).let { a -> (a as JSONArray).let { (0 until it.length()).map(it::getString) } }
 
     fun send(fields: Map<String, String>, tags: String, media: File): Long {
         val sent = fields.mapValues { (_, v) -> anki(v, media) }
         val note = JSONObject().put("deckName", deck).put("modelName", model).put("fields", JSONObject(sent))
             .put("tags", JSONArray(tags.split(' ').filter { it.isNotEmpty() })).put("options", JSONObject().put("allowDuplicate", false))
-        return (call("addNote", JSONObject().put("note", note)) as Number).toLong()
+        return (KnownSources.call("addNote", JSONObject().put("note", note)) as Number).toLong()
     }
 
     fun copyAll(notes: List<AnkiConnect.Note>, media: File): Int {
@@ -88,21 +86,9 @@ internal object CardsTo {
     private fun attach(name: String, media: File, store: (File) -> Unit) = File(media, name).takeIf { it.isFile }?.let(store)
 
     private fun storeFile(f: File) {
-        call("storeMediaFile", JSONObject().put("filename", f.name).put("data", java.util.Base64.getEncoder().encodeToString(f.readBytes())))
+        KnownSources.call("storeMediaFile", JSONObject().put("filename", f.name).put("data", java.util.Base64.getEncoder().encodeToString(f.readBytes())))
     }
 
-    private fun call(action: String, params: JSONObject): Any? {
-        val c = URI(URL).toURL().openConnection() as HttpURLConnection
-        c.connectTimeout = 3_000
-        c.readTimeout = 30_000
-        c.requestMethod = "POST"
-        c.doOutput = true
-        val body = runCatching { c.outputStream.use { it.write(JSONObject().put("action", action).put("version", 6).put("params", params).toString().toByteArray()) }; c.inputStream.use { it.readBytes().decodeToString() } }
-            .getOrElse { throw IllegalStateException("Anki isn't open, or AnkiConnect isn't installed in it") }
-        val r = JSONObject(body)
-        r.opt("error").takeIf { it != null && it != JSONObject.NULL }?.let { throw IllegalStateException(it.toString()) }
-        return r.opt("result")
-    }
 
     private val AUDIO = Regex("""\[audio:([^\]]+)]""")
     private val IMG = Regex("""<img src="([^"]+)"""")

@@ -271,12 +271,12 @@ private fun lines(ctl: SceneController, picker: WordPicker): Shown? {
     val german: List<Cue> = when {
         picking -> scene.cues
         !ctl.showTarget -> emptyList()
-        else -> ctl.cuesNow()
+        else -> ctl.cuesNow().filter { c -> c.segments.any { it.text.isNotBlank() } }
     }
     val english = when {
         !ctl.showEnglish -> emptyList()
         picking -> scene.english
-        else -> ctl.englishNow()
+        else -> ctl.englishNow().filter { it.text.isNotBlank() }
     }
     return if (german.isEmpty() && english.isEmpty()) null else Shown(german, english, current)
 }

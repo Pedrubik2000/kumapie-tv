@@ -123,11 +123,16 @@ object LocalFiles {
         }
     }
 
+    fun fileFor(episode: String): File? {
+        val title = Addons.titleOf(episode)
+        val n = episode.takeIf { it != title }?.substringAfterLast(':')?.toIntOrNull() ?: return null
+        return groups.filter { matches[it.key]?.id == title }.flatMap { it.eps }.firstOrNull { it.number == n && it.file.isFile }?.file
+    }
+
     suspend fun query(addons: Addons, settings: Settings, pick: StreamPick): Map<String, String>? {
         val title = Addons.titleOf(pick.episode)
-        val n = pick.episode.takeIf { it != title }?.substringAfterLast(':')?.toIntOrNull() ?: return null
         val found = matches.values.firstOrNull { it.id == title } ?: return null
-        val file = groups.filter { matches[it.key]?.id == title }.flatMap { it.eps }.firstOrNull { it.number == n && it.file.isFile }?.file ?: return null
+        val file = fileFor(pick.episode) ?: return null
         if (addons.saved().none { it.id == title }) runCatching { addons.save(found, true) }.onSuccess { settings.prefs.edit().putStringSet(ADDED, settings.prefs.getStringSet(ADDED, emptySet()).orEmpty() + title).apply() }
         return mapOf("lang" to "ja", "type" to "series", "id" to pick.episode, "title" to pick.name, "show" to found.name, "url" to file.toPath().toUri().toASCIIString(), "file" to file.name)
     }

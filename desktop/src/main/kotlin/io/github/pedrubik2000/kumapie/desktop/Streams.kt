@@ -191,7 +191,8 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
             }
         }
         page.picking?.let { at ->
-            Files(page, at.second, onClose = { page.closeFiles() }) { f ->
+            val local = remember(at.first, LocalFiles.groups) { LocalFiles.fileFor(at.first) }
+            Files(page, at.second, local, onLocal = { page.closeFiles(); play(StreamPick(title, at.first, at.second)) }, onClose = { page.closeFiles() }) { f ->
                 page.closeFiles()
                 scope.launch {
                     val q = page.pick(at, f)
@@ -203,7 +204,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
 }
 
 @Composable
-private fun Files(page: TitlePage, name: String, onClose: () -> Unit, pick: (JSONObject) -> Unit) {
+private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: () -> Unit, onClose: () -> Unit, pick: (JSONObject) -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).clickable(interactionSource = null, indication = null, onClick = onClose)) {
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.62f).background(Color.Black)
             .drawBehind { drawRect(Look.accent, size = androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }
@@ -214,11 +215,21 @@ private fun Files(page: TitlePage, name: String, onClose: () -> Unit, pick: (JSO
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Line("Esc close", Look.mono)
             }
+            local?.let { f ->
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp).background(io.github.pedrubik2000.kumapie.ui.block(10)).clicks(onLocal)
+                    .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Line("PC", Look.mono.copy(color = Look.accent))
+                    Column(Modifier.weight(1f)) {
+                        Line(f.name, Look.mono.copy(color = Look.ink, fontSize = 13.sp))
+                        Line("On this PC  ·  %.1f GB".format(f.length() / 1e9), Look.mono, Modifier.padding(top = 3.dp))
+                    }
+                }
+            }
             val files = page.files
             when {
                 page.error != null -> Line(page.error!!, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 18.dp))
                 files == null -> Caps("Asking Real-Debrid and the torrent sites…", Modifier.padding(top = 18.dp))
-                files.isEmpty() -> Caps("No file found for this episode", Modifier.padding(top = 18.dp))
+                files.isEmpty() -> Caps(if (local != null) "No other file found" else "No file found for this episode", Modifier.padding(top = 18.dp))
                 else -> LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     itemsIndexed(files) { i, f ->
                         val missing = page.missing(f)

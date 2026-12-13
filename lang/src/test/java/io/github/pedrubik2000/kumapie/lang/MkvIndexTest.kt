@@ -71,11 +71,18 @@ class MkvIndexTest {
         assertEquals(15f, MkvIndex.standard(15f), 0.001f)
     }
 
-    @Test fun aFileWithoutLinesToFitStillSaysItsFrameRate() = serve(file(track(3, 17, "S_HDMV/PGS", "", "jpn")), ranges = true) { url, asked ->
+    @Test fun aFileWithoutLinesToFitStillSaysItsFrameRate() = serve(file(track(3, 17, "S_HDMV/PGS", "Signs", "jpn")), ranges = true) { url, asked ->
         val index = MkvIndex.read(url)
         assertTrue(index.starts.isEmpty())
         assertEquals(23.976f, requireNotNull(index.frameRate), 0.001f)
         assertEquals(1, asked.size)
+    }
+
+    @Test fun anImageTrackWithMoreLinesBeatsATextTrackWithFewer() {
+        val tracks = track(3, 17, "S_TEXT/ASS", "Full Subs (FFF)", "eng") + track(4, 17, "S_HDMV/PGS", "Full Subs", "eng")
+        assertEquals(3L, MkvIndex.dialogue(MkvIndex.tracks(tracks))?.number)
+        val f = java.io.File.createTempFile("episode", ".mkv").apply { writeBytes(file(tracks)); deleteOnExit() }
+        assertEquals(lineMs + 60_000L, MkvIndex.read(f.toURI().toString()).starts)
     }
 
     @Test fun aSavedFileReadsLikeTheSameFileOverHttp() {

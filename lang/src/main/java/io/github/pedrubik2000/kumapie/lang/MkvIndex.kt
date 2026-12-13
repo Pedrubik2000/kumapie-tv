@@ -101,6 +101,11 @@ object MkvIndex {
         return spoken.firstOrNull { it.language.startsWith("ja") || it.language == "jpn" } ?: spoken.firstOrNull() ?: subs.singleOrNull()?.takeIf { tracks.all(Track::forced) && !LiveLines.notDialogue(it.name) }
     }
 
+    fun timed(tracks: List<Track>): List<Track> {
+        val spoken = tracks.filter { it.type == SUBTITLES && (it.codec.startsWith("S_TEXT") || it.codec == "S_HDMV/PGS") && !it.forced && !LiveLines.notDialogue(it.name) }
+        return spoken.filter { it.language.startsWith("ja") || it.language == "jpn" }.ifEmpty { spoken }
+    }
+
     fun times(b: ByteArray, track: Long, scale: Long): List<Long> = elements(b, 0, b.size).filter { it.id == CUE_POINT && it.whole }.mapNotNull { p ->
         val parts = elements(b, p.from, p.to)
         val time = parts.firstOrNull { it.id == CUE_TIME }?.let { number(b, it) } ?: return@mapNotNull null
@@ -131,10 +136,11 @@ object MkvIndex {
         val h = head(read(url, 0, HEAD) ?: return none) ?: return none
         val tracks = h.tracks ?: element(url, h.tracksAt ?: return none, MAX_TRACKS)?.let { tracks(it) } ?: return none
         val fps = frameRate(tracks)
-        val track = dialogue(tracks) ?: return Index(emptyList(), fps)
+        val picks = timed(tracks)
+        val track = dialogue(tracks) ?: picks.firstOrNull() ?: return Index(emptyList(), fps)
         val ahead = (h.firstCluster ?: h.next)?.let { Ahead(track.number, h.scale, it, h.firstCluster != null) }
         val cues = runCatching { element(url, h.cues ?: return Index(emptyList(), fps, ahead), MAX_CUES) }.getOrNull() ?: return Index(emptyList(), fps, ahead)
-        spoken(times(cues, track.number, h.scale)).let { Index(it, fps, ahead.takeIf { _ -> it.isEmpty() }) }
+        (picks + track).distinct().map { spoken(times(cues, it.number, h.scale)) }.maxBy { it.size }.let { Index(it, fps, ahead.takeIf { _ -> it.isEmpty() }) }
     }.getOrDefault(Index(emptyList(), null))
 
     fun starts(url: String): List<Long> = read(url).starts

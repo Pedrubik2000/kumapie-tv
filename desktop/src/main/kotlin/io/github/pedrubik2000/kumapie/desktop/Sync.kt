@@ -187,6 +187,18 @@ object PcHub {
     fun main(): Pair<String, String>? = if (on) hub?.server?.localPort?.takeIf { it > 0 }?.let { "127.0.0.1:$it" to PcSync.peer.deviceName() }
         else PcSync.peer.takeIf { it.paired() }?.let { it.hub() to PcSync.prefsForHub.get(PeerSync.NAME).orEmpty() }
     fun mainApp(): String = if (on) SyncProtocol.KUMAPIE else PcSync.prefsForHub.get(PeerSync.HUB_APP)?.ifBlank { null } ?: SyncProtocol.KUMAPIE
+    fun sibling(secret: String): Pair<String, String> {
+        require(secret.length >= 32) { "secret: at least 32 characters" }
+        val me = PcSync.peer.deviceName()
+        if (!on) {
+            val mine = PcSync.prefsForHub.get(PeerSync.SECRET)?.takeIf { PcSync.peer.paired() } ?: error("no main hub")
+            return PcSync.peer.hub() to PeerSync.registerSibling(PcSync.peer.hub(), me, mine, secret)
+        }
+        val h = hub ?: error("the hub is not running")
+        val name = me + kumahub.srs.hub.HubServer.SIBLING
+        h.store.removePeer(name); h.store.addPeer(name, secret)
+        return (main()?.first ?: error("the hub is not running")) to name
+    }
 }
 
 object Firewall {

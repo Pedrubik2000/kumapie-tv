@@ -126,6 +126,18 @@ object DeviceSync {
     fun mainHub(settings: Settings, me: String, port: Int?): Pair<String, String>? =
         with(settings)?.let { withPort(it.address) to it.name } ?: port?.takeIf { it > 0 && runsHub(settings) }?.let { "127.0.0.1:$it" to me }
 
+    fun sibling(context: Context, secret: String): Pair<String, String> {
+        require(secret.length >= 32) { "secret: at least 32 characters" }
+        val settings = Settings(context)
+        val me = Progress.of(context).device
+        val peer = with(settings)
+        if (peer != null) return withPort(peer.address) to kumahub.srs.PeerSync.registerSibling(withPort(peer.address), me, peer.secret, secret)
+        val hub = mainHub(settings, me, KumapieHub.current?.localPort) ?: error("no main hub")
+        val name = me + kumahub.srs.hub.HubServer.SIBLING
+        KumapieHub.store(context).run { removePeer(name); addPeer(name, secret) }
+        return hub.first to name
+    }
+
     fun pairedDevices(context: Context): List<String> = KumapieHub.store(context).let { s -> (s.peers() - Progress.of(context).device).filter { s.secretOf(it) != null }.sorted() }
 
     fun forgetPeer(context: Context, device: String) {

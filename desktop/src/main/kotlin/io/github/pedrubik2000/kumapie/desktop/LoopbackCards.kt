@@ -54,6 +54,7 @@ object LoopbackCards {
         require(raw.size <= MAX_BODY) { "body over 8 MB" }
         val o = if (raw.isEmpty()) JSONObject() else runCatching { JSONObject(String(raw)) }.getOrElse { throw IllegalArgumentException("body: JSON object") }
         return when (path) {
+            "/sibling" -> PcHub.sibling(o.getString("secret")).let { (hub, name) -> 200 to JSONObject().put("hub", hub).put("name", name).put("hubApp", PcHub.mainApp()) }
             "/queue" -> 200 to JSONObject().put("cards", api.queue(o.optLong("now", System.currentTimeMillis())))
             "/answer" -> {
                 val c = api.find(o.getString("key"), o.optString("word").ifEmpty { null }) ?: return 404 to JSONObject().put("error", "no card")

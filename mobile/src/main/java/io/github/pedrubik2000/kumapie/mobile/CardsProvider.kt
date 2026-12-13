@@ -36,9 +36,14 @@ class CardsProvider : ContentProvider() {
     private fun allowed() = DictRows.requireAllowedCaller(requireNotNull(context))
 
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
-        if (method != "hub") return super.call(method, arg, extras)
+        if (method != "hub" && method != "sibling") return super.call(method, arg, extras)
         allowed()
         val ctx = requireNotNull(context)
+        if (method == "sibling") return android.os.Bundle().apply {
+            runCatching { io.github.pedrubik2000.kumapie.lang.DeviceSync.sibling(ctx, extras?.getString("secret").orEmpty()) }
+                .onSuccess { (hub, name) -> putString("hub", hub); putString("name", name); putString("hubApp", kumahub.srs.SyncProtocol.KUMAPIE) }
+                .onFailure { putString("error", it.message ?: it.toString()) }
+        }
         val hub = io.github.pedrubik2000.kumapie.lang.DeviceSync.mainHub(io.github.pedrubik2000.kumapie.data.Settings(ctx), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, io.github.pedrubik2000.kumapie.lang.KumapieHub.current?.localPort)
         return android.os.Bundle().apply { putString("hub", hub?.first); putString("hubName", hub?.second); putString("hubApp", hub?.let { kumahub.srs.SyncProtocol.KUMAPIE }) }
     }

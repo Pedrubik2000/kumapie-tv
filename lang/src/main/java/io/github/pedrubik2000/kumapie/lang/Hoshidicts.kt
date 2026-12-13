@@ -277,6 +277,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
             if (stamp.changed(force = true)) { stamp.mark(); _all.value = load() }
             save(change(_all.value))
         }
+        kotlin.concurrent.thread(isDaemon = true, name = "hd-dicts-changed") { runCatching { HdSync.changed() } }
     }
 
     private fun save(list: List<Dict>) {

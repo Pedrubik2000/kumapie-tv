@@ -22,7 +22,7 @@ class MkvIndexTest {
     private val cues = el(0x1C53BB6B, (listOf(0L, 8_000L, 16_000L).map { cue(it, 1) } + lineMs.map { cue(it, 4) } + lineMs.map { cue(it, 3) } +
         signMs.map { cue(it, 4) } + cue(60_000, 4) + cue(60_000, 4)).reduce(ByteArray::plus))
 
-    private fun file(subs: ByteArray, padding: Int = 0): ByteArray {
+    private fun file(subs: ByteArray, padding: Int = 0, cues: ByteArray = this.cues): ByteArray {
         val info = el(0x1549A966, num(0x2AD7B1, 1_000_000))
         val tracks = el(0x1654AE6B, track(1, 1, "V_AV1", "", "und", 41_708_333) + track(2, 2, "A_OPUS", "", "jpn", 20_000_000) + subs)
         val cluster = el(0x1F43B675, ByteArray(5_000))
@@ -78,11 +78,15 @@ class MkvIndexTest {
         assertEquals(1, asked.size)
     }
 
-    @Test fun anImageTrackWithMoreLinesBeatsATextTrackWithFewer() {
+    @Test fun anImageTrackWithTwiceTheLinesBeatsATextTrack() {
+        val pgsMs = (1..20).map { it * 3_000L }
+        val few = el(0x1C53BB6B, (lineMs.take(3).map { cue(it, 3) } + pgsMs.map { cue(it, 4) }).reduce(ByteArray::plus))
         val tracks = track(3, 17, "S_TEXT/ASS", "Full Subs (FFF)", "eng") + track(4, 17, "S_HDMV/PGS", "Full Subs", "eng")
         assertEquals(3L, MkvIndex.dialogue(MkvIndex.tracks(tracks))?.number)
-        val f = java.io.File.createTempFile("episode", ".mkv").apply { writeBytes(file(tracks)); deleteOnExit() }
-        assertEquals(lineMs + 60_000L, MkvIndex.read(f.toURI().toString()).starts)
+        fun starts(c: ByteArray) = MkvIndex.read(java.io.File.createTempFile("episode", ".mkv").apply { writeBytes(file(tracks, cues = c)); deleteOnExit() }.toURI().toString()).starts
+        assertEquals(pgsMs, starts(few))
+        val even = el(0x1C53BB6B, (lineMs.map { cue(it, 3) } + lineMs.flatMap { listOf(cue(it, 4), cue(it + 2_000, 4)) }).reduce(ByteArray::plus))
+        assertEquals(lineMs, starts(even))
     }
 
     @Test fun aSavedFileReadsLikeTheSameFileOverHttp() {

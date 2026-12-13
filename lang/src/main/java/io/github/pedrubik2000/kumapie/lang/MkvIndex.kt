@@ -140,7 +140,7 @@ object MkvIndex {
         val track = dialogue(tracks) ?: picks.firstOrNull() ?: return Index(emptyList(), fps)
         val ahead = (h.firstCluster ?: h.next)?.let { Ahead(track.number, h.scale, it, h.firstCluster != null) }
         val cues = runCatching { element(url, h.cues ?: return Index(emptyList(), fps, ahead), MAX_CUES) }.getOrNull() ?: return Index(emptyList(), fps, ahead)
-        (picks + track).distinct().map { spoken(times(cues, it.number, h.scale)) }.maxBy { it.size }.let { Index(it, fps, ahead.takeIf { _ -> it.isEmpty() }) }
+        (picks + track).distinct().map { it to spoken(times(cues, it.number, h.scale)) }.maxBy { (t, s) -> if (t.codec == "S_HDMV/PGS") s.size / 2 else s.size }.second.let { Index(it, fps, ahead.takeIf { _ -> it.isEmpty() }) }
     }.getOrDefault(Index(emptyList(), null))
 
     fun starts(url: String): List<Long> = read(url).starts

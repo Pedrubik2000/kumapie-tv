@@ -45,9 +45,10 @@ object PcShare {
         val f = if (picked.name.equals("saved", ignoreCase = true)) picked.parentFile ?: picked else picked
         val target = File(f, "saved").apply { mkdirs() }
         if (!runCatching { File.createTempFile("kumapie", null, target).delete() }.getOrDefault(false)) return@withContext "kumapie can't write in that folder. Choose another one."
-        moveSaved(store.dir, target)
+        val old = store.dir
         prefs.edit().putString(ROOT, f.path).apply()
         withContext(Dispatchers.Main) { root = f }
+        moveSaved(old, target)
         null
     }
     var said by mutableStateOf("")
@@ -127,7 +128,7 @@ internal fun moveSaved(old: File, target: File) {
         val to = File(target, d.name)
         if (to.exists()) return@forEach
         runCatching { java.nio.file.Files.move(d.toPath(), to.toPath()) }.onFailure {
-            val temp = File(target, d.name + ".moving")
+            val temp = File(target.parentFile, "saved-moving/" + d.name)
             runCatching { d.copyRecursively(temp, overwrite = true); check(temp.renameTo(to)); d.deleteRecursively() }.onFailure { temp.deleteRecursively() }
         }
     }

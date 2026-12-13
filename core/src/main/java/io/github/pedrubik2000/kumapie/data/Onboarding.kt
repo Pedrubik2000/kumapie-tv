@@ -15,7 +15,7 @@ object Onboarding {
     const val COLOURING = "colouring"
     const val POPUP = "popup"
     const val DOWNLOADS = "downloads"
-    val STEPS = listOf(LANGUAGE, MAIN, ANILIST, VIDEOS, COLOURING, POPUP, DOWNLOADS)
+    val STEPS = listOf(MAIN, LANGUAGE, ANILIST, VIDEOS, COLOURING, POPUP, DOWNLOADS)
 
     enum class State { DONE, COPIED, NEEDED, OPTIONAL }
 
@@ -28,7 +28,7 @@ object Onboarding {
 
     fun counted(learningJa: Boolean, phone: Boolean = false): List<String> = STEPS.filter { it != LANGUAGE && applies(it, learningJa, phone) }
 
-    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, phone: Boolean = false): List<Item> =
+    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, phone: Boolean = false, hub: String = ""): List<Item> =
         STEPS.filter { applies(it, learningJa, phone) }.map { s ->
             val state = when {
                 s in copied -> State.COPIED
@@ -37,7 +37,7 @@ object Onboarding {
                 else -> State.NEEDED
             }
             val sub = if (s == current && s in detail) detail.getValue(s) else when (state) {
-                State.COPIED -> tr("copied")
+                State.COPIED -> if (hub.isEmpty()) tr("copied") else tr("copied from %s", hub)
                 State.DONE -> detail[s] ?: tr("Done")
                 State.OPTIONAL -> if (s == DOWNLOADS) tr("Automatic") else tr("Optional")
                 State.NEEDED -> tr("Needed")

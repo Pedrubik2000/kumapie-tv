@@ -38,6 +38,7 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow.Hub
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow.Phase
+import io.github.pedrubik2000.kumapie.lang.OnboardingDicts
 import io.github.pedrubik2000.kumapie.lang.Pairing
 import io.github.pedrubik2000.kumapie.lang.SetupBundle
 import kotlinx.coroutines.Job
@@ -56,6 +57,7 @@ private fun available(phase: Phase, part: String): Boolean = when (val p = phase
 
 @Composable
 internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pairing, steps: Int, onAdvance: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val flow = remember { MainDeviceFlow(prefs, pairing) }
     val phase by flow.phase.collectAsState()
     val scope = rememberCoroutineScope()
@@ -92,7 +94,7 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
     val found = (phase as? Phase.Pick)?.let { it.hubs.isNotEmpty() } ?: (phase is Phase.Ready || phase is Phase.Waiting)
     val saves = if (!found) 0 else ROWS.take(3).count { it in ticked && available(phase, it) }
     Column(Modifier.fillMaxWidth().onFocusChanged { inside = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TvStepHeader(tr("Step %1\$d of %2\$d", 1, steps) + " · " + if (saves > 0) tr("Optional · saves %d steps", saves) else tr("Optional"),tr("Set up from your main device?"),
+        TvStepHeader(tr("Step %1\$d of %2\$d", 1, steps) + " · " + if (saves > 0) tr("Optional · saves %d steps", saves) else tr("Optional"),tr("Do you already use kumapie on another device?"),
             tr("A kumapie on the home Wi-Fi already has your AniList, keys and known words."))
         MainHubs(phase, picked.takeIf { address.isBlank() }, card) { picked = it; address = ""; note = "" }
         MainStatus(phase)
@@ -109,15 +111,14 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
             val ready = phase as? Phase.Ready
             val looking = phase is Phase.Looking
             val nothing = ready == null && phase is Phase.Pick && !deviceChosen && address.isBlank()
-            TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("Start fresh") else if (address.isNotBlank()) tr("Connect") else tr("Pair and copy"), Modifier.focusRequester(pairButton)) {
+            TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("This is my first device") else if (address.isNotBlank()) tr("Connect") else tr("Pair"), Modifier.focusRequester(pairButton)) {
                 if (looking) Unit
                 else if (nothing) { job?.cancel(); flow.fresh(); onAdvance() }
-                else if (ready != null) { flow.finish(ready.hub, ready.got, ticked.filter { available(phase, it) }.toSet()); onAdvance() } else pair()
+                else if (ready != null) { flow.finish(ready.hub, ready.got, ticked.filter { available(phase, it) }.toSet()); OnboardingDicts.start(context); onAdvance() } else pair()
             }
-            if (nothing) Text(tr("this is my first device"), color = Colors.dim, fontSize = 16.sp) else {
+            if (!nothing) {
                 Text(tr("or") + " ", color = Colors.dim, fontSize = 16.sp)
-                TvLink(tr("Start fresh")) { job?.cancel(); flow.fresh(); onAdvance() }
-                Text(": " + tr("this is my first device"), color = Colors.dim, fontSize = 16.sp)
+                TvLink(tr("This is my first device")) { job?.cancel(); flow.fresh(); onAdvance() }
             }
         }
     }

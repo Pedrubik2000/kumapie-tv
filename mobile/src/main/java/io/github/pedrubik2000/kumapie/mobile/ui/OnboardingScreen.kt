@@ -74,7 +74,7 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
     val flow = remember { MainDeviceFlow(prefs, LivePairing(context.applicationContext)) }
     val phase by flow.phase.collectAsState()
     val pairing = ((phase as? MainDeviceFlow.Phase.Waiting)?.hub ?: (phase as? MainDeviceFlow.Phase.Ready)?.hub)?.let { it.name.ifEmpty { it.address } }.orEmpty()
-    val items = remember(rev, current, pairing) { Onboarding.list(done, copied, ja, details(settings, pairing), current, phone = true) }
+    val items = remember(rev, current, pairing) { Onboarding.list(done, copied, ja, details(settings, pairing), current, phone = true, hub = MainDeviceFlow.hub(prefs)) }
     val counted = Onboarding.counted(ja, phone = true)
     SideEffect { stepNow = current }
     val caption = tr("Step %1\$d of %2\$d", counted.indexOf(current) + 1, counted.size) + " · " +

@@ -72,7 +72,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     var resumeAfter by remember { mutableStateOf(false) }
     val ctl = remember {
         if (!settings.prefs.contains("subtitles")) settings.subtitles = io.github.pedrubik2000.kumapie.data.Subtitles.TARGET
-        SceneController(episode, player, settings, backend)
+        SceneController(PcDicts.yomitan.personal.join(episode), player, settings, backend)
     }
     val vlcEnglish = remember { ctl.scenes.all { it.english.isEmpty() } }
     val sticky = vlcEnglish && ctl.showEnglish
@@ -83,6 +83,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     var hover by remember { mutableStateOf<Rect?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var entry by remember { mutableStateOf<PcLookup.Entry?>(null) }
+    var editing by remember { mutableStateOf<String?>(null) }
     var moved by remember { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(0L) }
     var volume by remember { mutableIntStateOf(100) }
@@ -131,6 +132,16 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = "Added to your reviews" }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
         }
+    }
+    fun endEdit(changed: Boolean) {
+        editing = null
+        if (changed) {
+            val joined = PcDicts.yomitan.personal.joinScenes(ctl.lang.code, ctl.scenes)
+            ctl.rejoin(joined, io.github.pedrubik2000.kumapie.lang.PersonalDictionary.newKeys(joined, ctl.words.keys))
+            PcSync.syncNow()
+        }
+        if (resumeAfter && !ctl.playing) ctl.togglePlay()
+        resumeAfter = false
     }
     fun setVolume(v: Int) { volume = v.coerceIn(0, 150); player.volume = volume }
     var note by remember { mutableStateOf<String?>(null) }
@@ -190,6 +201,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 if (player.showSubs != held) player.showSubs = held
                 return@handler true
             }
+            if (editing != null) return@handler (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) endEdit(false) }
             if (e.type != KeyEventType.KeyDown) return@handler false
             when (e.key) {
                 Key.Spacebar -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
@@ -255,8 +267,9 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 container = Modifier.background(Color.Black).drawBehind {
                     drawRect(Look.accent, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
                 },
-                footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) })
+                footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) { editing = picker.selected?.text; picker.close() } })
         }
+        editing?.let { PersonalEditor(it, ::endEdit) }
         if (Hd.on && Hd.ready) HdOverlay(density)
         val target = ctl.skipTarget()
         if (target != null && !picker.isOpen && !menu) ctl.songs.firstOrNull { it.end == target }?.let { s ->
@@ -312,10 +325,11 @@ private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setV
 }
 
 @Composable
-private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key: String, status: String?, onMine: () -> Unit) {
+private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key: String, status: String?, onMine: () -> Unit, onMeaning: () -> Unit) {
     val w = ctl.words[key] ?: Word("u", "")
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(if (w.marked) "Not known" else "Known") { picker.toggleKnown() }
+        Button("My meaning", onClick = onMeaning)
         Button("Add to reviews", primary = true, onClick = onMine)
         Spacer(Modifier.width(10.dp))
         Line("M add · Esc close", Look.mono)

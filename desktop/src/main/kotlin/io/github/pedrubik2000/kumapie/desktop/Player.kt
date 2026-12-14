@@ -122,7 +122,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         val (w, span) = hovered ?: return@LaunchedEffect run { hover = null }
         val segments = ctl.scene.cues.getOrNull(w.line)?.segments?.map { it.text } ?: return@LaunchedEffect
         hover = if (Hd.on && Hd.ready) withContext(Dispatchers.IO) { Hd.matchLength(segments, w.seg, w.char) }?.let { span(w.char, it) }
-            else span(0, segments.getOrNull(w.seg)?.length ?: 0)
+            else if (ctl.plainWords) null else span(0, segments.getOrNull(w.seg)?.length ?: 0)
     }
     LaunchedEffect(hovered, Hd.scanHeld && !Hd.hoverMode()) {
         val (w, span) = hovered ?: return@LaunchedEffect

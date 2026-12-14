@@ -72,6 +72,7 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
     var torrents by remember { mutableStateOf(settings.torrents) }
     var folder by remember { mutableStateOf(LocalFiles.folder(settings)) }
     var jimaku by remember { mutableStateOf(settings.jimakuKey.isNotEmpty()) }
+    var colours by remember { mutableStateOf(!settings.plainWords) }
     val title = listOf("Log in to AniList", "Where do your videos come from?", "Get Japanese subtitles", "Where do your episodes go?", "You're ready to watch.")[step]
     val sub = listOf("Your progress and scores are saved to your list. You can skip this and log in later.",
         "Tick any of them. kumapie plays the first one that has the episode.",
@@ -94,13 +95,17 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
                     TorrentTile(settings, torrents) { torrents = it }
                     FolderTile(settings, folder) { folder = it }
                 }
-                2 -> Column(Modifier.widthIn(max = 760.dp)) { JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() } }
+                2 -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() }
+                    Choice("Colour words in subtitles", "Off: plain subtitles", if (colours) "On" else "Off") { colours = !colours; settings.plainWords = !colours }
+                }
                 3 -> DownloadsRows(settings)
                 else -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Choice("AniList", if (anilist) "Progress and scores go to your list" else "Log in later in Settings", if (anilist) "Logged in as ${settings.anilist}" else "Skipped", null)
                     Choice("Videos", "Plays the first source that has the episode",
                         listOfNotNull("Real-Debrid".takeIf { rd }, "Torrents".takeIf { torrents }, "My folder".takeIf { folder != null }).joinToString(" · ").ifEmpty { "None yet" }, null)
                     Choice("Japanese subtitles", if (jimaku) "Lines you tap to look up words" else "Add your Jimaku key later in Settings", if (jimaku) "Jimaku" else "Skipped", null)
+                    Choice("Word colours", if (colours) "Colours by what you know" else "Plain subtitles", if (colours) "On" else "Off", null)
                     Choice("Downloads", "Saved episodes and the torrent cache", "Automatic", null)
                 }
             }

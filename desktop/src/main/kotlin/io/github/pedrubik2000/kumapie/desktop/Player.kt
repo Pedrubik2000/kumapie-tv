@@ -162,10 +162,11 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             runCatching { withContext(Dispatchers.IO) {
                 val audio = cue?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
                 val card = look?.let { PcLookup.card(it, surface, cue?.text.orEmpty()) }
-                Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second).also(CardRemoval::mined)
+                val id = Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
                 runCatching { wordLog().add(logged) }
+                id
             } }
-                .onSuccess { ctl.words[key]?.let { CardRemoval.before(Store.cardWords(key, it.reading), it.card); ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) tr("Sent to Anki · %s", CardsTo.deck) else tr("Added to your reviews") }
+                .onSuccess { id -> ctl.words[key]?.let { CardRemoval.before(Store.cardWords(key, it.reading), it.card); ctl.words[key] = it.copy(card = "b") }; CardRemoval.mined(id); status = if (CardsTo.anki) tr("Sent to Anki · %s", CardsTo.deck) else tr("Added to your reviews") }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else tr("Couldn't add: %s", it.message) }
         }
     }

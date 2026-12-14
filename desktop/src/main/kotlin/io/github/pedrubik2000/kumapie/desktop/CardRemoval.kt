@@ -28,7 +28,7 @@ internal object CardRemoval {
 
     fun before(forms: Collection<String>, card: String?) { forms.forEach { prior[it] = card.orEmpty() } }
 
-    fun priorCard(forms: Collection<String>): String = forms.firstNotNullOfOrNull { prior[it]?.ifEmpty { null } } ?: "u"
+    fun priorCard(forms: Collection<String>): String = forms.mapNotNull { prior.remove(it) }.firstOrNull { it.isNotEmpty() } ?: "u"
 
     fun take(): Set<String> = gone.toSet().also { gone.removeAll(it) }
 

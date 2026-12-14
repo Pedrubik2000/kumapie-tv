@@ -79,15 +79,20 @@ object LoopbackCards {
                 200 to JSONObject().put("ok", true)
             }
             "/mine" -> {
-                val media = api.media(o.optJSONArray("media"))
                 val card = o.getJSONObject("card")
-                val w = if (CardsTo.anki) requireNotNull(kumahub.srs.CardWire.read(card)) { "card: CardWire JSON whose key matches its word" }
-                    .also {
-                        try { synchronized(Store.srs.mineLock) { CardsTo.send(CardsTo.fields(it), it.tags, Store.mediaDir) } }
-                        finally { media.keys().forEach { n -> if (media.getString(n) == "added") File(Store.mediaDir, n).delete() } }
-                    }
-                else api.put(card)
-                200 to JSONObject().put("key", w.key).put("word", w.word).put("media", media)
+                if (CardsTo.anki) {
+                    val w = requireNotNull(kumahub.srs.CardWire.read(card)) { "card: CardWire JSON whose key matches its word" }
+                    val tmp = java.nio.file.Files.createTempDirectory("kumapie-mine").toFile()
+                    try {
+                        val media = CardApi(Store.own, { tmp }).media(o.optJSONArray("media"))
+                        synchronized(Store.srs.mineLock) { CardsTo.send(CardsTo.fields(w), w.tags, tmp) }
+                        200 to JSONObject().put("key", w.key).put("word", w.word).put("media", media)
+                    } finally { tmp.deleteRecursively() }
+                } else {
+                    val media = api.media(o.optJSONArray("media"))
+                    val w = api.put(card)
+                    200 to JSONObject().put("key", w.key).put("word", w.word).put("media", media)
+                }
             }
             "/delete" -> {
                 check(!CardsTo.anki) { "cards go to Anki" }

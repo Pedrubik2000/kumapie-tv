@@ -14,6 +14,8 @@ object CardsTo {
 
     @Volatile var tv = false
 
+    fun seen(context: Context) { if (context.packageName.removeSuffix(".debug") == "io.github.pedrubik2000.kumapie") tv = true }
+
     fun anki(prefs: SharedPreferences) = prefs.getString(KEY, null) == "anki"
 
     fun set(prefs: SharedPreferences, anki: Boolean) = prefs.edit().putString(KEY, if (anki) "anki" else "kumapie").apply()

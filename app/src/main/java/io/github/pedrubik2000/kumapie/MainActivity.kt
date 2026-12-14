@@ -66,7 +66,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        io.github.pedrubik2000.kumapie.lang.CardsTo.tv = true
         io.github.pedrubik2000.kumapie.ui.installPictures()
         io.github.pedrubik2000.kumapie.torrent.TorrentEngine.sweep(this)
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) {

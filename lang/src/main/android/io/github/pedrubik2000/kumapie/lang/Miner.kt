@@ -97,6 +97,7 @@ class Miner(
         val reading = w?.let { japaneseWord(fields, it, japanese, pkg) }?.let { (expression, reading) -> reading?.takeIf { w.surface == expression } }
         val tWord = android.os.SystemClock.elapsedRealtime()
         val done = tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")
+        CardsTo.seen(context)
         val toAnki = CardsTo.hub(io.github.pedrubik2000.kumapie.data.Settings(context).prefs)
         if (r.strict && pkg == SrsCards.PKG && !toAnki) Cards.get(context).srs.existing(ja, fields)?.let { lastNote = it; return tr("Already in your reviews") to it }
         fields += cutScene(r, pkg, fieldNames, "Mined", reading, progress)

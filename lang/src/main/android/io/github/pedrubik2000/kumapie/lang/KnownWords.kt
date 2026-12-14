@@ -123,7 +123,10 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     val noteTypes = lang.noteTypes
 
-    fun ankiApp(allowed: (String) -> Boolean = ::hasPermission): String? = CardsTo.app(CardsTo.anki(settings.prefs), settings.ankiSource, anki.installed(), srs.store(lang) != null, allowed)
+    fun ankiApp(allowed: (String) -> Boolean = ::hasPermission): String? {
+        CardsTo.seen(context)
+        return CardsTo.app(CardsTo.anki(settings.prefs), settings.ankiSource, anki.installed(), srs.store(lang) != null, allowed)
+    }
 
     private fun pkgNow(): String? = ankiApp()?.takeIf { it != SrsCards.PKG } ?: if (srs.active(lang)) SrsCards.PKG else lastReading?.pkg
 

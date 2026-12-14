@@ -146,10 +146,9 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
         "device" -> {
             val menus = listOf("" to tr("Windows' language"), "en" to "English", "es" to "Español")
             var menu by remember { mutableStateOf(settings.menuLanguage) }
-            Choice(tr("Menu language"), tr("Language of the menus"), menus.first { it.first == menu }.second) {
+            Choice(tr("Menu language"), tr("Language of the menus"), (menus.firstOrNull { it.first == menu } ?: menus[0]).second) {
                 menu = menus[(menus.indexOfFirst { it.first == menu } + 1) % menus.size].first
                 settings.menuLanguage = menu
-                if (menu.isNotEmpty()) settings.speaks = menu
             }
             SyncRows()
             HubRows()

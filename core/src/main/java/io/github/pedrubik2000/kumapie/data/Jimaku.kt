@@ -125,6 +125,14 @@ object Jimaku {
         if (overlap > 0) overlap else -minOf(kotlin.math.abs(start - b), kotlin.math.abs(a - end))
     } ?: -1
 
+    fun withEnglish(scenes: List<Scene>, cues: List<Line>, open: Set<Int> = emptySet()): List<Scene> {
+        val spans = scenes.map { it.start to it.end }
+        val by = cues.withIndex().groupBy { (i, c) -> owner(spans, c.start, if (i in open) c.start + 0.001 else c.end) }
+        return scenes.mapIndexed { i, s ->
+            s.copy(english = by[i].orEmpty().map { it.value }.sortedBy { it.start }.map { io.github.pedrubik2000.kumapie.data.Line(it.start, it.end, it.text) })
+        }
+    }
+
     fun fitsLength(lines: List<Line>, duration: Double?): Boolean = duration == null || duration <= 0 || lines.isEmpty() ||
         lines.last().start <= duration + 120 && lines.maxOf { it.end } >= duration * 0.6
 

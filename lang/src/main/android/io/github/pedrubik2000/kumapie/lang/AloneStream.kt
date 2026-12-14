@@ -135,7 +135,7 @@ class AloneStream(
 
     fun englishLanded(ctl: io.github.pedrubik2000.kumapie.player.SceneController) {
         if (!useEmbedded(addonPlaced, live.english)) return
-        val placed = withEnglish(ctl.scenes, live.english, live.englishOpen)
+        val placed = Jimaku.withEnglish(ctl.scenes, live.english, live.englishOpen)
         if (placed.map { it.english } != ctl.scenes.map { it.english }) ctl.rejoin(placed, emptySet())
     }
 
@@ -212,14 +212,6 @@ class AloneStream(
         }
 
         fun useEmbedded(addonPlaced: Boolean, embedded: List<Jimaku.Line>) = !addonPlaced && embedded.isNotEmpty()
-
-        fun withEnglish(scenes: List<io.github.pedrubik2000.kumapie.data.Scene>, cues: List<Jimaku.Line>, open: Set<Int> = emptySet()): List<io.github.pedrubik2000.kumapie.data.Scene> {
-            val spans = scenes.map { it.start to it.end }
-            val by = cues.withIndex().groupBy { (i, c) -> Jimaku.owner(spans, c.start, if (i in open) c.start + 0.001 else c.end) }
-            return scenes.mapIndexed { i, s ->
-                s.copy(english = by[i].orEmpty().map { it.value }.sortedBy { it.start }.map { io.github.pedrubik2000.kumapie.data.Line(it.start, it.end, it.text) })
-            }
-        }
 
         fun place(at: Double, length: Double) = if (at > length - 120) 0.0 else at
 

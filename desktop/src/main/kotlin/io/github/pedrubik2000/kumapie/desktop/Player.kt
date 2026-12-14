@@ -78,9 +78,10 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             if (!settings.prefs.contains("subtitles")) subtitles = io.github.pedrubik2000.kumapie.data.Subtitles.TARGET
         }
     }
-    val vlcEnglish = remember { ctl.scenes.all { it.english.isEmpty() } }
+    var vlcEnglish by remember { mutableStateOf(ctl.scenes.all { it.english.isEmpty() }) }
     val sticky = vlcEnglish && ctl.showEnglish
     LaunchedEffect(focused, sticky) { if (player.showSubs != sticky) player.showSubs = sticky }
+    LaunchedEffect(Unit) { if (vlcEnglish) EmbeddedEnglish.follow(episode.video, ctl) { vlcEnglish = false } }
     var menu by remember { mutableStateOf(false) }
     val picker = remember { WordPicker(ctl, backend, scope).apply { looked = { w -> val e = loggedWord(ctl, line, w); scope.launch(Dispatchers.IO) { runCatching { wordLog().look(e) } } } } }
     var anchor by remember { mutableStateOf<Rect?>(null) }

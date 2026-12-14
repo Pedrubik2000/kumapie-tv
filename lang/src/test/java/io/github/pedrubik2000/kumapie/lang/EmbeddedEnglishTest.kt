@@ -95,7 +95,7 @@ class EmbeddedEnglishTest {
         val scenes = listOf(10.0 to 11.0, 11.2 to 12.0).mapIndexed { i, (a, b) ->
             io.github.pedrubik2000.kumapie.data.Scene("s$i", i, a, b, true, null, false, emptyList(), emptyList(), emptyMap())
         }
-        val out = AloneStream.withEnglish(scenes, t.cues, t.open)
+        val out = Jimaku.withEnglish(scenes, t.cues, t.open)
         assertEquals(listOf(1, 1), out.map { it.english.size })
     }
 
@@ -132,8 +132,8 @@ class EmbeddedEnglishTest {
             io.github.pedrubik2000.kumapie.data.Scene("s$i", i, a, b, true, null, false, emptyList(), emptyList(), emptyMap())
         }
         val cues = listOf(Jimaku.Line(10.1, 15.1, "Hello."))
-        assertEquals(listOf("Hello."), AloneStream.withEnglish(scenes, cues, setOf(0))[0].english.map { it.text })
-        assertEquals("closed: by overlap", listOf("Hello."), AloneStream.withEnglish(scenes, cues)[1].english.map { it.text })
+        assertEquals(listOf("Hello."), Jimaku.withEnglish(scenes, cues, setOf(0))[0].english.map { it.text })
+        assertEquals("closed: by overlap", listOf("Hello."), Jimaku.withEnglish(scenes, cues)[1].english.map { it.text })
     }
 
     @Test fun addonEnglishPlacedWinsEmbeddedFillsIn() {
@@ -155,7 +155,7 @@ class EmbeddedEnglishTest {
         val scenes = listOf(0.0 to 4.0, 5.0 to 9.0).mapIndexed { i, (a, b) ->
             io.github.pedrubik2000.kumapie.data.Scene("s$i", i, a, b, true, null, false, emptyList(), listOf(old), emptyMap())
         }
-        val out = AloneStream.withEnglish(scenes, listOf(Jimaku.Line(6.0, 8.0, "B"), Jimaku.Line(1.0, 3.0, "A")))
+        val out = Jimaku.withEnglish(scenes, listOf(Jimaku.Line(6.0, 8.0, "B"), Jimaku.Line(1.0, 3.0, "A")))
         assertEquals(listOf("A"), out[0].english.map { it.text })
         assertEquals(listOf("B"), out[1].english.map { it.text })
     }

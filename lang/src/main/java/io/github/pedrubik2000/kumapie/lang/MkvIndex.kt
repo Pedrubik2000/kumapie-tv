@@ -14,7 +14,7 @@ object MkvIndex {
 
     class Ahead(val track: Long, val scale: Long, val from: Long, val exact: Boolean)
 
-    class Head(val cues: Long?, val tracksAt: Long?, val scale: Long, val tracks: List<Track>?, val firstCluster: Long? = null, val next: Long? = null, val chapters: Long? = null)
+    class Head(val cues: Long?, val tracksAt: Long?, val scale: Long, val tracks: List<Track>?, val firstCluster: Long? = null, val next: Long? = null, val chapters: Long? = null, val segment: Long = 0)
 
     private class El(val id: Long, val from: Int, val to: Int, val whole: Boolean, val start: Int = 0)
 
@@ -70,7 +70,7 @@ object MkvIndex {
             CLUSTER -> { cluster = e.start.toLong(); break }
             else -> if (!e.whole) next = e.start.toLong()
         }
-        return Head(cues, tracksAt, scale, tracks, cluster, next, chapters)
+        return Head(cues, tracksAt, scale, tracks, cluster, next, chapters, segment.from.toLong())
     }
 
     fun tracks(b: ByteArray, from: Int = 0, to: Int = b.size): List<Track> = elements(b, from, to).filter { it.id == TRACK_ENTRY && it.whole }.map { t ->
@@ -114,6 +114,13 @@ object MkvIndex {
         time.takeIf { parts.any { pos -> pos.id == CUE_POSITIONS && elements(b, pos.from, pos.to).any { it.id == CUE_TRACK && number(b, it) == track } } }
     }.map { it * scale / 1_000_000 }.toSortedSet().toList()
 
+    fun clusters(b: ByteArray, scale: Long, segment: Long): List<Pair<Long, Long>> = elements(b, 0, b.size).filter { it.id == CUE_POINT && it.whole }.mapNotNull { p ->
+        val parts = elements(b, p.from, p.to)
+        val time = parts.firstOrNull { it.id == CUE_TIME }?.let { number(b, it) } ?: return@mapNotNull null
+        val at = parts.filter { it.id == CUE_POSITIONS }.firstNotNullOfOrNull { pos -> elements(b, pos.from, pos.to).firstOrNull { it.id == CUE_CLUSTER_POSITION } } ?: return@mapNotNull null
+        time * scale / 1_000_000 to segment + number(b, at)
+    }.distinct().sortedBy { it.first }
+
     fun spoken(times: List<Long>): List<Long> {
         val out = ArrayList<Long>()
         var i = 0
@@ -150,7 +157,7 @@ object MkvIndex {
 
     fun starts(url: String): List<Long> = read(url).starts
 
-    private fun element(url: String, at: Long, max: Int): ByteArray? = open(url, at, null)?.use { s ->
+    internal fun element(url: String, at: Long, max: Int): ByteArray? = open(url, at, null)?.use { s ->
         val start = ByteArray(12)
         val got = fill(s, start)
         val (_, j) = vint(start, 0, true) ?: return null
@@ -216,6 +223,7 @@ object MkvIndex {
     private const val CUE_TIME = 0xB3L
     private const val CUE_POSITIONS = 0xB7L
     private const val CUE_TRACK = 0xF7L
+    private const val CUE_CLUSTER_POSITION = 0xF1L
     private const val SUBTITLES = 17L
     private const val VIDEO = 1L
     private const val FRAME_DURATION = 0x23E383L

@@ -47,7 +47,7 @@ object Vlc {
     }
 }
 
-private val ENGLISH = Regex("""(?i)\b(english|eng|en)\b""")
+internal val ENGLISH = Regex("""(?i)\b(english|eng|en)\b""")
 private val PARTIAL = Regex("""(?i)sign|song|forced""")
 private val JAPANESE_AUDIO = Regex("""(?i)japanese|\bjpn\b|\bja\b|日本語""")
 

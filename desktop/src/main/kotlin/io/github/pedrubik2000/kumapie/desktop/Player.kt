@@ -98,6 +98,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     var hdCue by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var hdScene by remember { mutableStateOf<io.github.pedrubik2000.kumapie.data.Scene?>(null) }
     var area by remember { mutableStateOf(Rect.Zero) }
+    var subTop by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(area.size) { if (Hd.showing) { resumeAfter = false; Hd.pc.hidePopup() } }
     val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -105,7 +106,8 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     fun hdOpen(line: Int, seg: Int, char: Int, left: Float, top: Float): Boolean {
         val segments = ctl.scene.cues.getOrNull(line)?.segments?.map { it.text } ?: return false
         Hd.pc.setViewport((area.width / density).toInt(), (area.height / density).toInt())
-        if (!Hd.show(segments, seg, char, left.toInt(), top.toInt())) return false
+        val y = subTop?.let { t -> place[0]?.takeIf { it.isAttached }?.let { minOf(top, t - it.positionInRoot().y) } } ?: top
+        if (!Hd.show(segments, seg, char, left.toInt(), y.toInt())) return false
         picker.close()
         hdCue = ctl.scene.cues.getOrNull(line)?.let { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
         hdScene = ctl.scene
@@ -296,7 +298,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 is SubtitleTap.Word -> if (!hdTap(t)) tap(t.line, t.seg)
                 SubtitleTap.Box -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
             }
-        }, onHover = { w, span -> hovered = if (w != null && span != null) w to span else null }, lift = englishLift(player, area, density, settings.subtitleStyle.position))
+        }, onHover = { w, span -> hovered = if (w != null && span != null) w to span else null }, onBoxTop = { subTop = it }, lift = englishLift(player, area, density, settings.subtitleStyle.position))
         hover?.takeIf { !picker.isOpen }?.let { r ->
             Box(Modifier.offset { IntOffset(r.left.toInt(), (r.bottom + 2.dp.toPx()).toInt()) }
                 .width(with(androidx.compose.ui.platform.LocalDensity.current) { r.width.toDp() }).height(2.dp).background(Look.ink))

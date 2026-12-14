@@ -73,6 +73,7 @@ private val SIZES = listOf(34, 31, 28, 25, 22, 20, 18)
 @Composable
 fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Unit, onTap: ((SubtitleTap) -> Unit)? = null,
               aboveBox: Boolean = false,
+              onBoxTop: (Float) -> Unit = {},
               onHover: ((SubtitleTap.Word?, ((Int, Int) -> Rect?)?) -> Unit)? = null,
               onSelect: ((String) -> Unit)? = null,
               bottomGap: androidx.compose.ui.unit.Dp = 40.dp,
@@ -173,7 +174,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
         if (bare) BottomShade()
         Column(
             Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).widthIn(max = boxWidth)
-                .onGloballyPositioned { boxTop = it.boundsInRoot().top }
+                .onGloballyPositioned { boxTop = it.boundsInRoot().top.also(onBoxTop) }
                 .then(styleBox(style.boxIndex(bare)))
                 .then(if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
                     detectTapGestures { tapHandler?.invoke(SubtitleTap.Box) }

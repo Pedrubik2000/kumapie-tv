@@ -13,7 +13,7 @@ fun Settings.keys(context: KeyContext): Map<Binding, Action> {
         val o = JSONObject(json)
         o.keys().asSequence().associate { k ->
             val (kind, code) = k.split(":", limit = 2)
-            Binding(code.toInt(), kind == "long") to Action.valueOf(o.getString(k))
+            Binding(code.toInt(), kind == "long") to Action.valueOf(o.getString(k).replace("TOGGLE_GERMAN", "TOGGLE_TARGET"))
         }.let { if (context == KeyContext.WATCH) upgradedWatchKeys(it) else upgradedPickerKeys(it) }
     }.getOrElse { defaultBindings(context) }
 }

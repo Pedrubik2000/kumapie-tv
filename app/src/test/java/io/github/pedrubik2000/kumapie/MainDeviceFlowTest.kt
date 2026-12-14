@@ -262,4 +262,18 @@ class MainDeviceFlowTest {
         flow.look("x")
         assertTrue(flow.phase.value is Phase.Done)
     }
+
+    @Test fun againSkipsTheCopyAndFailsWithoutLookingAround() = runBlocking {
+        val failing = FakePairing(listOf(Poll.ALLOWED), Got.Failed("x"))
+        val flow = MainDeviceFlow(prefs, failing, again = true) {}
+        flow.pair(hub)
+        assertEquals(Phase.Ready(hub, Got.Old), flow.phase.value)
+        assertEquals(0, failing.forgot)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val gone = FakePairing(listOf(Poll.GONE)).also { it.discoverGate = gate }
+        val lost = MainDeviceFlow(prefs, gone, again = true) {}
+        lost.pair(hub)
+        assertEquals(emptyList<Hub>(), (lost.phase.value as Phase.Pick).hubs)
+        assertEquals(1, gone.forgot)
+    }
 }

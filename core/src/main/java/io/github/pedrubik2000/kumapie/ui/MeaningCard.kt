@@ -87,18 +87,18 @@ private fun DefinitionParts(ctl: SceneController, picker: WordPicker, written: S
     val heading = def.lemma.ifBlank { written }
     Text(heading, color = Colors.text, fontSize = if (style != null) 34.sp else 26.sp, style = style ?: androidx.compose.ui.text.TextStyle(fontFamily = uiFont))
     if (!heading.equals(written, ignoreCase = true)) Text(written, color = Colors.dim, fontSize = 18.sp)
-    val germanKnown = def.target.all { s -> s.word == null || (ctl.words[s.word]?.status ?: "u") == "k" }
-    val german = coloredDefinition(def, ctl.words, if (picker.inDef) picker.defSeg else -1, ctl.plainWords)
+    val meaningKnown = def.target.all { s -> s.word == null || (ctl.words[s.word]?.status ?: "u") == "k" }
+    val meaning = coloredDefinition(def, ctl.words, if (picker.inDef) picker.defSeg else -1, ctl.plainWords)
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val tappable = if (onTapDef == null) Modifier else Modifier.pointerInput(def) {
         detectTapGestures { p -> layout?.let { segmentAt(it, p, def) }?.let(onTapDef) }
     }
-    if (germanKnown) {
-        Text(german, fontSize = 20.sp, onTextLayout = { layout = it }, modifier = Modifier.padding(top = 4.dp).then(tappable))
+    if (meaningKnown) {
+        Text(meaning, fontSize = 20.sp, onTextLayout = { layout = it }, modifier = Modifier.padding(top = 4.dp).then(tappable))
         Text(noEquals(def.english), color = Colors.dim, fontSize = 17.sp)
     } else {
         Text(noEquals(def.english), color = Colors.text, fontSize = 20.sp, modifier = Modifier.padding(top = 4.dp))
-        Text(german, fontSize = 17.sp, onTextLayout = { layout = it }, modifier = tappable)
+        Text(meaning, fontSize = 17.sp, onTextLayout = { layout = it }, modifier = tappable)
     }
     if (def.grammar.isNotBlank()) Text(def.grammar, color = Colors.dim, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
 }

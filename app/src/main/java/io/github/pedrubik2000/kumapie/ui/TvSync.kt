@@ -32,6 +32,7 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.DeviceSync
 import io.github.pedrubik2000.kumapie.lang.LivePairing
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow
+import io.github.pedrubik2000.kumapie.lang.SetupBundle
 import io.github.pedrubik2000.kumapie.lang.SyncListener
 import io.github.pedrubik2000.kumapie.lang.SyncService
 import kotlinx.coroutines.CancellationException
@@ -160,8 +161,15 @@ internal fun SyncSetup(settings: Settings, first: FocusRequester, onClose: () ->
         waiting = name to address
         code = ""
         note = ""
-        val err = try { askAndWait(context, pairing, name, address) { code = it } } catch (c: CancellationException) { keep(before); throw c }
-        if (err.isEmpty()) { io.github.pedrubik2000.kumapie.lang.OnboardingDicts.start(context); onClose() } else { keep(before); waiting = null; note = err }
+        val flow = MainDeviceFlow(settings.prefs, pairing, again = true)
+        val shown = scope.launch { flow.phase.collect { (it as? MainDeviceFlow.Phase.Waiting)?.let { w -> code = w.code } } }
+        try { flow.pair(MainDeviceFlow.Hub(name, address)) } catch (c: CancellationException) { keep(before); throw c } finally { shown.cancel() }
+        val end = flow.phase.value
+        if (end is MainDeviceFlow.Phase.Ready) {
+            pairing.apply(SetupBundle.Got.Ok(emptyMap(), emptyMap()), setOf(SetupBundle.SYNC))
+            io.github.pedrubik2000.kumapie.lang.OnboardingDicts.start(context)
+            onClose()
+        } else { keep(before); waiting = null; note = (end as? MainDeviceFlow.Phase.Pick)?.notice.orEmpty() }
     }
     LaunchedEffect(round) {
         looking = true
@@ -219,43 +227,6 @@ private fun PairCode(code: String, who: String) {
         Text(tr("Tap Allow on %s when it shows this code", who), color = Colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui)
         Text(tr("Waiting for %s…", who), color = Colors.dim, fontSize = 13.sp, fontFamily = LookFonts.mono)
     }
-}
-
-private suspend fun askAndWait(context: Context, pairing: LivePairing, name: String, address: String, onCode: (String) -> Unit): String {
-    val asked = try {
-        pairing.ask(name, address)
-    } catch (c: CancellationException) {
-        throw c
-    } catch (c: DeviceSync.Conflict) {
-        return c.message.orEmpty()
-    } catch (e: IllegalStateException) {
-        return e.message.orEmpty()
-    } catch (e: Exception) {
-        return if (name.isEmpty()) tr("Nothing answered at %s: not a kumapie PC, not a kumapie device.", address) else tr("Couldn't reach %s", name)
-    }
-    DeviceSync.start(context)
-    onCode(asked.code)
-    val who = name.ifEmpty { pairing.peer()?.name.orEmpty().ifEmpty { address } }
-    var heard = System.currentTimeMillis()
-    val end = heard + MainDeviceFlow.DEADLINE_MS
-    while (System.currentTimeMillis() < end) {
-        when (pairing.allowed()) {
-            DeviceSync.Poll.ALLOWED -> return ""
-            DeviceSync.Poll.CONFLICT -> return lost(pairing, DeviceSync.conflictLine(pairing.me()))
-            DeviceSync.Poll.GONE -> return lost(pairing, tr("Pairing was lost: pair again."))
-            DeviceSync.Poll.WAITING -> { heard = System.currentTimeMillis(); delay(MainDeviceFlow.POLL_MS) }
-            DeviceSync.Poll.UNREACHABLE -> {
-                if (System.currentTimeMillis() - heard > MainDeviceFlow.UNREACHABLE_MS) return lost(pairing, tr("Couldn't reach %s: pair again.", who))
-                delay(MainDeviceFlow.POLL_MS)
-            }
-        }
-    }
-    return lost(pairing, tr("%s didn't allow it in time: pair again.", who))
-}
-
-private fun lost(pairing: LivePairing, line: String): String {
-    pairing.forget()
-    return line
 }
 
 private fun setHub(context: Context, settings: Settings, on: Boolean) {

@@ -13,7 +13,7 @@ enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH)
     REPLAY_LINE("Replay line"),
     REPLAY_SCENE("Replay line and play on"),
     CYCLE_SUBTITLES("Subtitles: hidden → blurred → both blurred → %s → both"),
-    TOGGLE_GERMAN("%s subtitles"),
+    TOGGLE_TARGET("%s subtitles"),
     TOGGLE_ENGLISH("%s subtitles"),
     SLOW("Speed 0.75x"),
     PAUSE_AT_SCENE_END("Pause after each line / play on"),
@@ -36,7 +36,7 @@ enum class Action(val label: String, val context: KeyContext = KeyContext.WATCH)
     PICK_CLOSE("Close the picker", KeyContext.PICKER);
 
     fun text(lang: Lang? = null): String = when (this) {
-        CYCLE_SUBTITLES, TOGGLE_GERMAN -> tr(label, lang?.displayName ?: tr("the episode's language"))
+        CYCLE_SUBTITLES, TOGGLE_TARGET -> tr(label, lang?.displayName ?: tr("the episode's language"))
         TOGGLE_ENGLISH -> tr(label, lang?.translationDisplayName ?: tr("the translation"))
         else -> tr(label)
     }

@@ -64,7 +64,7 @@ class PlayerKeysTest {
     }
 
     @Test fun everyActionHasASixButtonGestureOrIsInTheOptions() {
-        val inOptions = setOf(Action.CYCLE_SUBTITLES, Action.TOGGLE_GERMAN, Action.TOGGLE_ENGLISH, Action.SLOW,
+        val inOptions = setOf(Action.CYCLE_SUBTITLES, Action.TOGGLE_TARGET, Action.TOGGLE_ENGLISH, Action.SLOW,
             Action.PAUSE_AT_SCENE_END, Action.HELP)
         val inPicker = setOf(Action.PICK_HEAR, Action.PICK_UNDO, Action.PICK_REPLAY_LINE, Action.PICK_CLOSE)
         val reached = (defaultBindings(KeyContext.WATCH).entries + defaultBindings(KeyContext.PICKER).entries)

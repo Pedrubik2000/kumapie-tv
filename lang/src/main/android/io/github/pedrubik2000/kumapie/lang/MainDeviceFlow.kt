@@ -35,7 +35,7 @@ class LivePairing(private val context: Context) : Pairing {
     override fun me() = Progress.of(context).device
 }
 
-class MainDeviceFlow(private val prefs: SharedPreferences, private val pairing: Pairing, private val clock: () -> Long = System::currentTimeMillis, private val pause: suspend (Long) -> Unit = { delay(it) }) {
+class MainDeviceFlow(private val prefs: SharedPreferences, private val pairing: Pairing, private val clock: () -> Long = System::currentTimeMillis, private val again: Boolean = false, private val pause: suspend (Long) -> Unit = { delay(it) }) {
     data class Hub(val name: String, val address: String)
 
     sealed interface Phase {
@@ -66,6 +66,7 @@ class MainDeviceFlow(private val prefs: SharedPreferences, private val pairing: 
 
     suspend fun look(notice: String = "") {
         if (state.value is Phase.Done) return
+        if (again) { state.value = Phase.Pick(emptyList(), notice); return }
         state.value = Phase.Looking
         val hubs = pairing.discover(DISCOVER_MS)
         if (state.value is Phase.Looking) state.value = Phase.Pick(hubs.map { Hub(it.first, it.second) }, notice)
@@ -98,7 +99,7 @@ class MainDeviceFlow(private val prefs: SharedPreferences, private val pairing: 
         val end = heard + DEADLINE_MS
         while (clock() < end) {
             when (pairing.allowed()) {
-                DeviceSync.Poll.ALLOWED -> return fetched(hub)
+                DeviceSync.Poll.ALLOWED -> return if (again) { pending = null; state.value = Phase.Ready(hub, SetupBundle.Got.Old) } else fetched(hub)
                 DeviceSync.Poll.CONFLICT -> {
                     pending = null
                     return look(DeviceSync.conflictLine(pairing.me()))

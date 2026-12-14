@@ -103,7 +103,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
     fun openPicker() {
         if (!picker.open() && ctl.cuesNow().isNotEmpty()) Toast.makeText(context, tr("No words in this line"), Toast.LENGTH_SHORT).show()
     }
-    val seenKey = "help_seen_" + settings.prefs.getString("profile", "").orEmpty()
+    val seenKey = "help_seen_"
     var help by remember { mutableStateOf(settings.showHelp && !settings.prefs.getBoolean(seenKey, false)) }
     LaunchedEffect(help) { if (help) settings.prefs.edit().putBoolean(seenKey, true).apply() }
     var helpKey by remember { mutableStateOf<Int?>(null) }
@@ -138,7 +138,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
                 Action.REPLAY_LINE -> ctl.replayLine()
                 Action.REPLAY_SCENE -> ctl.replayScene()
                 Action.CYCLE_SUBTITLES -> ctl.cycleSubtitles()
-                Action.TOGGLE_GERMAN -> ctl.toggleTarget()
+                Action.TOGGLE_TARGET -> ctl.toggleTarget()
                 Action.TOGGLE_ENGLISH -> ctl.toggleEnglish()
                 Action.SLOW -> ctl.toggleSlow()
                 Action.PAUSE_AT_SCENE_END -> ctl.togglePauseAtSceneEnd()

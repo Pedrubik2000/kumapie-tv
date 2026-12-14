@@ -127,7 +127,7 @@ internal object MineQueue {
             TvMining.mined[key] = 0L
             ctl.words[key]?.let { w -> ctl.words[key] = w.copy(card = "b") }
         }
-        TvMining.note = tr("Added to %s", ctl.lang.deck) to null
+        if (alt == null) TvMining.armUndo(key) else TvMining.note = tr("Added to %s", ctl.lang.deck) to null
         Log.i("kumapie", "mine press: 'Added' after ${android.os.SystemClock.elapsedRealtime() - t0} ms, audio ${if (audio != null) "from played" else "to cut"}")
         val app = context.applicationContext
         scope.launch(Dispatchers.Main) {
@@ -191,10 +191,17 @@ internal object MineQueue {
         val shot = shot(context, job.id)
         val picture = shot.takeIf { it.exists() }?.let { it.copyTo(File(context.cacheDir, "mining/job-shot.webp"), true) }
         val (said, note) = TvMining.miner(context, settings).mineCard(Miner.Request(job.episode, job.scene, job.line, w, picture, job.audio?.let(::File), strict = true)) {}
+        val already = said == tr("Already in your reviews")
+        if (already && TvMining.undo?.first == job.key) TvMining.undo = null
         listOfNotNull(shot.path, job.audio, File(dir(context), "${job.id}.json").path, File(dir(context), "${job.id}.json.tries").path).forEach { File(it).delete() }
         withContext(Dispatchers.Main) {
             if (job.headword.isEmpty()) TvMining.mined[job.key] = note
-            if (said == tr("Already in your reviews")) TvMining.note = "${job.surface}: $said" to null
+            if (already) TvMining.note = "${job.surface}: $said" to null
+        }
+        if (job.headword.isEmpty() && TvMining.pendingUndo.remove(job.key)) {
+            if (note == 0L || already) { withContext(Dispatchers.Main) { TvMining.note = said to null }; return }
+            withContext(Dispatchers.Main) { removeMinedCard(context, settings, ctls(job).firstOrNull() ?: return@withContext, job.key, note, scope) }
+            return
         }
         val known = languages.of(job.episode.lang).known
         runCatching {

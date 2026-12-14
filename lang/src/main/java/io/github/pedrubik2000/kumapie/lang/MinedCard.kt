@@ -50,7 +50,9 @@ object MinedCard {
     fun context(how: String, show: String, title: String, ms: Int): String =
         esc("$how in kumapie: $show · $title, at ${ms / 60_000}:${"%02d".format(ms / 1000 % 60)}.")
 
-    fun tags(source: String, lang: Lang, word: Boolean): List<String> = listOf(slug(source), "kumapie", lang.tag(if (word) "word" else "sentence"))
+    const val KUMAPIE_TAG = "kumapie"
+
+    fun tags(source: String, lang: Lang, word: Boolean): List<String> = listOf(slug(source), KUMAPIE_TAG, lang.tag(if (word) "word" else "sentence"))
 
     fun sceneWord(show: String, title: String, scene: Scene, line: Int, key: String?, expression: String, surface: String,
                   reading: String?, pitch: Int?, definition: String, mono: String?, formOf: String? = null): HashMap<String, String> {

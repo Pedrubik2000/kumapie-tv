@@ -49,6 +49,7 @@ fun ReviewScreen(source: ReviewSource) {
     var shown by remember { mutableStateOf(false) }
     var done by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
     fun load() = scope.launch { runCatching { source.due() }.onSuccess { cards = it; i = 0; shown = false }.onFailure { error = it.message ?: it.toString() } }
     LaunchedEffect(Unit) { load() }
     val card = cards?.getOrNull(i)
@@ -75,6 +76,22 @@ fun ReviewScreen(source: ReviewSource) {
             busy = false
         }
     }
+    fun delete() {
+        val c = card ?: return
+        confirm = false
+        if (busy) return
+        busy = true
+        scope.launch {
+            runCatching { source.delete?.invoke(c) }
+                .onSuccess { shown = false; if (i + 1 < cards.orEmpty().size) i++ else load() }
+                .onFailure { error = it.message ?: it.toString() }
+            busy = false
+        }
+    }
+    if (confirm) androidx.compose.material3.AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text(tr("Delete this card?")) }, text = { Text(tr("It leaves your reviews. Its review history stays in Stats.")) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = ::delete) { Text(tr("Delete")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(tr("Cancel")) } })
     Scaffold(containerColor = Color.Black, topBar = {
         LookTopBar(tr("Review"), trailing = cards?.let { tr("%1\$d left · %2\$d done", it.size - i, done) }.orEmpty())
     }) { padding ->
@@ -86,7 +103,7 @@ fun ReviewScreen(source: ReviewSource) {
                     CapsLabel(tr("All done for now"), color = Colors.text)
                     Text(tr("Add words while watching: tap one, then Mine."), color = Colors.dim, fontSize = 14.sp)
                 }
-                else -> ReviewCard(full ?: card, shown, { shown = true }, { play(card.audio) }, ::rate)
+                else -> ReviewCard(full ?: card, shown, { shown = true }, { play(card.audio) }, ::rate, source.delete?.let { { confirm = true } })
             }
         }
     }

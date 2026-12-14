@@ -389,4 +389,9 @@ internal val esTv: Map<String, String> = mapOf(
     "Added to Anki on the main device" to "Añadida a Anki en el dispositivo principal",
     "Already in Anki" to "Ya está en Anki",
     "Not sent to Anki, kept in kumapie: %s" to "No se envió a Anki, se guardó en kumapie: %s",
+    "Delete card" to "Eliminar tarjeta",
+    "Delete this card?" to "¿Eliminar esta tarjeta?",
+    "It leaves your reviews. Its review history stays in Stats." to "Sale de tus repasos. Su historial sigue en Estadísticas.",
+    "Added · hold ↑ again to undo" to "Añadida · mantén ↑ otra vez para deshacer",
+    "Remove card" to "Quitar tarjeta",
 )

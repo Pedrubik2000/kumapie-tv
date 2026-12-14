@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.ui.PlayerView
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.minedNote
+import io.github.pedrubik2000.kumapie.lang.removeMined
 import io.github.pedrubik2000.kumapie.lang.Alts
 import io.github.pedrubik2000.kumapie.lang.CardIndex
 import io.github.pedrubik2000.kumapie.lang.alternatives
@@ -82,6 +84,9 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
     val app = LocalContext.current.applicationContext
     var more by remember(spot) { mutableStateOf(false) }
     var added by remember(spot) { mutableStateOf<WordMining.Job?>(null) }
+    val removable by produceState<Long?>(null, cardKey, state, added) {
+        value = if (added != null || cardKey == null) null else kotlinx.coroutines.withContext(Dispatchers.IO) { language.known.minedNote(cardKey) }
+    }
     var rated by remember(spot) { mutableStateOf<Int?>(null) }
     var previous by remember { mutableStateOf(spot) }
     var back by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -113,6 +118,8 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
                 CardTop(language, hw, look != null, segment.text, kind, state)
                 CardContent(library, ctl, hw, line, more, { more = it })
                 if (!more) alts?.let { AltRows(language, it) { h -> picked = h } }
+                removable?.let { n -> Text("− " + tr("Remove card"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,
+                    modifier = Modifier.clickable { WordMining.remove(app, library, ctl, n); onClose() }.padding(vertical = 4.dp)) }
             }
             CardBottom(kind, ctl, picker, added != null, rated, answered, queueBusy.value, hw?.reading.orEmpty().takeIf { (alts?.readings?.size ?: 0) > 0 },
                 add, { added?.let { j -> WordMining.undo(app, library, ctl, j); added = null } }, rate, undoRate)

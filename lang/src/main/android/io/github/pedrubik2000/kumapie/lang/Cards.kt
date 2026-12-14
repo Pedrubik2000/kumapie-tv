@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.CardDelete
 import kumahub.srs.Srs
 
 import android.content.Context
@@ -56,6 +57,16 @@ interface Cards {
         override fun updateNote(pkg: String, nid: Long, tags: Set<String>, fields: List<String>?) = of(pkg).updateNote(pkg, nid, tags, fields)
         override fun addBundledNoteType(pkg: String, lang: Lang) = of(pkg).addBundledNoteType(pkg, lang)
         override fun flag(pkg: String, nid: Long, ord: Int, flag: Int) = of(pkg).flag(pkg, nid, ord, flag)
+
+        fun madeHere(pkg: String, nid: Long): Boolean =
+            pkg == SrsCards.PKG || anki.notes(pkg, "nid:$nid").firstOrNull()?.tags?.contains(MinedCard.KUMAPIE_TAG) == true
+
+        fun removeMined(pkg: String, nid: Long): Boolean {
+            if (!madeHere(pkg, nid)) return false
+            if (pkg == SrsCards.PKG) return srs.remove(nid)
+            anki.deleteNote(pkg, nid)
+            return true
+        }
     }
 }
 
@@ -178,6 +189,16 @@ class SrsCards(private val context: Context) : Cards {
     }
 
     override fun flag(pkg: String, nid: Long, ord: Int, flag: Int) = Unit
+
+    fun remove(nid: Long): Boolean {
+        for ((_, s) in stores()) {
+            val c = s.cards(listOf(nid)).firstOrNull() ?: continue
+            CardDelete.delete(s, c.id)
+            runCatching { DeviceSync.soon(context) }
+            return true
+        }
+        return false
+    }
 
     private fun note(c: Srs.Card) = AnkiCards.Note(c.note, OwnCards.fields(c), c.tags.split(' ').filter { it.isNotEmpty() }.toSet())
 

@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import io.github.pedrubik2000.kumapie.lang.minedNote
+import io.github.pedrubik2000.kumapie.lang.removeMined
 import io.github.pedrubik2000.kumapie.lang.alternatives
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
@@ -81,7 +83,7 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
         ui.alts?.let { it.readings.isNotEmpty() || it.words.isNotEmpty() } == true, cardState(word, segment.text), settings.japaneseFont,
         (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").trim(), hw?.pitches?.flatMap { it.second }?.firstOrNull(),
         hw?.frequencies.orEmpty(), settings.frequencyStyle, ctl.episode.portraits[key],
-        hw?.terms?.flatMap { it.glossaries }?.firstNotNullOfOrNull { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.who(it.raw) }.orEmpty(), word.card != null && word.card != "u"), message, sections.orEmpty())
+        hw?.terms?.flatMap { it.glossaries }?.firstNotNullOfOrNull { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.who(it.raw) }.orEmpty(), word.card != null && word.card != "u", ownCards(context, settings, ctl.lang) && TvMining.languages.of(ctl.lang).known.minedNote(key) != null), message, sections.orEmpty())
     LaunchedEffect(picker.line, picker.seg) {
         ui.open = false
         ui.more = false

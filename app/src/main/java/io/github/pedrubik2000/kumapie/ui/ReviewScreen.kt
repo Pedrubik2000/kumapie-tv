@@ -65,6 +65,7 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
     var shown by remember { mutableStateOf(false) }
     var done by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
     val audio = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { audio.release() } }
     fun load() = scope.launch {
@@ -96,6 +97,19 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
         }
     }
 
+    fun delete() {
+        val c = card ?: return
+        confirm = false
+        if (busy) return
+        busy = true
+        scope.launch {
+            runCatching { source.delete?.invoke(c) }
+                .onSuccess { DueTick.n++; shown = false; if (i + 1 < cards.orEmpty().size) i++ else load() }
+                .onFailure { error = it.message ?: it.toString() }
+            busy = false
+        }
+    }
+
     TvPage(api, RailAt.REVIEW, nav, null, cards?.let { tr("%1\$d left · %2\$d done", it.size - i, done) }, lang) {
         val home = { takeRailLast(); nav.onHome() }
         Box(Modifier.fillMaxSize().onBackKey(cards != null && card == null && error == null) { home() }, contentAlignment = Alignment.Center) {
@@ -105,14 +119,33 @@ internal fun ReviewScreen(source: ReviewSource, api: Discovery, nav: RailNav, la
                 card == null -> if (then != null) StartsIn(then, home) else { val ok = remember { FocusRequester() }
                     LookEmpty(androidx.compose.material.icons.Icons.Default.Style, tr("All done for now"), tr("Hold ↑ on a word while watching to add it here."), tr("Open Continue watching"), home, Modifier.focusRequester(ok))
                     LaunchedEffect(Unit) { ok.focusSoon() } }
-                else -> Front(full ?: card, shown, onShow = { shown = true }, onListen = ::play, onRate = ::rate)
+                else -> Front(full ?: card, shown, onShow = { shown = true }, onListen = ::play, onRate = ::rate, onDelete = source.delete?.let { { confirm = true } })
             }
         }
+        if (confirm) ConfirmDelete(onYes = ::delete, onNo = { confirm = false })
     }
 }
 
 @Composable
-private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: () -> Unit, onRate: (Int) -> Unit) {
+private fun ConfirmDelete(onYes: () -> Unit, onNo: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onNo, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).onBackKey(onBack = onNo)) {
+            DialogBand {
+                Title(tr("Delete this card?"), fontSize = 26.sp)
+                Text(tr("It leaves your reviews. Its review history stays in Stats."), color = Colors.dim)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(onClick = onYes) { Caps(tr("Delete")) }
+                    Button(onClick = onNo, modifier = Modifier.focusRequester(focus)) { Caps(tr("Cancel")) }
+                }
+            }
+        }
+        LaunchedEffect(Unit) { focus.focusSoon() }
+    }
+}
+
+@Composable
+private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: () -> Unit, onRate: (Int) -> Unit, onDelete: (() -> Unit)?) {
     val first = remember(card.word, shown) { FocusRequester() }
     val context = LocalContext.current
     val subtitles = remember { JapaneseFonts.family(Settings(context).japaneseFont) }
@@ -126,10 +159,11 @@ private fun Front(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: (
         Box(Modifier.fillMaxHeight().width(3.dp).background(Colors.accent))
         Column(Modifier.width(440.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             WordBlock(card, shown, subtitles, Modifier.weight(1f, fill = false).clipToBounds())
-            if (shown) RateKeys(first, card.audio.isNotEmpty(), onListen, onRate)
+            if (shown) RateKeys(first, card.audio.isNotEmpty(), onListen, onRate, onDelete)
             else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onShow, modifier = Modifier.fillMaxWidth().focusRequester(first)) { Caps(tr("Show")) }
                 if (card.audio.isNotEmpty()) Button(onClick = onListen, modifier = Modifier.fillMaxWidth()) { Caps(tr("Listen")) }
+                if (onDelete != null) Button(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Caps(tr("Delete card")) }
             }
         }
     }
@@ -165,13 +199,14 @@ private val RATE_KEYS = listOf(Key.DirectionLeft, Key.DirectionDown, Key.Directi
 private val RATE_ARROWS = listOf("←", "↓", "→", "↑")
 
 @Composable
-private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Unit, onRate: (Int) -> Unit) {
+private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Unit, onRate: (Int) -> Unit, onDelete: (() -> Unit)?) {
     val colors = listOf(Colors.unknown, Colors.ratingHard, Colors.due, Colors.mined)
     Column(Modifier.fillMaxWidth().focusRequester(first).onPreviewKeyEvent { e ->
         val n = RATE_KEYS.indexOf(e.key)
         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter
         when {
-            e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0 -> n >= 0 || ok
+            e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0 -> n >= 0 || ok || (onDelete != null && e.key == Key.Menu)
+            onDelete != null && e.key == Key.Menu -> { onDelete(); true }
             n >= 0 -> { onRate(n + 1); true }
             ok -> { if (listen) onListen(); true }
             else -> false
@@ -189,6 +224,11 @@ private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Uni
             Text("OK", color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.mono,
                 modifier = Modifier.background(block(14)).padding(horizontal = 8.dp, vertical = 3.dp))
             Caps(tr("Listen"), color = Colors.dim)
+        }
+        if (onDelete != null) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("MENU", color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.mono,
+                modifier = Modifier.background(block(14)).padding(horizontal = 8.dp, vertical = 3.dp))
+            Caps(tr("Delete card"), color = Colors.dim)
         }
     }
 }

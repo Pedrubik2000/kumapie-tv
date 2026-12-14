@@ -19,6 +19,8 @@ import androidx.media3.ui.PlayerView
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.minedNote
+import io.github.pedrubik2000.kumapie.lang.removeMined
 import io.github.pedrubik2000.kumapie.lang.Japanese
 import io.github.pedrubik2000.kumapie.lang.LangKit
 import io.github.pedrubik2000.kumapie.lang.Language
@@ -55,6 +57,16 @@ internal object TvMining {
     @Volatile var unsupported: String? = null
     internal var installer: suspend (Lang, (String) -> Unit) -> List<String> = { lang, progress -> yomitan.installRecommended(lang, progress) }
     @Volatile var reading = false
+    @Volatile var undo: Pair<String, Long>? = null
+    val pendingUndo: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    const val UNDO_MS = 5_000L
+
+    fun armUndo(key: String) {
+        undo = key to System.currentTimeMillis() + UNDO_MS
+        note = tr("Added · hold ↑ again to undo") to null
+    }
+
+    fun undoOpen(key: String) = undo?.let { it.first == key && System.currentTimeMillis() < it.second } == true
 
     fun backend(context: Context, settings: Settings, lang: String) = io.github.pedrubik2000.kumapie.lang.NoPcBackend(
         io.github.pedrubik2000.kumapie.lang.Progress.of(context), lang, { languages(context, settings).of(lang) },
@@ -104,6 +116,25 @@ suspend fun startJapaneseDictionaries(context: Context, settings: Settings) = wi
     if (TvMining.yomitan.of(Lang.JAPANESE).isEmpty()) TvMining.fetchJapanese(context, settings)
 }
 
+internal fun removeMinedCard(context: Context, settings: Settings, ctl: SceneController, key: String, note: Long, scope: CoroutineScope) {
+    scope.launch(Dispatchers.IO) {
+        val language = TvMining.languages(context, settings).of(ctl.lang)
+        if (!language.known.removeMined(note)) return@launch
+        withContext(Dispatchers.Main) {
+            TvMining.mined.remove(key)
+            repaint(language, ctl)
+            TvMining.note = tr("Card removed") to null
+        }
+    }
+}
+
+private fun takeBack(context: Context, settings: Settings, ctl: SceneController, key: String, scope: CoroutineScope) {
+    TvMining.undo = null
+    val note = TvMining.mined[key] ?: 0L
+    if (note == 0L) { TvMining.pendingUndo += key; TvMining.note = tr("Card removed") to null }
+    else removeMinedCard(context, settings, ctl, key, note, scope)
+}
+
 fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, ctl: SceneController, picker: WordPicker, scope: CoroutineScope, view: PlayerView?, alt: io.github.pedrubik2000.kumapie.lang.Headword? = null) {
     fun say(text: String, tail: String? = null) { TvMining.note = text to tail }
     val segment = picker.selected
@@ -126,11 +157,14 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
         return say(tr("Allow kumapie to use Anki, then hold ↑ again"))
     }
     if (alt != null && !(japanese && pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG)) return say(tr("Only the line's word can be added here"))
-    if (alt == null) TvMining.mined[key]?.let { note ->
-        if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) return say(tr("Added to %s", ctl.lang.deck))
-        val preview = android.content.Intent("com.ichi2.anki.kuma3.OPEN_SCREEN").setPackage(pkg)
-            .putExtra("screen", "preview").putExtra("note_id", note)
-        return runCatching { context.startActivity(preview) }.getOrElse { say(it.message ?: it.toString()) }
+    if (alt == null) {
+        if (TvMining.undoOpen(key)) return takeBack(context, settings, ctl, key, scope)
+        TvMining.mined[key]?.takeIf { it != 0L && pkg != io.github.pedrubik2000.kumapie.lang.SrsCards.PKG }?.let { note ->
+            val preview = android.content.Intent("com.ichi2.anki.kuma3.OPEN_SCREEN").setPackage(pkg)
+                .putExtra("screen", "preview").putExtra("note_id", note)
+            return runCatching { context.startActivity(preview) }.getOrElse { say(it.message ?: it.toString()) }
+        }
+        TvMining.languages.of(ctl.lang).known.minedNote(key)?.let { return removeMinedCard(context, settings, ctl, key, it, scope) }
     }
     val scene = ctl.scene
     val line = picker.line
@@ -154,7 +188,7 @@ fun mineWord(context: Context, api: io.github.pedrubik2000.kumapie.data.Backend,
         }
             .onSuccess {
                 TvMining.mined[key] = miner.lastNote
-                if (pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG) say(it) else say(it, tr(" · hold ↑ again: see the card").trim())
+                if (miner.lastNote != 0L) TvMining.armUndo(key) else say(it)
                 ctl.words[key]?.let { w -> ctl.words[key] = w.copy(card = "b") }
                 val language = TvMining.languages(context, settings).of(ctl.lang)
                 runCatching { language.known.mined(miner.lastNote, ctl, pcColours(ctl)) }.onFailure { Log.w("kumapie", "mined card not read: $it") }
@@ -229,6 +263,6 @@ private const val NOTE_MS = 3_500L
 @Composable
 internal fun BoxScope.MinedNote() {
     val note = TvMining.note
-    LaunchedEffect(note) { if (note != null) { delay(NOTE_MS); if (TvMining.note === note) TvMining.note = null } }
+    LaunchedEffect(note) { if (note != null) { delay(if (note.first == tr("Added · hold ↑ again to undo")) TvMining.UNDO_MS else NOTE_MS); if (TvMining.note === note) TvMining.note = null } }
     if (note != null) TopNote(note.first, error = false, tail = note.second)
 }

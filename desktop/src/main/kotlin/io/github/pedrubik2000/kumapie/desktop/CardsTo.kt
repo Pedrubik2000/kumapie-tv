@@ -69,7 +69,7 @@ internal object CardsTo {
         }
         val sent = fields.mapValues { (_, v) -> anki(v, media) }
         val note = JSONObject().put("deckName", deck).put("modelName", model).put("fields", JSONObject(sent))
-            .put("tags", JSONArray(tags.split(' ').filter { it.isNotEmpty() })).put("options", JSONObject().put("allowDuplicate", true))
+            .put("tags", JSONArray(tags.split(' ').filter { it.isNotEmpty() } + CardRemoval.MARK)).put("options", JSONObject().put("allowDuplicate", true))
         return (KnownSources.call("addNote", JSONObject().put("note", note)) as Number).toLong()
     }
 

@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.lang
 import kumahub.srs.CardWire
 import kumahub.srs.JdbcSqlDb
 import kumahub.srs.Srs
+import kumahub.srs.putCard
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -96,5 +97,23 @@ class CardApiTest {
         assertTrue(api.state("犬", "いぬ").getBoolean("exists"))
         assertTrue(api.addContext(card.getString("key"), null, JSONObject().put("time", 5).put("title", "Frieren").put("sentence", "犬だ")))
         assertFalse(api.addContext(card.getString("key"), null, JSONObject().put("time", 5).put("title", "Frieren").put("sentence", "犬だ")))
+    }
+
+    @Test fun deleteGoesThroughTheRuleAndTheTagReachesAPeer() {
+        val card = wire("犬[いぬ]")
+        api.put(card)
+        val key = card.getString("key")
+        own.srs.db.exec("DELETE FROM outbox")
+        assertEquals("犬[いぬ]", api.delete(key, "犬[いぬ]")!!.word)
+        assertEquals(null, api.delete(key, "犬[いぬ]"))
+        assertEquals(null, api.delete("nothing", "猫"))
+        val gone = own.srs.db.query("SELECT id FROM cards") { it.long(0) }.first().let { own.srs.card(it)!! }
+        assertTrue(gone.tags.split(' ').contains(Srs.DELETED))
+        assertEquals(listOf(gone.id), own.srs.db.query("SELECT id FROM outbox WHERE kind = 'cards'") { it.long(0) })
+        val peer = Srs(JdbcSqlDb(File(dir, "peer.db")), "TV")
+        peer.putCard(CardWire.read(card)!!)
+        assertEquals(1, peer.cards(null).size)
+        peer.putCard(CardWire.read(api.card(gone)!!)!!)
+        assertEquals(0, peer.cards(null).size)
     }
 }

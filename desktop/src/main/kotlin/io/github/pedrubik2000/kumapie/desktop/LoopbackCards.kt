@@ -86,6 +86,12 @@ object LoopbackCards {
                 else api.put(card)
                 200 to JSONObject().put("key", w.key).put("word", w.word).put("media", media)
             }
+            "/delete" -> {
+                check(!CardsTo.anki) { "cards go to Anki" }
+                val c = api.delete(o.getString("key"), o.optString("word").ifEmpty { null }) ?: return 404 to JSONObject().put("error", "no card")
+                CardRemoval.done(listOf(c.word))
+                200 to JSONObject().put("key", o.getString("key")).put("word", c.word)
+            }
             "/state" -> 200 to api.state(o.getString("word"), o.optString("reading"))
             "/addContext" -> 200 to JSONObject().put("added", api.addContext(o.getString("key"), o.optString("word").ifEmpty { null }, o.getJSONObject("context")))
             "/import" -> 200 to api.import(o)

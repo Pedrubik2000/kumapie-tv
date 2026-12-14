@@ -122,6 +122,7 @@ object PcHub {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val SAVED = listOf(PeerSync.HUB, PeerSync.SECRET, PeerSync.NAME, PeerSync.HUB_APP)
     @Volatile private var hub: kumahub.srs.hub.LocalHub? = null
+    private val setup = kumahub.setup.SetupHost()
 
     var on by mutableStateOf(prefs.getBoolean(KEY, true))
         private set
@@ -145,7 +146,8 @@ object PcHub {
         if (hub != null) return
         val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
-            cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() })
+            cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() },
+            setup = { device, secrets, sig, body -> setup.serve(secrets, device, sig, body) { kumahub.setup.SetupCopy.read(io.github.pedrubik2000.kumapie.lang.SetupParts.build(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all)) } })
         ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC", LocalFiles::shared, PcShare.store)
         io.github.pedrubik2000.kumapie.lang.HubAnki.add(h.server) { fields, tags, media -> check(CardsTo.anki) { tr("Anki is off on the PC: choose Cards go to Anki there.") }; CardsTo.send(fields, tags, media) }
         h.server.relayHachidori()
@@ -208,7 +210,7 @@ object PcHub {
 
     val relay: io.github.pedrubik2000.kumapie.lang.ShareRelay? get() = hub?.let { io.github.pedrubik2000.kumapie.lang.ShareRelay(it.store) }
     fun asked(): List<kumahub.srs.hub.HubServer.Asking> = hub?.server?.asked().orEmpty()
-    fun allow(device: String) { hub?.allow(device) }
+    fun allow(device: String) { asked().firstOrNull { it.device == device }?.let { setup.grant(it.device, it.pub) }; hub?.allow(device) }
     fun deny(device: String) { hub?.server?.deny(device) }
     fun paired(): List<String> = hub?.store?.let { s -> (s.peers() - PcSync.peer.deviceName()).filter { s.secretOf(it) != null }.sorted() }.orEmpty()
     fun forget(device: String) { if (device != PcSync.peer.deviceName()) hub?.store?.removePeer(device) }

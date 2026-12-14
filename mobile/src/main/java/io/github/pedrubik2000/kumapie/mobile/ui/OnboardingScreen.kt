@@ -83,10 +83,6 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
     fun go(step: String?) { opened = step; rev++ }
     fun complete(step: String) { Onboarding.markDone(prefs, step); go(null) }
     val from = MainDeviceFlow.hub(prefs).takeIf { it.isNotEmpty() }
-    if (current == Onboarding.COLOURING) {
-        WordColouringScreen(library, true, { go(previous) }, counted.indexOf(current) + 1, counted.size, { complete(current) }, { complete(current) })
-        return
-    }
     Scaffold { pad ->
         BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
             val wide = maxWidth >= 840.dp && maxHeight >= 600.dp
@@ -102,6 +98,7 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
                         Onboarding.ANILIST -> AniListPage(settings, caption, from.takeIf { Onboarding.ANILIST in copied }) { complete(current) }
                         Onboarding.POPUP -> PopupPage(caption) { complete(current) }
                         Onboarding.VIDEOS -> VideosPage(settings, caption, from.takeIf { Onboarding.VIDEOS in copied }) { complete(current) }
+                        Onboarding.COLOURING -> ColouringPage(library, caption) { complete(current) }
                         else -> DownloadsPage(library, caption) {
                             MainDeviceFlow.clear(prefs)
                             Startup.onboard(prefs)

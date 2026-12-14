@@ -81,7 +81,10 @@ internal fun CardsToSection(library: Library) {
         LookChip(anki, { choose(true) }, { Text("Anki") })
     }
     Text(tr("Add to reviews and Hachidori's + send new cards here"), fontSize = 13.sp, color = Colors.dim)
-    if (anki && !effective) Text(tr("No Anki app on this tablet: cards stay in kumapie"), fontSize = 13.sp, color = Colors.accent)
+    if (anki && !effective) {
+        val installed = CardsTo.app(true, library.settings.ankiSource, Cards.get(context).installed(), false) { true } != null
+        Text(if (installed) tr("Allow kumapie to use Anki to send cards there") else tr("No Anki app on this tablet: cards stay in kumapie"), fontSize = 13.sp, color = Colors.accent)
+    }
     if (anki && HachidoriMode.presetFailed) Text(tr("Couldn't set Hachidori's Anki fields: open Hachidori settings › Anki."), fontSize = 13.sp, color = Colors.accent)
     if (effective && mine > 0) {
         LookButton(onClick = {

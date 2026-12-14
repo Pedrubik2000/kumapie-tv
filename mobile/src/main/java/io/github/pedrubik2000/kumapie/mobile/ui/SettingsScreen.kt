@@ -64,7 +64,7 @@ fun SettingsScreen(library: Library, onUpdate: (Updater.Release) -> Unit,
     val settings = library.settings
     var open by remember { mutableStateOf(section) }
     var colouring by remember { mutableStateOf(false) }
-    if (colouring) return WordColouringScreen(library, onboarding = false, onBack = { colouring = false })
+    if (colouring) return WordColouringScreen(library, onBack = { colouring = false })
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         androidx.activity.compose.BackHandler(enabled = !wide && open != null) { open = null }
@@ -99,8 +99,7 @@ private fun Version(modifier: Modifier = Modifier) =
 @Composable
 private fun SectionList(library: Library, selected: String?, onOpen: (String) -> Unit) {
     val summaries = rememberSummaries(library)
-    val anki = rememberCardsTo(library)
-    SECTIONS.filter { !anki || it.first != "review" }.forEach { (key, title) ->
+    SECTIONS.forEach { (key, title) ->
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 3.dp).background(io.github.pedrubik2000.kumapie.ui.block(6))
             .drawBehind { if (key == selected) drawRect(Colors.accent, size = size.copy(width = 3.dp.toPx())) }.clickable { onOpen(key) }.padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

@@ -58,25 +58,19 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, DelicateCoroutinesApi::class)
 @Composable
-fun WordColouringScreen(library: Library, onboarding: Boolean, onBack: () -> Unit, step: Int = 0, steps: Int = 0,
-                        onContinue: () -> Unit = {}, onSkip: () -> Unit = {}) {
+fun WordColouringScreen(library: Library, onBack: () -> Unit) {
     val settings = library.settings
     var colours by remember { mutableStateOf(!settings.plainWords) }
     val learning = remember { library.languages.all.filter { it.lang.code in settings.learning() }.ifEmpty { listOf(library.languages.japanese) } }
     BackHandler(onBack = onBack)
     Scaffold(topBar = {
-        if (!onboarding) TopAppBar(title = { Text(tr("Word colouring"), fontSize = 32.sp, fontWeight = FontWeight.Bold) },
+        TopAppBar(title = { Text(tr("Word colouring"), fontSize = 32.sp, fontWeight = FontWeight.Bold) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } })
-    }, bottomBar = {
-        if (onboarding) ColourBottomRow(onBack, onContinue) {
-            settings.plainWords = true
-            onSkip()
-        }
     }) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val wide = maxWidth >= 840.dp
             val left: @Composable () -> Unit = {
-                ColourLeft(settings, onboarding, step, steps, wide, colours) {
+                ColourLeft(settings, colours) {
                     colours = it
                     settings.plainWords = !it
                     if (it) GlobalScope.launch(Dispatchers.IO) { library.refreshWordColours() }
@@ -102,17 +96,7 @@ fun WordColouringScreen(library: Library, onboarding: Boolean, onBack: () -> Uni
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, onboarding: Boolean, step: Int, steps: Int, wide: Boolean,
-                       colours: Boolean, onColours: (Boolean) -> Unit) {
-    if (onboarding) Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).glass(androidx.compose.ui.graphics.RectangleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.FormatColorText, null, tint = Color.White)
-        }
-        Column {
-            ColourCaption(tr("Step %1\$d of %2\$d · Optional", step, steps))
-            Text(tr("Word colouring"), color = Colors.text, fontSize = if (wide) 34.sp else 28.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
+private fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, colours: Boolean, onColours: (Boolean) -> Unit) {
     Text(tr("Colour words in the subtitles by what you know, so new words stand out while you watch."), color = Glass.dim, fontSize = 15.sp)
     Column(Modifier.fillMaxWidth().glass(androidx.compose.ui.graphics.RectangleShape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).toggleable(colours, role = Role.Switch, onValueChange = onColours), verticalAlignment = Alignment.CenterVertically) {
@@ -183,21 +167,6 @@ private fun ColourRight(library: Library, learning: List<io.github.pedrubik2000.
 }
 
 @Composable
-private fun ColourBottomRow(onBack: () -> Unit, onContinue: () -> Unit, onSkip: () -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        Pill(tr("Back"), onBack)
-        Pill(tr("Continue"), onContinue, primary = true)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("or") + " ", color = Glass.dim, fontSize = 14.sp)
-            Text(tr("Not now"), color = Glass.dim, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
-                modifier = Modifier.sizeIn(minHeight = 48.dp).clickable(role = Role.Button, onClick = onSkip).padding(vertical = 14.dp))
-            Text(tr(": plain subtitles, change it in Settings"), color = Glass.dim, fontSize = 14.sp)
-        }
-    }
-}
-
-@Composable
 internal fun WordColouringRow(settings: io.github.pedrubik2000.kumapie.data.Settings, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).background(io.github.pedrubik2000.kumapie.ui.block(6)).clickable(role = Role.Button, onClick = onOpen).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -207,5 +176,28 @@ internal fun WordColouringRow(settings: io.github.pedrubik2000.kumapie.data.Sett
                 fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
         }
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ChevronRight, null, tint = Glass.dim)
+    }
+}
+
+@OptIn(DelicateCoroutinesApi::class)
+@Composable
+internal fun ColouringPage(library: Library, caption: String, onContinue: () -> Unit) {
+    val settings = library.settings
+    var colours by remember { mutableStateOf(!settings.plainWords) }
+    val learning = remember { library.languages.all.filter { it.lang.code in settings.learning() }.ifEmpty { listOf(library.languages.japanese) } }
+    PageHead(caption, tr("Word colouring"), "")
+    ColourLeft(settings, colours) {
+        colours = it
+        settings.plainWords = !it
+        if (it) GlobalScope.launch(Dispatchers.IO) { library.refreshWordColours() }
+    }
+    if (colours) ColourRight(library, learning)
+    StepBar {
+        Pill(tr("Continue"), onContinue, primary = true)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("or") + " ", color = Glass.dim, fontSize = 14.sp)
+            Text(tr("Not now"), color = Glass.dim, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
+                modifier = Modifier.sizeIn(minHeight = 48.dp).clickable(role = Role.Button) { settings.plainWords = true; onContinue() }.padding(vertical = 14.dp))
+        }
     }
 }

@@ -58,7 +58,6 @@ internal fun HachidoriSection(library: io.github.pedrubik2000.kumapie.mobile.off
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SwitchRow(tr("Hachidori popup when I tap a word"), { h.on }, h::turn)
         h.Details()
-        CardsToSection(library)
         if (!rememberCardsTo(library)) LinelessCards(library)
     }
 }

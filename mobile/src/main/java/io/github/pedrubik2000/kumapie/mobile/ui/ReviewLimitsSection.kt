@@ -23,6 +23,8 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 
 @Composable
 internal fun ReviewLimitsSection(library: Library) {
+    CardsToSection(library)
+    if (rememberCardsTo(library)) return
     val prefs = library.settings.prefs
     val limits = remember { SettingsSync.limits(prefs) }
     CapsLabel(tr("Cards a day"), Modifier, Colors.dim)

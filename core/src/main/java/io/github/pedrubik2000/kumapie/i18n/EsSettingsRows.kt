@@ -118,6 +118,7 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "Oldest mined first" to "Las más antiguas primero",
     "Words without a frequency come last." to "Las palabras sin frecuencia van al final.",
     "Cards go to" to "Las tarjetas van a",
+    "Allow kumapie to use Anki to send cards there" to "Permite que kumapie use Anki para enviar las tarjetas allí",
     "No Anki app on this tablet: cards stay in kumapie" to "No hay una app de Anki en esta tablet: las tarjetas se quedan en kumapie",
     "Add to reviews and Hachidori's + send new cards here" to "Añadir al repaso y las de Hachidori: las tarjetas nuevas se envían aquí",
     "Copying…" to "Copiando…",

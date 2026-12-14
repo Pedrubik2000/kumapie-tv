@@ -16,6 +16,7 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
     private var from = -1L
     private var nextPos = 0L
     private var nextMs = -1L
+    private var landed = 0
 
     fun lines(nowMs: Long): List<Jimaku.Line>? {
         if ((nowMs < from && from != points.first().first) || nowMs > nextMs) {
@@ -23,9 +24,10 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
             from = ms; nextPos = at; nextMs = ms
         }
         if (nextMs - nowMs > AHEAD - EVERY) return null
-        val before = got.size
         (MkvIndex.open(url, nextPos, null) ?: throw EOFException()).use { scan(Reader(it, nextPos), nowMs + AHEAD) }
-        return if (got.size == before) null else cues(Mkv.Track(track.number, track.codec, track.language, null, got.values.toMutableList()))
+        if (got.size == landed) return null
+        landed = got.size
+        return cues(Mkv.Track(track.number, track.codec, track.language, null, got.values.toMutableList()))
     }
 
     private fun scan(r: Reader, limit: Long) {

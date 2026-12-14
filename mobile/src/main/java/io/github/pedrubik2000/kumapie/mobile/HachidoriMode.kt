@@ -80,9 +80,9 @@ object HachidoriMode {
         h.ankiTarget = if (app) AnkiTarget.APP else AnkiTarget.ANKICONNECT
         val preset = attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET)
         if (preset) activity.getSharedPreferences(PREFS, 0).edit().putInt(PRESET_KEY, PRESET.hashCode()).apply()
-        if (preset || !app) return true
-        h.ankiTarget = before
-        return false
+        val ok = preset || (!app && runCatching { activity.packageManager.getPackageInfo(ANKICONNECT, 0) }.isSuccess)
+        if (!ok) h.ankiTarget = before
+        return ok
     }
 
     var presetFailed by androidx.compose.runtime.mutableStateOf(false)
@@ -91,12 +91,13 @@ object HachidoriMode {
     fun route(activity: Activity) {
         val h = of(activity)
         if (!on(activity)) return
-        val app = !io.github.pedrubik2000.kumapie.lang.CardsTo.anki(io.github.pedrubik2000.kumapie.data.Settings(activity).prefs)
+        val app = io.github.pedrubik2000.kumapie.data.Settings(activity).prefs.getString(io.github.pedrubik2000.kumapie.lang.CardsTo.KEY, null)?.let { it != "anki" } ?: return
         if ((h.ankiTarget == AnkiTarget.APP) != app || activity.getSharedPreferences(PREFS, 0).getInt(PRESET_KEY, 0) != PRESET.hashCode()) presetFailed = !mineTo(activity, app)
     }
 
     private val PRESET = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", KnownWords.DEF_BI to "{main-definition}",
         "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
+    private const val ANKICONNECT = "io.github.pedrubik2000.ankiconnect"
     private const val PREFS = "hachidori_host"
     private const val PRESET_KEY = "preset2"
     private const val CUT_WAIT_MS = 8_000L

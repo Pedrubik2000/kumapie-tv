@@ -1,6 +1,5 @@
 package io.github.pedrubik2000.kumapie.lang
 
-import android.content.SharedPreferences
 import kumahub.srs.CardWire
 import kumahub.srs.PeerSync
 import kumahub.srs.hub.HubServer
@@ -11,13 +10,8 @@ import java.util.Base64
 
 object HubAnki {
     const val ROUTE = "/cards/anki"
-    const val KEY = "cards_to"
     const val COPIED = "tv_cards_copied_to_anki"
     private const val MAX_BODY = HubServer.MAX_BODY
-
-    fun wanted(prefs: SharedPreferences): Boolean = prefs.getString(KEY, null) == "anki"
-
-    fun choose(prefs: SharedPreferences, anki: Boolean) { prefs.edit().putString(KEY, if (anki) "anki" else "kumapie").apply() }
 
     fun add(server: HubServer, add: (Map<String, String>, String, File) -> Unit) {
         server.route(ROUTE, MAX_BODY) { call ->

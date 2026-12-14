@@ -12,12 +12,17 @@ object CardsTo {
     private const val COPIED = "cards_copied_to_anki"
     private val MEDIA = Regex("""(?:src="|\[audio:)([^"\]]+)""")
 
+    @Volatile var tv = false
+
     fun anki(prefs: SharedPreferences) = prefs.getString(KEY, null) == "anki"
 
     fun set(prefs: SharedPreferences, anki: Boolean) = prefs.edit().putString(KEY, if (anki) "anki" else "kumapie").apply()
 
-    fun app(anki: Boolean, installed: Collection<String>, ownStore: Boolean): String? =
-        if (anki) AnkiSource.appFor(AnkiSource.ANY, installed) else SrsCards.PKG.takeIf { ownStore }
+    fun hub(prefs: SharedPreferences) = tv && anki(prefs)
+
+    fun app(anki: Boolean, source: String, installed: Collection<String>, ownStore: Boolean, allowed: (String) -> Boolean): String? =
+        (if (anki && !tv) AnkiSource.appFor(source.takeIf { it != AnkiSource.NONE } ?: AnkiSource.ANY, installed)?.takeIf(allowed) else null)
+            ?: SrsCards.PKG.takeIf { ownStore }
 
     fun copied(prefs: SharedPreferences) = prefs.getBoolean(COPIED, false)
 

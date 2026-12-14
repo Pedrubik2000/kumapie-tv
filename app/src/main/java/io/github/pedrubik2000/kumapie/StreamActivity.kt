@@ -64,7 +64,7 @@ class StreamActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); io.github.pedrubik2000.kumapie.ui.installPictures()
+        super.onCreate(savedInstanceState); io.github.pedrubik2000.kumapie.lang.CardsTo.tv = true; io.github.pedrubik2000.kumapie.ui.installPictures()
         io.github.pedrubik2000.kumapie.data.UrlHeaders.of = { io.github.pedrubik2000.kumapie.lang.SharePeer.headers(applicationContext, it) }
         val settings = Settings(this)
         if (savedInstanceState?.getBoolean(LEAVING) == true) return restart(settings)

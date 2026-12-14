@@ -123,11 +123,11 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     val noteTypes = lang.noteTypes
 
-    private val toAnki get() = CardsTo.anki(settings.prefs)
+    fun ankiApp(allowed: (String) -> Boolean = ::hasPermission): String? = CardsTo.app(CardsTo.anki(settings.prefs), settings.ankiSource, anki.installed(), srs.store(lang) != null, allowed)
 
-    fun ankiApp(): String? = CardsTo.app(toAnki, anki.installed(), srs.store(lang) != null)
+    private fun pkgNow(): String? = ankiApp()?.takeIf { it != SrsCards.PKG } ?: if (srs.active(lang)) SrsCards.PKG else lastReading?.pkg
 
-    private fun pkgNow(): String? = if (srs.active(lang) && !toAnki) SrsCards.PKG else lastReading?.pkg
+    private fun ownPkg(): String? = pkgNow()?.takeIf { it == SrsCards.PKG }
     fun permission(pkg: String) = anki.permission(pkg)
     fun hasPermission(pkg: String) = anki.hasPermission(pkg)
 
@@ -279,7 +279,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     fun exposed(keys: Collection<String>, episode: String, scene: Int, subs: String?) {
         val rated = synchronized(ratedHere) { ratedHere.toSet().also { ratedHere.clear() } }
-        if (!srs.active(lang)) return
+        if (ankiApp() != SrsCards.PKG) return
         val store = srs.store(lang) ?: return
         val cards = (keys.toSet() - rated).flatMap { cardIndex.cards(it) }.map { it.id }.toSet()
         if (cards.isNotEmpty()) srs.background.launch {
@@ -290,7 +290,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     class Rated(val notes: List<Long>, val cards: Int, val undoLabel: String)
 
     suspend fun rate(form: String, ease: Int, ms: Long, watch: Srs.Watch? = null): Rated? = withContext(Dispatchers.IO) {
-        val pkg = pkgNow() ?: return@withContext null
+        val pkg = ownPkg() ?: return@withContext null
         synchronized(ratedHere) { ratedHere += form }
         if (ankiDay(dueAt) != ankiDay(System.currentTimeMillis())) refreshDue(force = true)
         val answer = cardIndex.toAnswer(form)
@@ -308,7 +308,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
     }
 
     suspend fun undo(r: Rated): Boolean = withContext(Dispatchers.IO) {
-        val pkg = pkgNow() ?: return@withContext false
+        val pkg = ownPkg() ?: return@withContext false
         val label = anki.undoLabel(pkg)
         Log.i("kumapie", "undo: kuma3 says '$label', the rating said '${r.undoLabel}', ${r.cards} cards")
         if (r.undoLabel.isEmpty() || label != r.undoLabel) return@withContext false

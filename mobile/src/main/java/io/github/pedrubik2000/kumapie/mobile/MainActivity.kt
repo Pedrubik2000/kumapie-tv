@@ -146,7 +146,8 @@ fun App(library: Library) {
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var shows by remember { mutableStateOf<List<Show>>(emptyList()) }
     var homeLang by remember { mutableStateOf("ja") }
-    val toAnki = io.github.pedrubik2000.kumapie.mobile.ui.rememberCardsTo(settings.prefs)
+    val wanted = io.github.pedrubik2000.kumapie.mobile.ui.rememberCardsToWanted(settings.prefs)
+    val toAnki = io.github.pedrubik2000.kumapie.mobile.ui.rememberCardsTo(library)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var looking by remember { mutableStateOf(false) }
 
@@ -166,7 +167,7 @@ fun App(library: Library) {
                 .onSuccess { it.forEach { l -> android.util.Log.i("kumapie", "ja dictionary: $l") } }
     }
     LaunchedEffect(Unit) { library.syncProgress() }
-    LaunchedEffect(toAnki) {
+    LaunchedEffect(wanted, toAnki) {
         (context as? android.app.Activity)?.let(HachidoriMode::route)
         library.refreshWordColours()
     }

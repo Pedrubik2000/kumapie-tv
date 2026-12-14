@@ -22,6 +22,7 @@ import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.Cards
 import io.github.pedrubik2000.kumapie.lang.CardsTo
+import io.github.pedrubik2000.kumapie.lang.SrsCards
 import io.github.pedrubik2000.kumapie.mobile.HachidoriMode
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
@@ -29,8 +30,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal val ankiPermissions = androidx.compose.runtime.mutableIntStateOf(0)
+
 @Composable
-internal fun rememberCardsTo(prefs: SharedPreferences): Boolean {
+internal fun rememberCardsTo(library: Library): Boolean {
+    val wanted = rememberCardsToWanted(library.settings.prefs)
+    val known = library.languages.of(Lang.JAPANESE).known
+    val tick = ankiPermissions.intValue
+    val real = remember(wanted, tick) { wanted && known.ankiApp()?.let { it != SrsCards.PKG } == true }
+    return real
+}
+
+@Composable
+internal fun rememberCardsToWanted(prefs: SharedPreferences): Boolean {
     var anki by remember { mutableStateOf(CardsTo.anki(prefs)) }
     DisposableEffect(prefs) {
         val follow = SharedPreferences.OnSharedPreferenceChangeListener { p, k -> if (k == CardsTo.KEY) anki = CardsTo.anki(p) }
@@ -44,18 +56,19 @@ internal fun rememberCardsTo(prefs: SharedPreferences): Boolean {
 internal fun CardsToSection(library: Library) {
     val context = LocalContext.current
     val prefs = library.settings.prefs
-    val anki = rememberCardsTo(prefs)
+    val anki = rememberCardsToWanted(prefs)
+    val effective = rememberCardsTo(library)
     val known = remember { library.languages.of(Lang.JAPANESE).known }
     val scope = rememberCoroutineScope()
     var note by remember { mutableStateOf<String?>(null) }
     var mine by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(CardsTo.copied(prefs)) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ankiPermissions.intValue++ }
     LaunchedEffect(anki, copied) { mine = if (anki && !copied) withContext(Dispatchers.IO) { runCatching { CardsTo.ownCount(context) }.getOrDefault(0) } else 0 }
 
     fun choose(toAnki: Boolean) {
         if (toAnki == anki) return
-        val app = CardsTo.app(true, Cards.get(context).installed(), false)
+        val app = CardsTo.app(true, library.settings.ankiSource, Cards.get(context).installed(), false) { true }
         if (toAnki && app == null) { note = tr("No kuma3 Anki or AnkiDroid on this device."); return }
         note = null
         CardsTo.set(prefs, toAnki)
@@ -68,8 +81,9 @@ internal fun CardsToSection(library: Library) {
         LookChip(anki, { choose(true) }, { Text("Anki") })
     }
     Text(tr("Add to reviews and Hachidori's + send new cards here"), fontSize = 13.sp, color = Colors.dim)
+    if (anki && !effective) Text(tr("No Anki app on this tablet: cards stay in kumapie"), fontSize = 13.sp, color = Colors.accent)
     if (anki && HachidoriMode.presetFailed) Text(tr("Couldn't set Hachidori's Anki fields: open Hachidori settings › Anki."), fontSize = 13.sp, color = Colors.accent)
-    if (anki && mine > 0) {
+    if (effective && mine > 0) {
         LookButton(onClick = {
             val app = known.ankiApp() ?: return@LookButton
             note = tr("Copying…")

@@ -16,6 +16,7 @@
         <provider android:authorities="io.github.pedrubik2000.kuma3.flashcards" />
         <provider android:authorities="com.ichi2.anki.debug.flashcards" />
         <provider android:authorities="com.ichi2.anki.flashcards" />
+        <package android:name="io.github.pedrubik2000.ankiconnect" />
     </queries>
 
     <application>

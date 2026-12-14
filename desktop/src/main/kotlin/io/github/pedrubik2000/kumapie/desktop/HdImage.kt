@@ -19,8 +19,6 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import java.awt.Rectangle
-import java.awt.event.MouseEvent
-import java.awt.event.MouseWheelEvent
 
 object HdImage {
     class Frame(val image: ImageBitmap, val at: Rectangle)
@@ -42,13 +40,7 @@ object HdImage {
 
     fun cursor(type: Int) { hand = type == CURSOR_HAND }
 
-    fun forward(e: java.awt.event.InputEvent, x: Int, y: Int) {
-        val src = Hd.pc.popupEventSource() ?: return
-        when (e) {
-            is MouseWheelEvent -> Hd.pc.popupWheel(MouseWheelEvent(src, e.id, e.`when`, e.modifiersEx, x, y, 0, 0, e.clickCount, false, e.scrollType, e.scrollAmount, e.wheelRotation, e.preciseWheelRotation))
-            is MouseEvent -> Hd.pc.popupMouse(MouseEvent(src, e.id, e.`when`, e.modifiersEx, x, y, e.clickCount, false, e.button))
-        }
-    }
+    fun forward(e: java.awt.event.InputEvent, x: Int, y: Int) = Hd.pc.popupForward(e, x, y)
 
     fun key(e: java.awt.event.KeyEvent) = Hd.pc.popupKey(e)
 

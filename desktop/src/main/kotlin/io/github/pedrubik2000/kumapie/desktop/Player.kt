@@ -221,6 +221,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             }
             if (editing != null) return@handler (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) endEdit(false) }
             if (e.type != KeyEventType.KeyDown) return@handler false
+            if (HdImage.over && Hd.showing && e.key != Key.Escape) return@handler false
             when (e.key) {
                 Key.Spacebar -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
                 Key.DirectionRight -> { Hd.pc.hidePopup(); picker.close(); ctl.step(true) }
@@ -288,7 +289,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) { editing = picker.selected?.text; picker.close() } })
         }
         editing?.let { PersonalEditor(it, ::endEdit) }
-        if (Hd.on && Hd.ready) HdOverlay(density)
+        if (Hd.on && Hd.ready) HdImageOverlay(density)
         val target = ctl.skipTarget()
         if (target != null && !picker.isOpen && !menu) ctl.songs.firstOrNull { it.end == target }?.let { s ->
             Button(if (s.ending) "Skip ending" else "Skip intro", Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp), primary = true) { skip(s) }
@@ -355,15 +356,6 @@ private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key
     status?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp)) }
 }
 
-@Composable
-private fun HdOverlay(density: Float) {
-    val panel = remember { javax.swing.JPanel(java.awt.BorderLayout()) }
-    LaunchedEffect(Hd.showing) { if (panel.componentCount == 0) Hd.pc.popupComponent()?.let { panel.add(it); panel.revalidate() } }
-    val b = Hd.box.takeIf { Hd.showing }
-    val awt = (panel.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0).toFloat()
-    androidx.compose.ui.awt.SwingPanel(factory = { panel }, modifier = if (b == null) Modifier.size(0.dp)
-        else Modifier.offset { IntOffset((b.x / awt * density).toInt(), (b.y / awt * density).toInt()) }.size((b.width / density).dp, (b.height / density).dp))
-}
 
 private fun englishLift(player: VlcPlayer, area: Rect, density: Float, position: Int): androidx.compose.ui.unit.Dp {
     if (!player.englishOn) return 0.dp

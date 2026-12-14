@@ -29,8 +29,6 @@ object Hd {
         private set
     var showing by mutableStateOf(false)
         private set
-    var box by mutableStateOf<java.awt.Rectangle?>(null)
-        private set
     var problem by mutableStateOf<String?>(null)
         private set
     @Volatile var scene: (() -> Pair<String, List<String>>?)? = null
@@ -61,13 +59,14 @@ object Hd {
         val store = PcShared(PcStore.defaultDir(), log = pc.log) { PcStore(PcDicts.yomitan.base, dll, languages = File(ext, "vendor/languages")) }
         Runtime.getRuntime().addShutdownHook(Thread { runCatching { store.close() } })
         pc.onPopupShown = { showing = true }
-        pc.onPopupHidden = { showing = false; box = null }
-        pc.onPopupBounds = { box = it }
+        pc.onPopupHidden = { showing = false; HdImage.clear() }
         HdSync.local = { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
         HdSync.log = pc.log
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
-        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie")
+        pc.onPopupFrame = HdImage::take
+        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie", imagePopup = true)
+        pc.popupCursor(HdImage::cursor)
         CardsTo.route()
         ready = true
         followProfile()
@@ -99,6 +98,7 @@ object Hd {
         java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ e ->
             if (e.id == java.awt.event.WindowEvent.WINDOW_LOST_FOCUS) { scanHeld = false; return@addAWTEventListener }
             val k = e as? java.awt.event.KeyEvent ?: return@addAWTEventListener
+            if (HdImage.over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE && k.source !== pc.popupEventSource()) HdImage.key(k)
             if (k.id == java.awt.event.KeyEvent.KEY_TYPED || k.keyCode != activationCode()) return@addAWTEventListener
             val down = k.id == java.awt.event.KeyEvent.KEY_PRESSED
             if (down != scanHeld) scanHeld = down

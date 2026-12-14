@@ -53,6 +53,8 @@ fun shot(args: Array<String>) = runBlocking {
         "word-colouring-off" to { remember { settings.plainWords = true }; WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
         "dict-profiles" to { remember { PcDicts.yomitan.let { if (it.profiles().size < 2) it.newProfile("Anime") } }; Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
+        "update-banner" to { remember { PcUpdate.tag = "desktop-1.0.62" }; Box(Modifier.fillMaxSize()) { UpdateBanner(Modifier.align(androidx.compose.ui.Alignment.BottomEnd)) } },
+        "my-words" to { remember { listOf("壬氏" to "月の宮を出るのは初めてだ", "猫猫" to "毒見役の猫猫です").forEach { (w, s) -> wordLog().look(io.github.pedrubik2000.kumapie.lang.LoggedWord(w, s, "", "kitsu:1:1", "Demo", "Ep 1", 71.0, 0L, 0, false)) } }; Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 1200.dp)) { MyWords() } } },
         "personal-entry" to { PersonalEditor("壬氏") {} },
         *(0..5).map { "setup-${it + 1}" to @Composable { SetupScreen(settings, it) } }.toTypedArray(),
         "setup-rd-code" to { SetupScreen(settings, 2, RdAuth.Device("x", "ABCD1234EFGH", "https://real-debrid.com/device", 5, 600)) },

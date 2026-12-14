@@ -81,7 +81,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val sticky = vlcEnglish && ctl.showEnglish
     LaunchedEffect(focused, sticky) { if (player.showSubs != sticky) player.showSubs = sticky }
     var menu by remember { mutableStateOf(false) }
-    val picker = remember { WordPicker(ctl, backend, scope) }
+    val picker = remember { WordPicker(ctl, backend, scope).apply { looked = { w -> val e = loggedWord(ctl, line, w); scope.launch(Dispatchers.IO) { runCatching { wordLog().look(e) } } } } }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var hover by remember { mutableStateOf<Rect?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -143,6 +143,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (!CardsTo.anki && w?.card != null && w.card != "u") { status = "Already in your reviews"; return }
         val scene = ctl.scene
         val line = picker.line
+        val logged = loggedWord(ctl, line, key)
         val surface = picker.selected?.text.orEmpty()
         val look = entry
         val plain = scene.def(line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
@@ -155,7 +156,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 val card = look?.let { PcLookup.card(it, surface, cue?.text.orEmpty()) }
                 Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
             } }
-                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) "Sent to Anki · ${CardsTo.deck}" else "Added to your reviews" }
+                .onSuccess { runCatching { wordLog().add(logged) }; ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) "Sent to Anki · ${CardsTo.deck}" else "Added to your reviews" }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
         }
     }

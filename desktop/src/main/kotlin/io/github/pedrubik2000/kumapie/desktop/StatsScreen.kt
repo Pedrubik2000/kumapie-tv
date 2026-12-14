@@ -85,6 +85,7 @@ fun StatsScreen() {
                 }
             }
         }
+        MyWords()
     }
 }
 

@@ -73,6 +73,41 @@ object Hd {
         followProfile()
     }
 
+    private val options = File(home, "files/hachidori-settings.json")
+    private var read: Pair<Long, JSONObject?> = 0L to null
+
+    private fun option(name: String): Any? {
+        val stamp = options.lastModified()
+        if (stamp != read.first) read = stamp to runCatching { JSONObject(options.readText()) }.getOrNull()
+        val o = read.second ?: return null
+        val profile = o.optJSONObject("local.activeProfile")?.optString("v")?.ifEmpty { null } ?: "ja"
+        return o.optJSONObject("hd.p.$profile.$name")?.opt("v")
+    }
+
+    var scanHeld by mutableStateOf(false)
+        private set
+
+    fun scans(): Boolean = (option("lookupMode") as? String ?: "activationSticky") == "hover" || scanHeld
+
+    fun scanDelayMs(): Long = (option("scanDelayMs") as? Number)?.toLong()?.coerceIn(0, 5000) ?: 0L
+
+    private fun activationCode(): Int? = when (val k = option("activationKey") as? String ?: "Shift") {
+        "Control" -> java.awt.event.KeyEvent.VK_CONTROL
+        "Meta" -> java.awt.event.KeyEvent.VK_WINDOWS
+        "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" -> java.awt.event.KeyEvent::class.java.getField("VK_" + k.removePrefix("Arrow").uppercase()).getInt(null)
+        else -> runCatching { java.awt.event.KeyEvent::class.java.getField("VK_" + k.uppercase()).getInt(null) }.getOrNull()
+    }
+
+    init {
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ e ->
+            if (e.id == java.awt.event.WindowEvent.WINDOW_LOST_FOCUS) { scanHeld = false; return@addAWTEventListener }
+            val k = e as? java.awt.event.KeyEvent ?: return@addAWTEventListener
+            if (k.id == java.awt.event.KeyEvent.KEY_TYPED || k.keyCode != activationCode()) return@addAWTEventListener
+            val down = k.id == java.awt.event.KeyEvent.KEY_PRESSED
+            if (down != scanHeld) scanHeld = down
+        }, java.awt.AWTEvent.KEY_EVENT_MASK or java.awt.AWTEvent.WINDOW_FOCUS_EVENT_MASK)
+    }
+
     fun followProfile() = switcher.execute { runCatching { PcDicts.yomitan.followHachidori() }.onFailure { System.err.println("hachidori: profile: $it") } }
 
     fun flip() {

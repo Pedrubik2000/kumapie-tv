@@ -42,6 +42,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.unit.IntOffset
@@ -99,17 +100,28 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     fun tap(line: Int, seg: Int) { if (!picker.isOpen) resumeAfter = ctl.playing; picker.tap(line, seg) }
-    fun hdTap(t: SubtitleTap.Word): Boolean {
-        val r = t.onScreen ?: return false
-        val screen = place[0]?.takeIf { it.isAttached }?.localToScreen(Offset.Zero) ?: return false
-        val segments = ctl.scene.cues.getOrNull(t.line)?.segments?.map { it.text } ?: return false
+    fun hdOpen(line: Int, seg: Int, left: Float, top: Float): Boolean {
+        val segments = ctl.scene.cues.getOrNull(line)?.segments?.map { it.text } ?: return false
         Hd.pc.setViewport((area.width / density).toInt(), (area.height / density).toInt())
-        if (!Hd.show(segments, t.seg, ((r.left - screen.x) / density).toInt(), ((r.top - screen.y) / density).toInt())) return false
+        if (!Hd.show(segments, seg, (left / density).toInt(), (top / density).toInt())) return false
         picker.close()
-        hdCue = ctl.scene.cues.getOrNull(t.line)?.let { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
+        hdCue = ctl.scene.cues.getOrNull(line)?.let { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
         hdScene = ctl.scene
         if (ctl.playing) { resumeAfter = true; ctl.togglePlay() }
         return true
+    }
+    fun hdTap(t: SubtitleTap.Word): Boolean {
+        val r = t.onScreen ?: return false
+        val screen = place[0]?.takeIf { it.isAttached }?.localToScreen(Offset.Zero) ?: return false
+        return hdOpen(t.line, t.seg, r.left - screen.x, r.top - screen.y)
+    }
+    var hovered by remember { mutableStateOf<Pair<SubtitleTap.Word, Rect>?>(null) }
+    LaunchedEffect(hovered, Hd.scanHeld) {
+        val (w, r) = hovered ?: return@LaunchedEffect
+        if (!Hd.on || picker.isOpen || !Hd.scans()) return@LaunchedEffect
+        kotlinx.coroutines.delay(Hd.scanDelayMs())
+        val root = place[0]?.takeIf { it.isAttached }?.positionInRoot() ?: return@LaunchedEffect
+        hdOpen(w.line, w.seg, r.left - root.x, r.top - root.y)
     }
     fun word(): String? = picker.selected?.word
     fun mine() {
@@ -258,7 +270,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 is SubtitleTap.Word -> if (!hdTap(t)) tap(t.line, t.seg)
                 SubtitleTap.Box -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
             }
-        }, onHover = { _, r -> hover = r }, lift = englishLift(player, area, density, settings.subtitleStyle.position))
+        }, onHover = { w, r -> hover = r; hovered = if (w != null && r != null) w to r else null }, lift = englishLift(player, area, density, settings.subtitleStyle.position))
         hover?.takeIf { !picker.isOpen }?.let { r ->
             Box(Modifier.offset { IntOffset(r.left.toInt(), (r.bottom + 2.dp.toPx()).toInt()) }
                 .width(with(androidx.compose.ui.platform.LocalDensity.current) { r.width.toDp() }).height(2.dp).background(Look.ink))

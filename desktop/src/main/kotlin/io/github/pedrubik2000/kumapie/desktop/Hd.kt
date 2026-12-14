@@ -145,7 +145,7 @@ object Hd {
         val s = engine?.takeIf { on && ready } ?: return null
         val text = segments.joinToString("").drop(segments.take(seg).sumOf { it.length } + char)
         if (text.isEmpty()) return null
-        val reply = runCatching { JSONObject(s.call("hdw_lookup", JSONArray(listOf(text, "16", "16", "{\"language\":\"ja\"}")).toString())) }.getOrNull()
+        val reply = runCatching { JSONObject(s.call("hdw_lookup", JSONArray(listOf(text, "1", "16", "{\"language\":\"ja\"}")).toString())) }.getOrNull()
         return reply?.optJSONArray("results")?.optJSONObject(0)?.optString("matched")?.length?.takeIf { it > 0 }
     }
 }

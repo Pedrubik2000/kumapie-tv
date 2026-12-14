@@ -31,7 +31,7 @@ internal fun LinelessCards(library: Library) {
     LaunchedEffect(tick) { count = withContext(Dispatchers.IO) { CardStorage.linelessCount(context) } }
     status?.let { Text(it, fontSize = 13.sp, color = Colors.dim) }
     if (count == 0) return
-    Text(tr("%s from Hachidori have no line audio or picture, so they won't come up in Review.", cardCount(count)), fontSize = 13.sp, color = Colors.dim)
+    Text(if (count == 1) tr("%s has no line audio or picture, so it won't come up in Review.", cardCount(1)) else tr("%s from Hachidori have no line audio or picture, so they won't come up in Review.", cardCount(count)), fontSize = 13.sp, color = Colors.dim)
     LookButton(onClick = {
         scope.launch {
             val known = library.languages.of(Lang.JAPANESE).known

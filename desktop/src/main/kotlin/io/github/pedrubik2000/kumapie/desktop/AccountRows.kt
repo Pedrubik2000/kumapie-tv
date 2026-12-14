@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.pedrubik2000.kumapie.data.AniList
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.block
@@ -34,8 +33,6 @@ import kotlinx.coroutines.launch
 internal const val LOG_OUT_ALL = "Log out on all your devices"
 
 internal fun browse(url: String) { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) } }
-
-internal fun aniListToken(pasted: String) = AniList.tokenOf(pasted.trim()) ?: pasted.trim().takeIf { it.isNotEmpty() && ' ' !in it && '#' !in it }
 
 @Composable
 private fun Panel(bare: Boolean = false, content: @Composable () -> Unit) =
@@ -57,14 +54,14 @@ internal fun AniListRows(settings: Settings, onChange: () -> Unit = {}) {
         Line("Log in so your progress and scores are saved to your AniList.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
         Line("1. Press the button and allow kumapie in your browser. 2. Copy the code AniList shows. 3. Paste it below.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Log in with AniList", primary = true) { browse(AniList.loginUrl(AniList.TV_CLIENT)) }
+            Button("Log in with AniList", primary = true) { browse(kumahub.anilist.AniListLogin.url()) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp, max = 480.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
                 decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line("Paste the AniList code here", Look.mono.copy(fontSize = 13.sp)); inner() } })
             Button(if (busy) "Checking…" else "Connect") {
-                val token = aniListToken(pasted)
+                val token = kumahub.anilist.AniListLogin.token(pasted)
                 if (busy) return@Button
                 if (token == null) { said = "That does not look like the code AniList shows."; return@Button }
                 busy = true

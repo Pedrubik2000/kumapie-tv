@@ -9,7 +9,6 @@ import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RdAccountTest {
@@ -153,11 +152,5 @@ class RdAccountTest {
         val t = auth.waitFor(RdAuth.Device("DEV", "ABC123", "u", 1, 600), pause = {})
         assertEquals("ACC1", t.access)
         server.stop(0)
-    }
-
-    @Test fun aniListCodeIsTakenWhole() {
-        assertEquals("abc.def-123", aniListToken("  abc.def-123\n"))
-        assertEquals("tok", aniListToken("https://anilist.co/api/v2/oauth/pin#access_token=tok&token_type=Bearer"))
-        assertNull(aniListToken("")); assertNull(aniListToken("two words"))
     }
 }

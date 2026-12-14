@@ -43,12 +43,12 @@ internal object CardsTo {
         private set
 
     fun route() {
-        Hd.pc.appAnki = if (anki) null else Hd.anki::answer
+        Hd.pc.appAnki = if (anki) Hd::forward else Hd.anki::answer
         if (!anki) return
         Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
-        val mark = "$deck|$model|${preset.hashCode()}"
+        val mark = "$deck|$model|${preset.hashCode()}|${CardRemoval.MARK}"
         if (!Hd.pc.enabled || prefs.getString(PRESET, null) == mark && Hd.pc.ankiDeck().let { it == null || it == deck }) return
-        presetFailed = !Hd.pc.presetAnki(deck, model, preset)
+        presetFailed = !Hd.pc.presetAnki(deck, model, preset, listOf("hachidori", CardRemoval.MARK))
         if (!presetFailed) prefs.edit().putString(PRESET, mark).apply()
     }
 

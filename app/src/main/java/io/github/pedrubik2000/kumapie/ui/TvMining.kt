@@ -70,14 +70,14 @@ internal object TvMining {
 
     @Volatile var removeAsk: Pair<String, Long>? = null
 
-    fun armRemove(key: String) {
+    fun armRemove(key: String, own: Boolean) {
         removeAsk = key to System.currentTimeMillis() + UNDO_MS
-        note = tr("Already in your reviews · hold ↑ again to remove") to null
+        note = tr(if (own) "Already in your reviews · hold ↑ again to remove" else "In Anki · hold ↑ again to remove") to null
     }
 
     fun removeOpen(key: String) = removeAsk?.let { it.first == key && System.currentTimeMillis() < it.second } == true
 
-    fun longNote(text: String) = text == tr("Added · hold ↑ again to undo") || text == tr("Already in your reviews · hold ↑ again to remove")
+    fun longNote(text: String) = text == tr("Added · hold ↑ again to undo") || text == tr("Already in your reviews · hold ↑ again to remove") || text == tr("In Anki · hold ↑ again to remove")
 
     fun backend(context: Context, settings: Settings, lang: String) = io.github.pedrubik2000.kumapie.lang.NoPcBackend(
         io.github.pedrubik2000.kumapie.lang.Progress.of(context), lang, { languages(context, settings).of(lang) },
@@ -154,7 +154,7 @@ private fun holdOnCarded(context: Context, settings: Settings, ctl: SceneControl
         return true
     }
     val note = TvMining.languages.of(ctl.lang).known.minedNote(key) ?: return false
-    if (!TvMining.removeOpen(key)) TvMining.armRemove(key)
+    if (!TvMining.removeOpen(key)) TvMining.armRemove(key, pkg == io.github.pedrubik2000.kumapie.lang.SrsCards.PKG)
     else { TvMining.removeAsk = null; removeMinedCard(context, settings, ctl, key, note, scope) }
     return true
 }

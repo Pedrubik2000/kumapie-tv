@@ -201,16 +201,18 @@ private val RATE_ARROWS = listOf("←", "↓", "→", "↑")
 
 @Composable
 private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Unit, onRate: (Int) -> Unit, onDelete: (() -> Unit)?) {
+    val held = remember { BooleanArray(1) }
     val colors = listOf(Colors.unknown, Colors.ratingHard, Colors.due, Colors.mined)
     Column(Modifier.fillMaxWidth().focusRequester(first).onPreviewKeyEvent { e ->
         val n = RATE_KEYS.indexOf(e.key)
         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter
         when {
-            e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == LONG_OK && ok && onDelete != null -> { onDelete(); true }
+            ok && e.type == KeyEventType.KeyUp -> { if (held[0]) onDelete?.invoke() else if (listen) onListen(); held[0] = false; true }
+            ok && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == LONG_OK && onDelete != null -> { held[0] = true; true }
             e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0 -> n >= 0 || ok || (onDelete != null && e.key == Key.Menu)
             onDelete != null && e.key == Key.Menu -> { onDelete(); true }
             n >= 0 -> { onRate(n + 1); true }
-            ok -> { if (listen) onListen(); true }
+            ok -> true
             else -> false
         }
     }.focusable(), verticalArrangement = Arrangement.spacedBy(4.dp)) {

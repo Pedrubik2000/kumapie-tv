@@ -95,6 +95,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     var hdCue by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var hdScene by remember { mutableStateOf<io.github.pedrubik2000.kumapie.data.Scene?>(null) }
     var area by remember { mutableStateOf(Rect.Zero) }
+    LaunchedEffect(area.size) { if (Hd.showing) { resumeAfter = false; Hd.pc.hidePopup() } }
     val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     fun tap(line: Int, seg: Int) { if (!picker.isOpen) resumeAfter = ctl.playing; picker.tap(line, seg) }

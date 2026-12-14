@@ -67,10 +67,20 @@ compose.desktop {
     }
 }
 
+val hdBuild = layout.buildDirectory.dir("hachidori-android")
+
+val hdAndroid by tasks.registering(Exec::class) {
+    val hd = rootProject.file("hachidori")
+    inputs.dir(File(hd, "extension"))
+    inputs.files(File(hd, "android/popup.html"), File(hd, "android/popup.js"))
+    outputs.dir(hdBuild)
+    commandLine(System.getenv("KUMAPIE_PYTHON") ?: "python", File(hd, "scripts/build-android.py").path, "--output-dir", hdBuild.get().asFile.path)
+}
+
 val hdExt by tasks.registering(Sync::class) {
     val ext = System.getenv("KUMAPIE_HDEXT")?.takeIf { it.isNotBlank() }
-    onlyIf { ext != null }
-    ext?.let { from(it) { exclude("android/lib/**", "android/pc/**") } }
+    if (ext == null) dependsOn(hdAndroid)
+    from(ext ?: hdBuild) { exclude("android/lib/**", "android/pc/**") }
     into(layout.projectDirectory.dir("appResources/windows/hachidori-ext"))
 }
 

@@ -187,7 +187,7 @@ subprojects {
             apks.get().asFile.listFiles { f -> f.extension == "apk" }.orEmpty().forEach { apk ->
                 val libs = java.util.zip.ZipFile(apk).use { z -> z.entries().asSequence().map { it.name }.toSet() }
                 val missing = abis.filter { "lib/$it/libtorrsrv.so" !in libs }
-                check(missing.isEmpty()) { "${apk.name} has no torrent sidecar for $missing: run tools/torrsrv/build.sh first" }
+                check(missing.isEmpty()) { "${apk.name} has no torrent sidecar for $missing: run kumahub/tools/torrsrv/build.sh core/src/main/jniLibs first" }
                 if (!sized) return@forEach
                 val mb = apk.length() / 1e6
                 check(mb <= budget) { "${apk.name} is %.1f MB, over its %.1f MB budget (build.gradle.kts, apkBudgetMb)".format(mb, budget) }

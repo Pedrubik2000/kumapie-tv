@@ -37,7 +37,7 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "Pair code" to "Código de emparejamiento",
     "Tap Allow on %s when it shows this code" to "Toca Permitir en %s cuando muestre este código",
     "Waiting for %s…" to "Esperando a %s…",
-    "Or" to "O",
+    "Other options" to "Otras opciones",
     "Other devices sync with %s" to "Otros dispositivos se sincronizan con %s",
     "Type its address" to "Escribe su dirección",
     "When it is not in the list" to "Cuando no está en la lista",

@@ -1,6 +1,8 @@
 package io.github.pedrubik2000.kumapie.torrent
 
 import io.github.pedrubik2000.kumapie.i18n.tr
+import kumahub.torrent.TorrSrv
+import kumahub.torrent.TorrSrvException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -10,8 +12,6 @@ import java.io.File
 import java.io.InputStream
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
@@ -22,10 +22,9 @@ object TorrentEngine {
     private const val UPLOAD_BYTES_PER_S = 50_000
     private const val CONNECTIONS = 50
     private const val POLL_MS = 500L
-    private const val PORT_WAIT_S = 10L
     private const val BINARY = "torrsrv.exe"
 
-    private val slot = Slot<Sidecar> { car -> Thread(car::stop, "torrsrv-stop").apply { isDaemon = true }.start() }
+    private val slot = Slot<TorrSrv> { car -> Thread(car::stop, "torrsrv-stop").apply { isDaemon = true }.start() }
 
     init {
         Runtime.getRuntime().addShutdownHook(Thread { slot.takeAll()?.stop() })
@@ -56,28 +55,12 @@ object TorrentEngine {
     private fun find(): File = listOfNotNull(System.getProperty("compose.application.resources.dir"), *System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).toTypedArray())
         .map { File(it, BINARY) }.firstOrNull { it.isFile } ?: throw TorrentException(tr("The torrent engine did not start."))
 
-    private fun spawn(ref: TorrentRef, cache: File, binary: File): Sidecar {
-        val dir = File(cache, "torrent/${UUID.randomUUID()}").apply { mkdirs() }
-        val token = UUID.randomUUID().toString()
-        val cap = TorrentPlan.cap(true, cache.usableSpace)
-        val process = ProcessBuilder(binary.path, "-dir", dir.path, "-cap", cap.toString(), "-hash", ref.hash, "-token", token,
-            "-upload", UPLOAD_BYTES_PER_S.toString(), "-conns", CONNECTIONS.toString(), "-tr", ref.trackers.joinToString(","), *(if (System.getenv("KUMAPIE_TORRENT_LOCAL") == "1") arrayOf("-local") else emptyArray()))
-            .redirectError(File(cache, "torrsrv.log")).start()
-        try {
-            val first = FutureTask { process.inputStream.bufferedReader().readLine().orEmpty() }
-            Thread(first, "torrsrv-port").apply { isDaemon = true }.start()
-            val port = first.get(PORT_WAIT_S, TimeUnit.SECONDS).removePrefix("PORT ").trim().toIntOrNull()
-                ?: throw TorrentException(tr("The torrent engine did not start."))
-            return Sidecar(process, port, token, dir)
-        } catch (e: Throwable) {
-            process.destroy()
-            process.waitFor(PORT_WAIT_S, TimeUnit.SECONDS)
-            dir.deleteRecursively()
-            throw if (e is TorrentException) e else TorrentException(tr("The torrent engine did not start.")).also { it.initCause(e) }
-        }
-    }
+    private fun spawn(ref: TorrentRef, cache: File, binary: File): TorrSrv = runCatching {
+        TorrSrv.start(binary, File(cache, "torrent/${UUID.randomUUID()}"), ref.hash, ref.trackers, TorrentPlan.cap(true, cache.usableSpace), File(cache, "torrsrv.log"),
+            UPLOAD_BYTES_PER_S, CONNECTIONS, System.getenv("KUMAPIE_TORRENT_LOCAL") == "1")
+    }.getOrElse { throw if (it is TorrSrvException) TorrentException(tr("The torrent engine did not start.")).also { e -> e.initCause(it) } else it }
 
-    private suspend fun stream(car: Sidecar, ref: TorrentRef, step: (String) -> Unit): TorrentStream {
+    private suspend fun stream(car: TorrSrv, ref: TorrentRef, step: (String) -> Unit): TorrentStream {
         val deadline = System.currentTimeMillis() + NO_PEERS_MS
         var s = car.status()
         while (!s.optBoolean("hasInfo")) {

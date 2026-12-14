@@ -1,5 +1,8 @@
 package io.github.pedrubik2000.kumapie.torrent
 
+import kumahub.torrent.TorrSrv
+import kumahub.torrent.TorrSrvException
+
 import android.content.Context
 import android.os.StatFs
 import androidx.media3.common.Player
@@ -17,9 +20,6 @@ import org.json.JSONObject
 import java.io.File
 import java.io.InterruptedIOException
 import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
 
 object TorrentEngine {
     const val UPLOAD_BYTES_PER_S = 50_000
@@ -33,7 +33,6 @@ object TorrentEngine {
     private const val STATUS_MS = 500L
     private const val LOG_EVERY = 4
     private const val BINARY = "libtorrsrv.so"
-    private const val PORT_WAIT_S = 10L
     private const val MINER_READAHEAD = 2L shl 20
 
     private val shown = MutableStateFlow<String?>(null)
@@ -51,7 +50,7 @@ object TorrentEngine {
     private val lock = Any()
     private val owners = java.util.WeakHashMap<Player, Any>()
     private var owner: Any? = null
-    private var sidecar: Sidecar? = null
+    private var sidecar: TorrSrv? = null
     private var current: TorrentStream? = null
     private val firstUse = FirstUse()
 
@@ -122,29 +121,24 @@ object TorrentEngine {
         }
     }
 
-    private fun spawn(context: Context, ref: TorrentRef, dir: File): Sidecar {
+    private fun spawn(context: Context, ref: TorrentRef, dir: File): TorrSrv {
         val cap = TorrentPlan.cap(!narrow, StatFs(context.cacheDir.path).availableBytes)
-        val token = UUID.randomUUID().toString()
-        val bin = File(context.applicationInfo.nativeLibraryDir, BINARY).path
-        val process = ProcessBuilder(bin, "-dir", dir.path, "-cap", cap.toString(), "-hash", ref.hash, "-token", token,
-            "-upload", UPLOAD_BYTES_PER_S.toString(), "-conns", (if (narrow) NARROW_CONNECTIONS else MAX_CONNECTIONS).toString(), "-tr", ref.trackers.joinToString(","))
-            .redirectError(File(context.cacheDir, "torrsrv.log")).start()
-        try {
-            val first = FutureTask { process.inputStream.bufferedReader().readLine().orEmpty() }
-            Thread(first, "torrsrv-port").apply { isDaemon = true }.start()
-            val port = first.get(PORT_WAIT_S, TimeUnit.SECONDS).removePrefix("PORT ").trim().toIntOrNull()
-                ?: throw TorrentException(tr("The torrent engine did not start."))
-            android.util.Log.i(LOG, "sidecar on $port, window ${cap shr 20} MB")
-            return Sidecar(process, port, token, dir)
-        } catch (e: Throwable) {
-            process.destroy()
-            process.waitFor(PORT_WAIT_S, TimeUnit.SECONDS)
-            dir.deleteRecursively()
-            throw e
+        val bin = File(context.applicationInfo.nativeLibraryDir, BINARY)
+        val car = runCatching {
+            TorrSrv.start(bin, dir, ref.hash, ref.trackers, cap, File(context.cacheDir, "torrsrv.log"), UPLOAD_BYTES_PER_S, if (narrow) NARROW_CONNECTIONS else MAX_CONNECTIONS)
+        }.getOrElse {
+            val cause = it.cause
+            throw when {
+                it !is TorrSrvException -> it
+                cause is InterruptedException -> cause
+                else -> TorrentException(tr("The torrent engine did not start."))
+            }
         }
+        android.util.Log.i(LOG, "sidecar on ${car.port}, window ${cap shr 20} MB")
+        return car
     }
 
-    private fun stream(car: Sidecar, ref: TorrentRef, gen: Int): TorrentStream {
+    private fun stream(car: TorrSrv, ref: TorrentRef, gen: Int): TorrentStream {
         val started = System.currentTimeMillis()
         watch(gen, ref, car)
         val deadline = started + NO_PEERS_MS
@@ -181,7 +175,7 @@ object TorrentEngine {
         if (gen != generation || Thread.currentThread().isInterrupted) throw InterruptedException()
     }
 
-    private fun watch(gen: Int, ref: TorrentRef, car: Sidecar) {
+    private fun watch(gen: Int, ref: TorrentRef, car: TorrSrv) {
         var ticks = 0
         Thread {
             while (gen == generation) {

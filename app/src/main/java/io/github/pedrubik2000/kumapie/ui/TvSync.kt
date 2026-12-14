@@ -198,7 +198,7 @@ private fun SetupTail(settings: Settings, peer: DeviceSync.Peer?, me: String, ty
                       entry: () -> Modifier, onClose: () -> Unit) {
     val context = LocalContext.current
     var hub by remember { mutableStateOf(settings.prefs.getBoolean(DeviceSync.ANSWERS, false)) }
-    SetHeading(tr("Or"))
+    SetHeading(tr("Other options"))
     ToggleRow(tr("Make this TV the main hub"), tr("Other devices sync with %s", me), hub, entry()) {
         hub = !hub
         setHub(context, settings, hub)

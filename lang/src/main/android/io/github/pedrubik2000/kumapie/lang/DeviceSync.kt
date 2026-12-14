@@ -338,7 +338,7 @@ object DeviceSync {
         val side = FilesSide(context, peer.name.takeIf { hubTakesCards(peer.address, Progress.of(context).device, peer.secret) { Log.i("kumapie", it) } })
         fun once() = Exchange(side, java.io.File(context.filesDir, SINCE)) { body ->
             val a = post("http://${peer.address}/sync", body, mapOf("X-Device" to Progress.of(context).device, "X-Sig" to sign(peer.secret, body)))
-            if (a.status != 200) error(BodyText.text(a.body))
+            if (a.status != 200) error(tr(BodyText.text(a.body)))
             check(verify(peer.secret, a.body, a.sig)) { tr("Wrong signature: pair the devices again.") }
             JSONObject(BodyText.text(a.body))
         }.run(peer.name)

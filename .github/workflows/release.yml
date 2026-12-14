@@ -30,11 +30,11 @@ jobs:
         with:
           python-version: "3.10"
 
-      - uses: actions/setup-go@v6 # the torrent sidecar (tools/torrsrv), gitignored: built here with the runner's NDK
+      - uses: actions/setup-go@v6 # the torrent sidecar (kumahub/tools/torrsrv), gitignored: built here with the runner's NDK
         with:
-          go-version-file: tools/torrsrv/go.mod
-          cache-dependency-path: tools/torrsrv/go.sum
-      - run: bash tools/torrsrv/build.sh
+          go-version-file: kumahub/tools/torrsrv/go.mod
+          cache-dependency-path: kumahub/tools/torrsrv/go.sum
+      - run: bash kumahub/tools/torrsrv/build.sh core/src/main/jniLibs
       - name: Release key
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
 

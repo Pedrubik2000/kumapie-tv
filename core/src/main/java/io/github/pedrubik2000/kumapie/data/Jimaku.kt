@@ -56,13 +56,14 @@ object Jimaku {
         misses[missed]?.takeIf { System.currentTimeMillis() - it.first < MISS_MS }?.let { m -> if (episode != null && m.second.isNotEmpty()) error(noFile(m.second, episode)) else return emptyList() }
         val seen = LinkedHashMap<Int, String>()
         val ran = HashSet<String>()
+        var zipOnly: List<Pair<String, String>>? = null
         suspend fun search(q: String, name: String): List<Pair<String, String>>? {
             if (!ran.add(q)) return null
             val found = JSONArray(BodyText.text(get("$API/entries/search?anime=true&$q", key)))
             return walk((0 until found.length()).map { found.getJSONObject(it) }, name, episode, seen) { entry ->
                 val files = JSONArray(BodyText.text(get("$API/entries/$entry/files", key)))
                 rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
-            }
+            }?.let { r -> if (direct(r, episode)) r else { if (zipOnly == null) zipOnly = r; null } }
         }
         val mapped = if (id != null && prefs != null) try { AniList.idOfKitsu(id, prefs) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
         mapped?.let { search("anilist_id=$it", show)?.let { r -> return r } }
@@ -74,6 +75,7 @@ object Jimaku {
                 for (t in media.second) search("query=${enc(t)}", t)?.let { return it }
             }
         }
+        zipOnly?.let { return it }
         misses[missed] = System.currentTimeMillis() to seen.values.firstOrNull().orEmpty()
         if (episode != null && seen.isNotEmpty()) error(noFile(seen.values.first(), episode))
         return emptyList()

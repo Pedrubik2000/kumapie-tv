@@ -78,6 +78,10 @@ class LiveLines(
 
     fun offer(found: List<Triple<Double, Double, String>>) { offered.trySend(found) }
 
+    private fun takeOffered() = offered.tryReceive().getOrNull()?.let { japanese(it) }?.takeIf { it.isNotEmpty() }?.let { swap ->
+        starts = said(swap); lines = swap; fitted = null; pieces = emptyList(); pieced = 0; otherCut = false; triedOthers = true; tried = -1
+    }
+
     init {
         player?.let {
             it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
@@ -161,7 +165,7 @@ class LiveLines(
         }
         if (needJimaku) source = "jimaku"
         while (true) {
-            if (feed(ahead, refs, heard, fitted == null) > 0) tried = -1
+            takeOffered(); if (feed(ahead, refs, heard, fitted == null) > 0) tried = -1
             pending?.let { ms -> pending = null
                 if (fitted == null) { ms.forEach { addRef(refs, heard, it, it / 1000.0) }; seeded = true; tried = -1 }
             }

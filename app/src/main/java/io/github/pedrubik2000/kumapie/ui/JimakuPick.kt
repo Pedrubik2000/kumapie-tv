@@ -20,6 +20,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.player.JimakuFix
@@ -30,6 +33,11 @@ fun JimakuPick(fix: JimakuFix, reason: String?, onReason: (String?) -> Unit, mod
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     val files = fix.files
+    var search by remember { mutableStateOf(false) }
+    if (search) {
+        JimakuSearch(fix, onBack = { search = false })
+        return
+    }
     BackHandler(enabled = files != null) { fix.close() }
     LaunchedEffect(files == null) { first.requestFocus() }
     Column(modifier.widthIn(max = 720.dp).background(Color(0xE6000000)).padding(24.dp)) {
@@ -37,6 +45,7 @@ fun JimakuPick(fix: JimakuFix, reason: String?, onReason: (String?) -> Unit, mod
         if (files == null) {
             OptionRow(tr("Try again"), null, { scope.launch { onReason(fix.retry()) } }, modifier = Modifier.focusRequester(first))
             OptionRow(tr("Pick a subtitle"), null, { scope.launch { onReason(fix.open()) } })
+            OptionRow(tr("Search Jimaku…"), null, { search = true })
         } else Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
             files.forEachIndexed { i, f -> OptionRow(f.first, null, { scope.launch { onReason(fix.pick(f)) } }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) }
         }

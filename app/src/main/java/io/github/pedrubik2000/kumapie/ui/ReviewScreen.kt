@@ -230,7 +230,7 @@ private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Uni
             Caps(tr("Listen"), color = Colors.dim)
         }
         if (onDelete != null) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("hold OK", color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.mono,
+            Text(tr("hold OK"), color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.mono,
                 modifier = Modifier.background(block(14)).padding(horizontal = 8.dp, vertical = 3.dp))
             Caps(tr("Delete card"), color = Colors.dim)
         }

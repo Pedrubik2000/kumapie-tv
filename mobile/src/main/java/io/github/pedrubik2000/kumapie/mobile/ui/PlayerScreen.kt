@@ -177,7 +177,7 @@ internal fun ScenePlayer(
     onShift: ((Double, Double) -> Unit)? = null,
     preloaded: ExoPlayer? = null,
     ownsPlayer: Boolean = true,
-    onController: (SceneController) -> Unit = {},
+    onController: (SceneController) -> Unit = {}, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -368,7 +368,7 @@ internal fun ScenePlayer(
                     }) else null,
                 onShift?.let { library.local.shifted(episode.id) } ?: shiftedHere.takeIf { shiftsHere },
                 if (shiftsHere) ({ io.github.pedrubik2000.kumapie.lang.AloneStream.reset(ctl, settings.prefs); shiftedHere = 0.0 }) else null,
-                { options = false; reporting = true })
+                { options = false; reporting = true }, fix)
         }
     }
     if (reporting) SubReportDialog(ctl, settings.prefs, onShift?.let { library.local.shifted(episode.id) }) { reporting = false }

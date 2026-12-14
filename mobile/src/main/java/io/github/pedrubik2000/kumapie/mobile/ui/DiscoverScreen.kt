@@ -178,6 +178,8 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                         { play(first) }, primary = true, icon = Icons.Default.PlayArrow)
                 }
                 AniListPill(library.settings, media, title.id)
+                var pinned by remember(title.id) { mutableStateOf(io.github.pedrubik2000.kumapie.player.JimakuFix.pinned(library.settings.prefs, title.name)) }
+                pinned?.let { Pill(tr("Subtitles") + ": " + it + " · " + tr("Forget"), { io.github.pedrubik2000.kumapie.player.JimakuFix.forget(library.settings.prefs, title.name); pinned = null }) }
                 if (m != null && title.type == "series" && eps.size > 1) Pill(tr("Download series"), { Share.series(context.applicationContext, library.discovery, title, page.next?.optString("id")) })
             }
             Text(t.description, color = Colors.text, fontSize = 15.sp, maxLines = if (more) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,

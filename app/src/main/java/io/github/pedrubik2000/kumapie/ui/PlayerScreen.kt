@@ -77,7 +77,8 @@ fun rememberPlayer(video: String, resume: Double?, lang: String? = null): ExoPla
 @Composable
 fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Settings, episode: EpisodeDetail, onClose: () -> Unit, onPlayer: (ExoPlayer) -> Unit = {},
                 player: ExoPlayer = rememberPlayer(episode.video, episode.resume, episode.lang),
-                onController: (SceneController) -> Unit = {}, video: PlayerView? = null, jump: EpisodeJump? = null, finale: FinaleState? = null) {
+                onController: (SceneController) -> Unit = {}, video: PlayerView? = null, jump: EpisodeJump? = null, finale: FinaleState? = null,
+                fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     remember { onPlayer(player) }
@@ -279,7 +280,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
             }
         }
         if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
-            onHelp = { options = false; help = true; focus.requestFocus() })
+            onHelp = { options = false; help = true; focus.requestFocus() }, fix = fix)
         if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.TopCenter).padding(top = 80.dp))
         val notAtEnd by remember(ctl) { derivedStateOf { ctl.skipTarget() != null || !ctl.stepEnds() } }
         val atStart by remember(ctl) { derivedStateOf { ctl.position < 1 } }

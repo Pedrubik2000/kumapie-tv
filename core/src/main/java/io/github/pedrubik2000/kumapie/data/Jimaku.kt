@@ -1,5 +1,9 @@
 package io.github.pedrubik2000.kumapie.data
 
+import io.github.pedrubik2000.kumapie.data.JimakuRelease.always
+import io.github.pedrubik2000.kumapie.data.JimakuRelease.cutOf
+import io.github.pedrubik2000.kumapie.data.JimakuRelease.releaseOf
+import io.github.pedrubik2000.kumapie.data.JimakuRelease.wordsOf
 import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -32,26 +36,63 @@ object Jimaku {
     }
 
     fun keep(show: String, season: Int?, episode: Int?, videoName: String, lines: List<Line>, fitted: Boolean = false, songs: Boolean = false) {
-        if (fitted && lastName.isNotEmpty()) releaseFile(show)?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(lastName) } }
+        val name = names[slot(show, season, episode, videoName, songs)].orEmpty()
+        if (fitted && name.isNotEmpty()) releaseFile(show)?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(name) } }
         val saved = savedFile(show, season, episode, videoName, songs)
         if (saved != null && lines.isNotEmpty()) runCatching {
             saved.parentFile?.mkdirs()
+            if (name.isNotEmpty()) java.io.File(saved.path.removeSuffix(".json") + ".name").writeText(name)
             saved.writeText(org.json.JSONArray(lines.map { org.json.JSONArray().put(it.start).put(it.end).put(it.text) }).toString())
         }
     }
 
+    fun use(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean, name: String) { names[slot(show, season, episode, videoName, songs)] = name }
+
+    fun inUse(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean): String = names[slot(show, season, episode, videoName, songs)]
+        ?: savedFile(show, season, episode, videoName, songs)?.let { java.io.File(it.path.removeSuffix(".json") + ".name") }?.takeIf { it.exists() }
+            ?.let { runCatching { it.readText() }.getOrNull() }.orEmpty()
+
+    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun slot(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean) = "$show|$season|$episode|$videoName|4${if (songs) "s" else ""}"
+
     private fun savedFile(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean) =
-        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|4${if (songs) "s" else ""}".hashCode().toUInt() + ".json") }
+        cache?.let { java.io.File(it, "jimaku/" + slot(show, season, episode, videoName, songs).hashCode().toUInt() + ".json") }
 
     private fun releaseFile(show: String) = cache?.let { java.io.File(it, "jimaku/release-" + show.hashCode().toUInt() + ".txt") }
     private fun release(show: String) = releaseFile(show)?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }.orEmpty()
 
-    @Volatile private var lastName = ""
 
     @Volatile var cache: java.io.File? = null
 
+    @Volatile var entryFiles: List<String> = emptyList()
+        private set
+
+    val checked = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    suspend fun entries(key: String, query: String): List<Triple<Int, String, String>> {
+        val found = JSONArray(BodyText.text(get("$API/entries/search?anime=true&query=${enc(query)}", key)))
+        return (0 until found.length()).map { found.getJSONObject(it) }.map { e ->
+            Triple(e.getInt("id"), e.optString("name"), listOf("english_name", "japanese_name").map { e.optString(it) }.filter { it.isNotBlank() && it != "null" }.joinToString(" · "))
+        }
+    }
+
+    fun forgetMiss(show: String) { misses.keys.removeAll { it.startsWith("$show|") } }
+
     suspend fun files(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", id: String? = null, prefs: SharedPreferences? = null): List<Pair<String, String>> {
+        val raw = java.util.IdentityHashMap<List<Pair<String, String>>, List<String>>()
+        return found(key, show, season, episode, videoName, id, prefs, raw).also { entryFiles = raw[it].orEmpty() }
+    }
+
+    private suspend fun found(key: String, show: String, season: Int?, episode: Int?, videoName: String, id: String?, prefs: SharedPreferences?,
+                              raw: MutableMap<List<Pair<String, String>>, List<String>>): List<Pair<String, String>> {
         if (key.isBlank()) error("Jimaku needs your API key (free, jimaku.cc): add it in Settings")
+        suspend fun of(entry: Int): List<Pair<String, String>> {
+            val files = JSONArray(BodyText.text(get("$API/entries/$entry/files", key)))
+            val all = (0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }
+            return rank(all, episode, videoName, release(show), show, always(prefs, show)).also { raw[it] = all.map { f -> f.first } }
+        }
+        prefs?.getString(JimakuRelease.ENTRY + show, null)?.toIntOrNull()?.let { return of(it) }
         val missed = "$show|$episode"
         misses[missed]?.takeIf { System.currentTimeMillis() - it.first < MISS_MS }?.let { m -> if (episode != null && m.second.isNotEmpty()) error(noFile(m.second, episode)) else return emptyList() }
         val seen = LinkedHashMap<Int, String>()
@@ -60,10 +101,8 @@ object Jimaku {
         suspend fun search(q: String, name: String): List<Pair<String, String>>? {
             if (!ran.add(q)) return null
             val found = JSONArray(BodyText.text(get("$API/entries/search?anime=true&$q", key)))
-            return walk((0 until found.length()).map { found.getJSONObject(it) }, name, episode, seen) { entry ->
-                val files = JSONArray(BodyText.text(get("$API/entries/$entry/files", key)))
-                rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
-            }?.let { r -> if (direct(r, episode)) r else { if (zipOnly == null) zipOnly = r; null } }
+            return walk((0 until found.length()).map { found.getJSONObject(it) }, name, episode, seen) { entry -> of(entry) }
+                ?.let { r -> if (direct(r, episode)) r else { if (zipOnly == null) zipOnly = r; null } }
         }
         val mapped = if (id != null && prefs != null) try { AniList.idOfKitsu(id, prefs) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
         mapped?.let { search("anilist_id=$it", show)?.let { r -> return r } }
@@ -110,7 +149,7 @@ object Jimaku {
     suspend fun picked(key: String, file: Pair<String, String>, show: String, season: Int?, episode: Int?, videoName: String = "", songs: Boolean = false): List<Line> {
         val all = read(key, file, episode, songs)
         val ja = japanese(all)?.takeIf { it.isNotEmpty() } ?: error(tr("%s has no Japanese lines", file.first))
-        lastName = file.first
+        use(show, season, episode, videoName, songs, file.first)
         keep(show, season, episode, videoName, ja, songs = songs)
         return ja
     }
@@ -121,7 +160,7 @@ object Jimaku {
     private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false, id: String? = null, prefs: SharedPreferences? = null): List<Line> {
         val ranked = files(key, show, season, episode, videoName, id, prefs)
         if (ranked.isEmpty()) return emptyList()
-        if (skip > 0) return ranked.getOrNull(skip)?.let { f -> japanese(attempt(key, f, episode, songs).orEmpty()).orEmpty().also { lastName = f.first } }.orEmpty()
+        if (skip > 0) return ranked.getOrNull(skip)?.let { f -> japanese(attempt(key, f, episode, songs).orEmpty()).orEmpty().also { if (it.isNotEmpty()) use(show, season, episode, videoName, songs, f.first) } }.orEmpty()
         var best: Triple<Int, String, List<Line>>? = null
         var failed = 0
         for (f in ranked.take(CUTS + 1)) {
@@ -129,13 +168,15 @@ object Jimaku {
             if (all == null) { failed++; continue }
             val ja = japanese(all)?.takeIf { it.isNotEmpty() }
             if (ja == null) continue
-            val score = (if (fitsLength(ja, duration())) 2 else 0) + if (ja.size == all.size) 1 else 0
-            if (score == 3) { lastName = f.first; return ja }
+            val d = duration()
+            if (d != null && d > 0) checked[f.second] = fitsLength(ja, d)
+            val score = (if (fitsLength(ja, d)) 2 else 0) + if (ja.size == all.size) 1 else 0
+            if (score == 3) { use(show, season, episode, videoName, songs, f.first); return ja }
             if (best == null || score > best.first) best = Triple(score, f.first, ja)
         }
         if (best == null && failed > 0 && failed == minOf(ranked.size, CUTS + 1)) error(tr("Jimaku has subtitles for this episode, but none would download"))
         if (best == null && ranked.isNotEmpty()) error(tr("Jimaku has subtitles for this episode, none in Japanese"))
-        lastName = best?.second.orEmpty()
+        best?.let { use(show, season, episode, videoName, songs, it.second) }
         return best?.third.orEmpty()
     }
 
@@ -184,16 +225,16 @@ object Jimaku {
     fun fitsLength(lines: List<Line>, duration: Double?): Boolean = duration == null || duration <= 0 || lines.isEmpty() ||
         lines.last().start <= duration + 120 && lines.maxOf { it.end } >= duration * 0.6
 
-    fun rank(files: List<Pair<String, String>>, episode: Int?, videoName: String = "", release: String = ""): List<Pair<String, String>> {
-        fun wordsOf(s: String) = Regex("[a-z0-9]+").findAll(s.lowercase()).map { it.value }.toSet()
-        val words = wordsOf(videoName)
-        val released = wordsOf(release.substringBeforeLast('.'))
-        val cut = cutOf(words)
+    fun rank(files: List<Pair<String, String>>, episode: Int?, videoName: String = "", release: String = "", show: String = "", always: String = ""): List<Pair<String, String>> {
+        val title = wordsOf(show)
+        val words = wordsOf(videoName) - title
+        val released = wordsOf(release.substringBeforeLast('.')) - title
+        val cut = cutOf(wordsOf(videoName))
         fun score(name: String): List<Int> {
             val n = name.lowercase()
             val zh = ZH_TAG.containsMatchIn(n)
             return listOf(if (episode == null || numbers(n).second == episode) 1 else 0, if (SUB_EXT.any(n::endsWith)) 1 else 0,
-                if (!zh) 2 else if (JA_TAG.containsMatchIn(n)) 1 else 0,
+                if (!zh) 2 else if (JA_TAG.containsMatchIn(n)) 1 else 0, if (always.isNotEmpty() && releaseOf(name).equals(always, ignoreCase = true)) 1 else 0,
                 wordsOf(n.substringBeforeLast('.')).intersect(released).size, if (cut != null && cutOf(wordsOf(n)) == cut) 1 else 0,
                 wordsOf(n).intersect(words).size, if (n.endsWith(".srt")) 1 else 0)
         }
@@ -212,11 +253,6 @@ object Jimaku {
 
     private val CHINESE_STYLE by lazy { Regex("""CN|CHS|CHT|ZH|[中简繁]|(?i:(?:^|[\W_])(?:cn|chs|cht|zh|chi)(?:$|[\W_]))""") }
     private val SONG_OR_SIGN by lazy { Regex("""sign|\bop\d*\b|\bed\d*\b|opening|ending|song|karaoke|kfx|lyric|\brom|romaji|kanji|title|insert|typeset|\bts\b|credit|staff""", RegexOption.IGNORE_CASE) }
-    private val CUT_WORDS = listOf(setOf("web", "webrip", "webdl", "netflix", "nf", "amzn", "amazon", "cr", "crunchyroll", "hidive", "dsnp", "abema", "unext", "horriblesubs", "subsplease", "erai"),
-        setOf("bd", "bdrip", "bdremux", "bdmv", "bluray", "blu"), setOf("tv", "tvrip", "hdtv", "atx", "bs11"))
-
-    private fun cutOf(words: Set<String>): Int? = CUT_WORDS.indexOfFirst { c -> words.any(c::contains) }.takeIf { it != -1 }
-
     private val ZH_TAG by lazy { Regex("""(?:^|[^a-z])(?:zh|chs|cht|chi|sc|tc|big5)(?:[^a-z]|$)|[简繁]|中文""") }
     private val JA_TAG by lazy { Regex("""(?:^|[^a-z])(?:ja|jp|jpn|japanese)(?:[^a-z]|$)|日本語""") }
     private val KANA by lazy { Regex("[ぁ-ヿ]") }

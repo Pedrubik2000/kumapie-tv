@@ -35,6 +35,7 @@ import io.github.pedrubik2000.kumapie.ui.SubtitleSample
 import io.github.pedrubik2000.kumapie.ui.block
 import io.github.pedrubik2000.kumapie.ui.subtitleStyleRows
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SubtitlePage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
@@ -78,6 +79,8 @@ fun SubtitleStylePage(settings: Settings, onBack: () -> Unit) = SubtitlePage(tr(
     }
 }
 
+@Volatile internal var subsSearching = false
+
 @Composable
 internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, file: String, why: String, cancel: () -> Unit, retry: () -> Unit, without: () -> Unit, use: (Pair<String, String>) -> Unit) {
     var list by remember(pick) { mutableStateOf<Result<List<Pair<String, String>>>?>(null) }
@@ -89,7 +92,24 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
             })
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
     }
+    val fix = remember(pick) { io.github.pedrubik2000.kumapie.player.JimakuFix(null, settings.prefs, show, pick.episode.substringAfterLast(':').toIntOrNull(), file, pick.episode) }
+    var query by remember(pick) { mutableStateOf<String?>(null) }
+    DisposableEffect(query != null) { subsSearching = query != null; onDispose { subsSearching = false } }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var note by remember(pick) { mutableStateOf<String?>(null) }
     ErrorBand(tr("Subtitles"), tr("No Japanese subtitles"), why, cancel, retry, above = {
+        query?.let { q ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.foundation.text.BasicTextField(q, { query = it }, Modifier.widthIn(min = 300.dp, max = 420.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
+                    singleLine = true, textStyle = Look.body, cursorBrush = androidx.compose.ui.graphics.SolidColor(Look.accent))
+                Button(tr("Search")) { scope.launch { note = fix.search(q) } }
+            }
+            (note ?: tr("Asking Jimaku…").takeIf { fix.busy })?.let { Line(it, Look.mono, maxLines = 2) }
+            fix.entries?.forEach { e ->
+                Line(e.second + "  " + e.third, Look.mono.copy(color = Look.ink, fontSize = 13.sp),
+                    Modifier.fillMaxWidth().background(block(6)).clicks { scope.launch { note = fix.useEntry(e.first); if (note == null) retry() } }.padding(horizontal = 10.dp, vertical = 8.dp))
+            }
+        }
         if (picking) when (val l = list) {
             null -> Line(tr("Asking Jimaku…"), Look.mono)
             else -> l.fold({ files ->
@@ -105,6 +125,7 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
     }) {
         Button(tr("Play without subtitles"), onClick = without)
         Button(tr("Pick a subtitle")) { picking = !picking }
+        Button(tr("Search Jimaku…")) { query = show; scope.launch { note = fix.search(show) } }
     }
 }
 

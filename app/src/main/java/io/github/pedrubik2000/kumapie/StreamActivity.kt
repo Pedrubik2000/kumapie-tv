@@ -161,7 +161,7 @@ class StreamActivity : ComponentActivity() {
             if (ready != null && view != null) {
                 remember(ready) { alone = null; note = null }
                 val backend = remember { io.github.pedrubik2000.kumapie.ui.TvMining.backend(context, settings, ready.lang) }
-                androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view, jump = io.github.pedrubik2000.kumapie.ui.episodeJump(id, link.getQueryParameter("type") ?: "series") { step, say, failed -> scope.launch { playNext(settings, query(link), p.duration, step, false, failed, say) } }.takeIf { s.keepsPlace }, finale = finale) }
+                androidx.compose.runtime.key(ready) { io.github.pedrubik2000.kumapie.ui.ScenePlayer(backend, settings, ready, onClose = ::finish, player = p, onController = { ctl = it }, video = view, jump = io.github.pedrubik2000.kumapie.ui.episodeJump(id, link.getQueryParameter("type") ?: "series") { step, say, failed -> scope.launch { playNext(settings, query(link), p.duration, step, false, failed, say) } }.takeIf { s.keepsPlace }, finale = finale, fix = fix.takeIf { live.source == "jimaku" }) }
                 TopNote(note?.takeIf { it == notReady() })
             } else io.github.pedrubik2000.kumapie.ui.AlonePlain(live.line, if (reconnecting) tr("Reconnecting…") else note ?: label, buffering, io.github.pedrubik2000.kumapie.ui.rememberSubtitleGap(p), settings.japaneseFont)
             io.github.pedrubik2000.kumapie.ui.TorrentWait(p, started, remember(link) { waitInfo(link, id, show) }, settings, shown, live.noLines, ::finish, torrent, live, switch.hz, s.step.value) { buffering = it }

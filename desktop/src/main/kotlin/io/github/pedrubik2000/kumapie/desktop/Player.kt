@@ -63,7 +63,8 @@ import kotlinx.coroutines.withContext
 private const val HOVER_REST_MS = 250L
 
 @Composable
-internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, last: Boolean, onOpen: (Found) -> Unit, titleId: String? = null, fit: PcFit? = null) {
+internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, last: Boolean, onOpen: (Found) -> Unit, titleId: String? = null, fit: PcFit? = null,
+                         fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null, onFile: (Pair<String, String>) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
@@ -79,6 +80,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(started) { if (started && vlcEnglish) EmbeddedEnglish.follow(episode.video, ctl) { vlcEnglish = false } }
     var menu by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val picker = remember { WordPicker(ctl, backend, scope).apply { looked = { w -> val e = loggedWord(ctl, line, w); scope.launch(Dispatchers.IO) { runCatching { wordLog().look(e) } } } } }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     var hover by remember { mutableStateOf<Rect?>(null) }
@@ -252,6 +254,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 return@handler true
             }
             if (editing != null) return@handler (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) endEdit(false) }
+            if (typing && menu && e.key != Key.Escape) return@handler false
             if (e.type != KeyEventType.KeyDown) return@handler false
             if (e.key == Key.U && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && CardRemoval.canUndo()) {
                 Hd.pc.hidePopup()
@@ -336,7 +339,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             Button(if (s.ending) tr("Skip ending") else tr("Skip intro"), Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp), primary = true) { skip(s) }
         }
         if ((chrome || menu) && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, menu, { Hd.pc.hidePopup(); menu = !menu }, Modifier.align(Alignment.BottomCenter))
-        if (menu && !picker.isOpen) PlayerMenu(ctl, player, timing, actions, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 72.dp))
+        if (menu && !picker.isOpen) PlayerMenu(ctl, player, timing, actions, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 72.dp), fix, onFile) { typing = it }
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
             FinishScreen(settings, titleId, tr("%s finished", label.ifEmpty { tr("Episode") }), onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
         }

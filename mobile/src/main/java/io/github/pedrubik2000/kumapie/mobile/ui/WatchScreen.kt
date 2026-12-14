@@ -173,7 +173,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     if (playing) FullScreen(
         if (library.settings.upright) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
     Box(Modifier.fillMaxSize()) {
-        Stage(library, player, live, d, playing, error, step, onBack) { ctl = it }
+        Stage(library, player, live, d, playing, error, step, onBack, fix) { ctl = it }
         if (finished) FinishPhone(library.settings, media, io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(query["id"].orEmpty()).orEmpty(), query["show"].orEmpty(), query["type"] ?: "series", onOpen, onSeries, onBack)
         if (!ready && (d == null || alone != null && !loaded) && (slow || stuck)) {
             val shown = if (s == null) step else when {
@@ -190,10 +190,10 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
 
 @Composable
 private fun Stage(library: Library, player: androidx.media3.exoplayer.ExoPlayer, live: LiveLines, d: EpisodeDetail?,
-                  playing: Boolean, error: String?, step: String, onBack: () -> Unit, onController: (io.github.pedrubik2000.kumapie.player.SceneController) -> Unit) {
+                  playing: Boolean, error: String?, step: String, onBack: () -> Unit, fix: io.github.pedrubik2000.kumapie.player.JimakuFix, onController: (io.github.pedrubik2000.kumapie.player.SceneController) -> Unit) {
     if (d != null) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            androidx.compose.runtime.key(d) { ScenePlayer(library, library.settings, library.backend(d.lang), d, startPaused = false, onBack, preloaded = player, ownsPlayer = false, onController = onController) }
+            androidx.compose.runtime.key(d) { ScenePlayer(library, library.settings, library.backend(d.lang), d, startPaused = false, onBack, preloaded = player, ownsPlayer = false, onController = onController, fix = fix.takeIf { live.source == "jimaku" }) }
             error?.let {
                 Text(it, color = Color.White, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.TopCenter).padding(12.dp).background(Color(0x99000000), RoundedCornerShape(18.dp)).border(1.dp, Glass.line, RoundedCornerShape(18.dp)).padding(14.dp, 6.dp))

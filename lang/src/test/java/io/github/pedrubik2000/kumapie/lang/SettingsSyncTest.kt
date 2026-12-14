@@ -102,4 +102,24 @@ class SettingsSyncTest {
         assertEquals(5, p.map["seek_step"])
         assertNull(p.map["server"])
     }
+
+    @Test fun aBlankTokenIsNeverSentAsNew() {
+        val p = Prefs(mapOf("rd_token" to "RD", "anilist_token" to "AL"))
+        val s = state()
+        val first = SettingsSync.outgoing(p, s, "tab", 1000)
+        p.map["rd_token"] = ""
+        p.map.remove("anilist_token")
+        val out = SettingsSync.outgoing(p, s, "tab", 2000)
+        assertEquals(first.getJSONObject("shared.rd_token").toString(), out.getJSONObject("shared.rd_token").toString())
+        assertEquals(first.getJSONObject("shared.anilist_token").toString(), out.getJSONObject("shared.anilist_token").toString())
+        assertFalse("rd_token" in SettingsSync.timed(p, s, 3000))
+    }
+
+    @Test fun aSavedBlankOrDeletedTokenStaysOld() {
+        val s = state()
+        s.writeText("""{"shared.rd_token":{"v":"","t":5,"by":"pc"},"shared.anilist_token":{"t":6,"by":"pc"}}""")
+        val out = SettingsSync.outgoing(Prefs(mapOf("seek_step" to 5)), s, "tab", 2000)
+        assertEquals(5L, out.getJSONObject("shared.rd_token").getLong("t"))
+        assertEquals(6L, out.getJSONObject("shared.anilist_token").getLong("t"))
+    }
 }

@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie.mobile.offline
 
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.Jimaku
+import io.github.pedrubik2000.kumapie.data.JimakuRelease
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,6 +23,47 @@ class JimakuTest {
 
     @Test fun aWebVideoTakesTheWebFileBeforeTheBroadcastOne() = assertEquals(listOf("Baby Steps.S01E01.WEBRip.Netflix.ja.srt", "Baby Steps - E01 - [TV].srt"),
         Jimaku.rank(listOf("Baby Steps - E01 - [TV].srt", "Baby Steps.S01E01.WEBRip.Netflix.ja.srt").map { it to "" }, 1, "[HorribleSubs] Baby Steps - 01 [1080p].mkv").map { it.first })
+
+    @Test fun theShowsOwnTitleIsNoLikeness() = assertEquals("[SubsPlease] Frieren - 07.ass",
+        Jimaku.rank(listOf("[Other] Sousou no Frieren - 07.ass", "[SubsPlease] Frieren - 07.ass").map { it to "" }, 7,
+            "[SubsPlease] Sousou no Frieren - 07 (1080p).mkv", show = "Sousou no Frieren").first().first)
+
+    @Test fun dvdIsItsOwnCut() {
+        val files = listOf("Show - 01 [BD].ass", "Show - 01 [DVD].ass").map { it to "" }
+        assertEquals("Show - 01 [DVD].ass", Jimaku.rank(files, 1, "[X] Show - 01 [DVDRip].mkv").first().first)
+        assertEquals("Show - 01 [BD].ass", Jimaku.rank(files.reversed(), 1, "[X] Show - 01 [BDRemux].mkv").first().first)
+        assertEquals(".ass · DVD", JimakuRelease.format("Show - 01 [DVD].ass"))
+    }
+
+    @Test fun alwaysThisReleaseWinsUnlessItLacksTheEpisode() {
+        val files = listOf("[Other] Show - 03.srt", "[Fav] Show - 02.ass", "[Fav] Show - 03.ass").map { it to "" }
+        assertEquals("[Fav] Show - 03.ass", Jimaku.rank(files, 3, "[Other] Show - 03.mkv", "[Other] Show - 01.srt", "Show", "fav").first().first)
+        assertEquals("[Other] Show - 03.srt", Jimaku.rank(files.take(2), 3, "[Other] Show - 03.mkv", "", "Show", "Fav").first().first)
+    }
+
+    @Test fun eachEpisodeKeepsItsOwnFileInUse() {
+        val was = Jimaku.cache
+        Jimaku.cache = java.nio.file.Files.createTempDirectory("jimaku").toFile()
+        try { sameEpisodeNames() } finally { Jimaku.cache?.deleteRecursively(); Jimaku.cache = was }
+    }
+
+    private fun sameEpisodeNames() {
+        val line = listOf(Jimaku.Line(1.0, 2.0, "はい"))
+        Jimaku.use("Frieren", null, 7, "frieren07.mkv", true, "[A] Frieren - 07.ass")
+        Jimaku.keep("Frieren", null, 7, "frieren07.mkv", line, songs = true)
+        Jimaku.use("Dandadan", null, 2, "dandadan02.mkv", true, "[B] Dandadan - 02.srt")
+        Jimaku.keep("Dandadan", null, 2, "dandadan02.mkv", line, songs = true)
+        assertEquals("[A] Frieren - 07.ass", Jimaku.inUse("Frieren", null, 7, "frieren07.mkv", true))
+        assertEquals("[B] Dandadan - 02.srt", Jimaku.inUse("Dandadan", null, 2, "dandadan02.mkv", true))
+        assertEquals("", Jimaku.inUse("Frieren", null, 8, "frieren08.mkv", true))
+        assertEquals(setOf("[A] Frieren - 07.ass", "[B] Dandadan - 02.srt"),
+            java.io.File(Jimaku.cache, "jimaku").listFiles { f -> f.name.endsWith(".name") }!!.map { it.readText() }.toSet())
+    }
+
+    @Test fun releaseAndCoverage() {
+        assertEquals(JimakuRelease.releaseOf("Show.S01E03.WEBRip.Netflix.ja.srt"), JimakuRelease.releaseOf("Show.S01E04.WEBRip.Netflix.ja.srt"))
+        assertEquals(2 to 3, JimakuRelease.covers(listOf("[Fav] Show - 01.ass", "[Fav] Show - 02.ass", "[Other] Show - 01.srt", "[Other] Show - 02.srt", "[Other] Show - 03.srt", "Show 1-3.zip"), "Fav"))
+    }
 
     @Test fun episodeNumbers() = assertEquals(listOf(1 to 7, null to 7, null to 12, null to null),
         listOf("Show.S01E07.mkv", "[Group] Show - 07 [1080p].ass", "Show EP12.srt", "Show.srt").map(Jimaku::numbers))

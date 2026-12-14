@@ -45,17 +45,22 @@ import io.github.pedrubik2000.kumapie.player.SceneController
 private fun settingLabel(english: String) = tr(english, "").trim().trimEnd(':').trim()
 
 @Composable
-internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: () -> Unit) {
+internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: () -> Unit, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null) {
     val first = remember { FocusRequester() }
     val styleRow = remember { FocusRequester() }
     val last = remember { FocusRequester() }
     var page by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf(false) }
     var fromStyle by remember { mutableStateOf(false) }
-    BackHandler(enabled = !page, onBack = onClose)
-    LaunchedEffect(page) { if (!page) (if (fromStyle) styleRow else first).requestFocus() }
-    LaunchedEffect(page, ctl.playing) { if (page && ctl.playing) ctl.pause() }
+    BackHandler(enabled = !page && !search, onBack = onClose)
+    LaunchedEffect(page, search) { if (!page && !search) (if (fromStyle) styleRow else first).requestFocus() }
+    LaunchedEffect(page, search, ctl.playing) { if ((page || search) && ctl.playing) ctl.pause() }
     if (page) {
         SubtitleStylePage(ctl.settings, ctl.showEnglish, onBack = { page = false })
+        return
+    }
+    if (search && fix != null) {
+        JimakuSearch(fix, onBack = { search = false })
         return
     }
     val tail: @Composable () -> Unit = {
@@ -75,6 +80,7 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
                 OptionRow(settingLabel("Speed: %s"), if (ctl.slow) "0.75x" else tr("normal"), ctl::toggleSlow, { ctl.toggleSlow() })
                 OptionRow(settingLabel("Subtitles: %s"), ctl.subtitles.label(ctl.lang), { ctl.changeSubtitles(ctl.subtitles.next()) },
                     { ctl.changeSubtitles(ctl.subtitles.next()) })
+                fix?.let { SubtitleFileRows(it) { search = true } }
                 OptionRow(tr("Subtitle size"), "${ctl.settings.subtitleStyle.size}%", {}, { step ->
                     val st = ctl.settings.subtitleStyle
                     val sizes = io.github.pedrubik2000.kumapie.data.SubtitleStyle.SIZES

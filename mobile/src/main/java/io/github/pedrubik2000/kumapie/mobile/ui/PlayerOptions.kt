@@ -28,7 +28,7 @@ import io.github.pedrubik2000.kumapie.ui.block
 @Composable
 internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> Unit, onUpright: (() -> Unit)? = null, uprightNow: Boolean = false,
                     onShift: ((Double) -> Unit)? = null, shifted: Double? = null, onReset: (() -> Unit)? = null,
-                    onReport: (() -> Unit)? = null) {
+                    onReport: (() -> Unit)? = null, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).navigationBarsPadding()
         .padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         OptionRow(tr("Primed Listening: wait before each line (read, then play)"), ctl.pauseAtSceneStart, ctl::togglePauseAtSceneStart)
@@ -70,6 +70,7 @@ internal fun Options(ctl: SceneController, seekStep: Int, onSeekStep: (Int) -> U
                 GlassChip(m.label(ctl.lang), ctl.subtitles == m) { ctl.changeSubtitles(m) }
             }
         }
+        fix?.let { SubtitleFileList(it) }
         SubtitleStyleLink(ctl)
         Text(
             tr("Tap the line number at the top: all lines, to jump to one · tap the video: play / pause · swipe ← →: next / previous line · double-tap: replay the line" +

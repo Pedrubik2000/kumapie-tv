@@ -148,6 +148,14 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                         }
                         if (title.type == "series" && page.episodes.size > 1) Button(tr("Download series")) { PcShare.series(addons, title, next) }
                     }
+                    var pinned by remember(title.id) { mutableStateOf(io.github.pedrubik2000.kumapie.player.JimakuFix.pinned(settings.prefs, title.name)) }
+                    pinned?.let {
+                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Line(tr("Subtitles"), Look.mono)
+                            Line(it, Look.body)
+                            Caps(tr("Forget"), Modifier.clicks { io.github.pedrubik2000.kumapie.player.JimakuFix.forget(settings.prefs, title.name); pinned = null }, color = Look.ink)
+                        }
+                    }
                     AniListLine(settings, title.id, Modifier.padding(top = 12.dp)) { page.aniProgress = it }
                     (failed ?: page.error ?: PcShare.said.ifEmpty { null })?.let { Line(it, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 12.dp)) }
                     if (shown.description.isNotBlank()) Line(shown.description, Look.body.copy(lineHeight = 21.sp), Modifier.padding(top = 18.dp), maxLines = 5)
@@ -252,7 +260,7 @@ private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: 
     }
 }
 
-private class Started(val query: Map<String, String>, val episode: EpisodeDetail, val fit: PcFit?, val subsProblem: String? = null, val unaligned: Boolean = false)
+private class Started(val query: Map<String, String>, val episode: EpisodeDetail, val fit: PcFit?, val subsProblem: String? = null, val unaligned: Boolean = false, val jimaku: Boolean = false)
 
 internal const val JIMAKU_NAME = "jimaku_name"
 internal const val JIMAKU_URL = "jimaku_url"
@@ -292,7 +300,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val plain = lines.map { l -> plainScene(l.start, l.end, l.text) }.ifEmpty { listOf(plainScene(0.0, NO_LINES_END, "")) }
         .mapIndexed { i, s -> s.copy(id = "$i", index = i) }
     return Started(query, words ?: EpisodeDetail(StreamedEpisode.id(id), pick.title.shownName, pick.name, "ja", 0.0, start.url, start.resumeAt, plain, emptyMap()), fit.takeIf { words != null },
-        problem.takeIf { lines.isEmpty() || chosen != null }, torrent && !aligned && words != null)
+        problem.takeIf { lines.isEmpty() || chosen != null }, torrent && !aligned && words != null, ownUsed == null && problem == null)
 }
 
 @Composable
@@ -333,7 +341,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
             }
             wait.reach(Stage.SUBS)
             streamEpisode(settings, pick, query, start, ref != null) { stage, text -> wait.reach(stage, text) }.let { s ->
-                try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit, s.subsProblem, s.unaligned) } catch (e: Exception) { s.fit?.close(); throw e }
+                try { Started(s.query, withContext(Dispatchers.IO) { Store.local(s.episode, s.episode.resume) }, s.fit, s.subsProblem, s.unaligned, s.jimaku) } catch (e: Exception) { s.fit?.close(); throw e }
             }
         }.onSuccess { started = it; if (it.subsProblem != null) wait.failed = Stage.SUBS }.onFailure { wait.failed = wait.at; error = it.message ?: "$it" }
     }
@@ -351,7 +359,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
             val (done, retry) = live
             if (done || e.type != KeyEventType.KeyDown) false
             else if (e.key == Key.Escape) { close(); true }
-            else if (e.key == Key.Enter && retry != null) { retry(); true }
+            else if (e.key == Key.Enter && retry != null && !subsSearching) { retry(); true }
             else false
         }
         onDispose { keys = null; TorrentEngine.release(pick); PcShare.store.sweep(settings.prefs, pick.episode) }
@@ -359,7 +367,9 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (s != null && ready) {
             ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else tr("Episode %s", it) }, next?.let { n -> { onPlay(n) } }, onClose,
-                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
+                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit,
+                fix = remember(s) { io.github.pedrubik2000.kumapie.player.JimakuFix(null, settings.prefs, s.query["show"] ?: pick.title.name, pick.episode.substringAfterLast(':').toIntOrNull(), s.query["file"].orEmpty(), pick.episode).takeIf { s.jimaku } },
+                onFile = { f -> onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query + (JIMAKU_NAME to f.first) + (JIMAKU_URL to f.second))) })
             if (s.unaligned && s.subsProblem == null) AlignNote(Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
         } else WaitScreen(pick.title, pick.episode.substringAfterLast(':').toIntOrNull(), wait, onClose, when {
             error != null -> ({ ErrorBand(wait.failed?.let { if (it == Stage.TORRENT) tr("Torrent") else if (it == Stage.SOURCES) tr("Sources") else tr("Playback") } ?: tr("Playback"), tr("Can't play %s", pick.name), error!!, onClose, again) })

@@ -187,7 +187,7 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
         Box(Modifier.fillMaxWidth().height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp)) {
         TitleBackdrop(api, title)
         Column(Modifier.fillMaxSize().padding(start = RAIL, top = 12.dp, end = 32.dp, bottom = 24.dp + if (side && settings.showHelp) HINT_ROOM else 0.dp)) {
-            TitleInfo(page, ani.mine, rememberLevels(rememberQueue(jiten)), kitsu, finished, side, cardOn && (ani.phase == AniPhase.READY || ani.phase == AniPhase.FAILED), focus, play, canAdd) {
+            TitleInfo(page, ani.mine, rememberLevels(rememberQueue(jiten)), kitsu, finished, side, cardOn && (ani.phase == AniPhase.READY || ani.phase == AniPhase.FAILED), focus, play, canAdd, settings.prefs to title.name) {
                 writer.added(title.id); added = true; ani.retry()
             }
             if (cardOn) AniListCard(ani, edits, finished, page.next?.optInt("number")?.takeIf { it > 0 }, focus, Modifier.padding(top = 8.dp), syncState)
@@ -205,7 +205,9 @@ internal fun TitleScreen(api: Discovery, title: Found, rail: @Composable BoxScop
 
 @Composable
 private fun TitleInfo(page: TitlePage, mine: Mine?, levels: Levels?, kitsu: String?, finished: Boolean, side: Boolean, toCard: Boolean,
-                      focus: TitleFocus, onPlay: (JSONObject?) -> Unit, canAdd: Boolean, onAdd: () -> Unit) {
+                      focus: TitleFocus, onPlay: (JSONObject?) -> Unit, canAdd: Boolean, show: Pair<android.content.SharedPreferences, String>, onAdd: () -> Unit) {
+    var pinned by remember(show.second) { mutableStateOf(io.github.pedrubik2000.kumapie.player.JimakuFix.pinned(show.first, show.second)) }
+    OnReturn { pinned = io.github.pedrubik2000.kumapie.player.JimakuFix.pinned(show.first, show.second) }
     val t = page.shown.let { if (it.nameJa.isEmpty() && mine != null && mine.native.isNotEmpty()) it.copy(nameJa = mine.native) else it }
     val next = page.next
     val context = LocalContext.current
@@ -222,6 +224,7 @@ private fun TitleInfo(page: TitlePage, mine: Mine?, levels: Levels?, kitsu: Stri
             if (page.meta != null) Button(onClick = { onPlay(next) }, modifier = Modifier.focusRequester(focus.main)
                 .focusProperties { down = below }) { Caps("▶ " + playLabel(page, next, finished)) }
             if (canAdd) Button(onClick = onAdd, modifier = Modifier.focusProperties { down = below }) { Caps("+ AniList") }
+            if (pinned != null) Button(onClick = { io.github.pedrubik2000.kumapie.player.JimakuFix.forget(show.first, show.second); pinned = null }, modifier = Modifier.focusProperties { down = below }) { Caps(tr("Subtitles") + ": " + pinned + " · " + tr("Forget")) }
             Column(Modifier.padding(start = 12.dp)) {
                 Text(factLine(capGenres(t.genres).ifEmpty { mine?.genres?.take(GENRES_SHOWN)?.joinToString(", ") }), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

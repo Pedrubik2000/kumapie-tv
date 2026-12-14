@@ -60,10 +60,16 @@ internal object CardsTo {
 
     private fun names(action: String): List<String> = (KnownSources.call(action, JSONObject()) as JSONArray).let { a -> (0 until a.length()).map(a::getString) }
 
+    internal fun wordQuery(word: String) = listOf("deck:$deck", "note:$model", "Word:$word")
+        .joinToString(" ") { "\"" + it.replace(Regex("""[\\"*_]""")) { m -> "\\" + m.value } + "\"" }
+
     fun send(fields: Map<String, String>, tags: String, media: File): Long {
+        fields["Word"]?.takeIf { it.isNotBlank() }?.let { w ->
+            check((KnownSources.call("findNotes", JSONObject().put("query", wordQuery(w))) as JSONArray).length() == 0) { "cannot create note because it is a duplicate" }
+        }
         val sent = fields.mapValues { (_, v) -> anki(v, media) }
         val note = JSONObject().put("deckName", deck).put("modelName", model).put("fields", JSONObject(sent))
-            .put("tags", JSONArray(tags.split(' ').filter { it.isNotEmpty() })).put("options", JSONObject().put("allowDuplicate", false))
+            .put("tags", JSONArray(tags.split(' ').filter { it.isNotEmpty() })).put("options", JSONObject().put("allowDuplicate", true))
         return (KnownSources.call("addNote", JSONObject().put("note", note)) as Number).toLong()
     }
 

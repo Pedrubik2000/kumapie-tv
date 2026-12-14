@@ -25,4 +25,11 @@ class CardsToTest {
         assertEquals(mapOf("Word" to "清算[せいさん]", "Sentence" to "ようせいさん", io.github.pedrubik2000.kumapie.lang.MinedCard.DEF_BI to "settlement", "Reading" to "せいさん", "Image" to "<img src=\"p.jpg\">"), CardsTo.fields(w))
         assertEquals(setOf("Word", "Sentence", io.github.pedrubik2000.kumapie.lang.MinedCard.DEF_BI), CardsTo.fields(w.copy(fields = "")).keys)
     }
+
+    @Test
+    fun theDuplicateCheckSearchesTheWordFieldLiterally() {
+        val q = CardsTo.wordQuery("a\"b*c_d\\e")
+        kotlin.test.assertTrue(q.endsWith(" \"Word:a\\\"b\\*c\\_d\\\\e\""), q)
+        kotlin.test.assertTrue(q.startsWith("\"deck:${CardsTo.deck}\" \"note:${CardsTo.model}\""), q)
+    }
 }

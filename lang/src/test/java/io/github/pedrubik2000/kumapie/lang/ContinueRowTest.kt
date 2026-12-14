@@ -49,7 +49,12 @@ class ContinueRowTest {
     }
 
     @Test fun aShowWhoseLastEpisodeIsWatchedIsLeftOut() {
-        val s = show("s", ep("e1", 600.0, 10), ep("e2", null, 5).copy(watchedFlag = true))
+        val s = show("s", ep("e1", null, 10).copy(watchedFlag = true), ep("e2", null, 5).copy(watchedFlag = true))
         assertEquals(emptyList<String>(), continueRow(listOf(s)).map { it.second.id })
+    }
+
+    @Test fun anEarlierPartwayEpisodeStaysAfterTheFinale() {
+        val s = show("s", ep("e1", 600.0, 10), ep("e2", null, 5).copy(watchedFlag = true))
+        assertEquals(listOf("e1"), continueRow(listOf(s)).map { it.second.id })
     }
 }

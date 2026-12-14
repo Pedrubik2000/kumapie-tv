@@ -67,7 +67,7 @@ fun StatsScreen() {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caps("Words")
-                Fact("Looked up", "${s.wordsLookedUp} (${s.lookups}×)")
+                Fact("Looked up", if (s.lookups == 0) "0" else "${s.wordsLookedUp} (${s.lookups}×)")
                 if (s.scenesTotal > 0) Fact("Lines heard", "${s.scenesSeen} / ${s.scenesTotal}")
                 Fact("Marked known", "${s.markedKnown}")
             }
@@ -121,21 +121,23 @@ private fun Days(watch: Map<String, Double>) {
 private fun Heatmap(days: Map<String, Double>) {
     val today = io.github.pedrubik2000.kumapie.lang.Progress.today()
     val start = today.minusWeeks(52).with(java.time.DayOfWeek.MONDAY)
-    val cell = 14.dp
-    val gap = 3.dp
-    Column {
-        Box(Modifier.width((cell + gap) * 53 + 40.dp).height(18.dp)) {
-            (0..52).forEach { w ->
-                val d = start.plusWeeks(w.toLong())
-                if (d.dayOfMonth <= 7) Caps(d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), Modifier.padding(start = (cell + gap) * w), size = 10.sp)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cell = maxWidth / (53 + 52 * 0.2f)
+        val gap = cell * 0.2f
+        Column {
+            Box(Modifier.fillMaxWidth().height(18.dp)) {
+                (0..52).forEach { w ->
+                    val d = start.plusWeeks(w.toLong())
+                    if (d.dayOfMonth <= 7 && w < 51) Caps(d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), Modifier.padding(start = (cell + gap) * w), size = 10.sp)
+                }
             }
-        }
-        Canvas(Modifier.width((cell + gap) * 53).height((cell + gap) * 7)) {
-            val c = cell.toPx()
-            val g = gap.toPx()
-            for (w in 0..52) for (d in 0..6) {
-                val day = start.plusDays((w * 7 + d).toLong())
-                if (!day.isAfter(today)) drawRect(io.github.pedrubik2000.kumapie.ui.heat(days[day.toString()] ?: 0.0), Offset(w * (c + g), d * (c + g)), Size(c, c))
+            Canvas(Modifier.fillMaxWidth().height(cell * 7 + gap * 6)) {
+                val c = cell.toPx()
+                val g = gap.toPx()
+                for (w in 0..52) for (d in 0..6) {
+                    val day = start.plusDays((w * 7 + d).toLong())
+                    if (!day.isAfter(today)) drawRect(io.github.pedrubik2000.kumapie.ui.heat(days[day.toString()] ?: 0.0), Offset(w * (c + g), d * (c + g)), Size(c, c))
+                }
             }
         }
     }

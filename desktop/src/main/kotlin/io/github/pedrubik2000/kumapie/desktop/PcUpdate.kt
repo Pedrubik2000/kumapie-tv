@@ -43,8 +43,8 @@ internal object PcUpdate {
         val local = running ?: return
         tag = prefs.getString(LATEST, null)?.takeIf { isNewer(it, local) }
         if (now - prefs.getLong(CHECKED, 0) < DAY) return
-        prefs.edit().putLong(CHECKED, now).apply()
         val tags = runCatching { withContext(Dispatchers.IO) { fetch() } }.getOrNull() ?: return
+        prefs.edit().putLong(CHECKED, now).apply()
         tag = newest(tags, local)
         prefs.edit().putString(LATEST, tag.orEmpty()).apply()
     }
@@ -57,7 +57,7 @@ internal object PcUpdate {
         try {
             if (c.responseCode != 200) error("GitHub answered ${c.responseCode}")
             val all = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
-            return (0 until all.length()).map { all.getJSONObject(it) }.filter { !it.optBoolean("draft") }.map { it.getString("tag_name") }
+            return (0 until all.length()).map { all.getJSONObject(it) }.filter { !it.optBoolean("draft") && !it.optBoolean("prerelease") }.map { it.getString("tag_name") }
         } finally { c.disconnect() }
     }
 }

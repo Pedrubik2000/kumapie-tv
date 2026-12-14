@@ -155,8 +155,9 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 val audio = cue?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
                 val card = look?.let { PcLookup.card(it, surface, cue?.text.orEmpty()) }
                 Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
+                runCatching { wordLog().add(logged) }
             } }
-                .onSuccess { runCatching { wordLog().add(logged) }; ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) "Sent to Anki · ${CardsTo.deck}" else "Added to your reviews" }
+                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) "Sent to Anki · ${CardsTo.deck}" else "Added to your reviews" }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
         }
     }

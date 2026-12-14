@@ -8,7 +8,7 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import kumahub.srs.Srs
 
 object CardsTo {
-    const val KEY = "cards_to"
+    const val KEY = "cards_to_device"
     private const val COPIED = "cards_copied_to_anki"
     private val MEDIA = Regex("""(?:src="|\[audio:)([^"\]]+)""")
 

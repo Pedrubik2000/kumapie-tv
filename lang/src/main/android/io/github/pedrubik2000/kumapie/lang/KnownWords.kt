@@ -123,9 +123,11 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     val noteTypes = lang.noteTypes
 
-    fun ankiApp(): String? = SrsCards.PKG.takeIf { srs.store(lang) != null }
+    private val toAnki get() = CardsTo.anki(settings.prefs)
 
-    private fun pkgNow(): String? = if (srs.active(lang)) SrsCards.PKG else lastReading?.pkg
+    fun ankiApp(): String? = CardsTo.app(toAnki, anki.installed(), srs.store(lang) != null)
+
+    private fun pkgNow(): String? = if (srs.active(lang) && !toAnki) SrsCards.PKG else lastReading?.pkg
     fun permission(pkg: String) = anki.permission(pkg)
     fun hasPermission(pkg: String) = anki.hasPermission(pkg)
 

@@ -146,6 +146,7 @@ fun App(library: Library) {
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     var shows by remember { mutableStateOf<List<Show>>(emptyList()) }
     var homeLang by remember { mutableStateOf("ja") }
+    val toAnki = io.github.pedrubik2000.kumapie.mobile.ui.rememberCardsTo(settings.prefs)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var looking by remember { mutableStateOf(false) }
 
@@ -164,15 +165,16 @@ fun App(library: Library) {
             runCatching { dicts.installRecommended(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) {} }
                 .onSuccess { it.forEach { l -> android.util.Log.i("kumapie", "ja dictionary: $l") } }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) { library.syncProgress() }
+    LaunchedEffect(toAnki) {
+        (context as? android.app.Activity)?.let(HachidoriMode::route)
         library.refreshWordColours()
-        library.syncProgress()
     }
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
 
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
     val (main, extra) = destinations(homeLang, { top(Screen.Discover()) }, { top(Screen.Library) },
-        { top(Screen.Stats) }, { top(Screen.Review) }, refresh = stack.last()) { top(Screen.Settings(null)) }
+        { top(Screen.Stats) }, { top(Screen.Review) }.takeUnless { toAnki }, refresh = stack.last()) { top(Screen.Settings(null)) }
     val tab: String? = when (stack.last()) {
         is Screen.Discover -> tr("Discover")
         Screen.Library -> tr("Library")
@@ -220,7 +222,7 @@ fun App(library: Library) {
                 onDiscover = { stack += Screen.Discover() },
                 onLibrary = { stack += Screen.Library },
                 onDiscovered = { stack += Screen.Discover(it) },
-                onReview = { stack += Screen.Review },
+                onReview = if (toAnki) null else ({ stack += Screen.Review }),
                 homeLang = homeLang,
                 onHomeLang = { homeLang = it; settings.prefs.edit().putString("home_lang", it).apply() },
                 onSettings = { stack += Screen.Settings(it) },

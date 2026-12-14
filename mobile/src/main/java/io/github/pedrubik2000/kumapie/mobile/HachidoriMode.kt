@@ -13,6 +13,8 @@ import io.github.pedrubik2000.kumapie.lang.AppAnkiConnect
 import io.github.pedrubik2000.kumapie.lang.KnownWords
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,6 +85,16 @@ object HachidoriMode {
         return false
     }
 
+    var presetFailed by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun route(activity: Activity) {
+        val h = of(activity)
+        if (!on(activity)) return
+        val app = !io.github.pedrubik2000.kumapie.lang.CardsTo.anki(io.github.pedrubik2000.kumapie.data.Settings(activity).prefs)
+        if ((h.ankiTarget == AnkiTarget.APP) != app || activity.getSharedPreferences(PREFS, 0).getInt(PRESET_KEY, 0) != PRESET.hashCode()) presetFailed = !mineTo(activity, app)
+    }
+
     private val PRESET = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", KnownWords.DEF_BI to "{main-definition}",
         "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
     private const val PREFS = "hachidori_host"
@@ -100,7 +112,7 @@ object HachidoriMode {
         if (!h.enabled) return
         activity.lifecycleScope.launch {
             install(activity)
-            if (activity.getSharedPreferences(PREFS, 0).getInt(PRESET_KEY, 0) != PRESET.hashCode()) mineTo(activity, h.ankiTarget == AnkiTarget.APP)
+            route(activity)
         }
     }
 

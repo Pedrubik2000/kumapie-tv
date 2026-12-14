@@ -117,4 +117,11 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "Average rank" to "Rango promedio",
     "Oldest mined first" to "Las más antiguas primero",
     "Words without a frequency come last." to "Las palabras sin frecuencia van al final.",
+    "Cards go to" to "Las tarjetas van a",
+    "Add to reviews and Hachidori's + send new cards here" to "Añadir al repaso y las de Hachidori: las tarjetas nuevas se envían aquí",
+    "Copying…" to "Copiando…",
+    "Copied %1\$d cards to %2\$s" to "Se copiaron %1\$d tarjetas a %2\$s",
+    "Copied %1\$d cards to %2\$s; %3\$d failed (%4\$s). Copy again to retry them." to "Se copiaron %1\$d tarjetas a %2\$s; %3\$d fallaron (%4\$s). Copia otra vez para reintentarlas.",
+    "Copy my %d kumapie cards to Anki" to "Copiar mis %d tarjetas de kumapie a Anki",
+    "Once. They stay in kumapie, hidden while cards go to Anki" to "Una sola vez. Se quedan en kumapie, ocultas mientras las tarjetas van a Anki",
 )

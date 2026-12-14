@@ -99,7 +99,8 @@ private fun Version(modifier: Modifier = Modifier) =
 @Composable
 private fun SectionList(library: Library, selected: String?, onOpen: (String) -> Unit) {
     val summaries = rememberSummaries(library)
-    SECTIONS.forEach { (key, title) ->
+    val anki = rememberCardsTo(library.settings.prefs)
+    SECTIONS.filter { anki || it.first != "review" }.forEach { (key, title) ->
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 3.dp).background(io.github.pedrubik2000.kumapie.ui.block(6))
             .drawBehind { if (key == selected) drawRect(Colors.accent, size = size.copy(width = 3.dp.toPx())) }.clickable { onOpen(key) }.padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -174,7 +175,7 @@ private fun StorageSection(library: Library, onUpdate: (Updater.Release) -> Unit
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf("") }
     CapsLabel(tr("On this device"), Modifier, Colors.dim)
-    CardStorageSection(library); LookGap(Modifier.padding(vertical = 8.dp))
+    if (!rememberCardsTo(library.settings.prefs)) { CardStorageSection(library); LookGap(Modifier.padding(vertical = 8.dp)) }
     SwitchRow(tr("Delete watched episodes a day after"), { library.settings.prefs.getBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, true) }) {
         library.settings.prefs.edit().putBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, it).apply() }
     LookGap(Modifier.padding(vertical = 8.dp))

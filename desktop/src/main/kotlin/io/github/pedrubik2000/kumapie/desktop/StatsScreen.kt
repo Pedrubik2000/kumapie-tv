@@ -1,6 +1,10 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +50,11 @@ fun StatsScreen() {
             Tile("Streak", if (s.streak == 1) "1 day" else "${s.streak} days", Modifier.weight(1f))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Caps("The last year")
+            Heatmap(s.days)
+            Caps("A square is a day: the more minutes, the brighter. Weeks start on Monday.", size = 10.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Caps("The last 30 days")
             Days(s.days)
         }
@@ -59,11 +68,21 @@ fun StatsScreen() {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caps("Words")
                 Fact("Looked up", "${s.wordsLookedUp} (${s.lookups}×)")
+                if (s.scenesTotal > 0) Fact("Lines heard", "${s.scenesSeen} / ${s.scenesTotal}")
                 Fact("Marked known", "${s.markedKnown}")
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caps("Looked up most")
                 s.topLookups.take(6).forEach { Fact(it.word, "${it.times}×") }
+            }
+        }
+        if (s.shows.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Caps("Shows", Modifier.padding(bottom = 7.dp))
+            s.shows.forEach { sh ->
+                Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row { Line(sh.title, Look.body, Modifier.weight(1f)); Line("${sh.seen} / ${sh.scenes}", Look.mono) }
+                    Progress(if (sh.scenes > 0) sh.seen.toFloat() / sh.scenes else 0f, Modifier.fillMaxWidth())
+                }
             }
         }
     }
@@ -95,4 +114,28 @@ private fun Days(watch: Map<String, Double>) {
         }
     }
     Caps("Most: ${minutes(days.max())} · today in orange", size = 10.sp)
+}
+
+@Composable
+private fun Heatmap(days: Map<String, Double>) {
+    val today = io.github.pedrubik2000.kumapie.lang.Progress.today()
+    val start = today.minusWeeks(52).with(java.time.DayOfWeek.MONDAY)
+    val cell = 14.dp
+    val gap = 3.dp
+    Column {
+        Box(Modifier.width((cell + gap) * 53 + 40.dp).height(18.dp)) {
+            (0..52).forEach { w ->
+                val d = start.plusWeeks(w.toLong())
+                if (d.dayOfMonth <= 7) Caps(d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), Modifier.padding(start = (cell + gap) * w), size = 10.sp)
+            }
+        }
+        Canvas(Modifier.width((cell + gap) * 53).height((cell + gap) * 7)) {
+            val c = cell.toPx()
+            val g = gap.toPx()
+            for (w in 0..52) for (d in 0..6) {
+                val day = start.plusDays((w * 7 + d).toLong())
+                if (!day.isAfter(today)) drawRect(io.github.pedrubik2000.kumapie.ui.heat(days[day.toString()] ?: 0.0), Offset(w * (c + g), d * (c + g)), Size(c, c))
+            }
+        }
+    }
 }

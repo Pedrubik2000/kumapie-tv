@@ -81,6 +81,7 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
         if (current == Onboarding.MAIN) (if ((phase as? MainDeviceFlow.Phase.Pick)?.let { it.hubs.isNotEmpty() } ?: (phase is MainDeviceFlow.Phase.Ready || phase is MainDeviceFlow.Phase.Waiting)) tr("Optional · saves %d steps", counted.count { it in SAVES }) else tr("Optional")) else if (current == Onboarding.DOWNLOADS) tr("Automatic") else if (items.first { it.step == current }.state == State.OPTIONAL) tr("Optional") else tr("Needed")
     val previous = items.map { it.step }.let { s -> s.getOrNull(s.indexOf(current) - 1) }
     fun go(step: String?) { opened = step; rev++ }
+    androidx.activity.compose.BackHandler(enabled = previous != null) { go(previous) }
     fun complete(step: String) { Onboarding.markDone(prefs, step); go(null) }
     val from = MainDeviceFlow.hub(prefs).takeIf { it.isNotEmpty() }
     Scaffold { pad ->

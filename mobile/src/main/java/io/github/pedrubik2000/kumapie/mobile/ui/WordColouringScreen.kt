@@ -198,6 +198,7 @@ internal fun ColouringPage(library: Library, caption: String, onContinue: () -> 
             Text(tr("or") + " ", color = Glass.dim, fontSize = 14.sp)
             Text(tr("Not now"), color = Glass.dim, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
                 modifier = Modifier.sizeIn(minHeight = 48.dp).clickable(role = Role.Button) { settings.plainWords = true; onContinue() }.padding(vertical = 14.dp))
+            Text(tr(": plain subtitles, change it in Settings"), color = Glass.dim, fontSize = 14.sp)
         }
     }
 }

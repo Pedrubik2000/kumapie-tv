@@ -18,4 +18,11 @@ class CardsToTest {
         assertEquals(listOf("a.ogg", "p.jpg"), stored)
         dir.deleteRecursively()
     }
+
+    @Test
+    fun aMinedCardBecomesAnkiFields() {
+        val w = kumahub.srs.CardWire.Wire("k", "清算[せいさん]", "ようせいさん", "settlement", """{"Reading":"せいさん","Image":"<img src=\"p.jpg\">"}""", "kumahon", null, null, null, 1, 1)
+        assertEquals(mapOf("Word" to "清算[せいさん]", "Sentence" to "ようせいさん", io.github.pedrubik2000.kumapie.lang.MinedCard.DEF_BI to "settlement", "Reading" to "せいさん", "Image" to "<img src=\"p.jpg\">"), CardsTo.fields(w))
+        assertEquals(setOf("Word", "Sentence", io.github.pedrubik2000.kumapie.lang.MinedCard.DEF_BI), CardsTo.fields(w.copy(fields = "")).keys)
+    }
 }

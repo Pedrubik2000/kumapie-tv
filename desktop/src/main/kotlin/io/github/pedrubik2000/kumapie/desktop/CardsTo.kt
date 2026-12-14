@@ -67,6 +67,10 @@ internal object CardsTo {
         return (KnownSources.call("addNote", JSONObject().put("note", note)) as Number).toLong()
     }
 
+    fun fields(w: kumahub.srs.CardWire.Wire): Map<String, String> =
+        mapOf("Word" to w.word, "Sentence" to w.sentence, MinedCard.DEF_BI to w.meaning) +
+            JSONObject(w.fields.ifEmpty { "{}" }).let { o -> o.keys().asSequence().associateWith { o.getString(it) } }
+
     class Copied(val sent: Int, val failed: Int, val first: String?)
 
     fun copyAll(notes: List<AnkiConnect.Note>, media: File): Copied {

@@ -242,7 +242,7 @@ fun App(library: Library) {
                 onUpdate = { update = it }, section = screen.section)
             Screen.Stats -> StatsScreen(library)
             Screen.Library -> LibraryScreen(library, onOpen = { stack += Screen.Discover(it) }, onLogin = { stack += Screen.Settings("anilist") }, onBack = { stack.removeAt(stack.lastIndex) })
-            Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) })
+            Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) }, onDone = { stack.removeAt(stack.lastIndex) })
         }
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last().let { it == Screen.Home || it is Screen.Discover })
             io.github.pedrubik2000.kumapie.mobile.ui.RdMissingLine(settings, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) { stack += Screen.Settings(null) }

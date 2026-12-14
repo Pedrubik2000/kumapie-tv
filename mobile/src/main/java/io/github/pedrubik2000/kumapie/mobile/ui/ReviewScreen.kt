@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +42,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ReviewScreen(source: ReviewSource) {
+fun ReviewScreen(source: ReviewSource, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var cards by remember { mutableStateOf<List<SrsCard>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -94,6 +95,8 @@ fun ReviewScreen(source: ReviewSource) {
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text(tr("Cancel")) } })
     Scaffold(containerColor = Color.Black, topBar = {
         LookTopBar(tr("Review"), trailing = cards?.let { tr("%1\$d left · %2\$d done", it.size - i, done) }.orEmpty())
+    }, bottomBar = {
+        LookButton(onDone, Modifier.fillMaxWidth().navigationBarsPadding().padding(18.dp), primary = true) { Text(tr("Done"), Modifier.weight(1f), textAlign = TextAlign.Center) }
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).padding(18.dp), contentAlignment = Alignment.Center) {
             when {

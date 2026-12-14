@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.io.File
 
 object Hd {
-    val pc = HachidoriPc()
+    val pc = HachidoriPc().also { it.removeNotes = CardRemoval::removeNotes }
     private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
     private val home = File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"), "kumapie")
     private val offMark = File(home, "hachidori/hachidori-off")
@@ -43,7 +43,12 @@ object Hd {
             val (context, more) = scene?.invoke() ?: return cards.mine(f, tags)
             return cards.mine(f + ("Context" to context), (tags.split(' ') + more).filter { it.isNotEmpty() }.distinct().joinToString(" "))
         }
-    })
+    }, { id, _ -> CardRemoval.mined(id) })
+
+    fun peek(request: String, reply: String) {
+        if (JSONObject(request).optString("action") != "addNote") return
+        (JSONObject(reply).opt("result") as? Number)?.let { CardRemoval.mined(it.toLong()) }
+    }
 
     fun start() = Thread {
         runCatching { launch() }.onFailure { failed(it) }

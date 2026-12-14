@@ -36,7 +36,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -146,6 +148,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         val key = word() ?: return
         val w = ctl.words[key]
         if (!CardsTo.anki && w?.card != null && w.card != "u") { status = tr("Already in your reviews"); return }
+        CardRemoval.clear()
         val scene = ctl.scene
         val line = picker.line
         val logged = loggedWord(ctl, line, key)
@@ -159,10 +162,11 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             runCatching { withContext(Dispatchers.IO) {
                 val audio = cue?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
                 val card = look?.let { PcLookup.card(it, surface, cue?.text.orEmpty()) }
-                Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
+                val id = Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
                 runCatching { wordLog().add(logged) }
+                id
             } }
-                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) tr("Sent to Anki · %s", CardsTo.deck) else tr("Added to your reviews") }
+                .onSuccess { id -> ctl.words[key]?.let { CardRemoval.before(Store.cardWords(key, it.reading), it.card); ctl.words[key] = it.copy(card = "b") }; CardRemoval.mined(id); status = if (CardsTo.anki) tr("Sent to Anki · %s", CardsTo.deck) else tr("Added to your reviews") }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else tr("Couldn't add: %s", it.message) }
         }
     }
@@ -180,7 +184,8 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     var note by remember { mutableStateOf<String?>(null) }
     var noteAt by remember { mutableLongStateOf(0L) }
     var timing by remember { mutableStateOf(io.github.pedrubik2000.kumapie.lang.FitKeys.kept(settings.prefs, episode.id)) }
-    fun say(s: String) { note = s; noteAt = android.os.SystemClock.uptimeMillis() }
+    var noteMs by remember { mutableLongStateOf(1_800L) }
+    fun say(s: String, ms: Long = 1_800L) { note = s; noteMs = ms; noteAt = android.os.SystemClock.uptimeMillis() }
     fun nudge(by: Double) {
         io.github.pedrubik2000.kumapie.lang.FitKeys.shift(ctl, settings.prefs, by)
         timing = io.github.pedrubik2000.kumapie.lang.FitKeys.kept(settings.prefs, episode.id)
@@ -225,6 +230,14 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     LaunchedEffect(Hd.showing) { if (!Hd.showing && resumeAfter && !picker.isOpen) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
     LaunchedEffect(Unit) { while (true) { ctl.tick(); fit?.landed(ctl); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
     LaunchedEffect(picker.line, picker.seg, picker.isOpen) { status = null }
+    LaunchedEffect(CardRemoval.minedAt) { if (System.currentTimeMillis() - CardRemoval.minedAt < 1_000) say(tr("Added · U to undo"), CardRemoval.UNDO_MS) }
+    LaunchedEffect(CardRemoval.changed) {
+        val gone = CardRemoval.take()
+        ctl.words.toList().forEach { (k, w) ->
+            val forms = Store.cardWords(k, w.reading)
+            if (w.card != null && w.card != "u" && forms.any { it in gone } && forms.none { Store.srs.cardId(it) != null }) ctl.words[k] = w.copy(card = CardRemoval.priorCard(forms))
+        }
+    }
     LaunchedEffect(picker.line, picker.seg, picker.cardOpen) {
         entry = null
         if (picker.cardOpen && picker.selected?.word != null) entry = withContext(Dispatchers.Default) { PcLookup.look(ctl, picker.line, picker.seg) }
@@ -247,6 +260,15 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             }
             if (editing != null) return@handler (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) endEdit(false) }
             if (e.type != KeyEventType.KeyDown) return@handler false
+            if (e.key == Key.U && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && CardRemoval.canUndo()) {
+                Hd.pc.hidePopup()
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { CardRemoval.undo() } }
+                        .onSuccess { say(if (it) tr("Card removed") else tr("Couldn't remove the card")) }
+                        .onFailure { say(tr("Couldn't remove the card: %s", it.message ?: "$it")) }
+                }
+                return@handler true
+            }
             if (HdImage.over && Hd.showing && e.key != Key.Escape) return@handler false
             when (e.key) {
                 Key.Spacebar -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
@@ -291,7 +313,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         })
         if (chrome || picker.isOpen) TopBar(ctl, label, onClose)
         Japanese.status?.let { Line(it, Look.mono, Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) }
-        note?.takeIf { now - noteAt < 1_800 }?.let { Line(it, Look.mono.copy(color = Look.ink), Modifier.align(Alignment.TopCenter).padding(top = 96.dp).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 8.dp)) }
+        note?.takeIf { now - noteAt < noteMs }?.let { Line(it, Look.mono.copy(color = Look.ink), Modifier.align(Alignment.TopCenter).padding(top = 96.dp).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 8.dp)) }
         if (failed) Column(Modifier.align(Alignment.Center).background(Color.Black).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Caps(tr("Can't open the video"), color = Look.ink, size = 16.sp)
             Button(tr("Back"), primary = true, onClick = onClose)

@@ -44,11 +44,12 @@ internal object CardsTo {
 
     fun route() {
         Hd.pc.appAnki = if (anki) null else Hd.anki::answer
+        Hd.pc.ankiSeen = if (anki) Hd::peek else null
         if (!anki) return
         Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
-        val mark = "$deck|$model|${preset.hashCode()}"
+        val mark = "$deck|$model|${preset.hashCode()}|${CardRemoval.MARK}"
         if (!Hd.pc.enabled || prefs.getString(PRESET, null) == mark && Hd.pc.ankiDeck().let { it == null || it == deck }) return
-        presetFailed = !Hd.pc.presetAnki(deck, model, preset)
+        presetFailed = !Hd.pc.presetAnki(deck, model, preset, listOf("hachidori", CardRemoval.MARK))
         if (!presetFailed) prefs.edit().putString(PRESET, mark).apply()
     }
 
@@ -69,7 +70,7 @@ internal object CardsTo {
         }
         val sent = fields.mapValues { (_, v) -> anki(v, media) }
         val note = JSONObject().put("deckName", deck).put("modelName", model).put("fields", JSONObject(sent))
-            .put("tags", JSONArray(tags.split(' ').filter { it.isNotEmpty() })).put("options", JSONObject().put("allowDuplicate", true))
+            .put("tags", JSONArray(tags.split(' ').filter { it.isNotEmpty() } + CardRemoval.MARK)).put("options", JSONObject().put("allowDuplicate", true))
         return (KnownSources.call("addNote", JSONObject().put("note", note)) as Number).toLong()
     }
 

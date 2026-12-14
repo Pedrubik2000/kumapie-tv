@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import kumahub.srs.CardDelete
 import kumahub.srs.CardWire
 import kumahub.srs.PeerSync
 import kumahub.srs.ReviewLimits
@@ -56,6 +57,10 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
         synchronized(srs.mineLock) {
             if (srs.db.query("SELECT 1 FROM revlog WHERE id = ? AND card = ?", arrayOf(id, c.id)) { 1 }.isEmpty()) srs.rate(c.id, rating, now = timeMs, revlogId = id)
         }
+    }
+
+    fun delete(key: String, word: String?): Srs.Card? = synchronized(srs.mineLock) {
+        find(key, word)?.takeUnless(CardDelete::deleted)?.let { CardDelete.delete(srs, it.id) }
     }
 
     fun put(card: JSONObject): CardWire.Wire {

@@ -72,6 +72,7 @@ fun ReviewScreen() {
     var shown by remember { mutableStateOf(false) }
     var done by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf(false) }
     suspend fun load() {
         error = null
         runCatching { withContext(Dispatchers.IO) { Store.own.due() } }
@@ -97,9 +98,16 @@ fun ReviewScreen() {
             runCatching { withContext(Dispatchers.IO) { Store.own.undo() } }.onSuccess { if (it) done--; load() }.onFailure { error = it.message ?: "$it" }
         }
     }
-    DisposableEffect(card?.id, shown, done) {
+    fun delete() {
+        val c = card ?: return
+        confirm = false
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { CardRemoval.deleteCard(c.id) } }.onSuccess { load() }.onFailure { error = it.message ?: "$it" }
+        }
+    }
+    DisposableEffect(card?.id, shown, done, confirm) {
         keys = { e ->
-            if (e.type != KeyEventType.KeyDown) false else when (e.key) {
+            if (e.type != KeyEventType.KeyDown) false else if (confirm) { if (e.key == Key.Escape) confirm = false; true } else when (e.key) {
                 Key.Spacebar, Key.Enter -> { if (card != null && !shown) { shown = true; play(card) } else if (shown) rate(3); true }
                 Key.R -> { play(card); true }
                 Key.One -> { rate(1); true }
@@ -117,6 +125,7 @@ fun ReviewScreen() {
             Line(tr("Review"), Look.mincho(26.sp))
             cards?.takeIf { it.isNotEmpty() }?.let { Caps(tr("%1\$d left · %2\$d done", it.size - i, done), Modifier.weight(1f), size = 12.sp) }
             if (done > 0) Button(tr("Undo"), icon = "Z") { undo() }
+            if (card != null && !confirm) Button(tr("Delete card")) { confirm = true }
         }
         androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
@@ -125,6 +134,14 @@ fun ReviewScreen() {
                     Button(tr("Try again"), primary = true) { scope.launch { load() } }
                 }
                 cards == null -> Caps(tr("Loading…"))
+                confirm -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Line(tr("Delete this card?"), Look.mincho(34.sp))
+                    Line(tr("It leaves your reviews. Its review history stays in Stats."), Look.body.copy(color = Look.muted))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(tr("Cancel")) { confirm = false }
+                        Button(tr("Delete"), primary = true) { delete() }
+                    }
+                }
                 card == null -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Line(tr("Nothing to review"), Look.mincho(34.sp))
                     Line(tr("Mine a word while watching: tap it, then Mine."), Look.body.copy(color = Look.muted))

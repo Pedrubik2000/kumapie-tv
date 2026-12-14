@@ -32,7 +32,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private val listFile = File(base, "dictionaries.json")
     private val handles = HashMap<String, Long>()
     @Volatile var version = 0; private set
-    private val work = kotlinx.coroutines.sync.Mutex()
+    internal val work = kotlinx.coroutines.sync.Mutex()
 
     data class Dict(
         val folder: String, val title: String, val lang: String, val revision: String,
@@ -112,8 +112,6 @@ class YomitanDictionaries private constructor(private val context: Context) {
         progress(tr("Importing…"))
         return importFile(zip, lang, replacing, replacing?.group ?: "")
     }
-
-    suspend fun exclusive(block: suspend () -> Unit) = work.withLock { withContext(Dispatchers.IO) { block() } }
 
     suspend fun installRecommended(lang: Lang, progress: (String) -> Unit): List<String> = work.withLock { withContext(Dispatchers.IO) {
         Recommended.of(lang).map { indexUrl ->

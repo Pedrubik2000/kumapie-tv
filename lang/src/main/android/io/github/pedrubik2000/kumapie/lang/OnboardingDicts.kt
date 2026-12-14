@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 object OnboardingDicts {
     data class State(val device: String, val done: Int, val total: Int, val failed: Boolean = false) {
@@ -45,9 +46,9 @@ object OnboardingDicts {
                 now.value = State(name, 0, 1, true)
                 return@launch
             }
-            dicts.exclusive {
+            dicts.work.withLock {
                 val todo = DictTake.missing(dicts.all.value, theirs)
-                if (todo.isEmpty()) { now.value = State(name, 1, 1); return@exclusive }
+                if (todo.isEmpty()) { now.value = State(name, 1, 1); return@withLock }
                 var failed = false
                 todo.forEachIndexed { i, d ->
                     now.value = State(name, i, todo.size)

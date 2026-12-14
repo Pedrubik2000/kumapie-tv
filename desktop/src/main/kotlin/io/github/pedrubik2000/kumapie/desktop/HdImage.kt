@@ -35,7 +35,7 @@ object HdImage {
     fun take(bgra: ByteArray, at: Rectangle) {
         val info = org.jetbrains.skia.ImageInfo(at.width, at.height, org.jetbrains.skia.ColorType.BGRA_8888, org.jetbrains.skia.ColorAlphaType.PREMUL)
         val image = org.jetbrains.skia.Image.makeRaster(info, bgra, at.width * 4).toComposeImageBitmap()
-        javax.swing.SwingUtilities.invokeLater { frame = Frame(image, at) }
+        javax.swing.SwingUtilities.invokeLater { if (Hd.showing) frame = Frame(image, at) }
     }
 
     fun clear() = javax.swing.SwingUtilities.invokeLater { frame = null; over = false }
@@ -50,10 +50,7 @@ object HdImage {
         }
     }
 
-    fun key(e: java.awt.event.KeyEvent) {
-        val src = Hd.pc.popupEventSource() ?: return
-        Hd.pc.popupKey(java.awt.event.KeyEvent(src, e.id, e.`when`, e.modifiersEx, e.keyCode, e.keyChar, e.keyLocation))
-    }
+    fun key(e: java.awt.event.KeyEvent) = Hd.pc.popupKey(e)
 
     private const val CURSOR_HAND = 2
 }
@@ -65,9 +62,9 @@ internal fun HdImageOverlay(density: Float) {
     fun send(e: androidx.compose.ui.input.pointer.PointerEvent) {
         val awt = e.awtEventOrNull ?: return
         val p = e.changes.first().position
-        HdImage.forward(awt, f.at.x + p.x.toInt(), f.at.y + p.y.toInt())
+        HdImage.forward(awt, ((f.at.x + p.x) / density).toInt(), ((f.at.y + p.y) / density).toInt())
     }
-    Image(f.image, null, Modifier.offset { IntOffset((f.at.x * density).toInt(), (f.at.y * density).toInt()) }
+    Image(f.image, null, Modifier.offset { IntOffset(f.at.x, f.at.y) }
         .size((f.at.width / density).dp, (f.at.height / density).dp)
         .pointerHoverIcon(if (HdImage.hand) PointerIcon.Hand else PointerIcon.Default)
         .onPointerEvent(PointerEventType.Enter) { HdImage.over = true; send(it) }

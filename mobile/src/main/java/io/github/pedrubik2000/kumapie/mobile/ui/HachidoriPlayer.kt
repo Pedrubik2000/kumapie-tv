@@ -28,7 +28,7 @@ internal fun hachidoriTaps(library: io.github.pedrubik2000.kumapie.mobile.offlin
         val word = tap.onScreen
         val activity = context as? android.app.Activity
         val was = ctl.playing
-        if (segments == null || word == null || activity == null || !HachidoriMode.show(activity, segments, tap.seg, word)) false
+        if (segments == null || word == null || activity == null || !HachidoriMode.show(activity, segments, tap.seg, tap.char, word)) false
         else {
             val episode = ctl.episode
             val scene = ctl.scene

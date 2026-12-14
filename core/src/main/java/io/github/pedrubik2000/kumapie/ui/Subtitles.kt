@@ -73,7 +73,7 @@ private val SIZES = listOf(34, 31, 28, 25, 22, 20, 18)
 @Composable
 fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Unit, onTap: ((SubtitleTap) -> Unit)? = null,
               aboveBox: Boolean = false,
-              onHover: ((SubtitleTap.Word?, Rect?) -> Unit)? = null,
+              onHover: ((SubtitleTap.Word?, ((Int, Int) -> Rect?)?) -> Unit)? = null,
               onSelect: ((String) -> Unit)? = null,
               bottomGap: androidx.compose.ui.unit.Dp = 40.dp,
               bare: Boolean = false,
@@ -195,7 +195,7 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                         .onGloballyPositioned { coords = it; onAnchor(anchored(anchorOf(it, layout, range))) }
                         .then(if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
                             fun tap(p: Offset) {
-                                val word = if (blurred) null else layout?.let { l -> wordAt(l, p, ranges)?.let { w -> w.copy(onScreen = onScreen(coords, l, ranges.first { it.second == w }.first)) } }
+                                val word = if (blurred) null else layout?.let { l -> wordAt(l, p, ranges)?.let { w -> (ranges.first { it.second == w.copy(char = 0) }.first.first + w.char).let { i -> w.copy(onScreen = onScreen(coords, l, i..i)) } } }
                                 tapHandler?.invoke(word ?: SubtitleTap.Box)
                             }
                             awaitEachGesture {
@@ -232,8 +232,9 @@ fun Subtitles(ctl: SceneController, picker: WordPicker, onAnchor: (Rect?) -> Uni
                                     val word = if (e.type == PointerEventType.Exit || blurred) null else layout?.let { wordAt(it, p, ranges) }
                                     if (word == last) continue
                                     last = word
-                                    val r = word?.let { w -> ranges.firstOrNull { it.second == w }?.first }
-                                    hoverHandler?.invoke(word, coords?.let { c -> anchorOf(c, layout, r) })
+                                    val start = word?.let { w -> ranges.firstOrNull { it.second == w.copy(char = 0) }?.first?.first }
+                                    hoverHandler?.invoke(word, start?.let { s -> { from: Int, len: Int ->
+                                        layout?.let { l -> coords?.let { c -> anchorOf(c, l, spanOf(l.layoutInput.text.text, s + from, len)) } } } })
                                 }
                             }
                         }))
@@ -291,7 +292,7 @@ private fun shadowOnly(text: AnnotatedString, radius: Float): AnnotatedString = 
 }
 
 sealed interface SubtitleTap {
-    data class Word(val line: Int, val seg: Int, val onScreen: Rect? = null) : SubtitleTap
+    data class Word(val line: Int, val seg: Int, val onScreen: Rect? = null, val char: Int = 0) : SubtitleTap
     data object Box : SubtitleTap
 }
 
@@ -311,10 +312,16 @@ private fun selectionOf(text: String, a: Int, b: Int): IntRange? {
 }
 
 private fun wordAt(l: TextLayoutResult, p: Offset, ranges: List<Pair<IntRange, SubtitleTap.Word>>): SubtitleTap.Word? {
-    val slop = 6f
-    return ranges.firstOrNull { (r, _) ->
-        r.any { i -> l.getBoundingBox(i).inflate(slop).contains(p) }
-    }?.second
+    val (r, w) = ranges.firstOrNull { (r, _) -> r.any { i -> l.getBoundingBox(i).inflate(6f).contains(p) } } ?: return null
+    val i = r.firstOrNull { l.getBoundingBox(it).contains(p) } ?: r.minBy { (l.getBoundingBox(it).center - p).getDistanceSquared() }
+    return w.copy(char = i - r.first)
+}
+
+private fun spanOf(text: String, start: Int, len: Int): IntRange? {
+    var end = start
+    var n = 0
+    while (end < text.length && n < len && text[end] != '\n') { if (text[end] != FACE[0]) n++; end++ }
+    return if (end > start) start until end else null
 }
 
 private fun onScreen(c: LayoutCoordinates?, l: TextLayoutResult, r: IntRange): Rect? {
@@ -327,7 +334,8 @@ private fun onScreen(c: LayoutCoordinates?, l: TextLayoutResult, r: IntRange): R
 private fun anchorOf(c: LayoutCoordinates, l: TextLayoutResult?, range: IntRange?): Rect? {
     if (range == null || l == null || !c.isAttached || range.last >= l.layoutInput.text.length) return null
     val first = l.getBoundingBox(range.first)
-    val box = Rect(first.left, first.top, l.getBoundingBox(range.last).right, first.bottom)
+    val last = range.lastOrNull { l.getLineForOffset(it) == l.getLineForOffset(range.first) } ?: range.first
+    val box = Rect(first.left, first.top, l.getBoundingBox(last).right, first.bottom)
     return Rect(c.localToRoot(Offset(box.left, box.top)), box.size)
 }
 

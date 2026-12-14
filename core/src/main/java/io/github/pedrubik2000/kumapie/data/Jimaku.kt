@@ -10,6 +10,7 @@ import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.text.Normalizer
 import java.util.zip.ZipInputStream
 
 object Jimaku {
@@ -19,14 +20,14 @@ object Jimaku {
 
     data class Line(val start: Double, val end: Double, val text: String)
 
-    suspend fun lines(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false): List<Line> {
+    suspend fun lines(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false, id: String? = null): List<Line> {
         if (key.isBlank()) error("Jimaku needs your API key (free, jimaku.cc): add it in Settings")
-        if (skip > 0) return fetch(key, show, season, episode, videoName, skip, songs = songs)
+        if (skip > 0) return fetch(key, show, season, episode, videoName, skip, songs = songs, id = id)
         val saved = savedFile(show, season, episode, videoName, songs)
         if (saved != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saved.takeIf { it.exists() }?.let { f ->
             runCatching { org.json.JSONArray(f.readText()).let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Line(l.getDouble(0), l.getDouble(1), l.getString(2)) } } } }
                 .getOrNull() } }?.takeIf { fitsLength(it, duration()) }?.let(::japanese)?.takeIf { it.isNotEmpty() }?.let { return it }
-        return fetch(key, show, season, episode, videoName, 0, duration, songs).also { keep(show, season, episode, videoName, it, songs = songs) }
+        return fetch(key, show, season, episode, videoName, 0, duration, songs, id).also { keep(show, season, episode, videoName, it, songs = songs) }
     }
 
     fun keep(show: String, season: Int?, episode: Int?, videoName: String, lines: List<Line>, fitted: Boolean = false, songs: Boolean = false) {
@@ -48,15 +49,46 @@ object Jimaku {
 
     @Volatile var cache: java.io.File? = null
 
-    suspend fun files(key: String, show: String, season: Int?, episode: Int?, videoName: String = ""): List<Pair<String, String>> {
+    @Volatile var prefs: android.content.SharedPreferences? = null
+
+    suspend fun files(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", id: String? = null): List<Pair<String, String>> {
         if (key.isBlank()) error("Jimaku needs your API key (free, jimaku.cc): add it in Settings")
+        val seen = LinkedHashMap<Int, String>()
+        suspend fun search(q: String, name: String): List<Pair<String, String>>? {
+            val found = JSONArray(BodyText.text(get("$API/entries/search?anime=true&$q", key)))
+            return walk((0 until found.length()).map { found.getJSONObject(it) }, name, seen) { entry ->
+                val files = JSONArray(BodyText.text(get("$API/entries/$entry/files", key)))
+                rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
+            }
+        }
+        val mapped = id?.let { i -> prefs?.let { p -> runCatching { AniList.idOfKitsu(i, p) }.getOrNull() } }
+        mapped?.let { search("anilist_id=$it", show)?.let { r -> return r } }
+        search("query=${enc(show)}", show)?.let { return it }
         val media = runCatching { anilist(show, season) }.getOrNull()
-        fun search(q: String) = "$API/entries/search?anime=true&$q"
-        var entries = JSONArray(BodyText.text(get(search(media?.let { "anilist_id=${it.first}" } ?: "query=${enc(show)}"), key)))
-        if (entries.length() == 0 && media != null) entries = JSONArray(BodyText.text(get(search("query=${enc(media.second)}"), key)))
-        if (entries.length() == 0) return emptyList()
-        val files = JSONArray(BodyText.text(get("$API/entries/${entries.getJSONObject(0).getInt("id")}/files", key)))
-        return rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
+        if (media != null) {
+            search("anilist_id=${media.first}", show)?.let { return it }
+            for (t in media.second) search("query=${enc(t)}", t)?.let { return it }
+        }
+        if (episode != null && seen.isNotEmpty()) error(noFile(seen.values.first(), episode))
+        return emptyList()
+    }
+
+    fun noFile(entry: String, episode: Int) = tr("Jimaku: %1\$s has no file for episode %2\$d", entry, episode)
+
+    fun same(a: String, b: String) = fold(a) == fold(b)
+
+    private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase().replace('×', 'x').filter(Char::isLetterOrDigit)
+
+    const val ENTRIES = 4
+
+    inline fun walk(entries: List<JSONObject>, query: String, seen: MutableMap<Int, String>, files: (Int) -> List<Pair<String, String>>): List<Pair<String, String>>? {
+        val first = entries.sortedBy { e -> if (listOf("name", "english_name", "japanese_name").any { same(e.optString(it), query) }) 0 else 1 }
+        for (e in first.take(ENTRIES)) {
+            val n = e.getInt("id")
+            if (seen.put(n, e.optString("name")) != null) continue
+            files(n).takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        return null
     }
 
     suspend fun picked(key: String, file: Pair<String, String>, show: String, season: Int?, episode: Int?, videoName: String = "", songs: Boolean = false): List<Line> {
@@ -70,8 +102,8 @@ object Jimaku {
     fun why(show: String, episode: Int?, error: Throwable?): String = error?.message?.takeIf { it.isNotBlank() }
         ?: if (episode == null) tr("Jimaku has no Japanese subtitles for %s", show) else tr("Jimaku has no Japanese subtitles for %1\$s episode %2\$d", show, episode)
 
-    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false): List<Line> {
-        val ranked = files(key, show, season, episode, videoName)
+    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false, id: String? = null): List<Line> {
+        val ranked = files(key, show, season, episode, videoName, id)
         if (ranked.isEmpty()) return emptyList()
         if (skip > 0) return ranked.getOrNull(skip)?.let { f -> japanese(attempt(key, f, episode, songs).orEmpty()).orEmpty().also { lastName = f.first } }.orEmpty()
         var best: Triple<Int, String, List<Line>>? = null
@@ -271,7 +303,7 @@ object Jimaku {
             .map { it to BodyText.bytes(z, BodyText.big) }.toList()
     }
 
-    private suspend fun anilist(show: String, season: Int?): Pair<Int, String>? = withContext(Dispatchers.IO) {
+    private suspend fun anilist(show: String, season: Int?): Pair<Int, List<String>>? = withContext(Dispatchers.IO) {
         val body = JSONObject().put("query", "query(\$s:String){Page(perPage:8){media(search:\$s,type:ANIME){id title{romaji english native}}}}")
             .put("variables", JSONObject().put("s", show)).toString().toByteArray()
         val c = (URL("https://graphql.anilist.co").openConnection() as HttpURLConnection).apply {
@@ -285,7 +317,7 @@ object Jimaku {
             val word = season?.takeIf { it > 1 }?.let { Regex("""\b(?:$it(?:st|nd|rd|th) Season|Season $it)\b|第${it}期""", RegexOption.IGNORE_CASE) }
             val pick = all.firstOrNull { m -> word != null && m.getJSONObject("title").let { t -> t.keys().asSequence().any { k -> word.containsMatchIn(t.optString(k)) } } }
                 ?: all.firstOrNull() ?: return@withContext null
-            pick.getInt("id") to pick.getJSONObject("title").optString("romaji")
+            pick.getInt("id") to pick.getJSONObject("title").let { t -> listOf("romaji", "english", "native").map(t::optString).filter { it.isNotBlank() && it != "null" } }
         } finally { c.disconnect() }
     }
 

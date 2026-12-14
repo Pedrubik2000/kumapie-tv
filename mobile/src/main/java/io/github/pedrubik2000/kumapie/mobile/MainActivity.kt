@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
         io.github.pedrubik2000.kumapie.lang.JapaneseModel(applicationContext).warm()
         io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(applicationContext)
         io.github.pedrubik2000.kumapie.data.Jimaku.cache = cacheDir
+        io.github.pedrubik2000.kumapie.data.Jimaku.prefs = io.github.pedrubik2000.kumapie.data.Settings(applicationContext).prefs
         val voices = io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices(applicationContext)
         io.github.pedrubik2000.kumapie.lang.Voice.neural = { l, t, r, f -> voices.say(l, t, f, r) }
         if (savedInstanceState == null) addonsAndKey(intent, settings)

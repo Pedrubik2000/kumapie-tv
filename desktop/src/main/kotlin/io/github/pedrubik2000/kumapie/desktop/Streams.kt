@@ -268,7 +268,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     val ownUsed = own?.takeIf { it.size >= LocalFiles.MIN_LINES && chosen == null }
     val lines = ownUsed ?: runCatching {
         if (chosen != null) Jimaku.picked(settings.jimakuKey, chosen, show, null, number, file, settings.songLyrics)
-        else Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics)
+        else Jimaku.lines(settings.jimakuKey, show, null, number, file, songs = settings.songLyrics, id = id)
     }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.let { r ->
         r.getOrNull()?.takeIf { it.isNotEmpty() } ?: run { problem = Jimaku.why(show, number, r.exceptionOrNull()); own.orEmpty() }
     }

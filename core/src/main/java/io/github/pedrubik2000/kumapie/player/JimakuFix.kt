@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.kumapie.data.Jimaku
 
-class JimakuFix(private val live: LiveLines, private val prefs: SharedPreferences, private val show: String, private val episode: Int?, private val file: String) {
+class JimakuFix(private val live: LiveLines, private val prefs: SharedPreferences, private val show: String, private val episode: Int?, private val file: String, private val id: String? = null) {
     var files by mutableStateOf<List<Pair<String, String>>?>(null)
         private set
     var busy by mutableStateOf(false)
@@ -15,12 +15,12 @@ class JimakuFix(private val live: LiveLines, private val prefs: SharedPreference
     private val key get() = prefs.getString("jimaku_key", "").orEmpty()
     private val songs get() = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true)
 
-    suspend fun retry(): String? = attempt { Jimaku.lines(key, show, null, episode, file, songs = songs) }
+    suspend fun retry(): String? = attempt { Jimaku.lines(key, show, null, episode, file, songs = songs, id = id) }
 
     suspend fun open(): String? {
         if (busy) return null
         busy = true
-        val r = try { io { Jimaku.files(key, show, null, episode, file) } } finally { busy = false }
+        val r = try { io { Jimaku.files(key, show, null, episode, file, id) } } finally { busy = false }
         files = r.getOrNull()?.takeIf { it.isNotEmpty() }
         return if (files == null) Jimaku.why(show, episode, r.exceptionOrNull()) else null
     }

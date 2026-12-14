@@ -101,7 +101,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     DisposableEffect(Unit) { onDispose { s?.leave(); s?.close() } }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { s?.leave() }
     LaunchedEffect(live) { live.run() }
-    val fix = remember(live) { io.github.pedrubik2000.kumapie.player.JimakuFix(live, library.settings.prefs, query["show"].orEmpty(), io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(query["id"].orEmpty()), file) }
+    val fix = remember(live) { io.github.pedrubik2000.kumapie.player.JimakuFix(live, library.settings.prefs, query["show"].orEmpty(), io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(query["id"].orEmpty()), file, query["id"]) }
     var why by remember(live) { mutableStateOf<String?>(null) }
     LaunchedEffect(live.noLines) { if (live.noLines) why = error ?: io.github.pedrubik2000.kumapie.data.Jimaku.why(query["show"].orEmpty(), io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(query["id"].orEmpty()), null) }
     DisposableEffect(Unit) {

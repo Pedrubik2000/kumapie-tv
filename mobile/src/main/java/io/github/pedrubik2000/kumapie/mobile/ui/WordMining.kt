@@ -80,7 +80,7 @@ internal object WordMining {
 
     private suspend fun removeCard(app: Context, library: Library, ctl: SceneController, note: Long) {
         val known = library.languages.of(ctl.lang).known
-        if (!known.removeMined(note)) return
+        if (!known.removeMined(note)) return Toast.makeText(app, tr("Couldn't remove the card"), Toast.LENGTH_SHORT).show()
         repaintWords(ctl, known)
         Toast.makeText(app, tr("Card removed"), Toast.LENGTH_SHORT).show()
     }

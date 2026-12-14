@@ -195,6 +195,7 @@ private fun WordBlock(card: SrsCard, shown: Boolean, font: androidx.compose.ui.t
 }
 
 private const val SENSES = 3
+private const val LONG_OK = 1
 private val RATE_KEYS = listOf(Key.DirectionLeft, Key.DirectionDown, Key.DirectionRight, Key.DirectionUp)
 private val RATE_ARROWS = listOf("←", "↓", "→", "↑")
 
@@ -205,6 +206,7 @@ private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Uni
         val n = RATE_KEYS.indexOf(e.key)
         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter
         when {
+            e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == LONG_OK && ok && onDelete != null -> { onDelete(); true }
             e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount > 0 -> n >= 0 || ok || (onDelete != null && e.key == Key.Menu)
             onDelete != null && e.key == Key.Menu -> { onDelete(); true }
             n >= 0 -> { onRate(n + 1); true }
@@ -226,7 +228,7 @@ private fun RateKeys(first: FocusRequester, listen: Boolean, onListen: () -> Uni
             Caps(tr("Listen"), color = Colors.dim)
         }
         if (onDelete != null) Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("MENU", color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.mono,
+            Text("hold OK", color = Colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.mono,
                 modifier = Modifier.background(block(14)).padding(horizontal = 8.dp, vertical = 3.dp))
             Caps(tr("Delete card"), color = Colors.dim)
         }

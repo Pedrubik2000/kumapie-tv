@@ -394,4 +394,6 @@ internal val esTv: Map<String, String> = mapOf(
     "It leaves your reviews. Its review history stays in Stats." to "Sale de tus repasos. Su historial sigue en Estadísticas.",
     "Added · hold ↑ again to undo" to "Añadida · mantén ↑ otra vez para deshacer",
     "Remove card" to "Quitar tarjeta",
+    "Already in your reviews · hold ↑ again to remove" to "Ya está en tus repasos · mantén ↑ otra vez para quitarla",
+    "Couldn't remove the card" to "No se pudo quitar la tarjeta",
 )

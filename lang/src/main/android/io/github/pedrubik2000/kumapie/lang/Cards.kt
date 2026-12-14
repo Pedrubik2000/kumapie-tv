@@ -192,9 +192,9 @@ class SrsCards(private val context: Context) : Cards {
 
     fun remove(nid: Long): Boolean {
         for ((_, s) in stores()) {
-            val c = s.cards(listOf(nid)).firstOrNull() ?: continue
+            val c = s.card(nid) ?: s.cards(listOf(nid)).firstOrNull() ?: continue
             CardDelete.delete(s, c.id)
-            runCatching { DeviceSync.soon(context) }
+            DeviceSync.soon(context)
             return true
         }
         return false

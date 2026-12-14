@@ -35,7 +35,7 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
     val picked = pickedCard(ctl, picker)
     val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
     val shown = picker.isOpen && picker.cardOpen
-    val removable = picker.isOpen && own && picker.selected?.word?.let { k -> runCatching { TvMining.languages.of(ctl.lang).known.minedNote(k) != null }.getOrDefault(false) } == true
+    val removable = picker.isOpen && !rating.fresh && picker.selected?.word?.let { k -> runCatching { TvMining.languages.of(ctl.lang).known.minedNote(k) != null }.getOrDefault(false) } == true
     val mine = if (rating.fresh) "Undo" else if (own) "Add to reviews" else "Add to Anki"
     val bigger = when {
         !shown -> null

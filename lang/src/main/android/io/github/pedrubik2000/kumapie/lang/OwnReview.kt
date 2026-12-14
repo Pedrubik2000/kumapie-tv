@@ -15,7 +15,11 @@ fun ownReview(context: android.content.Context, lang: String, reviewedOnly: Bool
     return ReviewSource(
         due = { withContext(Dispatchers.IO) { own.due(reviewedOnly = reviewedOnly).map { reviewCard(context, it) } } },
         rate = { c, r -> withContext(Dispatchers.IO) { own.rate(c.id, r) } },
-        delete = { c -> withContext(Dispatchers.IO) { kumahub.srs.CardDelete.delete(own.srs, c.id); runCatching { DeviceSync.soon(context.applicationContext) } } },
+        delete = { c -> withContext(Dispatchers.IO) {
+            kumahub.srs.CardDelete.delete(own.srs, c.id)
+            DeviceSync.soon(context.applicationContext)
+            LangKit.get(context, io.github.pedrubik2000.kumapie.data.Settings(context)).languages.of(lang).known.reloadCards()
+        } },
         details = { c -> withContext(Dispatchers.IO) { pitches(YomitanDictionaries.get(context), c.word, c.reading).takeIf { it.isNotEmpty() }?.let { c.copy(pitches = it) } ?: c } },
     )
 }

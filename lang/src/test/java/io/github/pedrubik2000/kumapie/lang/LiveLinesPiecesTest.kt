@@ -87,6 +87,8 @@ class LiveLinesPiecesTest {
         assertFalse(AloneStream.isHand(0.5))
         assertFalse(AloneStream.isHand(-1.0))
         assertTrue(AloneStream.isHand(-1.5))
+        assertFalse(AloneStream.isHand((1..10).fold(0f) { s, _ -> (s + -0.1).toFloat() }.toDouble()))
+        assertTrue(AloneStream.isHand(1.1))
     }
 
     @Test fun oldBigSavedOffsetsAreDroppedUnlessHandMade() {

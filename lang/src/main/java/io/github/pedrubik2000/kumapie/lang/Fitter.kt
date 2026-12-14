@@ -45,7 +45,7 @@ open class FitKeys {
 
     protected fun nudgeKey(prefs: SharedPreferences, id: String) = keptKey(prefs, id) + "|nudge"
 
-    fun handed(prefs: SharedPreferences, id: String) = flag(prefs, handKey(prefs, id))
+    fun handed(prefs: SharedPreferences, id: String) = flag(prefs, handKey(prefs, id)) && isHand(nudge(prefs, id))
 
     private fun keptKey(prefs: SharedPreferences, id: String) = offKey(id, prefs.getString(fileKey(id), "").orEmpty())
 
@@ -64,7 +64,7 @@ open class FitKeys {
         return was
     }
 
-    fun isHand(total: Double) = kotlin.math.abs(total) > 1.0
+    fun isHand(total: Double) = kotlin.math.abs(Math.round(total * 100) / 100.0) > 1.0
 
     fun shift(ctl: io.github.pedrubik2000.kumapie.player.SceneController, prefs: SharedPreferences, by: Double) {
         ctl.shift(by)

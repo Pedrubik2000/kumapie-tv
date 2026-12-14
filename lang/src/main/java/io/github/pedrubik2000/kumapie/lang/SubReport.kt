@@ -36,14 +36,14 @@ object SubReports {
 
     fun of(ctl: SceneController, prefs: SharedPreferences, shift: Double? = null): SubReport {
         val id = ctl.episode.id
-        val file = prefs.getString(AloneStream.fileKey(id), "").orEmpty()
-        val key = AloneStream.offKey(id, file)
+        val file = prefs.getString(FitKeys.fileKey(id), "").orEmpty()
+        val key = FitKeys.offKey(id, file)
         val titleId = io.github.pedrubik2000.kumapie.data.Addons.titleOf(io.github.pedrubik2000.kumapie.data.StreamedEpisode.addonId(id))
         val (now, next) = cues(ctl, ctl.position)
         return SubReport(clean(ctl.episode.show), clean(titleId),
             anilistOf(prefs, id),
-            AloneStream.episodeNumber(id), if (io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(id)) "jimaku" else "pc", fileName(file),
-            shift ?: prefs.getFloat(key, 0f).toDouble(), AloneStream.nudge(prefs, id), clean(key),
+            FitKeys.episodeNumber(id), if (io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(id)) "jimaku" else "pc", fileName(file),
+            shift ?: prefs.getFloat(key, 0f).toDouble(), FitKeys.nudge(prefs, id), clean(key),
             ctl.position, now, next, mediaName(ctl.episode.video))
     }
 

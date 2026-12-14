@@ -192,11 +192,17 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         ctl.togglePauseAtSceneStart()
         say(if (ctl.pauseAtSceneStart) "Pause before line: on" else "Pause before line: off")
     }
+    fun report() {
+        val env = io.github.pedrubik2000.kumapie.lang.CrashEnv("pc", System.getProperty("os.name").orEmpty(), System.getProperty("os.version").orEmpty(), System.getProperty("os.arch").orEmpty(),
+            "desktop", System.getProperty("jpackage.app-version") ?: "dev")
+        browse(io.github.pedrubik2000.kumapie.lang.SubReports.send(io.github.pedrubik2000.kumapie.lang.SubReports.of(ctl, settings.prefs), env).issue)
+        say("Opened a ready-filled report in your browser")
+    }
     fun slow() { ctl.toggleSlow(); say(if (ctl.slow) "Speed 0.75×" else "Speed 1×") }
     fun mode(m: io.github.pedrubik2000.kumapie.data.Subtitles) { ctl.changeSubtitles(m); say("Subtitles: " + MENU_MODES.first { it.first == m }.second) }
     fun replay() { Hd.pc.hidePopup(); close(); ctl.replayLine(); if (!ctl.playing) ctl.togglePlay() }
     fun skip(s: io.github.pedrubik2000.kumapie.player.Song) { ctl.seekTo(s.end); say(if (s.ending) "Ending skipped" else "Intro skipped") }
-    val actions = MenuActions(::togglePause, ::togglePrimed, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::skip)
+    val actions = MenuActions(::togglePause, ::togglePrimed, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::report, ::skip)
 
     LaunchedEffect(Unit) {
         player.open(episode.video)

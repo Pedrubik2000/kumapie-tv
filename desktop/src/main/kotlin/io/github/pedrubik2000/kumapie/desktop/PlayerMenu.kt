@@ -35,7 +35,7 @@ private const val SONG_AHEAD_S = 10.0
 
 
 internal class MenuActions(val togglePause: () -> Unit, val togglePrimed: () -> Unit, val nudge: (Double) -> Unit, val reset: () -> Unit, val slow: () -> Unit,
-    val mode: (Subtitles) -> Unit, val audio: (Int) -> Unit, val replay: () -> Unit, val skip: (Song) -> Unit)
+    val mode: (Subtitles) -> Unit, val audio: (Int) -> Unit, val replay: () -> Unit, val report: () -> Unit, val skip: (Song) -> Unit)
 
 @Composable
 internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double, act: MenuActions, modifier: Modifier) {
@@ -74,6 +74,7 @@ internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double,
             player.audioTracks.forEach { (id, t) -> MenuChip(t.take(28), player.audioTrack == id) { act.audio(id) } }
         }
         MenuRow("Replay line", "R", Modifier.clicks(act.replay)) {}
+        MenuRow("Report subtitle timing", null, Modifier.clicks(act.report)) {}
         nextSong(ctl.songs, ctl.position)?.let { s ->
             MenuRow(if (s.ending) "Skip ending" else "Skip intro", "I", Modifier.clicks { act.skip(s) }) {
                 Line("${clock(s.start)} – ${clock(s.end)}", Look.mono)

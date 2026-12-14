@@ -15,6 +15,7 @@ data class Mine(
     val nextEp: Int = 0, val nextAt: Long = 0,
 ) {
     val watching get() = status == "CURRENT" || status == "REPEATING"
+    val finished get() = status == "COMPLETED" || (status != "REPEATING" && episodes?.let { it > 0 && progress >= it } == true)
 }
 
 object AniListLists {

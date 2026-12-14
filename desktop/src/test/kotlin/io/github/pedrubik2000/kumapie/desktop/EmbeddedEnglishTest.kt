@@ -64,6 +64,14 @@ class EmbeddedEnglishTest {
     }
 
     @Test
+    fun aSignsTrackLabelledFullSubsDoesNotReplaceVlc() {
+        fun line(t: Double) = io.github.pedrubik2000.kumapie.data.Jimaku.Line(t, t + 1, "x")
+        val japanese = (0 until 30).map { it * 10.0 }
+        assertEquals(false, EmbeddedEnglish.dialogue(listOf(line(5.0), line(250.0)), japanese))
+        assertEquals(true, EmbeddedEnglish.dialogue((0 until 25).map { line(it * 10.0 + 1) }, japanese))
+    }
+
+    @Test
     fun aStreamCutShortIsRetriedNotDone() {
         val file = mkv()
         val whole = file.readBytes()

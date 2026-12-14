@@ -109,6 +109,12 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
 
         private fun cues(t: Mkv.Track) = english(Jimaku.cues(if (t.codec == "S_TEXT/UTF8") "x.srt" else "x.ass", Mkv.text(t).toByteArray(), Jimaku::plain))
 
+        internal fun dialogue(english: List<Jimaku.Line>, japanese: List<Double>): Boolean {
+            val from = english.minOfOrNull { it.start } ?: return false
+            val to = english.maxOf { it.end }
+            return english.size * 3 >= japanese.count { it in from..to }
+        }
+
         internal fun english(lines: List<Jimaku.Line>) = lines.takeIf { l -> l.count { KANA.containsMatchIn(it.text) } * 2 < l.size }.orEmpty()
 
         private fun english(url: String): Pair<MkvIndex.Head, MkvIndex.Track>? {
@@ -124,8 +130,9 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
 
         suspend fun follow(url: String, ctl: SceneController, found: () -> Unit) {
             fun land(lines: List<Jimaku.Line>) = ctl.rejoin(Jimaku.withEnglish(ctl.scenes, lines), emptySet())
+            fun enough(lines: List<Jimaku.Line>) = dialogue(lines, ctl.scenes.flatMap { s -> s.cues.map { it.start } })
             if (url.startsWith("file:")) {
-                val lines = withContext(Dispatchers.IO) { runCatching { whole(url) }.getOrNull() } ?: return
+                val lines = withContext(Dispatchers.IO) { runCatching { whole(url) }.getOrNull() }?.takeIf(::enough) ?: return
                 found()
                 land(lines)
                 return
@@ -136,7 +143,7 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
             while (true) {
                 val now = (ctl.position * 1000).toLong()
                 val got = withContext(Dispatchers.IO) { runCatching { english.lines(now) } }
-                got.getOrNull()?.takeIf { it.isNotEmpty() }?.let { if (!shown) { shown = true; found() }; land(it) }
+                got.getOrNull()?.takeIf { it.isNotEmpty() && (shown || enough(it)) }?.let { if (!shown) { shown = true; found() }; land(it) }
                 wait = if (got.isFailure) minOf(wait * 2, MAX_WAIT) else EVERY_POLL
                 delay(wait)
             }

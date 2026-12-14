@@ -27,10 +27,10 @@ class AloneStream(
     private val songs = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true)
 
     val live = LiveLines(player, jimaku = {
-        runCatching { Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, duration = ::duration, songs = songs, id = id) }
+        runCatching { Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, duration = ::duration, songs = songs, id = id, prefs = prefs) }
             .onFailure { onError(it.message) }.getOrDefault(emptyList()).map { Triple(it.start, it.end, it.text) }
     }, others = { skip ->
-        Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, skip, songs = songs, id = id).map { Triple(it.start, it.end, it.text) }
+        Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, skip, songs = songs, id = id, prefs = prefs).map { Triple(it.start, it.end, it.text) }
     }, switched = { l -> Jimaku.keep(show, null, episodeNumber(id), file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true, songs = songs) })
 
     private val fit = Fitter(prefs, id, file, keepsPlace, live)
@@ -205,7 +205,7 @@ class AloneStream(
             if (key.isBlank() || !model.splitterReady) return
             for ((show, e) in going.take(max)) runCatching {
                 val t = android.os.SystemClock.elapsedRealtime()
-                val lines = kotlinx.coroutines.runBlocking { Jimaku.lines(key, show.title, null, episodeNumber(e.id), prefs.getString(fileKey(e.id), "").orEmpty(), songs = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true), id = e.id) }
+                val lines = kotlinx.coroutines.runBlocking { Jimaku.lines(key, show.title, null, episodeNumber(e.id), prefs.getString(fileKey(e.id), "").orEmpty(), songs = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true), id = e.id, prefs = prefs) }
                 if (lines.isNotEmpty()) model.words(lines.map { it.text }, background = true)
                 android.util.Log.i("kumapie", "prefetched ${show.title} ${e.id}: ${lines.size} lines in ${android.os.SystemClock.elapsedRealtime() - t} ms")
             }

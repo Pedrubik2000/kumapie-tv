@@ -49,6 +49,7 @@ class AloneStreamTest {
         assertEquals("alone_off_kitsu:46474:3", AloneStream.offKey("kitsu:46474:3"))
         assertEquals(3, AloneStream.episodeNumber("kitsu:46474:3"))
         assertNull(AloneStream.episodeNumber("tt0245429"))
+        assertNull(AloneStream.episodeNumber("kitsu:6439"))
     }
 }
 

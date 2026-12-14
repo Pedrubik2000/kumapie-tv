@@ -93,7 +93,6 @@ class MainActivity : ComponentActivity() {
         window.decorView.postDelayed({ if (!io.github.pedrubik2000.kumapie.data.Playing.holds()) Thread { io.github.pedrubik2000.kumapie.lang.AloneStream.prefetch(applicationContext, settings.prefs,
             io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs).goingNow()) }.apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start() }, 20000)
         io.github.pedrubik2000.kumapie.data.Jimaku.cache = cacheDir
-        io.github.pedrubik2000.kumapie.data.Jimaku.prefs = settings.prefs
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
         setContent { KumapieTheme { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides io.github.pedrubik2000.kumapie.ui.TvScroll) { App(settings) } } }
     }

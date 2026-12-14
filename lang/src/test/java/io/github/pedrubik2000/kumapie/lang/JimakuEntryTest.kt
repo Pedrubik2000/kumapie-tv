@@ -16,21 +16,28 @@ class JimakuEntryTest {
 
     @Test fun exactNameWinsOverTheSpecialListedFirst() {
         val seen = LinkedHashMap<Int, String>()
-        val got = Jimaku.walk(entries, "Inu x Boku SS", seen, ::files)
+        val got = Jimaku.walk(entries, "Inu x Boku SS", EPISODE, seen, ::files)
         assertEquals(listOf("Inu x Boku SS - 01.srt" to "e1"), got)
         assertEquals(listOf(392), seen.keys.toList())
     }
 
     @Test fun walkContinuesPastAnEntryWithoutTheEpisode() {
         val seen = LinkedHashMap<Int, String>()
-        val got = Jimaku.walk(entries, "something else", seen, ::files)
+        val got = Jimaku.walk(entries, "something else", EPISODE, seen, ::files)
         assertEquals("e1", got?.single()?.second)
         assertEquals(listOf(5817, 392), seen.keys.toList())
     }
 
+    @Test fun zipOnlyEntryLosesToOneWithTheEpisodeFile() {
+        val pack = listOf("pack.zip" to "z")
+        val got = Jimaku.walk(entries, "Inu x Boku SS Special", EPISODE, LinkedHashMap()) { if (it == 5817) pack else files(it) }
+        assertEquals("e1", got?.single()?.second)
+        assertEquals(pack, Jimaku.walk(entries.take(1), "x", EPISODE, LinkedHashMap()) { pack })
+    }
+
     @Test fun noEntryHasTheEpisode() {
         val seen = LinkedHashMap<Int, String>()
-        assertNull(Jimaku.walk(entries, "Inu x Boku SS", seen) { emptyList() })
+        assertNull(Jimaku.walk(entries, "Inu x Boku SS", EPISODE, seen) { emptyList() })
         assertEquals("Jimaku: Inu x Boku SS has no file for episode 1", Jimaku.noFile(seen.values.first(), EPISODE))
     }
 

@@ -15,12 +15,12 @@ class JimakuFix(private val live: LiveLines, private val prefs: SharedPreference
     private val key get() = prefs.getString("jimaku_key", "").orEmpty()
     private val songs get() = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true)
 
-    suspend fun retry(): String? = attempt { Jimaku.lines(key, show, null, episode, file, songs = songs, id = id) }
+    suspend fun retry(): String? = attempt { Jimaku.lines(key, show, null, episode, file, songs = songs, id = id, prefs = prefs) }
 
     suspend fun open(): String? {
         if (busy) return null
         busy = true
-        val r = try { io { Jimaku.files(key, show, null, episode, file, id) } } finally { busy = false }
+        val r = try { io { Jimaku.files(key, show, null, episode, file, id, prefs) } } finally { busy = false }
         files = r.getOrNull()?.takeIf { it.isNotEmpty() }
         return if (files == null) Jimaku.why(show, episode, r.exceptionOrNull()) else null
     }

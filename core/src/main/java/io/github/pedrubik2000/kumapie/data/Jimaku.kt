@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import android.content.SharedPreferences
 import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -20,14 +21,14 @@ object Jimaku {
 
     data class Line(val start: Double, val end: Double, val text: String)
 
-    suspend fun lines(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false, id: String? = null): List<Line> {
+    suspend fun lines(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false, id: String? = null, prefs: SharedPreferences? = null): List<Line> {
         if (key.isBlank()) error("Jimaku needs your API key (free, jimaku.cc): add it in Settings")
-        if (skip > 0) return fetch(key, show, season, episode, videoName, skip, songs = songs, id = id)
+        if (skip > 0) return fetch(key, show, season, episode, videoName, skip, songs = songs, id = id, prefs = prefs)
         val saved = savedFile(show, season, episode, videoName, songs)
         if (saved != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saved.takeIf { it.exists() }?.let { f ->
             runCatching { org.json.JSONArray(f.readText()).let { a -> (0 until a.length()).map { a.getJSONArray(it).let { l -> Line(l.getDouble(0), l.getDouble(1), l.getString(2)) } } } }
                 .getOrNull() } }?.takeIf { fitsLength(it, duration()) }?.let(::japanese)?.takeIf { it.isNotEmpty() }?.let { return it }
-        return fetch(key, show, season, episode, videoName, 0, duration, songs, id).also { keep(show, season, episode, videoName, it, songs = songs) }
+        return fetch(key, show, season, episode, videoName, 0, duration, songs, id, prefs).also { keep(show, season, episode, videoName, it, songs = songs) }
     }
 
     fun keep(show: String, season: Int?, episode: Int?, videoName: String, lines: List<Line>, fitted: Boolean = false, songs: Boolean = false) {
@@ -40,7 +41,7 @@ object Jimaku {
     }
 
     private fun savedFile(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean) =
-        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|3${if (songs) "s" else ""}".hashCode().toUInt() + ".json") }
+        cache?.let { java.io.File(it, "jimaku/" + "$show|$season|$episode|$videoName|4${if (songs) "s" else ""}".hashCode().toUInt() + ".json") }
 
     private fun releaseFile(show: String) = cache?.let { java.io.File(it, "jimaku/release-" + show.hashCode().toUInt() + ".txt") }
     private fun release(show: String) = releaseFile(show)?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }.orEmpty()
@@ -49,29 +50,37 @@ object Jimaku {
 
     @Volatile var cache: java.io.File? = null
 
-    @Volatile var prefs: android.content.SharedPreferences? = null
-
-    suspend fun files(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", id: String? = null): List<Pair<String, String>> {
+    suspend fun files(key: String, show: String, season: Int?, episode: Int?, videoName: String = "", id: String? = null, prefs: SharedPreferences? = null): List<Pair<String, String>> {
         if (key.isBlank()) error("Jimaku needs your API key (free, jimaku.cc): add it in Settings")
+        val missed = "$show|$episode"
+        misses[missed]?.takeIf { System.currentTimeMillis() - it.first < MISS_MS }?.let { m -> if (episode != null && m.second.isNotEmpty()) error(noFile(m.second, episode)) else return emptyList() }
         val seen = LinkedHashMap<Int, String>()
+        val ran = HashSet<String>()
         suspend fun search(q: String, name: String): List<Pair<String, String>>? {
+            if (!ran.add(q)) return null
             val found = JSONArray(BodyText.text(get("$API/entries/search?anime=true&$q", key)))
-            return walk((0 until found.length()).map { found.getJSONObject(it) }, name, seen) { entry ->
+            return walk((0 until found.length()).map { found.getJSONObject(it) }, name, episode, seen) { entry ->
                 val files = JSONArray(BodyText.text(get("$API/entries/$entry/files", key)))
                 rank((0 until files.length()).map { files.getJSONObject(it).let { f -> f.getString("name") to f.getString("url") } }, episode, videoName, release(show))
             }
         }
-        val mapped = id?.let { i -> prefs?.let { p -> runCatching { AniList.idOfKitsu(i, p) }.getOrNull() } }
+        val mapped = if (id != null && prefs != null) try { AniList.idOfKitsu(id, prefs) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } else null
         mapped?.let { search("anilist_id=$it", show)?.let { r -> return r } }
-        search("query=${enc(show)}", show)?.let { return it }
-        val media = runCatching { anilist(show, season) }.getOrNull()
-        if (media != null) {
-            search("anilist_id=${media.first}", show)?.let { return it }
-            for (t in media.second) search("query=${enc(t)}", t)?.let { return it }
+        if (seen.isEmpty()) {
+            search("query=${enc(show)}", show)?.let { return it }
+            val media = runCatching { anilist(show, season) }.getOrNull()
+            if (media != null) {
+                search("anilist_id=${media.first}", show)?.let { return it }
+                for (t in media.second) search("query=${enc(t)}", t)?.let { return it }
+            }
         }
+        misses[missed] = System.currentTimeMillis() to seen.values.firstOrNull().orEmpty()
         if (episode != null && seen.isNotEmpty()) error(noFile(seen.values.first(), episode))
         return emptyList()
     }
+
+    private val misses = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
+    private const val MISS_MS = 600_000L
 
     fun noFile(entry: String, episode: Int) = tr("Jimaku: %1\$s has no file for episode %2\$d", entry, episode)
 
@@ -81,14 +90,19 @@ object Jimaku {
 
     const val ENTRIES = 4
 
-    inline fun walk(entries: List<JSONObject>, query: String, seen: MutableMap<Int, String>, files: (Int) -> List<Pair<String, String>>): List<Pair<String, String>>? {
+    fun direct(files: List<Pair<String, String>>, episode: Int?) = files.any { (n, _) -> !n.lowercase().endsWith(".zip") && (episode == null || numbers(n).second == episode) }
+
+    inline fun walk(entries: List<JSONObject>, query: String, episode: Int?, seen: MutableMap<Int, String>, files: (Int) -> List<Pair<String, String>>): List<Pair<String, String>>? {
         val first = entries.sortedBy { e -> if (listOf("name", "english_name", "japanese_name").any { same(e.optString(it), query) }) 0 else 1 }
+        var zipOnly: List<Pair<String, String>>? = null
         for (e in first.take(ENTRIES)) {
             val n = e.getInt("id")
             if (seen.put(n, e.optString("name")) != null) continue
-            files(n).takeIf { it.isNotEmpty() }?.let { return it }
+            val f = files(n)
+            if (direct(f, episode)) return f
+            if (zipOnly == null && f.isNotEmpty()) zipOnly = f
         }
-        return null
+        return zipOnly
     }
 
     suspend fun picked(key: String, file: Pair<String, String>, show: String, season: Int?, episode: Int?, videoName: String = "", songs: Boolean = false): List<Line> {
@@ -102,8 +116,8 @@ object Jimaku {
     fun why(show: String, episode: Int?, error: Throwable?): String = error?.message?.takeIf { it.isNotBlank() }
         ?: if (episode == null) tr("Jimaku has no Japanese subtitles for %s", show) else tr("Jimaku has no Japanese subtitles for %1\$s episode %2\$d", show, episode)
 
-    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false, id: String? = null): List<Line> {
-        val ranked = files(key, show, season, episode, videoName, id)
+    private suspend fun fetch(key: String, show: String, season: Int?, episode: Int?, videoName: String, skip: Int = 0, duration: suspend () -> Double? = { null }, songs: Boolean = false, id: String? = null, prefs: SharedPreferences? = null): List<Line> {
+        val ranked = files(key, show, season, episode, videoName, id, prefs)
         if (ranked.isEmpty()) return emptyList()
         if (skip > 0) return ranked.getOrNull(skip)?.let { f -> japanese(attempt(key, f, episode, songs).orEmpty()).orEmpty().also { lastName = f.first } }.orEmpty()
         var best: Triple<Int, String, List<Line>>? = null

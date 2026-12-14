@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 class PcFit(private val prefs: SharedPreferences, id: String, key: String, show: String, episode: Int?, file: String, songs: Boolean, lines: List<Jimaku.Line>) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val live = LiveLines(null, jimaku = { lines.map { Triple(it.start, it.end, it.text) } }, others = { skip ->
-        Jimaku.lines(key, show, null, episode, file, skip, songs = songs, id = id).map { Triple(it.start, it.end, it.text) }
+        Jimaku.lines(key, show, null, episode, file, skip, songs = songs, id = id, prefs = prefs).map { Triple(it.start, it.end, it.text) }
     }, switched = { l -> Jimaku.keep(show, null, episode, file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true, songs = songs) })
     private val fitter = Fitter(prefs, id, file, true, live)
     private var built = 0.0

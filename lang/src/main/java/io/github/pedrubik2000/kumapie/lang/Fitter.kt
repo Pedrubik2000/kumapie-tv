@@ -77,7 +77,7 @@ open class FitKeys {
 
     fun fileKey(id: String) = "alone_file_" + Addons.titleOf(StreamedEpisode.addonId(id))
 
-    fun episodeNumber(id: String) = id.substringAfterLast(':').toIntOrNull()
+    fun episodeNumber(id: String) = id.split(':').takeIf { it.size >= 3 }?.last()?.toIntOrNull()
 
     fun ownOffset(all: Map<String, *>, id: String, file: String): Double? =
         (all[offKey(id, file)] as? Number)?.toFloat()?.takeIf { it != 0f || isTrue(all[offKey(id, file) + FIT]) }?.toDouble()

@@ -30,19 +30,19 @@ internal fun DevicesStep(stage: Int, setStage: (Int) -> Unit, from: String?, joi
     val back = { PcHub.restore(before); setStage(0) }
     when (stage) {
         0 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tile("Pair", false, null, "Copy your settings, cards and dictionaries from kumapie on your tablet, phone or another PC.") {
+            Tile("Yes, pair with it", false, null, "Copy your settings, cards and dictionaries from kumapie on your tablet, phone or another PC.") {
                 Button("Find my device", primary = true) { before = PcHub.snapshot(); if (PcHub.on) PcHub.turnOff(); setStage(1) }
             }
-            Tile("This is my first device", false, null, "This PC stays the main device. Your other devices pair with it later.") {
+            Tile("No, this is my first", false, null, "This PC becomes the main device. Pair your other devices with it later.") {
                 Button("Continue") { if (!PcHub.on && !PcSync.peer.paired()) PcHub.turnOn(); next() }
             }
         }
         1 -> PairRows(back) { joined(PcSync.prefsForHub.get(PeerSync.NAME) ?: "your other device"); DictsCopy.start(); setStage(2) }
         else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tile("Keep ${from ?: "it"} as main", true, "recommended", "This PC syncs through it. Nothing changes on your other devices.") {
+            Tile("Keep ${from ?: "it"} as the main device", true, "recommended", "This PC syncs through it. Nothing changes on your other devices.") {
                 Button("Keep ${from ?: "it"}", primary = true) { next() }
             }
-            Tile("Make this PC the main device", false, null, "This PC then has to stay on. Afterwards pair your other devices with ${PcHub.addresses.joinToString(" or ")} in their sync settings.") {
+            Tile("Make this PC the main device", false, null, "This PC then has to stay on. Then pair your other devices with this PC (${PcHub.addresses.joinToString(" or ")}) in their sync settings.") {
                 Button("Make this PC main") { PcHub.turnOn(); next() }
             }
         }

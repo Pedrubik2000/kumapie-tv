@@ -91,7 +91,7 @@ object DictsCopy {
                     DictTake.take(dicts, hub, me, secret, d, theirs) { got, total -> line = "Copying dictionaries ${i + 1} of ${todo.size}: ${d.title} ${if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0}%" }
                 }
                 line = if (todo.isEmpty()) "" else "Dictionaries copied from ${PcSync.prefsForHub.get(PeerSync.NAME) ?: "your other device"}"
-            }.onFailure { line = "Couldn't copy the dictionaries: ${it.message}. Take them from Settings." }
+            }.onFailure { System.err.println("kumapie: dictionary copy: $it"); line = "Couldn't copy the dictionaries from ${PcSync.prefsForHub.get(PeerSync.NAME) ?: "your other device"}. Try again in Settings › Dictionaries." }
         }
     }
 }

@@ -126,7 +126,7 @@ class VlcPlayer : ExoPlayer {
 
     private fun subTrack(): Int {
         val tracks = mp.subpictures().trackDescriptions().filter { it.id() != -1 }.sortedBy { PARTIAL.containsMatchIn(it.description().orEmpty()) }
-        return (tracks.firstOrNull { ENGLISH.containsMatchIn(it.description().orEmpty()) } ?: tracks.firstOrNull())?.id() ?: -1
+        return tracks.firstOrNull { ENGLISH.containsMatchIn(it.description().orEmpty()) }?.id() ?: -1
     }
 
     var audioTracks by androidx.compose.runtime.mutableStateOf<List<Pair<Int, String>>>(emptyList())

@@ -188,11 +188,15 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         ctl.togglePauseAtSceneEnd()
         say(if (ctl.pauseAtSceneEnd) "Pause after each line: on" else "Pause after each line: off")
     }
+    fun togglePrimed() {
+        ctl.togglePauseAtSceneStart()
+        say(if (ctl.pauseAtSceneStart) "Pause before line: on" else "Pause before line: off")
+    }
     fun slow() { ctl.toggleSlow(); say(if (ctl.slow) "Speed 0.75×" else "Speed 1×") }
     fun mode(m: io.github.pedrubik2000.kumapie.data.Subtitles) { ctl.changeSubtitles(m); say("Subtitles: " + MENU_MODES.first { it.first == m }.second) }
     fun replay() { Hd.pc.hidePopup(); close(); ctl.replayLine(); if (!ctl.playing) ctl.togglePlay() }
     fun skip(s: io.github.pedrubik2000.kumapie.player.Song) { ctl.seekTo(s.end); say(if (s.ending) "Ending skipped" else "Intro skipped") }
-    val actions = MenuActions(::togglePause, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::skip)
+    val actions = MenuActions(::togglePause, ::togglePrimed, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::skip)
 
     LaunchedEffect(Unit) {
         player.open(episode.video)

@@ -34,7 +34,7 @@ private const val SONG_AHEAD_S = 10.0
 
 
 
-internal class MenuActions(val togglePause: () -> Unit, val nudge: (Double) -> Unit, val reset: () -> Unit, val slow: () -> Unit,
+internal class MenuActions(val togglePause: () -> Unit, val togglePrimed: () -> Unit, val nudge: (Double) -> Unit, val reset: () -> Unit, val slow: () -> Unit,
     val mode: (Subtitles) -> Unit, val audio: (Int) -> Unit, val replay: () -> Unit, val skip: (Song) -> Unit)
 
 @Composable
@@ -47,6 +47,9 @@ internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double,
         }
         MenuRow("Pause after each line", "P") {
             MenuChip(if (ctl.pauseAtSceneEnd) "On" else "Off", ctl.pauseAtSceneEnd, act.togglePause)
+        }
+        MenuRow("Pause before line", null) {
+            MenuChip(if (ctl.pauseAtSceneStart) "On" else "Off", ctl.pauseAtSceneStart, act.togglePrimed)
         }
         Column(Modifier.fillMaxWidth().background(block(8)).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

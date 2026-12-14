@@ -82,7 +82,10 @@ object LoopbackCards {
                 val media = api.media(o.optJSONArray("media"))
                 val card = o.getJSONObject("card")
                 val w = if (CardsTo.anki) requireNotNull(kumahub.srs.CardWire.read(card)) { "card: CardWire JSON whose key matches its word" }
-                    .also { CardsTo.send(CardsTo.fields(it), it.tags, Store.mediaDir) }
+                    .also {
+                        try { synchronized(Store.srs.mineLock) { CardsTo.send(CardsTo.fields(it), it.tags, Store.mediaDir) } }
+                        finally { media.keys().forEach { n -> if (media.getString(n) == "added") File(Store.mediaDir, n).delete() } }
+                    }
                 else api.put(card)
                 200 to JSONObject().put("key", w.key).put("word", w.word).put("media", media)
             }

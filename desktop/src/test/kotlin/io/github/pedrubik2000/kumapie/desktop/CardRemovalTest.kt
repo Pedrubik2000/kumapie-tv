@@ -18,7 +18,7 @@ class CardRemovalTest {
     fun aRemovalNamesTheWordsSoThePlayerCanRepaintThem() {
         val before = CardRemoval.changed
         CardRemoval.done(listOf("犬[いぬ]"))
-        assertEquals(setOf("犬[いぬ]"), CardRemoval.removed)
+        assertEquals(setOf("犬[いぬ]"), CardRemoval.take())
         assertEquals(before + 1, CardRemoval.changed)
     }
 }

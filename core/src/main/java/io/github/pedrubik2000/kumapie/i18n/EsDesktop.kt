@@ -324,5 +324,7 @@ internal val esDesktop: Map<String, String> = mapOf(
     "Delete card" to "Eliminar tarjeta",
     "Delete this card?" to "¿Eliminar esta tarjeta?",
     "It leaves your reviews. Its review history stays in Stats." to "Sale de tus repasos. Su historial sigue en Estadísticas.",
+    "Couldn't remove the card" to "No se pudo quitar la tarjeta",
+    "Couldn't remove the card: %s" to "No se pudo quitar la tarjeta: %s",
     "Added · U to undo" to "Añadida · U para deshacer",
 )

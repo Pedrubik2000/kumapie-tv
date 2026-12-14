@@ -43,7 +43,8 @@ internal object CardsTo {
         private set
 
     fun route() {
-        Hd.pc.appAnki = if (anki) Hd::forward else Hd.anki::answer
+        Hd.pc.appAnki = if (anki) null else Hd.anki::answer
+        Hd.pc.ankiSeen = if (anki) Hd::peek else null
         if (!anki) return
         Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
         val mark = "$deck|$model|${preset.hashCode()}|${CardRemoval.MARK}"

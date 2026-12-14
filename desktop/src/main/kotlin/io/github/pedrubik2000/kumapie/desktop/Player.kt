@@ -36,7 +36,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -146,6 +148,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         val key = word() ?: return
         val w = ctl.words[key]
         if (!CardsTo.anki && w?.card != null && w.card != "u") { status = tr("Already in your reviews"); return }
+        CardRemoval.clear()
         val scene = ctl.scene
         val line = picker.line
         val logged = loggedWord(ctl, line, key)
@@ -162,7 +165,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second).also(CardRemoval::mined)
                 runCatching { wordLog().add(logged) }
             } }
-                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) tr("Sent to Anki · %s", CardsTo.deck) else tr("Added to your reviews") }
+                .onSuccess { ctl.words[key]?.let { CardRemoval.before(Store.cardWords(key, it.reading), it.card); ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) tr("Sent to Anki · %s", CardsTo.deck) else tr("Added to your reviews") }
                 .onFailure { status = if (it is Store.AlreadyThere) it.message else tr("Couldn't add: %s", it.message) }
         }
     }
@@ -228,8 +231,11 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     LaunchedEffect(picker.line, picker.seg, picker.isOpen) { status = null }
     LaunchedEffect(CardRemoval.minedAt) { if (System.currentTimeMillis() - CardRemoval.minedAt < 1_000) say(tr("Added · U to undo"), CardRemoval.UNDO_MS) }
     LaunchedEffect(CardRemoval.changed) {
-        val gone = CardRemoval.removed
-        ctl.words.toList().forEach { (k, w) -> if (w.card != null && w.card != "u" && Store.cardWords(k, w.reading).any { it in gone }) ctl.words[k] = w.copy(card = "u") }
+        val gone = CardRemoval.take()
+        ctl.words.toList().forEach { (k, w) ->
+            val forms = Store.cardWords(k, w.reading)
+            if (w.card != null && w.card != "u" && forms.any { it in gone } && forms.none { Store.srs.cardId(it) != null }) ctl.words[k] = w.copy(card = CardRemoval.priorCard(forms))
+        }
     }
     LaunchedEffect(picker.line, picker.seg, picker.cardOpen) {
         entry = null
@@ -253,9 +259,13 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             }
             if (editing != null) return@handler (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) endEdit(false) }
             if (e.type != KeyEventType.KeyDown) return@handler false
-            if (e.key == Key.U && CardRemoval.canUndo()) {
+            if (e.key == Key.U && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed && CardRemoval.canUndo()) {
                 Hd.pc.hidePopup()
-                scope.launch { if (withContext(Dispatchers.IO) { runCatching { CardRemoval.undo() }.getOrDefault(false) }) say(tr("Card removed")) }
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { CardRemoval.undo() } }
+                        .onSuccess { say(if (it) tr("Card removed") else tr("Couldn't remove the card")) }
+                        .onFailure { say(tr("Couldn't remove the card: %s", it.message ?: "$it")) }
+                }
                 return@handler true
             }
             if (HdImage.over && Hd.showing && e.key != Key.Escape) return@handler false

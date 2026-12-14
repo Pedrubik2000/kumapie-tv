@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import kumahub.srs.CardDelete
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 internal object CardRemoval {
     const val MARK = "kumapie::pc"
@@ -16,22 +18,30 @@ internal object CardRemoval {
         private set
     var minedAt by mutableLongStateOf(0L)
         private set
-    @Volatile var removed: Set<String> = emptySet()
-        private set
-    @Volatile private var last: Long? = null
+    private val gone = ConcurrentHashMap.newKeySet<String>()
+    private val prior = ConcurrentHashMap<String, String>()
+    private val last = AtomicReference<Long?>(null)
 
-    fun mined(id: Long, now: Long = System.currentTimeMillis()) { last = id; minedAt = now }
+    fun mined(id: Long, now: Long = System.currentTimeMillis()) { last.set(id); minedAt = now }
 
-    fun canUndo(now: Long = System.currentTimeMillis()) = last != null && now - minedAt <= UNDO_MS
+    fun clear() { last.set(null) }
+
+    fun before(forms: Collection<String>, card: String?) { forms.forEach { prior[it] = card.orEmpty() } }
+
+    fun priorCard(forms: Collection<String>): String = forms.firstNotNullOfOrNull { prior[it]?.ifEmpty { null } } ?: "u"
+
+    fun take(): Set<String> = gone.toSet().also { gone.removeAll(it) }
+
+    fun canUndo(now: Long = System.currentTimeMillis()) = last.get() != null && now - minedAt <= UNDO_MS
 
     fun undo(now: Long = System.currentTimeMillis()): Boolean {
-        val id = last?.takeIf { canUndo(now) } ?: return false
-        last = null
+        if (!canUndo(now)) return false
+        val id = last.getAndSet(null) ?: return false
         return removeNotes(listOf(id))
     }
 
-    fun done(words: Collection<String>) {
-        removed = words.toSet()
+    @Synchronized fun done(words: Collection<String>) {
+        gone.addAll(words)
         changed++
         dueNow = runCatching { Store.own.due().size }.getOrDefault(dueNow)
     }
@@ -46,8 +56,9 @@ internal object CardRemoval {
         val info = KnownSources.call("notesInfo", JSONObject().put("notes", JSONArray(ids))) as JSONArray
         val ours = (0 until info.length()).map(info::getJSONObject).filter { n -> n.optJSONArray("tags")?.let { t -> (0 until t.length()).any { t.getString(it) == MARK } } == true }
         if (ours.size != ids.size) return false
+        val words = ours.mapNotNull { it.optJSONObject("fields")?.optJSONObject("Word")?.optString("value")?.ifEmpty { null } }
         KnownSources.call("deleteNotes", JSONObject().put("notes", JSONArray(ours.map { it.getLong("noteId") })))
-        done(ours.map { it.getJSONObject("fields").getJSONObject("Word").getString("value") })
+        done(words)
         return true
     }
 }

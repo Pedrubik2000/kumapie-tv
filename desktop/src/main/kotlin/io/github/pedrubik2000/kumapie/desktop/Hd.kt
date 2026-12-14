@@ -45,12 +45,10 @@ object Hd {
         }
     }, { id, _ -> CardRemoval.mined(id) })
 
-    fun forward(request: JSONObject): JSONObject = runCatching {
-        val action = request.getString("action")
-        val result = KnownSources.call(action, request.optJSONObject("params") ?: JSONObject())
-        if (action == "addNote" && result is Number) CardRemoval.mined(result.toLong())
-        JSONObject().put("result", result).put("error", JSONObject.NULL)
-    }.getOrElse { JSONObject().put("result", JSONObject.NULL).put("error", it.message ?: it.toString()) }
+    fun peek(request: String, reply: String) {
+        if (JSONObject(request).optString("action") != "addNote") return
+        (JSONObject(reply).opt("result") as? Number)?.let { CardRemoval.mined(it.toLong()) }
+    }
 
     fun start() = Thread {
         runCatching { launch() }.onFailure { failed(it) }

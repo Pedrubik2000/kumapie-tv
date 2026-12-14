@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.hachidori.HachidoriPc
+import io.github.pedrubik2000.hachidori.PcHost
+import io.github.pedrubik2000.hachidori.PcSettingsWindow
 import io.github.pedrubik2000.hachidori.PcShared
 import io.github.pedrubik2000.hachidori.PcStore
 import io.github.pedrubik2000.hachidori.SETTINGS
@@ -53,8 +55,7 @@ object Hd {
     }
 
     private fun launch() {
-        val ext = listOfNotNull(System.getProperty("kumapie.hdext"), System.getProperty("compose.application.resources.dir")?.let { "$it/hachidori-ext" })
-            .map(::File).firstOrNull { File(it, "manifest.json").isFile }
+        val ext = PcHost.extension(System.getProperty("kumapie.hdext"), System.getProperty("compose.application.resources.dir")?.let { "$it/hachidori-ext" })
             ?: return run { problem = tr("Hachidori isn't packaged in this build") }
         val dll = System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map { File(it, "hachidori_native.dll") }.firstOrNull { it.isFile }
             ?: return run { problem = tr("hachidori_native.dll is missing") }
@@ -115,27 +116,13 @@ object Hd {
         if (!ready) return
         on = !on
         val want = on
-        if (!want) javax.swing.SwingUtilities.invokeLater { settingsWindow?.dispose() }
+        if (!want) settings.close()
         switcher.execute { runCatching { pc.enabled = want; if (want) { offMark.delete(); CardsTo.route() } else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; failed(it) } }
     }
 
-    private var settingsWindow: javax.swing.JFrame? = null
+    private val settings = PcSettingsWindow(pc) { tr("Hachidori settings") }
 
-    fun openSettings() = javax.swing.SwingUtilities.invokeLater {
-        settingsWindow?.let { it.state = java.awt.Frame.NORMAL; it.toFront(); return@invokeLater }
-        val c = pc.settingsComponent() ?: return@invokeLater
-        settingsWindow = javax.swing.JFrame(tr("Hachidori settings")).apply {
-            contentPane.add(c)
-            setSize(1000, 759)
-            setLocationRelativeTo(null)
-            defaultCloseOperation = javax.swing.WindowConstants.DISPOSE_ON_CLOSE
-            addWindowListener(object : java.awt.event.WindowAdapter() {
-                override fun windowClosed(e: java.awt.event.WindowEvent?) { settingsWindow = null; pc.closeSettings() }
-            })
-            isVisible = true
-            javax.swing.Timer(1000) { if (width == 1000 && height == 759) setSize(1000, 760) }.apply { isRepeats = false; start() }
-        }
-    }
+    fun openSettings() = settings.open()
 
     fun show(segments: List<String>, seg: Int, char: Int, x: Int, y: Int): Boolean {
         if (!on || !ready || PcDicts.yomitan.all.value.none { it.enabled }) return false
@@ -145,10 +132,7 @@ object Hd {
 
     fun matchLength(segments: List<String>, seg: Int, char: Int): Int? {
         val s = engine?.takeIf { on && ready } ?: return null
-        val text = segments.joinToString("").drop(segments.take(seg).sumOf { it.length } + char)
-        if (text.isEmpty()) return null
-        val reply = runCatching { JSONObject(s.call("hdw_lookup", JSONArray(listOf(text, "1", "16", "{\"language\":\"ja\"}")).toString())) }.getOrNull()
-        return reply?.optJSONArray("results")?.optJSONObject(0)?.optString("matched")?.length?.takeIf { it > 0 }
+        return PcHost.matchLength(s, segments.joinToString("").drop(segments.take(seg).sumOf { it.length } + char))
     }
 }
 

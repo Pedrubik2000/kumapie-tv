@@ -19,8 +19,10 @@ class OnboardingTest {
     private val prefs = Settings(RuntimeEnvironment.getApplication()).prefs.also { Onboarding.reset(it) }
 
     @Test fun nextFollowsTheOrder() {
-        assertEquals("language", Onboarding.next(emptySet(), emptySet(), true))
-        assertEquals("main", Onboarding.next(setOf("language"), emptySet(), true))
+        assertEquals("main", Onboarding.next(emptySet(), emptySet(), true))
+        assertEquals("language", Onboarding.next(setOf("main"), emptySet(), true))
+        assertEquals("anilist", Onboarding.next(setOf("main"), setOf("language"), true))
+        assertEquals("main", Onboarding.STEPS.first())
         assertEquals("downloads", Onboarding.next(Onboarding.STEPS.toSet() - "downloads", emptySet(), true))
         assertNull(Onboarding.next(Onboarding.STEPS.toSet(), emptySet(), true))
     }
@@ -70,6 +72,11 @@ class OnboardingTest {
     @Test fun countedLeavesOutLanguageAndColouringWhenNotJapanese() {
         assertEquals(listOf("main", "anilist", "videos", "colouring", "downloads"), Onboarding.counted(true))
         assertEquals(listOf("main", "anilist", "videos", "downloads"), Onboarding.counted(false))
+    }
+
+    @Test fun copiedStepsNameTheDeviceTheyCameFrom() {
+        val l = Onboarding.list(setOf("main"), setOf("anilist"), true, hub = "Tab S7+").associateBy { it.step }
+        assertEquals("copied from Tab S7+", l.getValue("anilist").sub)
     }
 
     @Test fun copiedStepStaysInTheList() {

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow
+import io.github.pedrubik2000.kumapie.lang.OnboardingDicts
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow.Phase
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow.Hub
 import io.github.pedrubik2000.kumapie.lang.SetupBundle
@@ -64,6 +65,7 @@ private fun rowSub(row: String, hub: Hub, got: Got?): String? = when (got) {
 @Composable
 internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption: String, canFresh: Boolean, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var busy by remember { mutableStateOf(false) }
     val phase by flow.phase.collectAsState()
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
@@ -74,7 +76,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OnbCaption(caption)
-            Text(tr("Set up from your main device?"), color = Colors.text, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Do you already use kumapie on another device?"), color = Colors.text, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(tr("A kumapie on the home Wi-Fi already has your AniList, keys and known words."), color = Glass.dim, fontSize = 13.sp, lineHeight = 18.sp)
         val shown = phase
@@ -114,7 +116,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
             val primary: String? = when {
                 shown is Phase.Done -> tr("Continue")
                 got != null && hub != null -> tr("Continue")
-                shown is Phase.Pick && target != null -> tr("Pair and copy")
+                shown is Phase.Pick && target != null -> tr("Yes, pair with it")
                 else -> null
             }
             if (primary != null) {
@@ -127,6 +129,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                                 withContext(Dispatchers.IO) {
                                     flow.finish(hub, got, MainDeviceFlow.ROWS.filter { it !in unticked && available(it, got) }.toSet())
                                 }
+                                OnboardingDicts.start(context)
                                 onDone()
                             }
                         }
@@ -135,13 +138,11 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                 }, primary = true)
                 if (canFresh && shown !is Phase.Done) {
                     Text(tr("or"), color = Glass.dim, fontSize = 14.sp)
-                    TextCaps(tr("Start fresh"), { fresh() })
+                    TextCaps(tr("No, this is my first"), { fresh() })
                 }
-            } else if (canFresh && shown is Phase.Pick) Column {
-                Pill(tr("Start fresh"), { fresh() }, primary = true)
-                Text(tr("this is my first device"), color = Glass.dim, fontSize = 11.sp, fontFamily = LookFonts.mono, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp, top = 2.dp))
-            } else if (canFresh && shown !is Phase.Done) {
-                TextCaps(tr("Start fresh"), { fresh() })
+            } else if (canFresh && shown is Phase.Pick) Pill(tr("No, this is my first"), { fresh() }, primary = true)
+            else if (canFresh && shown !is Phase.Done) {
+                TextCaps(tr("No, this is my first"), { fresh() })
             }
         }
     }

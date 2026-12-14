@@ -88,15 +88,15 @@ class TvOnboardingFlowTest {
 
     @Test fun theDpadStartsOnPairAndUpWalksTheFieldTheTicksAndTheHub() {
         open()
-        assertEquals("Pair and copy", focused())
+        assertEquals("Yes, pair with it", focused())
         press(Key.DirectionUp)
         assertEquals("field", focused())
         val trail = mutableListOf<String?>()
         repeat(8) { if (focused().orEmpty().startsWith("kumapie on").not()) { press(Key.DirectionUp); trail += focused() } }
         assertTrue(focused().orEmpty().startsWith("kumapie on Tab S7+"))
         assertEquals(5, trail.size - 1)
-        repeat(8) { if (focused() != "Pair and copy") press(Key.DirectionDown) }
-        assertEquals("Pair and copy", focused())
+        repeat(8) { if (focused() != "Yes, pair with it") press(Key.DirectionDown) }
+        assertEquals("Yes, pair with it", focused())
     }
 
     @Test fun theTicksWaitForADevice() {
@@ -111,7 +111,7 @@ class TvOnboardingFlowTest {
     @Test fun theTitleStaysWhenFocusReachesTheBottomButtons() {
         open(api(hubs = listOf(hub)))
         repeat(3) { press(Key.DirectionDown) }
-        rule.onNodeWithText("Set up from your main device?").assertIsDisplayed()
+        rule.onNodeWithText("Do you already use kumapie on another device?").assertIsDisplayed()
     }
 
     @Test fun fieldRightGoesToContinueAndContinueRightToStartFresh() {
@@ -119,24 +119,16 @@ class TvOnboardingFlowTest {
         press(Key.DirectionUp)
         assertEquals("field", focused())
         press(Key.DirectionRight)
-        assertEquals("Pair and copy", focused())
+        assertEquals("Yes, pair with it", focused())
         press(Key.DirectionRight)
-        assertEquals("Start fresh", focused())
+        assertEquals("No, this is my first", focused())
         press(Key.DirectionLeft)
-        assertEquals("Pair and copy", focused())
-    }
-
-    @Test fun backLeavesForTheLanguageStep() {
-        open()
-        rule.onNodeWithText("Set up from your main device?").assertExists()
-        press(Key.Back)
-        rule.onNodeWithText("Languages").assertExists()
-        assertFalse(Onboarding.MAIN in Onboarding.done(settings.prefs))
+        assertEquals("Yes, pair with it", focused())
     }
 
     @Test fun startFreshMarksMainDoneAndAsksTheNextStepsOnly() {
         open()
-        rule.onNodeWithText("Start fresh").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("No, this is my first").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         assertTrue(Onboarding.MAIN in Onboarding.done(settings.prefs))
         assertTrue(Onboarding.copied(settings.prefs).isEmpty())
@@ -152,7 +144,7 @@ class TvOnboardingFlowTest {
         val parts = mapOf("anilist" to JSONObject().put("anilist_token", "t"), "keys" to JSONObject().put("jimaku_key", "j").put("rd_token", "r").put("addons", org.json.JSONArray(listOf("a"))))
         val got = SetupBundle.Got.Ok(parts, mapOf("anilist" to "Pedrubik", "keys" to "Jimaku, Real-Debrid"))
         open(api(allowed = DeviceSync.Poll.ALLOWED, fetch = got, apply = { settings.prefs.edit().putStringSet(Onboarding.COPIED, setOf("anilist", "keys")).commit() }))
-        rule.onNodeWithText("Pair and copy").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Yes, pair with it").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Pedrubik")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
@@ -162,9 +154,9 @@ class TvOnboardingFlowTest {
 
     @Test fun aTakenNameGoesBackToPickingWithTheConflictLine() {
         open(api(allowed = DeviceSync.Poll.CONFLICT))
-        rule.onNodeWithText("Pair and copy").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Yes, pair with it").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Two devices asked as TV. Pair again.")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Pair and copy").assertExists()
+        rule.onNodeWithText("Yes, pair with it").assertExists()
     }
 
     @Test fun resumesAtTheFirstStepNeitherDoneNorCopied() {

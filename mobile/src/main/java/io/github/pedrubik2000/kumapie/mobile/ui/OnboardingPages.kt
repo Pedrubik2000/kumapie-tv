@@ -193,6 +193,8 @@ internal fun DownloadsPage(library: Library, caption: String, onFinish: () -> Un
     LaunchedEffect(Unit) { if (!model.isReady) model.download() }
     val modelState by remember { model.state() }.collectAsState(initial = null)
     Text(tr("Dictionaries: %s", dictSaid), color = Colors.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().background(block(6)).padding(14.dp))
+    val taking by io.github.pedrubik2000.kumapie.lang.OnboardingDicts.state.collectAsState()
+    taking?.let { Text(it.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(14.dp)) }
     Text(tr("Word splitter: %s", modelState ?: if (model.isReady) tr("✓ ready") else tr("Starting…")), color = Colors.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(14.dp))
     StepBar { Pill(tr("Start watching"), onFinish, primary = true) }
 }

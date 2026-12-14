@@ -116,7 +116,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
             val primary: String? = when {
                 shown is Phase.Done -> tr("Continue")
                 got != null && hub != null -> tr("Continue")
-                shown is Phase.Pick && target != null -> tr("Pair")
+                shown is Phase.Pick && target != null -> tr("Yes, pair with it")
                 else -> null
             }
             if (primary != null) {
@@ -138,11 +138,11 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                 }, primary = true)
                 if (canFresh && shown !is Phase.Done) {
                     Text(tr("or"), color = Glass.dim, fontSize = 14.sp)
-                    TextCaps(tr("This is my first device"), { fresh() })
+                    TextCaps(tr("No, this is my first"), { fresh() })
                 }
-            } else if (canFresh && shown is Phase.Pick) Pill(tr("This is my first device"), { fresh() }, primary = true)
+            } else if (canFresh && shown is Phase.Pick) Pill(tr("No, this is my first"), { fresh() }, primary = true)
             else if (canFresh && shown !is Phase.Done) {
-                TextCaps(tr("This is my first device"), { fresh() })
+                TextCaps(tr("No, this is my first"), { fresh() })
             }
         }
     }

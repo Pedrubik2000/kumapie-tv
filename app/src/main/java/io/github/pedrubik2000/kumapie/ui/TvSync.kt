@@ -264,4 +264,4 @@ private fun setHub(context: Context, settings: Settings, on: Boolean) {
 }
 
 internal fun tvDictLine(s: io.github.pedrubik2000.kumapie.lang.OnboardingDicts.State) =
-    if (s.failed) tr("Couldn't take the dictionaries from %s: pair again from Settings › Sync to retry", s.device) else s.line
+    if (s.failed) tr("Couldn't copy the dictionaries from %s. To try again, pair again in Settings › Sync.", s.device) else s.line

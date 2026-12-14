@@ -48,9 +48,10 @@ internal fun SyncSection(settings: Settings) {
     fun pair(a: String) = withLan {
         message = tr("Pairing…")
         scope.launch {
-            message = runCatching { DeviceSync.pair(context, a) }.getOrElse { tr("Couldn't pair: %s", it.message ?: it.toString()) }
+            val paired = runCatching { DeviceSync.pair(context, a) }
+            message = paired.getOrElse { tr("Couldn't pair: %s", it.message ?: it.toString()) }
             peer = DeviceSync.with(settings)
-            if (peer != null) io.github.pedrubik2000.kumapie.lang.OnboardingDicts.start(context)
+            if (paired.isSuccess) io.github.pedrubik2000.kumapie.lang.OnboardingDicts.start(context)
         }
     }
     peer?.let { p ->

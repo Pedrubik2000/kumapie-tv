@@ -16,9 +16,9 @@ import kotlinx.coroutines.launch
 object OnboardingDicts {
     data class State(val device: String, val done: Int, val total: Int, val failed: Boolean = false) {
         val line: String get() = when {
-            failed -> tr("Couldn't take the dictionaries from %s: try again in Settings", device)
-            done >= total -> tr("Dictionaries from %s: done", device)
-            else -> tr("Dictionaries from %1\$s: %2\$d of %3\$d…", device, done, total)
+            failed -> tr("Couldn't copy the dictionaries from %s. Try again in Settings › Dictionaries.", device)
+            done >= total -> tr("Dictionaries copied from %s", device)
+            else -> tr("Copying dictionaries from %1\$s: %2\$d of %3\$d…", device, done, total)
         }
     }
 
@@ -47,7 +47,7 @@ object OnboardingDicts {
             }
             dicts.exclusive {
                 val todo = DictTake.missing(dicts.all.value, theirs)
-                if (todo.isEmpty()) return@exclusive
+                if (todo.isEmpty()) { now.value = State(name, 1, 1); return@exclusive }
                 var failed = false
                 todo.forEachIndexed { i, d ->
                     now.value = State(name, i, todo.size)

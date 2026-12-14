@@ -111,14 +111,14 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
             val ready = phase as? Phase.Ready
             val looking = phase is Phase.Looking
             val nothing = ready == null && phase is Phase.Pick && !deviceChosen && address.isBlank()
-            TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("This is my first device") else if (address.isNotBlank()) tr("Connect") else tr("Pair"), Modifier.focusRequester(pairButton)) {
+            TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("No, this is my first") else if (address.isNotBlank()) tr("Connect") else tr("Yes, pair with it"), Modifier.focusRequester(pairButton)) {
                 if (looking) Unit
                 else if (nothing) { job?.cancel(); flow.fresh(); onAdvance() }
                 else if (ready != null) { flow.finish(ready.hub, ready.got, ticked.filter { available(phase, it) }.toSet()); OnboardingDicts.start(context); onAdvance() } else pair()
             }
             if (!nothing) {
                 Text(tr("or") + " ", color = Colors.dim, fontSize = 16.sp)
-                TvLink(tr("This is my first device")) { job?.cancel(); flow.fresh(); onAdvance() }
+                TvLink(tr("No, this is my first")) { job?.cancel(); flow.fresh(); onAdvance() }
             }
         }
     }

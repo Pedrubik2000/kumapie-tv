@@ -51,8 +51,8 @@ class TvOnboardingFitTest {
     @Test fun mainServerShowsItsTitleAndButtonsWithoutScrolling() {
         at("language")
         rule.onNodeWithText("Do you already use kumapie on another device?").assertIsDisplayed()
-        rule.onNodeWithText("This is my first device").assertIsDisplayed()
-        rule.onNodeWithText("Pair").assertDoesNotExist()
+        rule.onNodeWithText("No, this is my first").assertIsDisplayed()
+        rule.onNodeWithText("Yes, pair with it").assertDoesNotExist()
     }
 
     @Test fun aniListFitsWithFocusOnContinue() {

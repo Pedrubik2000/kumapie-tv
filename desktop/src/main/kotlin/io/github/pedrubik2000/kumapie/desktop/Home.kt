@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -50,7 +51,7 @@ import io.github.pedrubik2000.kumapie.data.resumeLine
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.ui.block
 
-private fun label(s: Show, e: Episode) = "Episode ${e.number ?: (s.episodes.indexOfFirst { it.id == e.id } + 1)}"
+private fun label(s: Show, e: Episode) = tr("Episode %d", e.number ?: (s.episodes.indexOfFirst { it.id == e.id } + 1))
 
 @Composable
 internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: List<Mine>, hidden: Map<String, Long>,
@@ -59,10 +60,10 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
     var menu by remember { mutableStateOf<String?>(null) }
     var removed by remember { mutableStateOf<Show?>(null) }
     LaunchedEffect(removed) { if (removed != null) { kotlinx.coroutines.delay(5_000); removed = null } }
-    fun actions(s: Show, e: Episode) = listOfNotNull("Open title page" to { openFound(s.found()) },
-        "Remove from Continue watching" to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, "", s, e)) },
-        ("Download series" to { PcShare.series(addons, s.found(), e.id) }).takeIf { s.kind == "stream" && e.number != null })
-    val lists = listOf("Watching on AniList" to mines.filter { it.watching }, "Planning" to mines.filter { it.status == "PLANNING" }).map { (name, list) ->
+    fun actions(s: Show, e: Episode) = listOfNotNull(tr("Open title page") to { openFound(s.found()) },
+        tr("Remove from Continue watching") to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, "", s, e)) },
+        (tr("Download series") to { PcShare.series(addons, s.found(), e.id) }).takeIf { s.kind == "stream" && e.number != null })
+    val lists = listOf(tr("Watching on AniList") to mines.filter { it.watching }, tr("Planning") to mines.filter { it.status == "PLANNING" }).map { (name, list) ->
         name to list.mapNotNull { m -> m.found()?.let { m to it } }.distinctBy { it.second.id }
     }.filter { it.second.isNotEmpty() }
     Box(Modifier.fillMaxSize()) {
@@ -70,10 +71,10 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
         going.firstOrNull()?.let { (s, e) -> item("hero") {
             Hero(addons, s, e, open = { openFound(s.found()) }, play = { play(s, e) }, menu = menu == "hero", onMenu = { menu = if (it) "hero" else null }, actions = actions(s, e)) } }
         if (going.isEmpty()) mines.firstNotNullOfOrNull { m -> nextAired(m)?.takeIf { m.watching && m.kitsuId.isNotEmpty() }?.let { m to it } }?.let { (m, next) ->
-            item("ani-hero") { MineHero(m, "Continue watching", next, openFound, playFound) }
+            item("ani-hero") { MineHero(m, tr("Continue watching"), next, openFound, playFound) }
         }
         if (going.size > 1) item("continue") {
-            Section("Continue watching", "${going.size - 1} more")
+            Section(tr("Continue watching"), tr("%d more", going.size - 1))
             DragRow {
                 items(going.drop(1), key = { it.second.id }) { (s, e) ->
                     Box {
@@ -97,8 +98,8 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black)) {
             Box(Modifier.fillMaxWidth().height(2.dp).background(Look.accent))
             Row(Modifier.padding(start = 48.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Line("${s.shown} removed from Continue watching", Look.body, Modifier.weight(1f))
-                Caps("Undo", Modifier.clicks { removed = null; onHidden(ContinueHidden.unhide(settings.prefs, "", s.id)) }.padding(horizontal = 16.dp, vertical = 16.dp), Look.ink, 14.sp)
+                Line(tr("%s removed from Continue watching", s.shown), Look.body, Modifier.weight(1f))
+                Caps(tr("Undo"), Modifier.clicks { removed = null; onHidden(ContinueHidden.unhide(settings.prefs, "", s.id)) }.padding(horizontal = 16.dp, vertical = 16.dp), Look.ink, 14.sp)
             }
         }
     }
@@ -134,15 +135,15 @@ private fun Hero(addons: Discovery, s: Show, e: Episode, open: () -> Unit, play:
     BoxWithConstraints(Modifier.fillMaxWidth().height(470.dp)) {
         UrlImage(look.banner.replace("/t/p/w780/", "/t/p/original/"), Modifier.align(Alignment.TopEnd).fillMaxWidth(0.78f).fillMaxSize().fadeLeftAndDown(), Alignment.TopCenter)
         Column(Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 26.dp).widthIn(max = 720.dp)) {
-            Caps("Continue watching", color = Look.accent)
+            Caps(tr("Continue watching"), color = Look.accent)
             Box(Modifier.padding(top = 8.dp).clicks(open)) {
                 LogoOr(look.logo, Modifier.width(420.dp).height(150.dp)) { Line(s.shown, Look.mincho(46.sp)) }
             }
             Line(listOfNotNull(label(s, e), resumeLine(e)).joinToString(" · "), Look.mono.copy(color = Look.ink), Modifier.padding(top = 8.dp))
             e.resume?.takeIf { e.duration > 0 }?.let { Progress((it / e.duration).toFloat(), Modifier.padding(top = 10.dp).width(260.dp)) }
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button("Resume", primary = true, icon = "▶", onClick = play)
-                Button("Episodes", onClick = open)
+                Button(tr("Resume"), primary = true, icon = "▶", onClick = play)
+                Button(tr("Episodes"), onClick = open)
                 Box {
                     Button("⋯") { onMenu(true) }
                     if (menu) ContinueMenu(s, e, { onMenu(false) }, actions, below = true)
@@ -170,7 +171,7 @@ private fun WideCard(addons: Discovery, s: Show, e: Episode, onMenu: () -> Unit,
 }
 
 
-internal fun mineLine(m: Mine) = "Ep ${m.progress}" + (m.episodes?.let { " / $it" } ?: "")
+internal fun mineLine(m: Mine) = if (m.episodes != null) tr("Ep %1\$d / %2\$d", m.progress, m.episodes) else tr("Ep %d", m.progress)
 @Composable
 internal fun Tile(name: String, poster: String, line: String, modifier: Modifier, caption: Boolean, onClick: () -> Unit) {
     Column(modifier.clicks(onClick)) {

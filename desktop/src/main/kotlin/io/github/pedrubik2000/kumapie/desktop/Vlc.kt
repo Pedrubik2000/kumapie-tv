@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -41,7 +42,7 @@ object Vlc {
     val factory: MediaPlayerFactory by lazy {
         folder?.let { System.setProperty("jna.library.path", it) }
         val found = NativeDiscovery().discover()
-        check(found) { "libVLC not found: reinstall kumapie, or install VLC 3" }
+        check(found) { tr("libVLC not found: reinstall kumapie, or install VLC 3") }
         MediaPlayerFactory(*listOfNotNull("--no-video-title-show", "--quiet", "--no-sub-autodetect-file", "--audio-language=ja,jpn", "--no-audio".takeIf { System.getProperty("kumapie.shot") != null }).toTypedArray())
     }
 }

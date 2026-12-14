@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -64,7 +65,7 @@ object PcSync {
 
     private fun addProgress(req: JSONObject) { parts.putAll(req, own = true) }
 
-    private fun took(answer: JSONObject) { parts.takeAll(answer); CardsTo.refresh() }
+    private fun took(answer: JSONObject) { parts.takeAll(answer); CardsTo.refresh(); io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()) }
 
     private fun said(): String = peer.status()
         .replace("tap to pair", "use Pair below").replace("tap Allow", "allow").replace("then tap here again", "then click Pair again")
@@ -87,17 +88,17 @@ object PcSync {
 
     fun pair(address: String, done: (String?) -> Unit = {}) {
         scope.launch {
-            if (running.get() > 0) { show("Syncing, try again in a moment"); done("Syncing, try again in a moment"); return@launch }
-            var error: String? = "Pairing did not finish"
+            if (running.get() > 0) { show(tr("Syncing, try again in a moment")); done(tr("Syncing, try again in a moment")); return@launch }
+            var error: String? = tr("Pairing did not finish")
             try { working {
                 val until = System.currentTimeMillis() + WAIT_MS
                 while (true) {
                     when (val s = peer.pair(address.trim().let { if (':' in it) it else "$it:${HubScan.PORT}" })) {
-                        is PeerSync.PairState.Paired -> { show("Paired with ${s.name}. Syncing…"); syncing().sync(); error = null; break }
-                        is PeerSync.PairState.Waiting -> show("On the other device, allow ${peer.deviceName()} (code ${s.code})")
+                        is PeerSync.PairState.Paired -> { show(tr("Paired with %s. Syncing…", s.name)); syncing().sync(); error = null; break }
+                        is PeerSync.PairState.Waiting -> show(tr("On the other device, allow %1\$s (code %2\$s)", peer.deviceName(), s.code))
                         is PeerSync.PairState.Failed -> { show(s.why); error = s.why; return@working }
                     }
-                    if (System.currentTimeMillis() > until) { error = "Nobody allowed ${peer.deviceName()} on the other device. Pair again."; show(error); return@working }
+                    if (System.currentTimeMillis() > until) { error = tr("Nobody allowed %s on the other device. Pair again.", peer.deviceName()); show(error); return@working }
                     delay(POLL_MS)
                 }
             } } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; error = e.message ?: e.toString() }
@@ -146,7 +147,7 @@ object PcHub {
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
             cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() })
         ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC", LocalFiles::shared, PcShare.store)
-        io.github.pedrubik2000.kumapie.lang.HubAnki.add(h.server) { fields, tags, media -> check(CardsTo.anki) { "Anki is off on the PC: choose Cards go to Anki there." }; CardsTo.send(fields, tags, media) }
+        io.github.pedrubik2000.kumapie.lang.HubAnki.add(h.server) { fields, tags, media -> check(CardsTo.anki) { tr("Anki is off on the PC: choose Cards go to Anki there.") }; CardsTo.send(fields, tags, media) }
         h.server.relayHachidori()
         h.start()
         hub = h

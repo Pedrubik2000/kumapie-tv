@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,16 +47,16 @@ object Hd {
     }.apply { isDaemon = true }.start()
 
     private fun failed(t: Throwable) {
-        problem = "Hachidori didn't start: ${startReason(t)}"
+        problem = tr("Hachidori didn't start: %s", startReason(t))
         t.printStackTrace()
     }
 
     private fun launch() {
         val ext = listOfNotNull(System.getProperty("kumapie.hdext"), System.getProperty("compose.application.resources.dir")?.let { "$it/hachidori-ext" })
             .map(::File).firstOrNull { File(it, "manifest.json").isFile }
-            ?: return run { problem = "Hachidori isn't packaged in this build" }
+            ?: return run { problem = tr("Hachidori isn't packaged in this build") }
         val dll = System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map { File(it, "hachidori_native.dll") }.firstOrNull { it.isFile }
-            ?: return run { problem = "hachidori_native.dll is missing" }
+            ?: return run { problem = tr("hachidori_native.dll is missing") }
         pc.log = { System.err.println("hachidori: $it") }
         val store = PcShared(PcStore.defaultDir(), log = pc.log) { PcStore(PcDicts.yomitan.base, dll, languages = File(ext, "vendor/languages")) }
         engine = store
@@ -122,7 +123,7 @@ object Hd {
     fun openSettings() = javax.swing.SwingUtilities.invokeLater {
         settingsWindow?.let { it.state = java.awt.Frame.NORMAL; it.toFront(); return@invokeLater }
         val c = pc.settingsComponent() ?: return@invokeLater
-        settingsWindow = javax.swing.JFrame("Hachidori settings").apply {
+        settingsWindow = javax.swing.JFrame(tr("Hachidori settings")).apply {
             contentPane.add(c)
             setSize(1000, 759)
             setLocationRelativeTo(null)

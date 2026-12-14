@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,14 +35,14 @@ internal fun loggedWord(ctl: SceneController, line: Int, word: String): LoggedWo
 internal fun wordLog() = WordLog.of(android.content.Context())
 
 private fun sortLabel(s: WordSort) = when (s) {
-    WordSort.RECENT -> "Recent"
-    WordSort.MOST -> "Most looked up"
-    WordSort.ADDED -> "Added"
-    WordSort.NOT_ADDED -> "Not added"
+    WordSort.RECENT -> tr("Recent")
+    WordSort.MOST -> tr("Most looked up")
+    WordSort.ADDED -> tr("Added")
+    WordSort.NOT_ADDED -> tr("Not added")
 }
 
 internal fun meta(w: LoggedWord): String {
-    return listOf(w.show, w.title, clock(w.at), if (w.looks > 0) "looked up ${w.looks}×" else "", if (w.added) "added" else "").filter { it.isNotBlank() }.joinToString(" · ")
+    return listOf(w.show, w.title, clock(w.at), if (w.looks > 0) tr("looked up %d×", w.looks) else "", if (w.added) tr("added") else "").filter { it.isNotBlank() }.joinToString(" · ")
 }
 
 @Composable
@@ -51,8 +52,8 @@ internal fun MyWords() {
     var picked by remember { mutableStateOf<String?>(null) }
     val shown = remember(words, sort) { words.sortedFor(sort) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Caps("My words")
-        if (words.isEmpty()) return@Column Line("Look a word up while you watch and it shows here.", Look.body.copy(color = Look.muted))
+        Caps(tr("My words"))
+        if (words.isEmpty()) return@Column Line(tr("Look a word up while you watch and it shows here."), Look.body.copy(color = Look.muted))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             WordSort.entries.forEach { s -> Button(sortLabel(s), primary = s == sort) { sort = s; picked = null } }
         }

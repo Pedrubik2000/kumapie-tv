@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.data.AnkiSource
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
@@ -100,7 +101,7 @@ object KnownSources {
             c.outputStream.use { it.write(body.toByteArray()) }
             JSONObject(c.inputStream.bufferedReader().readText())
         } catch (e: java.io.IOException) {
-            error("Anki isn't running, or AnkiConnect isn't installed in it.")
+            error(tr("Anki isn't running, or AnkiConnect isn't installed in it."))
         }
         if (!reply.isNull("error")) error("AnkiConnect: ${reply.getString("error")}")
         return reply.get("result")

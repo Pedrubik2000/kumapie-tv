@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,20 +31,20 @@ internal fun DevicesStep(stage: Int, setStage: (Int) -> Unit, from: String?, joi
     val back = { PcHub.restore(before); setStage(0) }
     when (stage) {
         0 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tile("Yes, pair with it", false, null, "Copy your settings, cards and dictionaries from kumapie on your tablet, phone or another PC.") {
-                Button("Find my device", primary = true) { before = PcHub.snapshot(); if (PcHub.on) PcHub.turnOff(); setStage(1) }
+            Tile(tr("Yes, pair with it"), false, null, tr("Copy your settings, cards and dictionaries from kumapie on your tablet, phone or another PC.")) {
+                Button(tr("Find my device"), primary = true) { before = PcHub.snapshot(); if (PcHub.on) PcHub.turnOff(); setStage(1) }
             }
-            Tile("No, this is my first", false, null, "This PC becomes the main device. Pair your other devices with it later.") {
-                Button("Continue") { if (!PcHub.on && !PcSync.peer.paired()) PcHub.turnOn(); next() }
+            Tile(tr("No, this is my first"), false, null, tr("This PC becomes the main device. Pair your other devices with it later.")) {
+                Button(tr("Continue")) { if (!PcHub.on && !PcSync.peer.paired()) PcHub.turnOn(); next() }
             }
         }
-        1 -> PairRows(back) { joined(PcSync.prefsForHub.get(PeerSync.NAME) ?: "your other device"); DictsCopy.start(); setStage(2) }
+        1 -> PairRows(back) { joined(PcSync.prefsForHub.get(PeerSync.NAME) ?: tr("your other device")); DictsCopy.start(); setStage(2) }
         else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tile("Keep ${from ?: "it"} as the main device", true, "recommended", "This PC syncs through it. Nothing changes on your other devices.") {
-                Button("Keep ${from ?: "it"}", primary = true) { next() }
+            Tile(tr("Keep %s as the main device", from ?: tr("it")), true, tr("recommended"), tr("This PC syncs through it. Nothing changes on your other devices.")) {
+                Button(tr("Keep %s", from ?: tr("it")), primary = true) { next() }
             }
-            Tile("Make this PC the main device", false, null, "This PC then has to stay on. Then pair your other devices with this PC (${PcHub.addresses.joinToString(" or ")}) in their sync settings.") {
-                Button("Make this PC main") { PcHub.turnOn(); next() }
+            Tile(tr("Make this PC the main device"), false, null, tr("This PC then has to stay on. Then pair your other devices with this PC (%s) in their sync settings.", PcHub.addresses.joinToString(tr(" or ")))) {
+                Button(tr("Make this PC main")) { PcHub.turnOn(); next() }
             }
         }
     }
@@ -60,15 +61,15 @@ private fun PairRows(back: () -> Unit, paired: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(address, { address = it }, Modifier.widthIn(min = 300.dp, max = 400.dp).background(block(10)).padding(horizontal = 12.dp, vertical = 10.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 15.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
-                decorationBox = { inner -> Box { if (address.isEmpty()) Line("Address, e.g. 192.168.0.154", Look.mono.copy(fontSize = 15.sp)); inner() } })
-            Button(if (finding) "Looking…" else "Find") {
+                decorationBox = { inner -> Box { if (address.isEmpty()) Line(tr("Address, e.g. 192.168.0.154"), Look.mono.copy(fontSize = 15.sp)); inner() } })
+            Button(if (finding) tr("Looking…") else tr("Find")) {
                 if (!finding) { finding = true; scope.launch { PcSync.find()?.let { address = it }; finding = false } }
             }
-            Button(if (started) "Pairing…" else "Pair", primary = true) { if (!started && address.isNotBlank()) { failed = null; started = true; PcSync.pair(address) { err -> if (err == null) paired() else { failed = err; started = false } } } }
+            Button(if (started) tr("Pairing…") else tr("Pair"), primary = true) { if (!started && address.isNotBlank()) { failed = null; started = true; PcSync.pair(address) { err -> if (err == null) paired() else { failed = err; started = false } } } }
         }
         if (started) Line(PcSync.status, Look.body.copy(fontSize = 16.sp), maxLines = 2)
-        else if (failed != null) Line("Couldn't pair: $failed. Check the address and that kumapie is open on the other device.", Look.body.copy(fontSize = 16.sp), maxLines = 2)
-        else Line("Press Find to look for kumapie on your network, or type its address.", Look.mono)
-        if (!started) Line("BACK", Look.caps(14.sp, Look.ink, true), Modifier.clicks { back() }.padding(vertical = 6.dp))
+        else if (failed != null) Line(tr("Couldn't pair: %s. Check the address and that kumapie is open on the other device.", failed), Look.body.copy(fontSize = 16.sp), maxLines = 2)
+        else Line(tr("Press Find to look for kumapie on your network, or type its address."), Look.mono)
+        if (!started) Line(tr("BACK"), Look.caps(14.sp, Look.ink, true), Modifier.clicks { back() }.padding(vertical = 6.dp))
     }
 }

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,22 +42,22 @@ internal class MenuActions(val togglePause: () -> Unit, val togglePrimed: () -> 
 internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double, act: MenuActions, modifier: Modifier) {
     Column(modifier.width(500.dp).background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Caps("Player", color = Look.accent, size = 12.sp)
+            Caps(tr("Player"), color = Look.accent, size = 12.sp)
             Spacer(Modifier.weight(1f))
-            Line("M opens and closes", Look.mono)
+            Line(tr("M opens and closes"), Look.mono)
         }
-        MenuRow("Pause after each line", "P") {
-            MenuChip(if (ctl.pauseAtSceneEnd) "On" else "Off", ctl.pauseAtSceneEnd, act.togglePause)
+        MenuRow(tr("Pause after each line"), "P") {
+            MenuChip(if (ctl.pauseAtSceneEnd) tr("On") else tr("Off"), ctl.pauseAtSceneEnd, act.togglePause)
         }
-        MenuRow("Pause before line", null) {
-            MenuChip(if (ctl.pauseAtSceneStart) "On" else "Off", ctl.pauseAtSceneStart, act.togglePrimed)
+        MenuRow(tr("Pause before line"), null) {
+            MenuChip(if (ctl.pauseAtSceneStart) tr("On") else tr("Off"), ctl.pauseAtSceneStart, act.togglePrimed)
         }
         Column(Modifier.fillMaxWidth().background(block(8)).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Line("Subtitle timing", Look.body)
+                Line(tr("Subtitle timing"), Look.body)
                 Line(offsetText(timing), Look.mono.copy(color = Look.ink, fontSize = 13.sp))
                 Spacer(Modifier.weight(1f))
-                if (kotlin.math.abs(timing) >= 0.05) Caps("Reset", Modifier.clicks(act.reset), color = Look.ink)
+                if (kotlin.math.abs(timing) >= 0.05) Caps(tr("Reset"), Modifier.clicks(act.reset), color = Look.ink)
                 Key("Z"); Key("X")
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -65,18 +66,18 @@ internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double,
                 Key("⇧Z"); Key("⇧X")
             }
         }
-        MenuRow("Speed", "S") {
+        MenuRow(tr("Speed"), "S") {
             MenuChip("0.75×", ctl.slow) { if (!ctl.slow) act.slow() }
             MenuChip("1×", !ctl.slow) { if (ctl.slow) act.slow() }
         }
-        MenuRow("Subtitles", "V") { MENU_MODES.forEach { (m, t) -> MenuChip(t, ctl.subtitles == m) { act.mode(m) } } }
-        if (player.audioTracks.size > 1) MenuRow("Audio", null) {
+        MenuRow(tr("Subtitles"), "V") { MENU_MODES.forEach { (m, t) -> MenuChip(tr(t), ctl.subtitles == m) { act.mode(m) } } }
+        if (player.audioTracks.size > 1) MenuRow(tr("Audio"), null) {
             player.audioTracks.forEach { (id, t) -> MenuChip(t.take(28), player.audioTrack == id) { act.audio(id) } }
         }
-        MenuRow("Replay line", "R", Modifier.clicks(act.replay)) {}
-        MenuRow("Report subtitle timing", null, Modifier.clicks(act.report)) {}
+        MenuRow(tr("Replay line"), "R", Modifier.clicks(act.replay)) {}
+        MenuRow(tr("Report subtitle timing"), null, Modifier.clicks(act.report)) {}
         nextSong(ctl.songs, ctl.position)?.let { s ->
-            MenuRow(if (s.ending) "Skip ending" else "Skip intro", "I", Modifier.clicks { act.skip(s) }) {
+            MenuRow(if (s.ending) tr("Skip ending") else tr("Skip intro"), "I", Modifier.clicks { act.skip(s) }) {
                 Line("${clock(s.start)} – ${clock(s.end)}", Look.mono)
             }
         }

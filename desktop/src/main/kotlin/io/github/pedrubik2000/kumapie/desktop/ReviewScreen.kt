@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,20 +114,20 @@ fun ReviewScreen() {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 36.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line("Review", Look.mincho(26.sp))
-            cards?.takeIf { it.isNotEmpty() }?.let { Caps("${it.size - i} left · $done done", Modifier.weight(1f), size = 12.sp) }
-            if (done > 0) Button("Undo", icon = "Z") { undo() }
+            Line(tr("Review"), Look.mincho(26.sp))
+            cards?.takeIf { it.isNotEmpty() }?.let { Caps(tr("%1\$d left · %2\$d done", it.size - i, done), Modifier.weight(1f), size = 12.sp) }
+            if (done > 0) Button(tr("Undo"), icon = "Z") { undo() }
         }
         androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
                 error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Line(error!!, Look.body.copy(color = Look.muted))
-                    Button("Try again", primary = true) { scope.launch { load() } }
+                    Button(tr("Try again"), primary = true) { scope.launch { load() } }
                 }
-                cards == null -> Caps("Loading…")
+                cards == null -> Caps(tr("Loading…"))
                 card == null -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Line("Nothing to review", Look.mincho(34.sp))
-                    Line("Mine a word while watching: tap it, then Mine.", Look.body.copy(color = Look.muted))
+                    Line(tr("Nothing to review"), Look.mincho(34.sp))
+                    Line(tr("Mine a word while watching: tap it, then Mine."), Look.body.copy(color = Look.muted))
                 }
                 else -> Card(card, shown, onShow = { shown = true; play(card) }, onPlay = { play(card) }, onRate = ::rate)
             }
@@ -141,7 +142,7 @@ private fun Card(card: Srs.Card, shown: Boolean, onShow: () -> Unit, onPlay: () 
     }
     val hasAudio = androidx.compose.runtime.remember(card.id) { Store.audio(card.fields) != null }
     Column(Modifier.widthIn(max = 880.dp).clicksIf(!shown, onShow), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        Caps(if (card.due == null) "New" else "Review", size = 11.sp)
+        Caps(if (card.due == null) tr("New") else tr("Review"), size = 11.sp)
         picture?.let { androidx.compose.foundation.Image(it, null, Modifier.height(320.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
         BasicText(plainWord(card.word), style = Look.mincho(96.sp))
         if (shown) Line(reading(card.word), Look.mincho(26.sp, Look.accent))
@@ -150,10 +151,10 @@ private fun Card(card: Srs.Card, shown: Boolean, onShow: () -> Unit, onPlay: () 
             Line(text(card.meaning), Look.body.copy(fontSize = 20.sp, textAlign = TextAlign.Center), maxLines = 6)
             notes(card.fields).takeIf { it.isNotEmpty() }?.let { Line(it, Look.body.copy(color = Look.muted, textAlign = TextAlign.Center), maxLines = 3) }
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (hasAudio) Button("Play", icon = "R", onClick = onPlay)
-                listOf("Again", "Hard", "Good", "Easy").forEachIndexed { n, l -> Button(l, primary = n == 2, icon = "${n + 1}") { onRate(n + 1) } }
+                if (hasAudio) Button(tr("Play"), icon = "R", onClick = onPlay)
+                listOf(tr("Again"), tr("Hard"), tr("Good"), tr("Easy")).forEachIndexed { n, l -> Button(l, primary = n == 2, icon = "${n + 1}") { onRate(n + 1) } }
             }
-        } else Button("Show answer", primary = true, icon = "␣", modifier = Modifier.padding(top = 14.dp)) { onShow() }
+        } else Button(tr("Show answer"), primary = true, icon = "␣", modifier = Modifier.padding(top = 14.dp)) { onShow() }
     }
 }
 

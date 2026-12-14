@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,21 +43,21 @@ fun SubtitlePage(title: String, onBack: () -> Unit, content: @Composable () -> U
         onDispose { keys = null }
     }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Line("‹ Settings › $title", Look.mono, Modifier.clicks(onBack).padding(bottom = 14.dp))
+        Line("‹ " + tr("Settings") + " › $title", Look.mono, Modifier.clicks(onBack).padding(bottom = 14.dp))
         content()
     }
 }
 
 @Composable
 fun SubtitleStyleLinkRow(settings: Settings, onOpen: () -> Unit) =
-    Choice("Subtitle style", "Font, size, edge and position", settings.subtitleStyle.summary(JapaneseFonts.label(settings.japaneseFont)) + "  ›", onOpen)
+    Choice(tr("Subtitle style"), tr("Font, size, edge and position"), settings.subtitleStyle.summary(JapaneseFonts.label(settings.japaneseFont)) + "  ›", onOpen)
 
 @Composable
 fun WordColouringLinkRow(settings: Settings, onOpen: () -> Unit) =
-    Choice("Word colouring", if (settings.plainWords) "Off: plain subtitles" else "On: colours by what you know", "›", onOpen)
+    Choice(tr("Word colouring"), if (settings.plainWords) tr("Off: plain subtitles") else tr("On: colours by what you know"), "›", onOpen)
 
 @Composable
-fun SubtitleStylePage(settings: Settings, onBack: () -> Unit) = SubtitlePage("Subtitle style", onBack) {
+fun SubtitleStylePage(settings: Settings, onBack: () -> Unit) = SubtitlePage(tr("Subtitle style"), onBack) {
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(note) { if (note != null) { delay(3_000); note = null } }
     Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).background(block(6)), contentAlignment = Alignment.Center) {
@@ -72,7 +73,7 @@ fun SubtitleStylePage(settings: Settings, onBack: () -> Unit) = SubtitlePage("Su
         }
     }
     Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Button("Reset subtitle style") { settings.resetSubtitleStyle(); note = "Back to default" }
+        Button(tr("Reset subtitle style")) { settings.resetSubtitleStyle(); note = tr("Back to default") }
         note?.let { Line(it, Look.mono) }
     }
 }
@@ -88,11 +89,11 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
             })
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
     }
-    ErrorBand("Subtitles", "No Japanese subtitles", why, cancel, retry, above = {
+    ErrorBand(tr("Subtitles"), tr("No Japanese subtitles"), why, cancel, retry, above = {
         if (picking) when (val l = list) {
-            null -> Line("Asking Jimaku…", Look.mono)
+            null -> Line(tr("Asking Jimaku…"), Look.mono)
             else -> l.fold({ files ->
-                if (files.isEmpty()) Line("Jimaku has no files for $show", Look.mono, maxLines = 2)
+                if (files.isEmpty()) Line(tr("Jimaku has no files for %s", show), Look.mono, maxLines = 2)
                 else androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 220.dp)) {
                     items(files.size) { i ->
                         Line(files[i].first, Look.mono.copy(color = Look.ink, fontSize = 13.sp),
@@ -102,17 +103,17 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
             }, { Line(it.message ?: "$it", Look.body.copy(color = Look.muted, fontSize = 13.sp), maxLines = 3) })
         }
     }) {
-        Button("Play without subtitles", onClick = without)
-        Button("Pick a subtitle") { picking = !picking }
+        Button(tr("Play without subtitles"), onClick = without)
+        Button(tr("Pick a subtitle")) { picking = !picking }
     }
 }
 
 @Composable
-fun WordColouringPage(settings: Settings, onBack: () -> Unit) = SubtitlePage("Word colouring", onBack) {
+fun WordColouringPage(settings: Settings, onBack: () -> Unit) = SubtitlePage(tr("Word colouring"), onBack) {
     var on by remember { mutableStateOf(!settings.plainWords) }
-    Line("Colour words in the subtitles by what you know, so new words stand out while you watch.", Look.body.copy(color = Look.muted, fontSize = 14.sp),
+    Line(tr("Colour words in the subtitles by what you know, so new words stand out while you watch."), Look.body.copy(color = Look.muted, fontSize = 14.sp),
         Modifier.padding(bottom = 10.dp), maxLines = 2)
-    Choice("Colour words in subtitles", "Off: plain subtitles", if (on) "On" else "Off") { on = !on; settings.plainWords = !on }
+    Choice(tr("Colour words in subtitles"), tr("Off: plain subtitles"), if (on) tr("On") else tr("Off")) { on = !on; settings.plainWords = !on }
     Column(Modifier.fillMaxWidth().background(block(6)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         BasicText(ColourSample.line(on), Modifier.fillMaxWidth(), Look.body.copy(fontSize = 26.sp, textAlign = TextAlign.Center))
         if (on) ColourSample.legend().forEach { (colour, label) ->
@@ -122,6 +123,6 @@ fun WordColouringPage(settings: Settings, onBack: () -> Unit) = SubtitlePage("Wo
             }
         }
     }
-    if (on) Line("kumapie's own cards always count (known = card reviewed once).", Look.mono, Modifier.padding(top = 8.dp), maxLines = 2)
+    if (on) Line(tr("kumapie's own cards always count (known = card reviewed once)."), Look.mono, Modifier.padding(top = 8.dp), maxLines = 2)
     if (on) KnownWordsRows(settings)
 }

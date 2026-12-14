@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -99,9 +100,9 @@ private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boo
     var open by remember { mutableStateOf(shown || !Background.on) }
     androidx.compose.runtime.LaunchedEffect(Single.asked) { if (Single.asked > 0) open = true }
     val state = rememberWindowState(width = 1600.dp, height = 900.dp)
-    if (Background.on) Tray(TrayIcon, tooltip = "kumapie: syncing", onAction = { open = true }) {
-        Item("Open kumapie") { open = true }
-        Item("Quit") { quit() }
+    if (Background.on) Tray(TrayIcon, tooltip = tr("kumapie: syncing"), onAction = { open = true }) {
+        Item(tr("Open kumapie")) { open = true }
+        Item(tr("Quit")) { quit() }
     }
     if (!open) return
     Window(onCloseRequest = {

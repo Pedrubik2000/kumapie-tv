@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -65,6 +66,6 @@ internal object PcUpdate {
 @androidx.compose.runtime.Composable
 internal fun UpdateBanner(modifier: androidx.compose.ui.Modifier) {
     val t = PcUpdate.tag ?: return
-    Line("kumapie ${t.removePrefix("desktop-")} for Windows is out · open the page", Look.mono.copy(color = Look.ink),
+    Line(tr("kumapie %s for Windows is out · open the page", t.removePrefix("desktop-")), Look.mono.copy(color = Look.ink),
         modifier.padding(20.dp).background(block(8)).clicks { PcUpdate.page?.let(::browse) }.padding(horizontal = 14.dp, vertical = 8.dp))
 }

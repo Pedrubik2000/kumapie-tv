@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,25 +58,25 @@ internal fun NewHome(settings: Settings, openFound: (Found) -> Unit, playFound: 
     LaunchedEffect(Unit) { Picks.load(settings) }
     val hero = easy?.firstOrNull()
     Column {
-        if (hero != null) MineHero(hero, "Easy to start · new to Japanese", 1, openFound, playFound)
+        if (hero != null) MineHero(hero, tr("Easy to start · new to Japanese"), 1, openFound, playFound)
         if (!hasKey) Column(Modifier.padding(start = 48.dp, top = if (hero == null) 48.dp else 4.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Line("Words in the subtitles need a free Jimaku key.", Look.body.copy(color = Look.muted))
-                if (!adding) Caps("Add it", Modifier.clicks { adding = true }, Look.ink, 13.sp)
+                Line(tr("Words in the subtitles need a free Jimaku key."), Look.body.copy(color = Look.muted))
+                if (!adding) Caps(tr("Add it"), Modifier.clicks { adding = true }, Look.ink, 13.sp)
             }
             if (adding) JimakuRows(settings, primary = false) { hasKey = true; adding = false }
         }
         when {
             !popular.isNullOrEmpty() -> {
-                Row(Modifier.padding(start = 48.dp, top = 28.dp, bottom = 12.dp)) { Caps("Popular now", color = Look.ink, size = 13.sp) }
+                Row(Modifier.padding(start = 48.dp, top = 28.dp, bottom = 12.dp)) { Caps(tr("Popular now"), color = Look.ink, size = 13.sp) }
                 DragRow {
                     items(popular.filter { it.anilistId != hero?.anilistId }, key = { it.anilistId }) { m ->
                         Tile(m.shown(), m.cover, factLine(m.year.takeIf { it > 0 }?.toString(), m.episodes?.let { "$it ep" }), Modifier.width(140.dp), caption = true) { m.found()?.let(openFound) }
                     }
                 }
             }
-            easy == null || popular == null -> Caps("Loading…", Modifier.padding(start = 48.dp, top = 28.dp))
-            else -> Caps("Can't reach AniList: find something in Discover", Modifier.padding(start = 48.dp, top = 28.dp))
+            easy == null || popular == null -> Caps(tr("Loading…"), Modifier.padding(start = 48.dp, top = 28.dp))
+            else -> Caps(tr("Can't reach AniList: find something in Discover"), Modifier.padding(start = 48.dp, top = 28.dp))
         }
     }
 }
@@ -87,11 +88,11 @@ internal fun MineHero(m: Mine, label: String, episode: Int, openFound: (Found) -
         Caps(label, color = Look.accent)
         Line(m.shown(), Look.mincho(46.sp), Modifier.padding(top = 8.dp).clicks { m.found()?.let(openFound) }, maxLines = 2)
         if (m.romaji.isNotEmpty() && m.romaji != m.shown()) Line(m.romaji, Look.body.copy(fontSize = 20.sp), Modifier.padding(top = 4.dp))
-        Line(factLine(m.year.takeIf { it > 0 }?.toString(), m.episodes?.let { "$it episodes" }, m.genres.take(2).joinToString(", ").ifEmpty { null }),
+        Line(factLine(m.year.takeIf { it > 0 }?.toString(), m.episodes?.let { tr("%d episodes", it) }, m.genres.take(2).joinToString(", ").ifEmpty { null }),
             Look.mono.copy(color = Look.ink), Modifier.padding(top = 10.dp))
         Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Play episode $episode", primary = true, icon = "▶") { m.found()?.let { playFound(it, episode) } }
-            Button("About this show") { m.found()?.let(openFound) }
+            Button(tr("Play episode %d", episode), primary = true, icon = "▶") { m.found()?.let { playFound(it, episode) } }
+            Button(tr("About this show")) { m.found()?.let(openFound) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -65,24 +66,24 @@ internal fun PersonalEditor(word: String, onDone: (changed: Boolean) -> Unit) {
             PcDicts.yomitan.query(Lang.JAPANESE, same).firstOrNull()?.let { t ->
                 t.expression + (t.reading.takeIf { it.isNotBlank() && it != t.expression }?.let { " [$it]" } ?: "") +
                     (t.glossaries.firstOrNull()?.senses?.firstOrNull()?.let { ": $it" } ?: "")
-            } ?: "Not in your dictionaries."
+            } ?: tr("Not in your dictionaries.")
         }
     }
     val entry = PersonalEdit.entry(text, target, reading, meaning)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).pointerInput(Unit) { detectTapGestures { } }, contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().background(Color.Black).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Line("My meaning", Look.mincho(20.sp))
-            Field("Word, as written", text, { text = it })
-            Field("Same as (an existing word)", target, { target = it })
+            Line(tr("My meaning"), Look.mincho(20.sp))
+            Field(tr("Word, as written"), text, { text = it })
+            Field(tr("Same as (an existing word)"), target, { target = it })
             found?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), maxLines = 2) }
             if (same.isEmpty()) {
-                Field("Reading", reading, { reading = it })
-                Field("Meaning", meaning, { meaning = it })
+                Field(tr("Reading"), reading, { reading = it })
+                Field(tr("Meaning"), meaning, { meaning = it })
             }
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (entry != null) Button("Save", primary = true) { PersonalEdit.save(old, entry); onDone(true) }
-                if (old != null) Button("Delete") { personal.delete(old); onDone(true) }
-                Button("Cancel") { onDone(false) }
+                if (entry != null) Button(tr("Save"), primary = true) { PersonalEdit.save(old, entry); onDone(true) }
+                if (old != null) Button(tr("Delete")) { personal.delete(old); onDone(true) }
+                Button(tr("Cancel")) { onDone(false) }
             }
         }
     }

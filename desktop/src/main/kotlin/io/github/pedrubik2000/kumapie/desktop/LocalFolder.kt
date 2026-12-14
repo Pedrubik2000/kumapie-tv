@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,7 +38,7 @@ internal suspend fun askFolder(title: String): File? =
     withContext(Dispatchers.IO) { runCatching { var f: File? = null; javax.swing.SwingUtilities.invokeAndWait { f = pickFolder(title) }; f }.getOrNull() }
 
 internal suspend fun chooseFolder(settings: Settings): String? =
-    askFolder("Choose your videos folder")?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
+    askFolder(tr("Choose your videos folder"))?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
 
 @Composable
 internal fun FolderRows(settings: Settings) {
@@ -46,22 +47,22 @@ internal fun FolderRows(settings: Settings) {
     var folder by remember { mutableStateOf(LocalFiles.folder(settings)) }
     var fixing by remember { mutableStateOf<LocalFiles.Group?>(null) }
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
-    Choice("My folder", "Videos here and in its subfolders show up in your Library", folder ?: "Choose…") {
+    Choice(tr("My folder"), tr("Videos here and in its subfolders show up in your Library"), folder ?: tr("Choose…")) {
         scope.launch { chooseFolder(settings)?.let { folder = it } }
     }
     if (folder == null) return
     val groups = LocalFiles.groups
-    Choice("Scan again", if (LocalFiles.scanning) "Looking at your files and matching them to AniList…" else "${groups.size} shows · ${groups.sumOf { it.eps.size }} files",
-        if (LocalFiles.scanning) "…" else "Scan") { scope.launch { LocalFiles.refresh(settings, force = true) } }
+    Choice(tr("Scan again"), if (LocalFiles.scanning) tr("Looking at your files and matching them to AniList…") else tr("%1\$d shows · %2\$d files", groups.size, groups.sumOf { it.eps.size }),
+        if (LocalFiles.scanning) "…" else tr("Scan")) { scope.launch { LocalFiles.refresh(settings, force = true) } }
     groups.forEach { g ->
         val match = LocalFiles.matches[g.key]
         Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Line(g.show + (g.season?.takeIf { it > 1 }?.let { " · Season $it" } ?: ""), Look.body.copy(fontSize = 15.sp))
-                Line("${g.eps.size} episode${if (g.eps.size == 1) "" else "s"} · " + (match?.let { "AniList: ${it.name}" } ?: if (LocalFiles.scanning) "Matching…" else "No match yet"),
+                Line(g.show + (g.season?.takeIf { it > 1 }?.let { " · " + tr("Season %d", it) } ?: ""), Look.body.copy(fontSize = 15.sp))
+                Line((if (g.eps.size == 1) tr("1 episode") else tr("%d episodes", g.eps.size)) + " · " + (match?.let { tr("AniList: %s", it.name) } ?: if (LocalFiles.scanning) tr("Matching…") else tr("No match yet")),
                     Look.mono.copy(color = if (match == null) Look.muted else Look.ink, fontSize = 12.sp))
             }
-            Button("Fix match") { fixing = if (fixing == g) null else g }
+            Button(tr("Fix match")) { fixing = if (fixing == g) null else g }
         }
         if (fixing == g) FixMatch(settings, g) { found ->
             fixing = null
@@ -84,12 +85,12 @@ private fun FixMatch(settings: Settings, group: LocalFiles.Group, done: (Found?)
             textStyle = Look.body.copy(fontSize = 14.sp), singleLine = true, cursorBrush = SolidColor(Look.accent))
         val list = results
         when {
-            list == null -> Caps("Searching AniList…")
-            list.isEmpty() -> Caps("Nothing found")
+            list == null -> Caps(tr("Searching AniList…"))
+            list.isEmpty() -> Caps(tr("Nothing found"))
             else -> list.take(8).forEach { f ->
                 Line(f.shownName + f.year.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty(), Look.body.copy(fontSize = 14.sp), Modifier.fillMaxWidth().clicks { done(f) }.background(block(6)).padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
-        Button("Cancel") { done(null) }
+        Button(tr("Cancel")) { done(null) }
     }
 }

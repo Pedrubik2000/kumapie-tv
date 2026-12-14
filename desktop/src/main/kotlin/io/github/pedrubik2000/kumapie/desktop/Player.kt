@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -140,7 +141,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (!picker.isOpen || !picker.cardOpen) return
         val key = word() ?: return
         val w = ctl.words[key]
-        if (!CardsTo.anki && w?.card != null && w.card != "u") { status = "Already in your reviews"; return }
+        if (!CardsTo.anki && w?.card != null && w.card != "u") { status = tr("Already in your reviews"); return }
         val scene = ctl.scene
         val line = picker.line
         val logged = loggedWord(ctl, line, key)
@@ -149,7 +150,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         val plain = scene.def(line, key)?.english?.takeIf { it.isNotBlank() } ?: (scene.meanings[key] ?: w?.meaning).orEmpty()
         val cue = scene.cues.getOrNull(line) ?: scene.cues.firstOrNull()
         val shot = java.io.File.createTempFile("kumapie-shot", ".jpg").takeIf { player.snapshot(it, 640) }
-        status = "Adding…"
+        status = tr("Adding…")
         scope.launch {
             runCatching { withContext(Dispatchers.IO) {
                 val audio = cue?.let { c -> PcCut.line(episode.video, (c.start * 1000).toLong(), (c.end * 1000).toLong()) }
@@ -157,8 +158,8 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 Store.mine(episode, scene, line, key, surface, w?.reading.orEmpty(), card?.first ?: io.github.pedrubik2000.kumapie.lang.MinedCard.esc(plain), audio, shot, card?.second)
                 runCatching { wordLog().add(logged) }
             } }
-                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) "Sent to Anki · ${CardsTo.deck}" else "Added to your reviews" }
-                .onFailure { status = if (it is Store.AlreadyThere) it.message else "Couldn't add: ${it.message}" }
+                .onSuccess { ctl.words[key]?.let { ctl.words[key] = it.copy(card = "b") }; status = if (CardsTo.anki) tr("Sent to Anki · %s", CardsTo.deck) else tr("Added to your reviews") }
+                .onFailure { status = if (it is Store.AlreadyThere) it.message else tr("Couldn't add: %s", it.message) }
         }
     }
     fun endEdit(changed: Boolean) {
@@ -179,31 +180,31 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     fun nudge(by: Double) {
         io.github.pedrubik2000.kumapie.lang.FitKeys.shift(ctl, settings.prefs, by)
         timing = io.github.pedrubik2000.kumapie.lang.FitKeys.kept(settings.prefs, episode.id)
-        say("Subtitles %s %.1f s · timing %s".format(java.util.Locale.ROOT, if (by < 0) "earlier" else "later", kotlin.math.abs(by), offsetText(timing)))
+        say(tr("Subtitles %s %.1f s · timing %s").format(java.util.Locale.ROOT, if (by < 0) tr("earlier") else tr("later"), kotlin.math.abs(by), offsetText(timing)))
     }
     fun resetTiming() {
         io.github.pedrubik2000.kumapie.lang.FitKeys.reset(ctl, settings.prefs)
         timing = 0.0
-        say("Subtitle timing reset")
+        say(tr("Subtitle timing reset"))
     }
     fun togglePause() {
         ctl.togglePauseAtSceneEnd()
-        say(if (ctl.pauseAtSceneEnd) "Pause after each line: on" else "Pause after each line: off")
+        say(if (ctl.pauseAtSceneEnd) tr("Pause after each line: on") else tr("Pause after each line: off"))
     }
     fun togglePrimed() {
         ctl.togglePauseAtSceneStart()
-        say(if (ctl.pauseAtSceneStart) "Pause before line: on" else "Pause before line: off")
+        say(if (ctl.pauseAtSceneStart) tr("Pause before line: on") else tr("Pause before line: off"))
     }
     fun report() {
         val env = io.github.pedrubik2000.kumapie.lang.CrashEnv("pc", System.getProperty("os.name").orEmpty(), System.getProperty("os.version").orEmpty(), System.getProperty("os.arch").orEmpty(),
             "desktop", System.getProperty("jpackage.app-version") ?: "dev")
         browse(io.github.pedrubik2000.kumapie.lang.SubReports.send(io.github.pedrubik2000.kumapie.lang.SubReports.of(ctl, settings.prefs), env).issue)
-        say("Opened a ready-filled report in your browser")
+        say(tr("Opened a ready-filled report in your browser"))
     }
-    fun slow() { ctl.toggleSlow(); say(if (ctl.slow) "Speed 0.75×" else "Speed 1×") }
-    fun mode(m: io.github.pedrubik2000.kumapie.data.Subtitles) { ctl.changeSubtitles(m); say("Subtitles: " + MENU_MODES.first { it.first == m }.second) }
+    fun slow() { ctl.toggleSlow(); say(if (ctl.slow) tr("Speed 0.75×") else tr("Speed 1×")) }
+    fun mode(m: io.github.pedrubik2000.kumapie.data.Subtitles) { ctl.changeSubtitles(m); say(tr("Subtitles: ") + tr(MENU_MODES.first { it.first == m }.second)) }
     fun replay() { Hd.pc.hidePopup(); close(); ctl.replayLine(); if (!ctl.playing) ctl.togglePlay() }
-    fun skip(s: io.github.pedrubik2000.kumapie.player.Song) { ctl.seekTo(s.end); say(if (s.ending) "Ending skipped" else "Intro skipped") }
+    fun skip(s: io.github.pedrubik2000.kumapie.player.Song) { ctl.seekTo(s.end); say(if (s.ending) tr("Ending skipped") else tr("Intro skipped")) }
     val actions = MenuActions(::togglePause, ::togglePrimed, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::report, ::skip)
 
     LaunchedEffect(Unit) {
@@ -287,8 +288,8 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         Japanese.status?.let { Line(it, Look.mono, Modifier.align(Alignment.TopCenter).padding(top = 64.dp)) }
         note?.takeIf { now - noteAt < 1_800 }?.let { Line(it, Look.mono.copy(color = Look.ink), Modifier.align(Alignment.TopCenter).padding(top = 96.dp).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 14.dp, vertical = 8.dp)) }
         if (failed) Column(Modifier.align(Alignment.Center).background(Color.Black).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Caps("Can't open the video", color = Look.ink, size = 16.sp)
-            Button("Back", primary = true, onClick = onClose)
+            Caps(tr("Can't open the video"), color = Look.ink, size = 16.sp)
+            Button(tr("Back"), primary = true, onClick = onClose)
         }
         Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { t ->
             when (t) {
@@ -312,12 +313,12 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         if (Hd.on && Hd.ready) HdImageOverlay(density)
         val target = ctl.skipTarget()
         if (target != null && !picker.isOpen && !menu) ctl.songs.firstOrNull { it.end == target }?.let { s ->
-            Button(if (s.ending) "Skip ending" else "Skip intro", Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp), primary = true) { skip(s) }
+            Button(if (s.ending) tr("Skip ending") else tr("Skip intro"), Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp), primary = true) { skip(s) }
         }
         if ((chrome || menu) && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, menu, { Hd.pc.hidePopup(); menu = !menu }, Modifier.align(Alignment.BottomCenter))
         if (menu && !picker.isOpen) PlayerMenu(ctl, player, timing, actions, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 72.dp))
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
-            FinishScreen(settings, titleId, "${label.ifEmpty { "Episode" }} finished", onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
+            FinishScreen(settings, titleId, tr("%s finished", label.ifEmpty { tr("Episode") }), onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
         }
         if (!last && onNext != null && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) LaunchedEffect(Unit) { onNext() }
     }
@@ -332,7 +333,7 @@ private fun TopBar(ctl: SceneController, label: String, onClose: () -> Unit) {
         Line(ctl.episode.show, Look.mincho(18.sp))
         Line(label, Look.mono)
         Spacer(Modifier.weight(1f))
-        Line("Line ${ctl.index + 1} / ${ctl.scenes.size}", Look.mono.copy(color = Look.ink))
+        Line(tr("Line %1\$d / %2\$d", ctl.index + 1, ctl.scenes.size), Look.mono.copy(color = Look.ink))
     }
 }
 
@@ -352,7 +353,7 @@ private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setV
         }, contentAlignment = Alignment.Center) {
             Progress(if (total > 0) (at / total).toFloat() else 0f, Modifier.fillMaxWidth())
         }
-        Line("← → line", Look.mono)
+        Line(tr("← → line"), Look.mono)
         Line("🔈", Look.body, Modifier.clicks { setVolume(if (volume > 0) 0 else 100) })
         Box(Modifier.width(70.dp).height(16.dp).pointerInput(Unit) {
             detectTapGestures { p -> setVolume((150 * p.x / size.width).toInt()) }
@@ -367,11 +368,11 @@ private fun BottomBar(ctl: SceneController, player: VlcPlayer, volume: Int, setV
 private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key: String, status: String?, onMine: () -> Unit, onMeaning: () -> Unit) {
     val w = ctl.words[key] ?: Word("u", "")
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(if (w.marked) "Not known" else "Known") { picker.toggleKnown() }
-        Button("My meaning", onClick = onMeaning)
-        Button(if (CardsTo.anki) "Add to Anki" else "Add to reviews", primary = true, onClick = onMine)
+        Button(if (w.marked) tr("Not known") else tr("Known")) { picker.toggleKnown() }
+        Button(tr("My meaning"), onClick = onMeaning)
+        Button(if (CardsTo.anki) tr("Add to Anki") else tr("Add to reviews"), primary = true, onClick = onMine)
         Spacer(Modifier.width(10.dp))
-        Line("M add · Esc close", Look.mono)
+        Line(tr("M add · Esc close"), Look.mono)
     }
     status?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp)) }
 }

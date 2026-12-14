@@ -36,9 +36,17 @@ class CardsProvider : ContentProvider() {
     private fun allowed() = DictRows.requireAllowedCaller(requireNotNull(context))
 
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
-        if (method != "hub" && method != "sibling") return super.call(method, arg, extras)
+        if (method != "hub" && method != "sibling" && method != "settings-pull") return super.call(method, arg, extras)
         allowed()
         val ctx = requireNotNull(context)
+        if (method == "settings-pull") {
+            val devices = java.io.File(ctx.filesDir, "devices")
+            val r = runCatching {
+                io.github.pedrubik2000.kumapie.lang.SettingsPull.answer(io.github.pedrubik2000.kumapie.data.Settings(ctx).prefs, java.io.File(devices, "settings.json"),
+                    java.io.File(devices, "sibling-pulled.txt"), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, extras?.getString("sibling").orEmpty(), extras?.getString("sig"), extras?.getByteArray("body") ?: ByteArray(0))
+            }.getOrElse { kumahub.srs.hub.HubServer.Reply(400, (it.message ?: it.toString()).toByteArray()) }
+            return android.os.Bundle().apply { putInt("status", r.status); putByteArray("body", r.body); putString("sig", r.sig) }
+        }
         if (method == "sibling") return android.os.Bundle().apply {
             runCatching { io.github.pedrubik2000.kumapie.lang.DeviceSync.sibling(ctx, extras?.getString("secret").orEmpty()) }
                 .onSuccess { (hub, name) -> putString("hub", hub); putString("name", name); putString("hubApp", kumahub.srs.SyncProtocol.KUMAPIE); putString("hubName", io.github.pedrubik2000.kumapie.lang.DeviceSync.mainHub(io.github.pedrubik2000.kumapie.data.Settings(ctx), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, io.github.pedrubik2000.kumapie.lang.KumapieHub.current?.localPort)?.second) }

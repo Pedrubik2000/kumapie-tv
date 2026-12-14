@@ -213,7 +213,11 @@ object PcHub {
     fun main(): Pair<String, String>? = if (on) hub?.server?.localPort?.takeIf { it > 0 }?.let { "127.0.0.1:$it" to PcSync.peer.deviceName() }
         else PcSync.peer.takeIf { it.paired() }?.let { it.hub() to PcSync.prefsForHub.get(PeerSync.NAME).orEmpty() }
     fun mainApp(): String = if (on) SyncProtocol.KUMAPIE else PcSync.prefsForHub.get(PeerSync.HUB_APP)?.ifBlank { null } ?: SyncProtocol.KUMAPIE
-    fun sibling(secret: String): Pair<String, String> {
+    fun sibling(secret: String): Pair<String, String> = registered(secret).also { (_, name) ->
+        io.github.pedrubik2000.kumapie.lang.SettingsPull.keep(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs, name, secret)
+    }
+
+    private fun registered(secret: String): Pair<String, String> {
         require(secret.length in 32..256) { "secret: 32 to 256 characters" }
         val me = PcSync.peer.deviceName()
         if (!on) {

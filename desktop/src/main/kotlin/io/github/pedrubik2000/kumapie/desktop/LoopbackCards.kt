@@ -28,7 +28,22 @@ object LoopbackCards {
         start()
     }
 
+    private fun pull(x: HttpExchange) {
+        val r = if (!LocalToken.ok(token, x.requestHeaders.getFirst("X-Kumapie-Token"))) kumahub.srs.hub.HubServer.Reply(401, "token".toByteArray())
+        else runCatching {
+            val body = x.requestBody.use { it.readNBytes(kumahub.setup.SetupCopy.MAX_ANSWER + 1) }
+            require(x.requestMethod == "POST" && body.size <= kumahub.setup.SetupCopy.MAX_ANSWER) { "POST, at most 1 MB" }
+            val data = android.content.Context.dataDir
+            io.github.pedrubik2000.kumapie.lang.SettingsPull.answer(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs, File(data, "sync/settings.json"),
+                File(data, "sync/sibling-pulled.txt"), PcSync.peer.deviceName(), x.requestHeaders.getFirst("X-Device").orEmpty(), x.requestHeaders.getFirst("X-Sig"), body)
+        }.getOrElse { kumahub.srs.hub.HubServer.Reply(400, (it.message ?: it.toString()).toByteArray()) }
+        r.sig?.let { x.responseHeaders.add("X-Sig", it) }
+        x.sendResponseHeaders(r.status, if (r.body.isEmpty()) -1 else r.body.size.toLong())
+        if (r.body.isNotEmpty()) x.responseBody.use { it.write(r.body) }
+    }
+
     private fun answer(x: HttpExchange) {
+        if (x.requestURI.path == "/settings-pull") return pull(x)
         val (status, body) = runCatching { route(x) }.getOrElse { e ->
             when (e) {
                 is IllegalArgumentException, is org.json.JSONException -> 400

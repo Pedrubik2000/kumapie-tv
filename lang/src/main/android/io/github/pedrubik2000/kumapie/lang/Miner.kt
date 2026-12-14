@@ -97,17 +97,32 @@ class Miner(
         val reading = w?.let { japaneseWord(fields, it, japanese, pkg) }?.let { (expression, reading) -> reading?.takeIf { w.surface == expression } }
         val tWord = android.os.SystemClock.elapsedRealtime()
         val done = tr("Added to %s", ja.deck) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "")
-        if (r.strict && pkg == SrsCards.PKG) Cards.get(context).srs.existing(ja, fields)?.let { lastNote = it; return tr("Already in your reviews") to it }
+        val toAnki = HubAnki.wanted(io.github.pedrubik2000.kumapie.data.Settings(context).prefs)
+        if (r.strict && pkg == SrsCards.PKG && !toAnki) Cards.get(context).srs.existing(ja, fields)?.let { lastNote = it; return tr("Already in your reviews") to it }
         fields += cutScene(r, pkg, fieldNames, "Mined", reading, progress)
         val tScene = android.os.SystemClock.elapsedRealtime()
         MinedCard.formOf(fields["Notes"].orEmpty(), w?.formOf)?.let { fields["Notes"] = it }
         val missing = listOf("Sentence", "Sentence Audio", KnownWords.DEF_BI).filter { it !in fieldNames }
         if (missing.isNotEmpty()) error(tr("The Japanese note type has no field %s.", missing.joinToString()))
+        var kept = ""
+        if (toAnki) {
+            val sent = toHub(fields, tags)
+            if (sent.isSuccess) {
+                lastNote = 0
+                return (if (sent.getOrThrow()) tr("Added to Anki on the main device") else tr("Already in Anki")) + (w?.let { ": ${it.lemma ?: it.surface}" } ?: "") to 0L
+            }
+            kept = " · " + tr("Not sent to Anki, kept in kumapie: %s", sent.exceptionOrNull()?.message.orEmpty())
+        }
         lastNote = anki.addNote(pkg, mid, fieldNames.map { fields[it] ?: "" }, tags, anki.deck(pkg, ja.deck))
         val tEnd = android.os.SystemClock.elapsedRealtime()
         Log.i("kumapie", "mine timing: ${w?.surface}: word fields ${tWord - t0} ms, scene ${tScene - tWord} ms ($mediaTiming), add ${tEnd - tScene} ms, total ${tEnd - t0} ms")
-        return done to lastNote
+        return done + kept to lastNote
     }
+
+    fun toHub(fields: Map<String, String>, tags: List<String>): Result<Boolean> =
+        DeviceSync.with(io.github.pedrubik2000.kumapie.data.Settings(context))?.let { p ->
+            HubAnki.send(DeviceSync.withPort(p.address), Progress.of(context).device, p.secret, fields, tags.joinToString(" "), CardMedia.dir(context))
+        } ?: Result.failure(IllegalStateException(tr("No main device paired")))
 
     suspend fun sceneFields(r: Request, pkg: String, fieldNames: Collection<String>, how: String, reading: String? = null,
                             progress: (String) -> Unit = {}): HashMap<String, String> =

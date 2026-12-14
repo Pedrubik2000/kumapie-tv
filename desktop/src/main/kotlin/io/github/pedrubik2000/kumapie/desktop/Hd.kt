@@ -87,7 +87,9 @@ object Hd {
     var scanHeld by mutableStateOf(false)
         private set
 
-    fun scans(): Boolean = (option("lookupMode") as? String ?: "activationSticky") == "hover" || scanHeld
+    fun hoverMode(): Boolean = (option("lookupMode") as? String ?: "activationSticky") == "hover"
+
+    fun scans(): Boolean = hoverMode() || scanHeld
 
     fun scanDelayMs(): Long = (option("scanDelayMs") as? Number)?.toLong()?.coerceIn(0, 5000) ?: 0L
 

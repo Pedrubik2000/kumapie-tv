@@ -118,7 +118,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     }
     var hovered by remember { mutableStateOf<Pair<SubtitleTap.Word, Rect>?>(null) }
     LaunchedEffect(ctl.index) { hovered = null }
-    LaunchedEffect(hovered, Hd.scanHeld) {
+    LaunchedEffect(hovered, Hd.scanHeld && !Hd.hoverMode()) {
         val (w, r) = hovered ?: return@LaunchedEffect
         fun blocked() = !Hd.on || picker.isOpen || menu || !Hd.scans()
         if (blocked()) return@LaunchedEffect

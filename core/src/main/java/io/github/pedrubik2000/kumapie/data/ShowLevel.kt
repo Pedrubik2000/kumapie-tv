@@ -16,8 +16,8 @@ fun levelLine(s: Show): String {
 
 fun continueRow(shows: List<Show>, streams: List<Pair<Show, Episode>> = emptyList()): List<Pair<Show, Episode>> =
     (shows.mapNotNull { s ->
-        if (s.episodes.lastOrNull()?.watched == true) return@mapNotNull null
         val partway = s.episodes.filter { !it.watched && partway(it.resume, it.duration) }.maxByOrNull { it.resumedAt }
+        if (partway == null && s.episodes.lastOrNull()?.watched == true) return@mapNotNull null
         val last = s.episodes.filter { it.resumedAt > 0 }.maxByOrNull { it.resumedAt }
         val done = last != null && last !== partway && finished(last.watched, last.resume, last.duration)
         val next = if (done) s.episodes.drop(s.episodes.indexOf(last) + 1).firstOrNull { !it.watched } else null

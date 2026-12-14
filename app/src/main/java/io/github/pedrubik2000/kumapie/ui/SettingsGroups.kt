@@ -63,6 +63,7 @@ internal fun WordsGroup(settings: Settings, first: FocusRequester, colour: Focus
     }
     SetDictionaries(settings)
     FrequencyStyleRow(settings)
+    CardsToRows(settings)
 }
 
 @Composable

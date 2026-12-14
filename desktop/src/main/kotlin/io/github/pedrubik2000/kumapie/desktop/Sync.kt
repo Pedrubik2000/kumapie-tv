@@ -146,6 +146,7 @@ object PcHub {
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
             cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() })
         ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC", LocalFiles::shared, PcShare.store)
+        io.github.pedrubik2000.kumapie.lang.HubAnki.add(h.server) { fields, tags, media -> check(CardsTo.anki) { "Anki is off on the PC: choose Cards go to Anki there." }; CardsTo.send(fields, tags, media) }
         h.server.relayHachidori()
         h.start()
         hub = h

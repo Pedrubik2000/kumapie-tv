@@ -56,7 +56,8 @@ private fun rememberDue(api: Discovery, lang: String?): Int? {
 @Composable
 internal fun BoxScope.MainRail(api: Discovery, lang: String?, at: RailAt?, nav: RailNav, focus: MutableMap<String, FocusRequester>, toRows: FocusRequester?,
                                onFocused: () -> Unit = {}, onHasFocus: (Boolean) -> Unit = {}) {
-    val due = rememberDue(api, lang)
+    val anki = rememberCardsToAnki(io.github.pedrubik2000.kumapie.data.Settings(androidx.compose.ui.platform.LocalContext.current))
+    val due = rememberDue(api, lang.takeUnless { anki })
     val back = at == RailAt.HOME
     fun item(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, here: RailAt?, go: () -> Unit, badge: Int = 0) =
         RailItem(icon, label, badge, selected = here != null && here == at, back = back, onClick = if (here != null && here == at) ({}) else go)
@@ -64,7 +65,7 @@ internal fun BoxScope.MainRail(api: Discovery, lang: String?, at: RailAt?, nav: 
         item(Icons.Default.Home, tr("Home"), RailAt.HOME, nav.onHome),
         item(Icons.Default.VideoLibrary, tr("Library"), RailAt.LIBRARY, nav.onLibrary),
         item(Icons.Default.Explore, tr("Discover"), RailAt.DISCOVER, nav.onDiscover).takeIf { lang == "ja" },
-        item(Icons.Default.Style, tr("Review"), RailAt.REVIEW, nav.onReview, badge = due ?: 0).takeIf { lang != null },
+        item(Icons.Default.Style, tr("Review"), RailAt.REVIEW, nav.onReview, badge = due ?: 0).takeIf { lang != null && !anki },
         item(Icons.Default.BarChart, tr("Stats"), RailAt.STATS, nav.onStats),
         item(Icons.Default.Settings, tr("Settings"), RailAt.SETTINGS, nav.onSettings),
     ), focus, toRows, Modifier.align(Alignment.TopStart).padding(top = 100.dp), onFocused, onHasFocus)

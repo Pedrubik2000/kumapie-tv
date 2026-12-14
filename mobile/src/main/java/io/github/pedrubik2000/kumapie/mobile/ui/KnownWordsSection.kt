@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun KnownWordsSection(library: Library, learning: Set<String>) {
     val known = library.languages.japanese.known
-    val app = remember { known.ankiApp() }
+    val app = remember(rememberCardsTo(library), ankiPermissions.intValue) { known.ankiApp { true } }
     var allowed by remember { mutableStateOf(app != null && known.hasPermission(app)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         allowed = granted

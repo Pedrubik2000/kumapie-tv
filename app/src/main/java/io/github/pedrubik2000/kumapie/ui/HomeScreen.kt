@@ -97,7 +97,8 @@ fun HomeScreen(api: Discovery, settings: Settings, onShow: (Show) -> Unit,
     val langs = Lang.SHOWN.map { it.code }
     var picked by remember { mutableStateOf(settings.prefs.getString("home_lang_", null)) }
     val lang = picked?.takeIf { it in langs } ?: langs.firstOrNull()
-    val due = if (reviewFirst != null) rememberReviewDue(api, lang) else null
+    val anki = rememberCardsToAnki(settings)
+    val due = if (reviewFirst != null && !anki) rememberReviewDue(api, lang) else null
     val rf = remember(due, reviewFirst) { if (reviewFirst != null && due != null && due > 0) ReviewFirst(due, reviewFirst) else null }
     val streams = loadStreams(api, lang, shows)
     val context = LocalContext.current

@@ -252,10 +252,12 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = 24.dp)) {
-                    Column(Modifier.weight(1f).fillMaxWidth(0.6f).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 72.dp)) {
-                        Box(Modifier.padding(horizontal = 16.dp)) { TitleLogo(t) }
-                        Text(t.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                        info()
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 72.dp)) {
+                        Column(Modifier.fillMaxWidth(0.6f)) {
+                            Box(Modifier.padding(horizontal = 16.dp)) { TitleLogo(t) }
+                            Text(t.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                            info()
+                        }
                         RelatedPhone(related, onTitle)
                     }
                     shelf()

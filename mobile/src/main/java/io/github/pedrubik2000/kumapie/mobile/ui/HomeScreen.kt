@@ -180,7 +180,7 @@ fun HomeScreen(
     val rowsShown = shows != null
     val heroUp = rowsShown && !(langs.size > 1) &&
         androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 840 &&
-        ContinueHidden.shown(io.github.pedrubik2000.kumapie.data.continueRow(all.filter { it.lang == lang }, streams), hidden).isNotEmpty()
+        ContinueHidden.row(all.filter { it.lang == lang }, streams, hidden, mines.orEmpty()).isNotEmpty()
 
     val content = @Composable { padding: PaddingValues ->
         Column(Modifier.fillMaxSize().padding(padding)) {

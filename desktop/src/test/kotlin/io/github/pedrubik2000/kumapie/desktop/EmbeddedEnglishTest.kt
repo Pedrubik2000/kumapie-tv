@@ -4,6 +4,7 @@ import io.github.pedrubik2000.kumapie.lang.MkvIndex
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNull
 
 class EmbeddedEnglishTest {
@@ -18,7 +19,7 @@ class EmbeddedEnglishTest {
     private fun n4(id: Long, v: Int) = el(id, byteArrayOf((v shr 24).toByte(), (v shr 16).toByte(), (v shr 8).toByte(), v.toByte()))
     private fun txt(id: Long, s: String) = el(id, s.toByteArray())
 
-    private fun track(n: Int, codec: String, name: String) = el(0xAE, num(0xD7, n) + num(0x83, 17) + txt(0x86, codec) + txt(0x22B59C, "eng") + txt(0x536E, name))
+    private fun track(n: Int, codec: String, name: String, lang: String? = "eng") = el(0xAE, num(0xD7, n) + num(0x83, 17) + txt(0x86, codec) + (lang?.let { txt(0x22B59C, it) } ?: ByteArray(0)) + txt(0x536E, name))
 
     private fun block(track: Int, rel: Int, duration: Int, text: String) =
         el(0xA0, el(0xA1, vint(track) + byteArrayOf((rel shr 8).toByte(), rel.toByte(), 0) + text.toByteArray()) + el(0x9B, byteArrayOf((duration shr 8).toByte(), duration.toByte())))
@@ -29,7 +30,7 @@ class EmbeddedEnglishTest {
 
     private fun point(ms: Int, at: Int) = el(0xBB, n4(0xB3, ms) + el(0xB7, num(0xF7, 2) + n4(0xF1, at)))
 
-    private fun mkv(): String {
+    private fun mkv(): File {
         val info = el(0x1549A966, el(0x2AD7B1, byteArrayOf(0x0F, 0x42, 0x40)))
         val tracks = el(0x1654AE6B, track(1, "S_TEXT/ASS", "Signs & Songs") + track(2, "S_TEXT/UTF8", "English"))
         val c1 = cluster(0, block(1, 500, 1000, "0,0,Sign,,0,0,0,,SIGN"), block(2, 1000, 1500, "Hello"), block(2, 5000, 1000, "World"))
@@ -37,13 +38,12 @@ class EmbeddedEnglishTest {
         val at1 = seek(0).size + info.size + tracks.size
         val at2 = at1 + c1.size
         val body = seek(at2 + c2.size) + info + tracks + c1 + c2 + el(0x1C53BB6B, point(0, at1) + point(70_000, at2))
-        val f = File.createTempFile("eng", ".mkv").apply { writeBytes(el(0x1A45DFA3, txt(0x4282, "matroska")) + el(0x18538067, body)); deleteOnExit() }
-        return f.toPath().toUri().toASCIIString()
+        return File.createTempFile("eng", ".mkv").apply { writeBytes(el(0x1A45DFA3, txt(0x4282, "matroska")) + el(0x18538067, body)); deleteOnExit() }
     }
 
     @Test
     fun readsTheEnglishTrackAheadOfPlaybackAndSkipsSigns() {
-        val url = mkv()
+        val url = mkv().toPath().toUri().toASCIIString()
         assertEquals(2L, EmbeddedEnglish.pick(MkvIndex.head(File(java.net.URI(url)).readBytes())!!.tracks!!)?.number)
         val english = EmbeddedEnglish.open(url)!!
         val first = english.lines(0)!!
@@ -53,5 +53,23 @@ class EmbeddedEnglishTest {
         assertEquals(listOf("Hello", "World", "Later"), english.lines(65_000)!!.map { it.text })
         assertEquals(listOf("Later"), EmbeddedEnglish.open(url)!!.lines(71_000)!!.map { it.text })
         assertEquals(listOf("Hello", "World", "Later"), EmbeddedEnglish.whole(url)!!.map { it.text })
+    }
+
+    @Test
+    fun anUntaggedTrackIsNotEnglish() {
+        assertNull(EmbeddedEnglish.pick(MkvIndex.tracks(track(1, "S_TEXT/ASS", "", null))))
+        assertEquals(1L, EmbeddedEnglish.pick(MkvIndex.tracks(track(1, "S_TEXT/ASS", "English", null)))?.number)
+    }
+
+    @Test
+    fun aStreamCutShortIsRetriedNotDone() {
+        val file = mkv()
+        val whole = file.readBytes()
+        val english = EmbeddedEnglish.open(file.toPath().toUri().toASCIIString())!!
+        assertEquals(2, english.lines(0)!!.size)
+        file.writeBytes(whole.copyOf(whole.size - 60))
+        assertFails { english.lines(65_000) }
+        file.writeBytes(whole)
+        assertEquals(listOf("Hello", "World", "Later"), english.lines(65_000)!!.map { it.text })
     }
 }

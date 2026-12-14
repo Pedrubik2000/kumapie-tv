@@ -11,20 +11,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-internal class EmbeddedEnglish(private val url: String, private val track: MkvIndex.Track, private val scale: Long, private val points: List<Pair<Long, Long>>) {
+internal class EmbeddedEnglish(private val url: String, private val track: MkvIndex.Track, private val scale: Long, private val points: List<Pair<Long, Long>>, private val end: Long) {
     private val got = HashMap<Long, Mkv.Cue>()
     private var from = -1L
     private var nextPos = 0L
     private var nextMs = -1L
 
     fun lines(nowMs: Long): List<Jimaku.Line>? {
-        if (nowMs < from || nowMs > nextMs) {
+        if ((nowMs < from && from != points.first().first) || nowMs > nextMs) {
             val (ms, at) = points.lastOrNull { it.first <= nowMs } ?: points.first()
             from = ms; nextPos = at; nextMs = ms
         }
         if (nextMs - nowMs > AHEAD - EVERY) return null
         val before = got.size
-        runCatching { MkvIndex.open(url, nextPos, null)?.use { scan(Reader(it, nextPos), nowMs + AHEAD) } }
+        (MkvIndex.open(url, nextPos, null) ?: throw EOFException()).use { scan(Reader(it, nextPos), nowMs + AHEAD) }
         return if (got.size == before) null else cues(Mkv.Track(track.number, track.codec, track.language, null, got.values.toMutableList()))
     }
 
@@ -33,10 +33,10 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
         var last: Mkv.Cue? = null
         var dur = -1L
         var ticks = 0L
-        while (true) {
+        while (r.pos < end) {
             val at = r.pos
-            val id = r.vint(true) ?: break
-            val size = r.vint(false) ?: break
+            val id = r.vint(true) ?: if (end == Long.MAX_VALUE) break else throw EOFException()
+            val size = r.vint(false) ?: throw EOFException()
             when (id) {
                 CLUSTER -> { clusterAt = at; continue }
                 GROUP -> { last = null; dur = -1; continue }
@@ -51,12 +51,12 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
                 }
                 LENGTH -> { dur = r.number(size) * scale / 1_000_000; last?.duration = dur }
                 BLOCK, SIMPLE -> {
-                    val end = r.pos + size
+                    val stop = r.pos + size
                     val t = r.vint(false)
                     val rel = (r.byte() shl 8 or r.byte()).toShort().toLong()
                     r.byte()
-                    if (t == track.number) last = Mkv.Cue((ticks + rel) * scale / 1_000_000, if (id == SIMPLE) -1 else dur,r.bytes(end - r.pos)).also { got[at] = it }
-                    else r.skip(end - r.pos)
+                    if (t == track.number) last = Mkv.Cue((ticks + rel) * scale / 1_000_000, if (id == SIMPLE) -1 else dur, r.bytes(stop - r.pos)).also { got[at] = it }
+                    else r.skip(stop - r.pos)
                 }
                 else -> r.skip(size)
             }
@@ -82,6 +82,8 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
     companion object {
         private const val AHEAD = 60_000L
         private const val EVERY = 20_000L
+        private const val EVERY_POLL = 1_000L
+        private const val MAX_WAIT = 60_000L
         private const val HEAD = 256 * 1024
         private const val MAX_TRACKS = 1024 * 1024
         private const val MAX_CUES = 8 * 1024 * 1024
@@ -124,18 +126,21 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
                 return
             }
             val english = withContext(Dispatchers.IO) { runCatching { open(url) }.getOrNull() } ?: return
-            found()
+            var shown = false
+            var wait = EVERY_POLL
             while (true) {
                 val now = (ctl.position * 1000).toLong()
-                withContext(Dispatchers.IO) { english.lines(now) }?.let(::land)
-                delay(1000)
+                val got = withContext(Dispatchers.IO) { runCatching { english.lines(now) } }
+                got.getOrNull()?.takeIf { it.isNotEmpty() }?.let { if (!shown) { shown = true; found() }; land(it) }
+                wait = if (got.isFailure) minOf(wait * 2, MAX_WAIT) else EVERY_POLL
+                delay(wait)
             }
         }
 
         fun open(url: String): EmbeddedEnglish? {
             val (h, track) = english(url) ?: return null
             val points = MkvIndex.clusters(MkvIndex.element(url, h.cues ?: return null, MAX_CUES) ?: return null, h.scale, h.segment)
-            return if (points.isEmpty()) null else EmbeddedEnglish(url, track, h.scale, points)
+            return if (points.isEmpty()) null else EmbeddedEnglish(url, track, h.scale, points, h.end)
         }
     }
 }

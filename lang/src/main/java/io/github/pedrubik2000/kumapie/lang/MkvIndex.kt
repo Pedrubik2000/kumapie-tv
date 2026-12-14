@@ -14,7 +14,7 @@ object MkvIndex {
 
     class Ahead(val track: Long, val scale: Long, val from: Long, val exact: Boolean)
 
-    class Head(val cues: Long?, val tracksAt: Long?, val scale: Long, val tracks: List<Track>?, val firstCluster: Long? = null, val next: Long? = null, val chapters: Long? = null, val segment: Long = 0)
+    class Head(val cues: Long?, val tracksAt: Long?, val scale: Long, val tracks: List<Track>?, val firstCluster: Long? = null, val next: Long? = null, val chapters: Long? = null, val segment: Long = 0, val end: Long = Long.MAX_VALUE)
 
     private class El(val id: Long, val from: Int, val to: Int, val whole: Boolean, val start: Int = 0)
 
@@ -70,14 +70,15 @@ object MkvIndex {
             CLUSTER -> { cluster = e.start.toLong(); break }
             else -> if (!e.whole) next = e.start.toLong()
         }
-        return Head(cues, tracksAt, scale, tracks, cluster, next, chapters, segment.from.toLong())
+        val size = vint(b, segment.start, true)?.let { (_, j) -> vint(b, j, false) }?.first ?: Long.MAX_VALUE
+        return Head(cues, tracksAt, scale, tracks, cluster, next, chapters, segment.from.toLong(), if (size == Long.MAX_VALUE) size else segment.from + size)
     }
 
     fun tracks(b: ByteArray, from: Int = 0, to: Int = b.size): List<Track> = elements(b, from, to).filter { it.id == TRACK_ENTRY && it.whole }.map { t ->
         val parts = elements(b, t.from, t.to)
         fun one(id: Long) = parts.firstOrNull { it.id == id }
         Track(one(TRACK_NUMBER)?.let { number(b, it) } ?: 0, one(TRACK_TYPE)?.let { number(b, it) } ?: 0, one(CODEC)?.let { text(b, it) }.orEmpty(),
-            one(NAME)?.let { text(b, it) }.orEmpty(), (one(LANGUAGE_BCP47) ?: one(LANGUAGE))?.let { text(b, it) } ?: "eng", one(FORCED)?.let { number(b, it) } == 1L, one(FRAME_DURATION)?.let { number(b, it) } ?: 0)
+            one(NAME)?.let { text(b, it) }.orEmpty(), (one(LANGUAGE_BCP47) ?: one(LANGUAGE))?.let { text(b, it) } ?: "und", one(FORCED)?.let { number(b, it) } == 1L, one(FRAME_DURATION)?.let { number(b, it) } ?: 0)
     }
 
     fun chapters(b: ByteArray, from: Int = 0, to: Int = b.size): List<Chapter> = elements(b, from, to).filter { it.id == EDITION && it.whole }.flatMap { ed ->

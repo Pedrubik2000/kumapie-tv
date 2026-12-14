@@ -141,7 +141,7 @@ class StreamActivity : ComponentActivity() {
         }
         LaunchedEffect(s) { s.warm(io.github.pedrubik2000.kumapie.ui.TvMining.languages(applicationContext, settings), { io.github.pedrubik2000.kumapie.ui.JapaneseFonts.family(settings.japaneseFont)?.let { androidx.compose.ui.text.font.createFontFamilyResolver(applicationContext).preload(it) } }); s.keepPlace() }
         LaunchedEffect(live) { live.run() }
-        val fix = remember(live) { io.github.pedrubik2000.kumapie.player.JimakuFix(live, settings.prefs, show, io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(id), link.getQueryParameter("file").orEmpty()) }
+        val fix = remember(live) { io.github.pedrubik2000.kumapie.player.JimakuFix(live, settings.prefs, show, io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(id), link.getQueryParameter("file").orEmpty(), id) }
         var why by remember(live) { mutableStateOf<String?>(null) }
         LaunchedEffect(live.noLines) { if (live.noLines) { why = io.github.pedrubik2000.kumapie.data.Jimaku.why(show, io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(id), null); if (note == null) note = why } }
         val label = shownLabel(live); val context = androidx.compose.ui.platform.LocalContext.current

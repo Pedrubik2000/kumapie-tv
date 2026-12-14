@@ -85,7 +85,7 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
     LaunchedEffect(picking) {
         if (picking && list == null) list = try {
             Result.success(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                io.github.pedrubik2000.kumapie.data.Jimaku.files(settings.jimakuKey, show, null, pick.episode.substringAfterLast(':').toIntOrNull(), file)
+                io.github.pedrubik2000.kumapie.data.Jimaku.files(settings.jimakuKey, show, null, pick.episode.substringAfterLast(':').toIntOrNull(), file, pick.episode, settings.prefs)
             })
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
     }

@@ -79,7 +79,26 @@ object Hd {
         if (!ready) return
         on = !on
         val want = on
+        if (!want) javax.swing.SwingUtilities.invokeLater { settingsWindow?.dispose() }
         switcher.execute { runCatching { pc.enabled = want; if (want) { offMark.delete(); CardsTo.route() } else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; failed(it) } }
+    }
+
+    private var settingsWindow: javax.swing.JFrame? = null
+
+    fun openSettings() = javax.swing.SwingUtilities.invokeLater {
+        settingsWindow?.let { it.state = java.awt.Frame.NORMAL; it.toFront(); return@invokeLater }
+        val c = pc.settingsComponent() ?: return@invokeLater
+        settingsWindow = javax.swing.JFrame("Hachidori settings").apply {
+            contentPane.add(c)
+            setSize(1000, 759)
+            setLocationRelativeTo(null)
+            defaultCloseOperation = javax.swing.WindowConstants.DISPOSE_ON_CLOSE
+            addWindowListener(object : java.awt.event.WindowAdapter() {
+                override fun windowClosed(e: java.awt.event.WindowEvent?) { settingsWindow = null; pc.closeSettings() }
+            })
+            isVisible = true
+            javax.swing.Timer(1000) { if (width == 1000 && height == 759) setSize(1000, 760) }.apply { isRepeats = false; start() }
+        }
     }
 
     fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {

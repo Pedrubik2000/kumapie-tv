@@ -343,8 +343,9 @@ private fun HdOverlay(density: Float) {
     val panel = remember { javax.swing.JPanel(java.awt.BorderLayout()) }
     LaunchedEffect(Hd.showing) { if (panel.componentCount == 0) Hd.pc.popupComponent()?.let { panel.add(it); panel.revalidate() } }
     val b = Hd.box.takeIf { Hd.showing }
+    val awt = (panel.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0).toFloat()
     androidx.compose.ui.awt.SwingPanel(factory = { panel }, modifier = if (b == null) Modifier.size(0.dp)
-        else Modifier.offset { IntOffset((b.x * density).toInt(), (b.y * density).toInt()) }.size(b.width.dp, b.height.dp))
+        else Modifier.offset { IntOffset((b.x / awt * density).toInt(), (b.y / awt * density).toInt()) }.size((b.width / density).dp, (b.height / density).dp))
 }
 
 private fun englishLift(player: VlcPlayer, area: Rect, density: Float, position: Int): androidx.compose.ui.unit.Dp {

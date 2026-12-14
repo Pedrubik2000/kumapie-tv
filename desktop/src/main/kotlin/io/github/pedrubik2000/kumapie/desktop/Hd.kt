@@ -35,7 +35,7 @@ object Hd {
     @Volatile private var engine: PcShared? = null
     @Volatile var scene:(() -> Pair<String, List<String>>?)? = null
     private val cards = AnkiConnect.Own({ Store.own }, Store.mediaDir, File(home, "hachidori").apply { mkdirs() })
-    val plain = AnkiConnect(cards)
+    val plain = AnkiConnect(cards, urls = false)
     val anki = AnkiConnect(object : AnkiConnect.Store by cards {
         override fun mine(f: Map<String, String>, tags: String): Long {
             val (context, more) = scene?.invoke() ?: return cards.mine(f, tags)

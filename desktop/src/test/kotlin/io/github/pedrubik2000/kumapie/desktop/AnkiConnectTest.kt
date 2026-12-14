@@ -50,4 +50,14 @@ class AnkiConnectTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test fun withoutUrlsAMediaUrlIsNeverFetched() {
+        val plain = AnkiConnect(AnkiConnect.Own({ own }, media, dir), urls = false)
+        try {
+            val r = plain.answer(JSONObject().put("action", "storeMediaFile").put("params", JSONObject().put("filename", "x.png").put("url", "https://127.0.0.1:1/x.png")))
+            assertEquals("storeMediaFile needs data or an https url", r.getString("error"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

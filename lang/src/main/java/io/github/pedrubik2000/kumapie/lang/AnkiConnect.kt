@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class AnkiConnect(private val store: Store, private val added: (Long, Map<String, String>) -> Unit = { _, _ -> }, private val browse: (Long) -> Unit = {}) {
+class AnkiConnect(private val store: Store, private val added: (Long, Map<String, String>) -> Unit = { _, _ -> }, private val browse: (Long) -> Unit = {}, private val urls: Boolean = true) {
     data class Note(val id: Long, val fields: Map<String, String>, val tags: Set<String>)
     data class Card(val id: Long, val noteId: Long, val stability: Double?, val due: Long, val reps: Int, val lapses: Int)
 
@@ -151,7 +151,7 @@ class AnkiConnect(private val store: Store, private val added: (Long, Map<String
         try {
             when {
                 p.has("data") -> tmp.writeBytes(java.util.Base64.getMimeDecoder().decode(p.getString("data")))
-                p.optString("url").startsWith("https://") -> java.net.URL(p.getString("url")).openStream().use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                urls && p.optString("url").startsWith("https://") -> java.net.URL(p.getString("url")).openStream().use { i -> tmp.outputStream().use { i.copyTo(it) } }
                 else -> error("storeMediaFile needs data or an https url")
             }
             return store.addMedia(tmp, name.substringBeforeLast('.'))

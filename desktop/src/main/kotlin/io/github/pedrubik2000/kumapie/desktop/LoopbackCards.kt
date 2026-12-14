@@ -88,7 +88,6 @@ object LoopbackCards {
             "/import" -> 200 to api.import(o)
             "/anki" -> 200 to when {
                 CardsTo.anki -> JSONObject().put("result", JSONObject.NULL).put("error", "cards go to Anki")
-                o.optJSONObject("params")?.has("url") == true -> JSONObject().put("result", JSONObject.NULL).put("error", "send data, not url")
                 else -> Hd.plain.answer(o)
             }
             "/colours" -> 200 to JSONObject().put("rows", WordColours.rows(o.getString("text")))

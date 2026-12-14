@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -172,6 +173,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     var hidden by remember { mutableStateOf(ContinueHidden.read(settings.prefs, "")) }
     LaunchedEffect(Unit) { anilistLists(settings) { mines = it } }
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
+    LaunchedEffect(Unit) { PcUpdate.check(settings.prefs) }
     val playing = screen is Screen.Stream
     LaunchedEffect(playing, addons) {
         if (playing) return@LaunchedEffect
@@ -208,6 +210,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                     is Screen.StreamTitle -> StreamTitlePage(addons, settings, s.title, onBack = { screen = Screen.Tabbed(s.from) }) { screen = Screen.Stream(it, s) }
                     else -> Unit
                 }
+                UpdateBanner(Modifier.align(Alignment.BottomEnd))
             }
         }
     }

@@ -86,8 +86,12 @@ object LoopbackCards {
             "/state" -> 200 to api.state(o.getString("word"), o.optString("reading"))
             "/addContext" -> 200 to JSONObject().put("added", api.addContext(o.getString("key"), o.optString("word").ifEmpty { null }, o.getJSONObject("context")))
             "/import" -> 200 to api.import(o)
-            "/anki" -> 200 to Hd.anki.answer(o)
-            "/colours" ->200 to JSONObject().put("rows", WordColours.rows(o.getString("text")))
+            "/anki" -> 200 to when {
+                CardsTo.anki -> JSONObject().put("result", JSONObject.NULL).put("error", "cards go to Anki")
+                o.optJSONObject("params")?.has("url") == true -> JSONObject().put("result", JSONObject.NULL).put("error", "send data, not url")
+                else -> Hd.plain.answer(o)
+            }
+            "/colours" -> 200 to JSONObject().put("rows", WordColours.rows(o.getString("text")))
             else -> 404 to JSONObject().put("error", "no route $path")
         }
     }

@@ -9,6 +9,7 @@ class Settings(context: Context) {
     val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
 
     init {
+        if (!prefs.contains(PLAIN_WORDS)) prefs.edit().putBoolean(PLAIN_WORDS, prefs.all.isEmpty()).apply()
         if (!prefs.contains(PAUSE_END_DEFAULT)) prefs.edit().putBoolean(PAUSE_END_DEFAULT, prefs.contains("onboarded") || prefs.contains("desktop_setup_done")).apply()
         io.github.pedrubik2000.kumapie.i18n.Tr.use(menuLanguage)
         Lang.speaker = speaks
@@ -110,8 +111,8 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putBoolean("play_through_known", value).apply()
 
     var plainWords: Boolean
-        get() = prefs.getBoolean("plain_words", false)
-        set(value) = prefs.edit().putBoolean("plain_words", value).apply()
+        get() = prefs.getBoolean(PLAIN_WORDS, false)
+        set(value) = prefs.edit().putBoolean(PLAIN_WORDS, value).apply()
 
     var songLyrics: Boolean
         get() = prefs.getBoolean(SONG_LYRICS, true)
@@ -194,6 +195,7 @@ class Settings(context: Context) {
 
     companion object {
         const val PAUSE_END_DEFAULT = "pause_end_default"
+        const val PLAIN_WORDS = "plain_words"
         const val TORRENTS = "torrents_on"
         const val SONG_LYRICS = "song_lyrics"
     }

@@ -27,7 +27,7 @@ class AnkiSourceOnceADayTest {
 
     @Test fun anEpisodeStartReadsKuma3OnceADay() = runBlocking {
         val ctx = RuntimeEnvironment.getApplication()
-        val settings = Settings(ctx).also { it.ankiSource = AnkiSource.KUMA3 }
+        val settings = Settings(ctx).also { it.ankiSource = AnkiSource.KUMA3; it.plainWords = false }
         var reads = 0
         val kuma3 = Proxy.newProxyInstance(Cards::class.java.classLoader, arrayOf(Cards::class.java)) { _, m, _ ->
             when (m.name) {

@@ -19,7 +19,7 @@ class HdTest {
         assertTrue(until(30_000) { Hd.ready || Hd.problem != null })
         assertEquals(null, Hd.problem)
         if (!Hd.on) Hd.flip()
-        assertTrue(until(30_000) { Hd.show(listOf("ご飯を", "食べた"), 1, 100, 100) })
+        assertTrue(until(30_000) { Hd.show(listOf("ご飯を", "食べた"), 1, 0, 100, 100) })
         assertTrue(until(30_000) { Hd.showing })
         Hd.pc.hidePopup()
         assertTrue(until(5_000) { !Hd.showing })

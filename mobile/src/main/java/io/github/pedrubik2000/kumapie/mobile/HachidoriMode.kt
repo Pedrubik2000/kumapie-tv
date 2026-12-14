@@ -104,9 +104,9 @@ object HachidoriMode {
         }
     }
 
-    fun show(activity: Activity, segments: List<String>, seg: Int, word: androidx.compose.ui.geometry.Rect): Boolean {
+    fun show(activity: Activity, segments: List<String>, seg: Int, char: Int, word: androidx.compose.ui.geometry.Rect): Boolean {
         val sentence = segments.joinToString("")
-        val offset = segments.take(seg).sumOf { it.length }
+        val offset = segments.take(seg).sumOf { it.length } + char
         if (offset !in sentence.indices || !attach(activity)) return false
         return of(activity).showPopup(sentence, offset, android.graphics.Rect(word.left.toInt(), word.top.toInt(), word.right.toInt(), word.bottom.toInt()), true)
     }

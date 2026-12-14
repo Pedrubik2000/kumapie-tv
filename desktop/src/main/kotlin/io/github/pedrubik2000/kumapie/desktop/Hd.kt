@@ -29,11 +29,10 @@ object Hd {
         private set
     var showing by mutableStateOf(false)
         private set
-    var box by mutableStateOf<java.awt.Rectangle?>(null)
-        private set
     var problem by mutableStateOf<String?>(null)
         private set
-    @Volatile var scene: (() -> Pair<String, List<String>>?)? = null
+    @Volatile private var engine: PcShared? = null
+    @Volatile var scene:(() -> Pair<String, List<String>>?)? = null
     private val cards = AnkiConnect.Own({ Store.own }, Store.mediaDir, File(home, "hachidori").apply { mkdirs() })
     val anki = AnkiConnect(object : AnkiConnect.Store by cards {
         override fun mine(f: Map<String, String>, tags: String): Long {
@@ -59,18 +58,53 @@ object Hd {
             ?: return run { problem = "hachidori_native.dll is missing" }
         pc.log = { System.err.println("hachidori: $it") }
         val store = PcShared(PcStore.defaultDir(), log = pc.log) { PcStore(PcDicts.yomitan.base, dll, languages = File(ext, "vendor/languages")) }
+        engine = store
         Runtime.getRuntime().addShutdownHook(Thread { runCatching { store.close() } })
         pc.onPopupShown = { showing = true }
-        pc.onPopupHidden = { showing = false; box = null }
-        pc.onPopupBounds = { box = it }
+        pc.onPopupHidden = { showing = false; HdImage.clear() }
         HdSync.local = { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
         HdSync.log = pc.log
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
-        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie")
+        pc.onPopupFrame = HdImage::take
+        pc.onPopupCursor = HdImage::cursor
+        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie", imagePopup = true)
         CardsTo.route()
         ready = true
         followProfile()
+    }
+
+    private val options = File(home, "files/hachidori-settings.json")
+    private var read: Pair<Long, JSONObject?> = 0L to null
+
+    private fun option(name: String): Any? {
+        val stamp = options.lastModified()
+        if (stamp != read.first) runCatching { JSONObject(options.readText()) }.getOrNull()?.let { read = stamp to it }
+        val o = read.second ?: return null
+        val profile = o.optJSONObject("local.activeProfile")?.optString("v")?.ifEmpty { null } ?: "ja"
+        return o.optJSONObject("hd.p.$profile.$name")?.opt("v")
+    }
+
+    var scanHeld by mutableStateOf(false)
+        private set
+
+    fun hoverMode(): Boolean = (option("lookupMode") as? String ?: "activationSticky") == "hover"
+
+    fun scans(): Boolean = hoverMode() || scanHeld
+
+    fun scanDelayMs(): Long = (option("scanDelayMs") as? Number)?.toLong()?.coerceIn(0, 5000) ?: 0L
+
+    private fun activationCode(): Int? = keyCodeOf(option("activationKey") as? String ?: "Shift")
+
+    init {
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ e ->
+            if (e.id == java.awt.event.WindowEvent.WINDOW_LOST_FOCUS) { scanHeld = false; return@addAWTEventListener }
+            val k = e as? java.awt.event.KeyEvent ?: return@addAWTEventListener
+            if (HdImage.over && showing && k.keyCode != java.awt.event.KeyEvent.VK_ESCAPE) HdImage.key(k)
+            if (k.id == java.awt.event.KeyEvent.KEY_TYPED || k.keyCode != activationCode()) return@addAWTEventListener
+            val down = k.id == java.awt.event.KeyEvent.KEY_PRESSED
+            if (down != scanHeld) scanHeld = down
+        }, java.awt.AWTEvent.KEY_EVENT_MASK or java.awt.AWTEvent.WINDOW_FOCUS_EVENT_MASK)
     }
 
     fun followProfile() = switcher.execute { runCatching { PcDicts.yomitan.followHachidori() }.onFailure { System.err.println("hachidori: profile: $it") } }
@@ -101,14 +135,33 @@ object Hd {
         }
     }
 
-    fun show(segments: List<String>, seg: Int, x: Int, y: Int): Boolean {
+    fun show(segments: List<String>, seg: Int, char: Int, x: Int, y: Int): Boolean {
         if (!on || !ready || PcDicts.yomitan.all.value.none { it.enabled }) return false
         val sentence = segments.joinToString("")
-        return pc.showPopup(sentence, segments.take(seg).sumOf { it.length }, x, y, true)
+        return pc.showPopup(sentence, segments.take(seg).sumOf { it.length } + char, x, y, true)
+    }
+
+    fun matchLength(segments: List<String>, seg: Int, char: Int): Int? {
+        val s = engine?.takeIf { on && ready } ?: return null
+        val text = segments.joinToString("").drop(segments.take(seg).sumOf { it.length } + char)
+        if (text.isEmpty()) return null
+        val reply = runCatching { JSONObject(s.call("hdw_lookup", JSONArray(listOf(text, "1", "16", "{\"language\":\"ja\"}")).toString())) }.getOrNull()
+        return reply?.optJSONArray("results")?.optJSONObject(0)?.optString("matched")?.length?.takeIf { it > 0 }
     }
 }
 
 internal fun startReason(t: Throwable): String {
     val root = generateSequence(t) { it.cause }.take(16).last()
     return root.message?.takeIf { it.isNotBlank() }?.let { "${root.javaClass.simpleName}: $it" } ?: root.javaClass.simpleName
+}
+
+internal fun keyCodeOf(name: String): Int? = when (name) {
+    "Control" -> java.awt.event.KeyEvent.VK_CONTROL
+    "Meta" -> java.awt.event.KeyEvent.VK_WINDOWS
+    "Backspace" -> java.awt.event.KeyEvent.VK_BACK_SPACE
+    "PageUp" -> java.awt.event.KeyEvent.VK_PAGE_UP
+    "PageDown" -> java.awt.event.KeyEvent.VK_PAGE_DOWN
+    "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" -> java.awt.event.KeyEvent::class.java.getField("VK_" + name.removePrefix("Arrow").uppercase()).getInt(null)
+    else -> if (name.length == 1) java.awt.event.KeyEvent.getExtendedKeyCodeForChar(name[0].code).takeIf { it != java.awt.event.KeyEvent.VK_UNDEFINED }
+        else runCatching { java.awt.event.KeyEvent::class.java.getField("VK_" + name.uppercase()).getInt(null) }.getOrNull()
 }

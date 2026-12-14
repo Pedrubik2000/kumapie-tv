@@ -42,6 +42,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.unit.IntOffset
@@ -63,6 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val HOVER_REST_MS = 250L
 
 @Composable
 internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, last: Boolean, onOpen: (Found) -> Unit, titleId: String? = null, fit: PcFit? = null) {
@@ -99,17 +101,39 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     fun tap(line: Int, seg: Int) { if (!picker.isOpen) resumeAfter = ctl.playing; picker.tap(line, seg) }
-    fun hdTap(t: SubtitleTap.Word): Boolean {
-        val r = t.onScreen ?: return false
-        val screen = place[0]?.takeIf { it.isAttached }?.localToScreen(Offset.Zero) ?: return false
-        val segments = ctl.scene.cues.getOrNull(t.line)?.segments?.map { it.text } ?: return false
+    fun hdOpen(line: Int, seg: Int, char: Int, left: Float, top: Float): Boolean {
+        val segments = ctl.scene.cues.getOrNull(line)?.segments?.map { it.text } ?: return false
         Hd.pc.setViewport((area.width / density).toInt(), (area.height / density).toInt())
-        if (!Hd.show(segments, t.seg, ((r.left - screen.x) / density).toInt(), ((r.top - screen.y) / density).toInt())) return false
+        if (!Hd.show(segments, seg, char, left.toInt(), top.toInt())) return false
         picker.close()
-        hdCue = ctl.scene.cues.getOrNull(t.line)?.let { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
+        hdCue = ctl.scene.cues.getOrNull(line)?.let { (it.start * 1000).toLong() to (it.end * 1000).toLong() }
         hdScene = ctl.scene
         if (ctl.playing) { resumeAfter = true; ctl.togglePlay() }
         return true
+    }
+    fun hdTap(t: SubtitleTap.Word): Boolean {
+        val r = t.onScreen ?: return false
+        val screen = place[0]?.takeIf { it.isAttached }?.localToScreen(Offset.Zero) ?: return false
+        return hdOpen(t.line, t.seg, t.char, r.left - screen.x, r.top - screen.y)
+    }
+    var hovered by remember { mutableStateOf<Pair<SubtitleTap.Word, (Int, Int) -> Rect?>?>(null) }
+    LaunchedEffect(ctl.index) { hovered = null }
+    LaunchedEffect(hovered) {
+        val (w, span) = hovered ?: return@LaunchedEffect run { hover = null }
+        val segments = ctl.scene.cues.getOrNull(w.line)?.segments?.map { it.text } ?: return@LaunchedEffect run { hover = null }
+        if (Hd.on && Hd.ready) delay(40)
+        hover = if (Hd.on && Hd.ready) withContext(Dispatchers.IO) { Hd.matchLength(segments, w.seg, w.char) }?.let { span(w.char, it) }
+            else if (ctl.plainWords) null else span(0, segments.getOrNull(w.seg)?.length ?: 0)
+    }
+    LaunchedEffect(hovered, Hd.scanHeld && !Hd.hoverMode()) {
+        val (w, span) = hovered ?: return@LaunchedEffect
+        fun blocked() = !Hd.on || picker.isOpen || menu || !Hd.scans()
+        if (blocked()) return@LaunchedEffect
+        kotlinx.coroutines.delay(maxOf(Hd.scanDelayMs(), if (Hd.scanHeld) 0L else HOVER_REST_MS))
+        if (blocked()) return@LaunchedEffect
+        val root = place[0]?.takeIf { it.isAttached }?.positionInRoot() ?: return@LaunchedEffect
+        val r = span(w.char, 1) ?: return@LaunchedEffect
+        hdOpen(w.line, w.seg, w.char, r.left - root.x, r.top - root.y)
     }
     fun word(): String? = picker.selected?.word
     fun mine() {
@@ -205,6 +229,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             }
             if (editing != null) return@handler (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) endEdit(false) }
             if (e.type != KeyEventType.KeyDown) return@handler false
+            if (HdImage.over && Hd.showing && e.key != Key.Escape) return@handler false
             when (e.key) {
                 Key.Spacebar -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
                 Key.DirectionRight -> { Hd.pc.hidePopup(); picker.close(); ctl.step(true) }
@@ -258,7 +283,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 is SubtitleTap.Word -> if (!hdTap(t)) tap(t.line, t.seg)
                 SubtitleTap.Box -> if (Hd.showing) Hd.pc.hidePopup() else if (picker.isOpen) close() else ctl.togglePlay()
             }
-        }, onHover = { _, r -> hover = r }, lift = englishLift(player, area, density, settings.subtitleStyle.position))
+        }, onHover = { w, span -> hovered = if (w != null && span != null) w to span else null }, lift = englishLift(player, area, density, settings.subtitleStyle.position))
         hover?.takeIf { !picker.isOpen }?.let { r ->
             Box(Modifier.offset { IntOffset(r.left.toInt(), (r.bottom + 2.dp.toPx()).toInt()) }
                 .width(with(androidx.compose.ui.platform.LocalDensity.current) { r.width.toDp() }).height(2.dp).background(Look.ink))
@@ -272,7 +297,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
                 footer = { LookupBody(entry, picker.selected?.text.orEmpty(), ctl.words[key] ?: Word("u", "")); CardFooter(ctl, picker, key, status, onMine = ::mine) { editing = picker.selected?.text; picker.close() } })
         }
         editing?.let { PersonalEditor(it, ::endEdit) }
-        if (Hd.on && Hd.ready) HdOverlay(density)
+        if (Hd.on && Hd.ready) HdImageOverlay(density)
         val target = ctl.skipTarget()
         if (target != null && !picker.isOpen && !menu) ctl.songs.firstOrNull { it.end == target }?.let { s ->
             Button(if (s.ending) "Skip ending" else "Skip intro", Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp), primary = true) { skip(s) }
@@ -339,15 +364,6 @@ private fun ColumnScope.CardFooter(ctl: SceneController, picker: WordPicker, key
     status?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(top = 8.dp)) }
 }
 
-@Composable
-private fun HdOverlay(density: Float) {
-    val panel = remember { javax.swing.JPanel(java.awt.BorderLayout()) }
-    LaunchedEffect(Hd.showing) { if (panel.componentCount == 0) Hd.pc.popupComponent()?.let { panel.add(it); panel.revalidate() } }
-    val b = Hd.box.takeIf { Hd.showing }
-    val awt = (panel.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0).toFloat()
-    androidx.compose.ui.awt.SwingPanel(factory = { panel }, modifier = if (b == null) Modifier.size(0.dp)
-        else Modifier.offset { IntOffset((b.x / awt * density).toInt(), (b.y / awt * density).toInt()) }.size((b.width / density).dp, (b.height / density).dp))
-}
 
 private fun englishLift(player: VlcPlayer, area: Rect, density: Float, position: Int): androidx.compose.ui.unit.Dp {
     if (!player.englishOn) return 0.dp

@@ -83,6 +83,7 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
     var torrents by remember { mutableStateOf(settings.torrents) }
     var folder by remember { mutableStateOf(LocalFiles.folder(settings)) }
     var jimaku by remember { mutableStateOf(settings.jimakuKey.isNotEmpty()) }
+    var colours by remember { mutableStateOf(!settings.plainWords) }
     val copied = from?.let { copiedSteps { settings.prefs.all[it]?.toString() } }.orEmpty()
     val skipped = copied - "Videos"
     fun go(d: Int) { do step += d while (step in 1 until ALL_SET && STEPS[step] in skipped) }
@@ -111,13 +112,17 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
                         FolderTile(settings, folder) { folder = it }
                     }
                 }
-                3 -> Column(Modifier.widthIn(max = 760.dp)) { JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() } }
+                3 -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() }
+                    Choice("Colour words in subtitles", "Off: plain subtitles", if (colours) "On" else "Off") { colours = !colours; settings.plainWords = !colours }
+                }
                 4 -> DownloadsRows(settings)
                 else -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Choice("AniList", if (anilist) "Progress and scores go to your list" else "Log in later in Settings", if ("AniList" in copied) "Copied from $from" else if (anilist) "Logged in as ${settings.anilist}" else "Skipped", null)
                     Choice("Videos", "Plays the first source that has the episode",
                         listOfNotNull("Real-Debrid".takeIf { rd }, "Torrents".takeIf { torrents }, "My folder".takeIf { folder != null }).joinToString(" · ").ifEmpty { "None yet" }.let { if ("Videos" in copied) "$it · copied from $from" else it }, null)
                     Choice("Japanese subtitles", if (jimaku) "Lines you tap to look up words" else "Add your Jimaku key later in Settings", if ("Subtitles" in copied) "Copied from $from" else if (jimaku) "Jimaku" else "Skipped", null)
+                    Choice("Word colours", if (colours) "Colours by what you know" else "Plain subtitles", if (colours) "On" else "Off", null)
                     Choice("Downloads", "Saved episodes and the torrent cache", "Automatic", null)
                 }
             }

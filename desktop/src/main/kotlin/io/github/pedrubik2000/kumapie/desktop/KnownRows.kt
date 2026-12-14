@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,7 @@ import java.awt.FileDialog
 import java.io.File
 
 private fun pickList(): File? {
-    val dialog = FileDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? java.awt.Frame, "Known words (.csv, .txt)", FileDialog.LOAD)
+    val dialog = FileDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? java.awt.Frame, tr("Known words (.csv, .txt)"), FileDialog.LOAD)
     dialog.isVisible = true
     return dialog.files.firstOrNull()
 }
@@ -48,7 +49,7 @@ fun KnownWordsRows(settings: Settings) {
     val lang = Lang.JAPANESE
     fun readAnki() {
         busy = true
-        said = "Reading Anki…"
+        said = tr("Reading Anki…")
         scope.launch {
             said = runCatching { withContext(Dispatchers.IO) { KnownSources.readAnki(settings) } }
                 .fold({ ankiCount = it; "" }, { it.message.orEmpty() })
@@ -70,25 +71,25 @@ fun KnownWordsRows(settings: Settings) {
     fun choose(c: Pair<Int, Set<String>>?) { KnownSources.chooseJiten(settings, c); choice = c; follow() }
     LaunchedEffect(Unit) { follow() }
 
-    Choice("Jiten frequency list", "Words up to a rank count as known; the same choice as on the tablet",
-        choice?.let { (top, _) -> if (jitenBusy) "Downloading…" else "Top $top · ${KnownSources.jiten.size} words" } ?: "Off") {
+    Choice(tr("Jiten frequency list"), tr("Words up to a rank count as known; the same choice as on the tablet"),
+        choice?.let { (top, _) -> if (jitenBusy) tr("Downloading…") else tr("Top %1\$d · %2\$d words", top, KnownSources.jiten.size) } ?: tr("Off")) {
         if (!jitenBusy) choose(if (choice == null) Jiten.TOPS[2] to Jiten.SETS.keys else null)
     }
     choice?.let { (top, sets) ->
         Row(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Jiten.TOPS.forEach { Chip("Top $it", it == top) { if (!jitenBusy) choose(it to sets) } }
+            Jiten.TOPS.forEach { Chip(tr("Top %d", it), it == top) { if (!jitenBusy) choose(it to sets) } }
             Jiten.SETS.forEach { (key, label) -> Chip(label, key in sets) { if (!jitenBusy) choose(top to if (key in sets) sets - key else sets + key) } }
         }
     }
     if (jitenSaid.isNotEmpty()) Line(jitenSaid, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
 
-    Choice("Known words list", "A Jiten known-words export: .csv, or one word per line", if (imported > 0) "$imported words  ›" else "Choose a file  ›") {
-        pickList()?.let { f -> said = runCatching { imported = KnownSources.importFile(f); "" }.getOrElse { "Couldn't read that file: ${it.message}" } }
+    Choice(tr("Known words list"), tr("A Jiten known-words export: .csv, or one word per line"), if (imported > 0) tr("%d words  ›", imported) else tr("Choose a file  ›")) {
+        pickList()?.let { f -> said = runCatching { imported = KnownSources.importFile(f); "" }.getOrElse { tr("Couldn't read that file: %s", it.message) } }
     }
-    if (imported > 0) Choice("Remove the known words list", "Its words go back to unknown", "Remove") { KnownSources.clearImported(); imported = 0 }
-    if (CardsTo.anki) Line("Cards go to Anki, so the ${CardsTo.deck} deck counts by itself.", Look.mono, Modifier.padding(start = 20.dp, top = 4.dp))
-    else Choice("Count words from Anki", "Reads decks from Anki on this PC through AnkiConnect; Anki must be running",
-        if (!ankiOn) "Off" else if (ankiCount > 0) "On · $ankiCount words" else "On") {
+    if (imported > 0) Choice(tr("Remove the known words list"), tr("Its words go back to unknown"), tr("Remove")) { KnownSources.clearImported(); imported = 0 }
+    if (CardsTo.anki) Line(tr("Cards go to Anki, so the %s deck counts by itself.", CardsTo.deck), Look.mono, Modifier.padding(start = 20.dp, top = 4.dp))
+    else Choice(tr("Count words from Anki"), tr("Reads decks from Anki on this PC through AnkiConnect; Anki must be running"),
+        if (!ankiOn) tr("Off") else if (ankiCount > 0) tr("On · %d words", ankiCount) else tr("On")) {
         ankiOn = !ankiOn
         settings.prefs.edit().putBoolean(KnownSources.ANKI_ON, ankiOn).apply()
         if (ankiOn) readAnki() else { KnownSources.clearAnki(); ankiCount = 0; said = "" }
@@ -97,12 +98,12 @@ fun KnownWordsRows(settings: Settings) {
         var decks by remember { mutableStateOf(settings.ankiDecks(lang).joinToString(", ")) }
         fun save() = decks.split(',').map(String::trim).filter(String::isNotEmpty).let { if (it.isNotEmpty() && it != settings.ankiDecks(lang)) settings.setAnkiDecks(lang, it) }
         Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Line("Anki decks", Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
+            Line(tr("Anki decks"), Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
             BasicTextField(decks, { decks = it },
                 Modifier.width(320.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp).onFocusChanged { if (!it.isFocused) save() },
                 textStyle = Look.body.copy(fontSize = 14.sp), singleLine = true, cursorBrush = SolidColor(Look.accent))
         }
-        if (!busy) Choice("Read Anki again", "Reviewed cards only; also re-read once a day when you open this page", "Read  ›") { save(); readAnki() }
+        if (!busy) Choice(tr("Read Anki again"), tr("Reviewed cards only; also re-read once a day when you open this page"), tr("Read  ›")) { save(); readAnki() }
     }
     if (said.isNotEmpty()) Line(said, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
 }

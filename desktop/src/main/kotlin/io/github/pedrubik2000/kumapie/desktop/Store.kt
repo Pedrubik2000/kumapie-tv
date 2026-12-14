@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.Backend
@@ -45,7 +46,7 @@ object Store {
         runCatching { org.json.JSONObject(fields).optString(field) }.getOrNull()?.let { pattern.find(it)?.groupValues?.get(1) }
             ?.let { File(mediaDir, it) }?.takeIf { it.isFile }
 
-    class AlreadyThere : IllegalStateException("Already in your reviews")
+    class AlreadyThere : IllegalStateException(tr("Already in your reviews"))
     val progress: Progress by lazy { Progress(context.filesDir, Settings(context)) }
 
     fun cardWords(word: String, reading: String): List<String> = listOf(OwnCards.text(MinedCard.word(word, MinedCard.reading(word, reading), null)), WordKey.furigana(word, reading))

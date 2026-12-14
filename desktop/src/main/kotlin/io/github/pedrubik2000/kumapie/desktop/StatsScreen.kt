@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
@@ -31,7 +32,7 @@ import io.github.pedrubik2000.kumapie.lang.OwnCards
 
 private fun minutes(seconds: Double): String {
     val m = (seconds / 60).toInt()
-    return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
+    return if (m < 60) tr("%d min", m) else tr("%1\$d h %2\$d min", m / 60, m % 60)
 }
 
 @Composable
@@ -40,44 +41,44 @@ fun StatsScreen() {
         value = withContext(Dispatchers.IO) { runCatching { Store.progress.stats() to Store.own.counts() } }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        Line("Stats", Look.mincho(26.sp))
-        val result = loaded ?: return@Column Caps("Loading…")
-        val (s, c) = result.getOrElse { return@Column Line("Can't read your stats: ${it.message}", Look.body.copy(color = Look.muted)) }
+        Line(tr("Stats"), Look.mincho(26.sp))
+        val result = loaded ?: return@Column Caps(tr("Loading…"))
+        val (s, c) = result.getOrElse { return@Column Line(tr("Can't read your stats: %s", it.message), Look.body.copy(color = Look.muted)) }
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Tile("Today", minutes(s.today), Modifier.weight(1f))
-            Tile("Last 7 days", minutes(s.week), Modifier.weight(1f))
-            Tile("Total", minutes(s.total), Modifier.weight(1f))
-            Tile("Streak", if (s.streak == 1) "1 day" else "${s.streak} days", Modifier.weight(1f))
+            Tile(tr("Today"), minutes(s.today), Modifier.weight(1f))
+            Tile(tr("Last 7 days"), minutes(s.week), Modifier.weight(1f))
+            Tile(tr("Total"), minutes(s.total), Modifier.weight(1f))
+            Tile(tr("Streak"), if (s.streak == 1) tr("1 day") else tr("%d days", s.streak), Modifier.weight(1f))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Caps("The last year")
+            Caps(tr("The last year"))
             Heatmap(s.days)
-            Caps("A square is a day: the more minutes, the brighter. Weeks start on Monday.", size = 10.sp)
+            Caps(tr("A square is a day: the more minutes, the brighter. Weeks start on Monday."), size = 10.sp)
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Caps("The last 30 days")
+            Caps(tr("The last 30 days"))
             Days(s.days)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Caps("Cards")
-                Fact("Cards", "${c.cards}")
-                Fact("Due now", "${c.due}")
-                Fact("Reviewed today", "${c.reviewedToday}")
+                Caps(tr("Cards"))
+                Fact(tr("Cards"), "${c.cards}")
+                Fact(tr("Due now"), "${c.due}")
+                Fact(tr("Reviewed today"), "${c.reviewedToday}")
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Caps("Words")
-                Fact("Looked up", if (s.lookups == 0) "0" else "${s.wordsLookedUp} (${s.lookups}×)")
-                if (s.scenesTotal > 0) Fact("Lines heard", "${s.scenesSeen} / ${s.scenesTotal}")
-                Fact("Marked known", "${s.markedKnown}")
+                Caps(tr("Words"))
+                Fact(tr("Looked up"), if (s.lookups == 0) "0" else "${s.wordsLookedUp} (${s.lookups}×)")
+                if (s.scenesTotal > 0) Fact(tr("Lines heard"), "${s.scenesSeen} / ${s.scenesTotal}")
+                Fact(tr("Marked known"), "${s.markedKnown}")
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Caps("Looked up most")
+                Caps(tr("Looked up most"))
                 s.topLookups.take(6).forEach { Fact(it.word, "${it.times}×") }
             }
         }
         if (s.shows.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Caps("Shows", Modifier.padding(bottom = 7.dp))
+            Caps(tr("Shows"), Modifier.padding(bottom = 7.dp))
             s.shows.forEach { sh ->
                 Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row { Line(sh.title, Look.body, Modifier.weight(1f)); Line("${sh.seen} / ${sh.scenes}", Look.mono) }
@@ -114,7 +115,7 @@ private fun Days(watch: Map<String, Double>) {
             }
         }
     }
-    Caps("Most: ${minutes(days.max())} · today in orange", size = 10.sp)
+    Caps(tr("Most: %s · today in orange", minutes(days.max())), size = 10.sp)
 }
 
 @Composable
@@ -128,7 +129,7 @@ private fun Heatmap(days: Map<String, Double>) {
             Box(Modifier.fillMaxWidth().height(18.dp)) {
                 (0..52).forEach { w ->
                     val d = start.plusWeeks(w.toLong())
-                    if (d.dayOfMonth <= 7 && w < 51) Caps(d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), Modifier.padding(start = (cell + gap) * w), size = 10.sp)
+                    if (d.dayOfMonth <= 7 && w < 51) Caps(if (io.github.pedrubik2000.kumapie.i18n.Tr.spanish) listOf("ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC")[d.monthValue - 1] else d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), Modifier.padding(start = (cell + gap) * w), size = 10.sp)
                 }
             }
             Canvas(Modifier.fillMaxWidth().height(cell * 7 + gap * 6)) {

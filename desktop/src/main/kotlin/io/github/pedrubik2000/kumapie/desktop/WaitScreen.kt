@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -40,8 +41,9 @@ import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.block
 
-enum class Stage(val label: String) {
-    SOURCES("Finding sources"), TORRENT("Starting the torrent"), SUBS("Japanese subtitles from Jimaku"), WORDS("Splitting words")
+enum class Stage(private val text: () -> String) {
+    SOURCES({ tr("Finding sources") }), TORRENT({ tr("Starting the torrent") }), SUBS({ tr("Japanese subtitles from Jimaku") }), WORDS({ tr("Splitting words") });
+    val label get() = text()
 }
 
 class Wait(first: List<Stage>) {
@@ -90,17 +92,17 @@ fun WaitScreen(title: Found, number: Int?, wait: Wait, onCancel: () -> Unit, ban
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f)))
         Row(Modifier.padding(24.dp).clicks(onCancel).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Line("✕", Look.body.copy(fontSize = 16.sp))
-            Caps("Cancel", color = Look.ink, size = 12.sp)
+            Caps(tr("Cancel"), color = Look.ink, size = 12.sp)
         }
         Column(Modifier.align(Alignment.Center).widthIn(max = 1280.dp).fillMaxWidth(0.8f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Caps(if (number != null) "Getting episode $number ready" else "Getting it ready", color = Look.accent, size = 12.sp)
+            Caps(if (number != null) tr("Getting episode %d ready", number) else tr("Getting it ready"), color = Look.accent, size = 12.sp)
             Line(title.shownName, Look.mincho(56.sp), Modifier.padding(top = 10.dp), maxLines = 2)
-            number?.let { Line("Episode $it", Look.mono.copy(color = Look.ink, fontSize = 14.sp), Modifier.padding(top = 10.dp)) }
+            number?.let { Line(tr("Episode %d", it), Look.mono.copy(color = Look.ink, fontSize = 14.sp), Modifier.padding(top = 10.dp)) }
             Row(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 wait.stages.forEach { Segment(it, wait, Modifier.weight(1f)) }
             }
             if (band == null) Row(Modifier.padding(top = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button("Cancel", onClick = onCancel)
+                Button(tr("Cancel"), onClick = onCancel)
                 Tag("Esc", block(14), ink = Look.ink)
             }
             wait.note?.takeIf { band == null }?.let { Line(it, Look.mono, Modifier.padding(top = 18.dp), maxLines = 2) }
@@ -121,11 +123,11 @@ fun ErrorBand(category: String, title: String, why: String, onCancel: () -> Unit
         above()
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(1f))
-            Button("Cancel", onClick = onCancel)
+            Button(tr("Cancel"), onClick = onCancel)
             extra()
-            Button("Try again", primary = true, onClick = retry)
+            Button(tr("Try again"), primary = true, onClick = retry)
             Tag("Enter", block(14), ink = Look.ink)
-            Line("try again", Look.mono)
+            Line(tr("try again"), Look.mono)
         }
     }
 }

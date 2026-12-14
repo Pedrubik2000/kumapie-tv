@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,8 +109,8 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
     val hw = entry?.head
     if (hw == null) {
         Line(surface, Look.mincho(34.sp))
-        Line(if (entry == null) "Dictionaries loading…" else "No entry in your dictionaries", Look.mono)
-        if (entry != null && PcDicts.yomitan.all.value.none { it.enabled }) Line("No dictionaries yet: get them in Settings › Dictionaries & word audio.", Look.mono)
+        Line(if (entry == null) tr("Dictionaries loading…") else tr("No entry in your dictionaries"), Look.mono)
+        if (entry != null && PcDicts.yomitan.all.value.none { it.enabled }) Line(tr("No dictionaries yet: get them in Settings › Dictionaries & word audio."), Look.mono)
         return
     }
     val downsteps = hw.pitches.flatMap { it.second }.distinct()
@@ -119,7 +120,7 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
     var listing by remember(hw) { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Line(hw.expression, Look.mincho(34.sp))
-        Line("▶ say", Look.mono, Modifier.padding(bottom = 6.dp).pointerHoverIcon(PointerIcon.Hand).combinedClickable(onLongClick = { listing = true }) {
+        Line(tr("▶ say"), Look.mono, Modifier.padding(bottom = 6.dp).pointerHoverIcon(PointerIcon.Hand).combinedClickable(onLongClick = { listing = true }) {
             thread(isDaemon = true) { PcWordAudio.candidates(hw, all = false).firstOrNull()?.let { PcWordAudio.play(hw, it) } }
         })
     }
@@ -128,8 +129,8 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
         Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val got = heard
             when {
-                got == null -> Line("Looking it up…", Look.mono)
-                got.isEmpty() -> Line("No recording found", Look.mono)
+                got == null -> Line(tr("Looking it up…"), Look.mono)
+                got.isEmpty() -> Line(tr("No recording found"), Look.mono)
                 else -> got.forEachIndexed { i, c -> Line("▶ ${c.name}", Look.mono, Modifier.clicks { thread(isDaemon = true) { PcWordAudio.play(hw, c, i) } }) }
             }
         }
@@ -140,7 +141,7 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
     val first = entry.choices?.let { it.choices.getOrNull(it.chosen) }
     val glossaries = hw.terms.flatMap { it.glossaries }.groupBy { it.dict }
     if (more) {
-        Line("▾ less", Look.mono, Modifier.clicks { more = false })
+        Line(tr("▾ less"), Look.mono, Modifier.clicks { more = false })
         Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             glossaries.forEach { (dict, entries) ->
                 Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -151,12 +152,12 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
         }
         return
     }
-    if (first == null) Line("No entry in your dictionaries", Look.mono)
+    if (first == null) Line(tr("No entry in your dictionaries"), Look.mono)
     else Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Caps(first.label.substringBefore(": "))
         Line(first.gloss, Look.body.copy(fontSize = 18.sp), Modifier.padding(top = 4.dp), maxLines = 4)
     }
-    Line("Tap more · ${glossaries.size} ${if (glossaries.size == 1) "dictionary" else "dictionaries"}", Look.mono, Modifier.clicks { more = true }.padding(vertical = 4.dp))
+    Line(if (glossaries.size == 1) tr("Tap more · 1 dictionary") else tr("Tap more · %d dictionaries", glossaries.size), Look.mono, Modifier.clicks { more = true }.padding(vertical = 4.dp))
 }
 
 @Composable

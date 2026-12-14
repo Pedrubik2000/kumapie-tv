@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,21 +112,21 @@ internal fun CardsToRows() {
             if (!CardsTo.copied) mine = runCatching { AnkiConnect.Own({ Store.own }, Store.mediaDir, File(android.content.Context.dataDir, "tmp")).notes(null) }.getOrDefault(emptyList())
         }
     }
-    Choice("Cards go to", "Add to reviews and Hachidori's + send new cards here", if (CardsTo.anki) "Anki" else "kumapie") { CardsTo.choose(!CardsTo.anki) }
+    Choice(tr("Cards go to"), tr("Add to reviews and Hachidori's + send new cards here"), if (CardsTo.anki) "Anki" else "kumapie") { CardsTo.choose(!CardsTo.anki) }
     if (!CardsTo.anki) return
     val warn = Look.body.copy(color = Look.accent, fontSize = 13.sp)
     val c = check
-    Choice("Anki deck", "Same deck and note type as on your tablet: ${CardsTo.model}", CardsTo.deck, null)
-    if (c != null && !c.deck) Choice("Anki has no ${CardsTo.deck} deck", "Click to make it in Anki", "Make it") {
+    Choice(tr("Anki deck"), tr("Same deck and note type as on your tablet: %s", CardsTo.model), CardsTo.deck, null)
+    if (c != null && !c.deck) Choice(tr("Anki has no %s deck", CardsTo.deck), tr("Click to make it in Anki"), tr("Make it")) {
         scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { CardsTo.createDeck() }.onFailure { note = it.message }; again++ }
     }
-    if (c != null && !c.model) Line("Anki has no ${CardsTo.model} note type, so cards can't be added. Import it into Anki first.", warn, Modifier.padding(start = 20.dp, top = 4.dp), maxLines = 2)
-    if (CardsTo.presetFailed) Line("Couldn't set Hachidori's Anki fields: open Hachidori's settings › Anki.", warn, Modifier.padding(start = 20.dp, top = 4.dp))
-    if (mine.isNotEmpty() && !CardsTo.copied && c?.deck == true && c.model) Choice("Copy my ${mine.size} kumapie cards to Anki", "Once. They stay in kumapie, hidden while cards go to Anki", "Copy") {
-        note = "Copying…"
+    if (c != null && !c.model) Line(tr("Anki has no %s note type, so cards can't be added. Import it into Anki first.", CardsTo.model), warn, Modifier.padding(start = 20.dp, top = 4.dp), maxLines = 2)
+    if (CardsTo.presetFailed) Line(tr("Couldn't set Hachidori's Anki fields: open Hachidori's settings › Anki."), warn, Modifier.padding(start = 20.dp, top = 4.dp))
+    if (mine.isNotEmpty() && !CardsTo.copied && c?.deck == true && c.model) Choice(tr("Copy my %d kumapie cards to Anki", mine.size), tr("Once. They stay in kumapie, hidden while cards go to Anki"), tr("Copy")) {
+        note = tr("Copying…")
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { CardsTo.copyAll(mine, Store.mediaDir) }.onSuccess { r ->
-                note = "Copied ${r.sent} cards to ${CardsTo.deck}" + if (r.failed > 0) "; ${r.failed} failed (${r.first}). Copy again to retry them." else ""
+                note = tr("Copied %1\$d cards to %2\$s", r.sent, CardsTo.deck) + if (r.failed > 0) tr("; %1\$d failed (%2\$s). Copy again to retry them.", r.failed, r.first) else ""
                 if (r.failed == 0) mine = emptyList()
             }.onFailure { note = it.message }
         }

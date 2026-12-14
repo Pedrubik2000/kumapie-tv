@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.Settings
 import kotlinx.coroutines.Dispatchers
@@ -24,12 +25,12 @@ class RdAuth(private val base: String = "https://api.real-debrid.com", private v
             val code = c.responseCode
             val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty()
             return code to runCatching { JSONObject(text) }.getOrNull()
-        } catch (e: java.io.IOException) { throw Failed("Could not reach Real-Debrid. Check your connection and try again.") }
+        } catch (e: java.io.IOException) { throw Failed(tr("Could not reach Real-Debrid. Check your connection and try again.")) }
     }
 
     suspend fun start(): Device = withContext(Dispatchers.IO) {
         val (code, j) = call("GET", "/oauth/v2/device/code", mapOf("client_id" to client, "new_credentials" to "yes"))
-        if (code != 200 || j == null) throw Failed("Real-Debrid did not answer ($code)")
+        if (code != 200 || j == null) throw Failed(tr("Real-Debrid did not answer (%d)", code))
         Device(j.getString("device_code"), j.getString("user_code"), j.optString("direct_verification_url").ifEmpty { j.getString("verification_url") },
             j.optInt("interval", 5), j.optInt("expires_in", 600))
     }
@@ -44,16 +45,16 @@ class RdAuth(private val base: String = "https://api.real-debrid.com", private v
             val pending = code == 403 && j?.optString("error") == PENDING
             if (first && !pending) android.util.Log.w("RdAuth", "first poll: status $code, error ${j?.optString("error")}")
             first = false
-            if (!pending && !transient(code)) throw Failed("Real-Debrid stopped the login (${j?.optString("error").orEmpty().ifEmpty { "error $code" }}). Try again.")
+            if (!pending && !transient(code)) throw Failed(tr("Real-Debrid stopped the login (%s). Try again.", j?.optString("error").orEmpty().ifEmpty { tr("error %d", code) }))
         }
-        throw Failed("The code expired. Try again.")
+        throw Failed(tr("The code expired. Try again."))
     }
 
     suspend fun renew(t: Tokens, now: () -> Long = System::currentTimeMillis): Tokens = token(t.clientId, t.secret, t.refresh, now)
 
     private suspend fun token(id: String, secret: String, code: String, now: () -> Long): Tokens = withContext(Dispatchers.IO) {
         val (status, j) = call("POST", "/oauth/v2/token", mapOf("client_id" to id, "client_secret" to secret, "code" to code, "grant_type" to GRANT))
-        if (status != 200 || j == null || !j.has("access_token")) throw Failed("Real-Debrid refused the login ($status)", refused = status in 400..499 && !transient(status))
+        if (status != 200 || j == null || !j.has("access_token")) throw Failed(tr("Real-Debrid refused the login (%d)", status), refused = status in 400..499 && !transient(status))
         Tokens(j.getString("access_token"), j.getString("refresh_token"), id, secret, now() + j.optLong("expires_in", 3600) * 1000)
     }
 
@@ -77,7 +78,7 @@ object RdAccount {
     private const val ENDED = "rd_ended"
     private const val EARLY = 10 * 60_000L
     private val TOKEN = Regex("realdebrid=[^/|%]+")
-    const val ENDED_TEXT = "Real-Debrid login ended: log in again"
+    val ENDED_TEXT get() = tr("Real-Debrid login ended: log in again")
 
     private fun ours(s: Settings) = s.rdToken.isNotEmpty() && s.prefs.getString(REFRESH, "").orEmpty().isNotEmpty() && s.prefs.getString(OURS, "") == s.rdToken
 

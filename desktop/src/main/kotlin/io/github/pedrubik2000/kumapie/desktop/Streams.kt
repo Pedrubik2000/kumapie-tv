@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.PointerMatcher
 import androidx.compose.foundation.background
@@ -94,7 +95,7 @@ private const val REFRESHED = "desktop_anilist_refreshed"
 
 class StreamPick(val title: Found, val episode: String, val name: String, val query: Map<String, String>? = null)
 
-private fun JSONObject.label() = optInt("number").takeIf { it > 0 }?.let { "Episode $it" } ?: optString("title")
+private fun JSONObject.label() = optInt("number").takeIf { it > 0 }?.let { tr("Episode %d", it) } ?: optString("title")
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -138,23 +139,23 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                         Line("←", Look.body.copy(fontSize = 16.sp))
                     }
                     Line(shown.shownName, Look.mincho(44.sp), Modifier.padding(top = 60.dp), maxLines = 2)
-                    Line(listOf(shown.line, "${page.episodes.size} episodes".takeIf { page.episodes.isNotEmpty() }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
+                    Line(listOf(shown.line, tr("%d episodes", page.episodes.size).takeIf { page.episodes.isNotEmpty() }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "),
                         Look.mono.copy(color = Look.ink), Modifier.padding(top = 10.dp))
                     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         page.next?.let { e ->
-                            Button("Play ${e.label()}", primary = true, icon = "▶") { auto(e) }
-                            Button("Choose a file") { page.others(e) }
+                            Button(tr("Play %s", e.label()), primary = true, icon = "▶") { auto(e) }
+                            Button(tr("Choose a file")) { page.others(e) }
                         }
-                        if (title.type == "series" && page.episodes.size > 1) Button("Download series") { PcShare.series(addons, title, next) }
+                        if (title.type == "series" && page.episodes.size > 1) Button(tr("Download series")) { PcShare.series(addons, title, next) }
                     }
                     AniListLine(settings, title.id, Modifier.padding(top = 12.dp)) { page.aniProgress = it }
                     (failed ?: page.error ?: PcShare.said.ifEmpty { null })?.let { Line(it, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 12.dp)) }
                     if (shown.description.isNotBlank()) Line(shown.description, Look.body.copy(lineHeight = 21.sp), Modifier.padding(top = 18.dp), maxLines = 5)
-                    if (page.meta == null && page.error == null) Caps("Loading episodes…", Modifier.padding(top = 18.dp))
+                    if (page.meta == null && page.error == null) Caps(tr("Loading episodes…"), Modifier.padding(top = 18.dp))
                     if (page.episodes.isNotEmpty()) Row(Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                        Caps("Episodes", color = Look.ink, size = 13.sp)
+                        Caps(tr("Episodes"), color = Look.ink, size = 13.sp)
                         Line("${page.episodes.size}", Look.mono.copy(color = Look.accent))
-                        Line("click = play · right-click = other files, mark watched", Look.mono)
+                        Line(tr("click = play · right-click = other files, mark watched"), Look.mono)
                         SpoilerSwitch()
                     }
                 }
@@ -174,7 +175,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                                 id == next -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
                                 e.optBoolean("watched") -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
                             }
-                            if (id in here) Tag("DOWNLOADED", Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink)
+                            if (id in here) Tag(tr("DOWNLOADED"), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink)
                             else peer[id]?.let { Tag(io.github.pedrubik2000.kumapie.lang.SharePick.badge(it).uppercase(), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink) }
                         }
                         Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)
@@ -185,7 +186,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                         val was = e.optBoolean("watched")
                         scope.launch {
                             page.mark(e)
-                            failed = if (page.episodes.firstOrNull { it.optString("id") == id }?.optBoolean("watched") == was) "Couldn't change ${e.label()}" else null
+                            failed = if (page.episodes.firstOrNull { it.optString("id") == id }?.optBoolean("watched") == was) tr("Couldn't change %s", e.label()) else null
                         }
                     }
                 }
@@ -211,10 +212,10 @@ private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: 
             .drawBehind { drawRect(Look.accent, size = androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }
             .clickable(interactionSource = null, indication = null) {}.padding(start = 48.dp, end = 48.dp, top = 24.dp)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Caps("Files for $name", color = Look.ink, size = 14.sp)
+                Caps(tr("Files for %s", name), color = Look.ink, size = 14.sp)
                 page.files?.let { Line("${it.size}", Look.mono.copy(color = Look.accent)) }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                Line("Esc close", Look.mono)
+                Line(tr("Esc close"), Look.mono)
             }
             local?.let { f ->
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp).background(io.github.pedrubik2000.kumapie.ui.block(10)).clicks(onLocal)
@@ -222,15 +223,15 @@ private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: 
                     Line("PC", Look.mono.copy(color = Look.accent))
                     Column(Modifier.weight(1f)) {
                         Line(f.name, Look.mono.copy(color = Look.ink, fontSize = 13.sp))
-                        Line("On this PC  ·  " + f.length().let { if (it >= 1e9) "%.2f GB".format(it / 1e9) else "%d MB".format(it / 1_000_000) }, Look.mono, Modifier.padding(top = 3.dp))
+                        Line(tr("On this PC  ·  ") + f.length().let { if (it >= 1e9) "%.2f GB".format(it / 1e9) else "%d MB".format(it / 1_000_000) }, Look.mono, Modifier.padding(top = 3.dp))
                     }
                 }
             }
             val files = page.files
             when {
                 page.error != null -> Line(page.error!!, Look.body.copy(color = Colors.unknown), Modifier.padding(top = 18.dp))
-                files == null -> Caps("Asking Real-Debrid and the torrent sites…", Modifier.padding(top = 18.dp))
-                files.isEmpty() -> Caps(if (local != null) "No other file found" else "No file found for this episode", Modifier.padding(top = 18.dp))
+                files == null -> Caps(tr("Asking Real-Debrid and the torrent sites…"), Modifier.padding(top = 18.dp))
+                files.isEmpty() -> Caps(if (local != null) tr("No other file found") else tr("No file found for this episode"), Modifier.padding(top = 18.dp))
                 else -> LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                     itemsIndexed(files) { i, f ->
                         val missing = page.missing(f)
@@ -242,7 +243,7 @@ private fun Files(page: TitlePage, name: String, local: java.io.File?, onLocal: 
                                 Line(f.optString("label"), Look.mono.copy(color = Look.ink, fontSize = 13.sp))
                                 Line(f.optString("about").replace("\n", "  ·  "), Look.mono, Modifier.padding(top = 3.dp))
                             }
-                            if (missing.isNotEmpty()) Line("needs " + missing.joinToString(), Look.mono.copy(color = Colors.unknown))
+                            if (missing.isNotEmpty()) Line(tr("needs %s", missing.joinToString()), Look.mono.copy(color = Colors.unknown))
                         }
                     }
                 }
@@ -271,7 +272,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.let { r ->
         r.getOrNull()?.takeIf { it.isNotEmpty() } ?: run { problem = Jimaku.why(show, number, r.exceptionOrNull()); own.orEmpty() }
     }
-    step(Stage.SUBS, if (problem != null) "0 lines" else "${lines.size} lines" + if (ownUsed != null) " · from the video" else "")
+    step(Stage.SUBS, if (problem != null) tr("0 lines") else tr("%d lines", lines.size) + if (ownUsed != null) " · " + tr("from the video") else "")
     val chars = withContext(Dispatchers.IO) { PcCharacters.open(settings, id) }
     if (!Japanese.model.splitterReady) Japanese.fetchInBackground()
     val fit = lines.takeIf { it.isNotEmpty() && Japanese.model.splitterReady }
@@ -279,8 +280,8 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
     var words: EpisodeDetail? = null
     var aligned = true
     try {
-        fit?.let { step(Stage.WORDS, "Aligning subtitles"); aligned = it.fit(start.url, torrent) }
-        if (fit != null) step(Stage.WORDS, "Splitting into words")
+        fit?.let { step(Stage.WORDS, tr("Aligning subtitles")); aligned = it.fit(start.url, torrent) }
+        if (fit != null) step(Stage.WORDS, tr("Splitting into words"))
         words = fit?.let { f ->
             val fitted = f.lines.ifEmpty { lines.map { Triple(it.start, it.end, it.text) } }
             runCatching { EpisodeBuilder.fromLines(Japanese.context, StreamedEpisode.id(id), pick.title.shownName, pick.name, start.url, 0.0, fitted, f.offset, start.resumeAt ?: 0.0) }
@@ -298,7 +299,7 @@ private suspend fun streamEpisode(settings: Settings, pick: StreamPick, query: M
 private fun AlignNote(modifier: Modifier) {
     var shown by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(10_000); shown = false }
-    if (shown) Line("Couldn't align the subtitles. Z and X move them.", Look.body.copy(color = Look.ink, fontSize = 14.sp),
+    if (shown) Line(tr("Couldn't align the subtitles. Z and X move them."), Look.body.copy(color = Look.ink, fontSize = 14.sp),
         modifier.background(Color.Black).padding(horizontal = 16.dp, vertical = 10.dp))
 }
 
@@ -320,14 +321,14 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     var without by remember(pick) { mutableStateOf(false) }
     LaunchedEffect(pick) {
         runCatching {
-            val query = pick.query ?: LocalFiles.query(addons, settings, pick) ?: PcShare.source(addons, settings).let { it.find(pick.title, it.query(pick.title, pick.episode, pick.name)) } ?: error("No file plays for this episode")
+            val query = pick.query ?: LocalFiles.query(addons, settings, pick) ?: PcShare.source(addons, settings).let { it.find(pick.title, it.query(pick.title, pick.episode, pick.name)) } ?: error(tr("No file plays for this episode"))
             if (finding) wait.detail[Stage.SOURCES] = query["file"].orEmpty()
-            val first = StreamStart.of(query, settings.prefs) ?: error("No file plays for this episode")
+            val first = StreamStart.of(query, settings.prefs) ?: error(tr("No file plays for this episode"))
             val ref = TorrentRef.parse(first.url)
             val start = if (ref == null) first else {
-                if (!settings.torrents) error("Torrent streaming is off: turn it on in Settings.")
+                if (!settings.torrents) error(tr("Torrent streaming is off: turn it on in Settings."))
                 wait.reach(Stage.TORRENT)
-                if (pick.query == null && settings.rdToken.isNotEmpty()) wait.note = "No Real-Debrid copy of this episode, so it plays from the torrent."
+                if (pick.query == null && settings.rdToken.isNotEmpty()) wait.note = tr("No Real-Debrid copy of this episode, so it plays from the torrent.")
                 first.copy(url = TorrentEngine.open(pick, ref, android.content.Context().cacheDir) { wait.torrentStep(it) }.url)
             }
             wait.reach(Stage.SUBS)
@@ -357,11 +358,11 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (s != null && ready) {
-            ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else "Episode $it" }, next?.let { n -> { onPlay(n) } }, onClose,
+            ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else tr("Episode %s", it) }, next?.let { n -> { onPlay(n) } }, onClose,
                 remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit)
             if (s.unaligned && s.subsProblem == null) AlignNote(Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
         } else WaitScreen(pick.title, pick.episode.substringAfterLast(':').toIntOrNull(), wait, onClose, when {
-            error != null -> ({ ErrorBand(wait.failed?.let { if (it == Stage.TORRENT) "Torrent" else if (it == Stage.SOURCES) "Sources" else "Playback" } ?: "Playback", "Can't play ${pick.name}", error!!, onClose, again) })
+            error != null -> ({ ErrorBand(wait.failed?.let { if (it == Stage.TORRENT) tr("Torrent") else if (it == Stage.SOURCES) tr("Sources") else tr("Playback") } ?: tr("Playback"), tr("Can't play %s", pick.name), error!!, onClose, again) })
             s?.subsProblem != null -> ({
                 SubsProblem(settings, pick, s.query["show"] ?: pick.title.name, s.query["file"].orEmpty(), s.subsProblem, onClose, again, { without = true },
                     { f -> onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query + (JIMAKU_NAME to f.first) + (JIMAKU_URL to f.second))) })
@@ -375,8 +376,8 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
 internal fun EpisodeMenu(watched: Boolean, onDismiss: () -> Unit, others: () -> Unit, toggle: () -> Unit) {
     Popup(alignment = Alignment.BottomStart, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true), content = {
         Column(Modifier.width(220.dp).background(Color.Black).drawBehind { drawRect(Look.accent, size = Size(3.dp.toPx(), size.height)) }.padding(vertical = 6.dp)) {
-            Line("Other files…", Look.body, Modifier.fillMaxWidth().clicks(others).padding(horizontal = 16.dp, vertical = 9.dp))
-            Line(if (watched) "Mark as not watched" else "Mark as watched", Look.body,
+            Line(tr("Other files…"), Look.body, Modifier.fillMaxWidth().clicks(others).padding(horizontal = 16.dp, vertical = 9.dp))
+            Line(if (watched) tr("Mark as not watched") else tr("Mark as watched"), Look.body,
                 Modifier.fillMaxWidth().clicks(toggle).padding(horizontal = 16.dp, vertical = 9.dp))
         }
     })

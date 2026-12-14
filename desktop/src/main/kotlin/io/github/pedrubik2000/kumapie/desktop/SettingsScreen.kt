@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,9 +44,9 @@ import io.github.pedrubik2000.kumapie.lang.CardFrequency
 import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
 
-internal val SECTIONS = listOf(
-    "anilist" to "AniList", "rd" to "Real-Debrid (optional)", "folder" to "My folder", "jimaku" to "Japanese subtitles", "review" to "Review", "dicts" to "Dictionaries",
-    "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
+internal val SECTIONS get() = listOf(
+    "anilist" to "AniList", "rd" to tr("Real-Debrid (optional)"), "folder" to tr("My folder"), "jimaku" to tr("Japanese subtitles"), "review" to tr("Review"), "dicts" to tr("Dictionaries"),
+    "watching" to tr("Watching"), "hachidori" to "Hachidori", "device" to tr("You & this device"), "storage" to tr("Storage & updates"),
 )
 
 @Composable
@@ -55,7 +56,7 @@ fun SettingsScreen(start: String = SECTIONS.first().first) {
     var page by remember { mutableStateOf<String?>(null) }
     var changed by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-        Line("Settings", Look.mincho(26.sp))
+        Line(tr("Settings"), Look.mincho(26.sp))
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
                 val summaries = androidx.compose.runtime.key(changed) { summaries(settings) }
@@ -87,16 +88,16 @@ private fun summaries(settings: Settings): Map<String, String> {
     val dicts by PcDicts.yomitan.all.collectAsState()
     val limits = SettingsSync.limits(settings.prefs)
     return mapOf(
-        "anilist" to if (settings.anilistToken.isEmpty()) "Not logged in" else settings.anilist.ifEmpty { "Logged in" },
-        "rd" to if (settings.rdToken.isEmpty()) "Torrents only" else "Logged in",
-        "folder" to (LocalFiles.folder(settings)?.let { java.io.File(it).name } ?: "Not set"),
-        "jimaku" to if (settings.jimakuKey.isEmpty()) "No Jimaku key" else "Jimaku key saved",
-        "review" to if (CardsTo.anki) "Cards go to Anki · ${CardsTo.deck}" else "${limits.newPerDay} new · ${limits.maxPerDay} reviews a day",
-        "dicts" to "Japanese ${dicts.count { it.enabled }}",
-        "watching" to if (NoSpoilers.on) "No spoilers on" else "No spoilers off",
-        "hachidori" to if (Hd.on) "On" else "Off",
-        "device" to if (PcHub.on) "Main hub" else if (PcSync.peer.paired()) "Syncs with the tablet" else "Not paired",
-        "storage" to "version ${System.getProperty("jpackage.app-version") ?: "dev"}",
+        "anilist" to if (settings.anilistToken.isEmpty()) tr("Not logged in") else settings.anilist.ifEmpty { tr("Logged in") },
+        "rd" to if (settings.rdToken.isEmpty()) tr("Torrents only") else tr("Logged in"),
+        "folder" to (LocalFiles.folder(settings)?.let { java.io.File(it).name } ?: tr("Not set")),
+        "jimaku" to if (settings.jimakuKey.isEmpty()) tr("No Jimaku key") else tr("Jimaku key saved"),
+        "review" to if (CardsTo.anki) tr("Cards go to Anki · %s", CardsTo.deck) else tr("%1\$d new · %2\$d reviews a day", limits.newPerDay, limits.maxPerDay),
+        "dicts" to tr("Japanese %d", dicts.count { it.enabled }),
+        "watching" to if (NoSpoilers.on) tr("No spoilers on") else tr("No spoilers off"),
+        "hachidori" to if (Hd.on) tr("On") else tr("Off"),
+        "device" to if (PcHub.on) tr("Main hub") else if (PcSync.peer.paired()) tr("Syncs with the tablet") else tr("Not paired"),
+        "storage" to tr("version %s", System.getProperty("jpackage.app-version") ?: "dev"),
     )
 }
 
@@ -105,7 +106,7 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
     when (key) {
         "anilist" -> {
             AniListRows(settings)
-            if (settings.anilistToken.isEmpty()) Field("AniList user name (to see a public list)", settings.anilist) { settings.anilist = it }
+            if (settings.anilistToken.isEmpty()) Field(tr("AniList user name (to see a public list)"), settings.anilist) { settings.anilist = it }
         }
         "rd" -> RdRows(settings)
         "folder" -> FolderRows(settings)
@@ -115,43 +116,49 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
             if (CardsTo.anki) return
             ReviewRows(settings)
             val cards by androidx.compose.runtime.produceState<Int?>(null) { value = withContext(Dispatchers.IO) { runCatching { Store.own.counts().cards }.getOrNull() } }
-            Choice("Cards", "In your reviews", cards?.toString() ?: "…", null)
-            Choice("Store", "Where your cards are kept", Store.dbFile.path, null)
+            Choice(tr("Cards"), tr("In your reviews"), cards?.toString() ?: "…", null)
+            Choice(tr("Store"), tr("Where your cards are kept"), Store.dbFile.path, null)
         }
         "dicts" -> DictionariesLinkRow { openPage("dicts") }
         "watching" -> {
             var subtitles by remember { mutableStateOf(settings.subtitles) }
             var skip by remember { mutableStateOf(settings.skipSongs) }
-            Choice("No spoilers", "Blur pictures of episodes you haven't watched", if (NoSpoilers.on) "On" else "Off", NoSpoilers::flip)
-            Choice("Subtitles", "Click to cycle", subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }
-            Choice("Skip songs", "Openings and endings", skip.replaceFirstChar(Char::uppercase)) {
+            Choice(tr("No spoilers"), tr("Blur pictures of episodes you haven't watched"), if (NoSpoilers.on) tr("On") else tr("Off"), NoSpoilers::flip)
+            Choice(tr("Subtitles"), tr("Click to cycle"), subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }
+            Choice(tr("Skip songs"), tr("Openings and endings"), skip.replaceFirstChar(Char::uppercase)) {
                 skip = when (skip) { SKIP_OFF -> SKIP_OPENING; SKIP_OPENING -> SKIP_BOTH; else -> SKIP_OFF }; settings.skipSongs = skip
             }
             SubtitleStyleLinkRow(settings) { openPage("style") }
             WordColouringLinkRow(settings) { openPage("colours") }
             var torrents by remember { mutableStateOf(settings.torrents) }
-            Choice("Torrents", "Stream torrents without Real-Debrid", if (torrents) "On" else "Off") { torrents = !torrents; settings.streamTorrents(torrents) }
+            Choice(tr("Torrents"), tr("Stream torrents without Real-Debrid"), if (torrents) tr("On") else tr("Off")) { torrents = !torrents; settings.streamTorrents(torrents) }
             var characters by remember { mutableStateOf(settings.seriesCharacters) }
-            Choice("Characters of each series", "Faces and names, made when it first opens", if (characters) "On" else "Off") {
+            Choice(tr("Characters of each series"), tr("Faces and names, made when it first opens"), if (characters) tr("On") else tr("Off")) {
                 characters = !characters; settings.seriesCharacters = characters; PcCharacters.prune(settings)
             }
             Field("TMDB key", settings.tmdbKey, mask = true) { settings.tmdbKey = it }
         }
         "hachidori" -> {
-            Choice("Hachidori popup when I tap a word", Hd.problem ?: when { !Hd.ready -> "Starting…"; Hd.on -> "Yomitan's popup, same settings as the tablet"; else -> "Off: kumapie's own popup" },
-                if (Hd.on) "On" else "Off", Hd::flip.takeIf { Hd.ready })
-            if (Hd.on && Hd.ready) Choice("Hachidori settings", "Popup look, scanning, audio and Anki, in their own window", "Open", Hd::openSettings)
+            Choice(tr("Hachidori popup when I tap a word"), Hd.problem ?: when { !Hd.ready -> tr("Starting…"); Hd.on -> tr("Yomitan's popup, same settings as the tablet"); else -> tr("Off: kumapie's own popup") },
+                if (Hd.on) tr("On") else tr("Off"), Hd::flip.takeIf { Hd.ready })
+            if (Hd.on && Hd.ready) Choice(tr("Hachidori settings"), tr("Popup look, scanning, audio and Anki, in their own window"), tr("Open"), Hd::openSettings)
         }
         "device" -> {
+            val menus = listOf("" to tr("Windows' language"), "en" to "English", "es" to "Español")
+            var menu by remember { mutableStateOf(settings.menuLanguage) }
+            Choice(tr("Menu language"), tr("Language of the menus"), (menus.firstOrNull { it.first == menu } ?: menus[0]).second) {
+                menu = menus[(menus.indexOfFirst { it.first == menu } + 1) % menus.size].first
+                settings.menuLanguage = menu
+            }
             SyncRows()
             HubRows()
-            Choice("Run setup again", "AniList, where your videos come from, subtitles and downloads", "Run") { Setup.open = true }
-            Choice("Keep syncing when kumapie is closed", "Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows", if (Background.on) "On" else "Off", Background::flip)
+            Choice(tr("Run setup again"), tr("AniList, where your videos come from, subtitles and downloads"), tr("Run")) { Setup.open = true }
+            Choice(tr("Keep syncing when kumapie is closed"), tr("Closing keeps kumapie in the tray (Open / Quit) and it starts with Windows"), if (Background.on) tr("On") else tr("Off"), Background::flip)
         }
         "storage" -> {
             SavedFolderRow()
             DeleteWatchedRow(settings)
-            Choice("Log for bug reports", "Click to open its folder, then send log.txt", logFile.path) {
+            Choice(tr("Log for bug reports"), tr("Click to open its folder, then send log.txt"), logFile.path) {
                 runCatching { java.awt.Desktop.getDesktop().open(logFile.parentFile.apply { mkdirs() }) }
             }
         }
@@ -161,7 +168,7 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
 @Composable
 internal fun DeleteWatchedRow(settings: Settings) {
     var deleteWatched by remember { mutableStateOf(settings.prefs.getBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, true)) }
-    Choice("Delete watched episodes a day after", "Saved episodes you finished", if (deleteWatched) "On" else "Off") {
+    Choice(tr("Delete watched episodes a day after"), tr("Saved episodes you finished"), if (deleteWatched) tr("On") else tr("Off")) {
         deleteWatched = !deleteWatched; settings.prefs.edit().putBoolean(io.github.pedrubik2000.kumapie.lang.DeleteWatched.KEY, deleteWatched).apply()
     }
 }
@@ -177,30 +184,30 @@ private fun HubRows() {
         open = withContext(Dispatchers.IO) { Firewall.allowed() }
         while (PcHub.on) { asked = PcHub.asked(); paired = PcHub.paired(); kotlinx.coroutines.delay(2_000) }
     }
-    Choice("This PC is the main hub", if (PcHub.on) "Other devices sync through this PC: pair them with ${PcHub.addresses.joinToString(" or ")}"
-        else "Off: this PC syncs through the tablet", if (PcHub.on) "On" else "Off") { if (PcHub.on) PcHub.turnOff() else PcHub.turnOn() }
+    Choice(tr("This PC is the main hub"), if (PcHub.on) tr("Other devices sync through this PC: pair them with %s", PcHub.addresses.joinToString(tr(" or ")))
+        else tr("Off: this PC syncs through the tablet"), if (PcHub.on) tr("On") else tr("Off")) { if (PcHub.on) PcHub.turnOff() else PcHub.turnOn() }
     if (PcHub.on) {
-        if (open == false) Choice("Windows firewall", "Other devices can't reach this PC yet. Windows asks for permission once; the Wi-Fi must be a Private network.", "Allow") {
+        if (open == false) Choice(tr("Windows firewall"), tr("Other devices can't reach this PC yet. Windows asks for permission once; the Wi-Fi must be a Private network."), tr("Allow")) {
             Firewall.allow()
             scope.launch { repeat(40) { kotlinx.coroutines.delay(1_500); if (withContext(Dispatchers.IO) { Firewall.allowed() }) { open = true; return@launch } } }
         }
         asked.forEach { a ->
             Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Line("${a.device} wants to sync (code ${a.code})", Look.body.copy(fontSize = 15.sp), Modifier.weight(1f))
-                Button("Allow", primary = true) { PcHub.allow(a.device); asked = PcHub.asked() }
-                Button("Refuse") { PcHub.deny(a.device); asked = PcHub.asked() }
+                Line(tr("%1\$s wants to sync (code %2\$s)", a.device, a.code), Look.body.copy(fontSize = 15.sp), Modifier.weight(1f))
+                Button(tr("Allow"), primary = true) { PcHub.allow(a.device); asked = PcHub.asked() }
+                Button(tr("Refuse")) { PcHub.deny(a.device); asked = PcHub.asked() }
             }
         }
-        if (paired.isNotEmpty()) Line("Paired devices", Look.body.copy(color = Look.muted, fontSize = 12.sp), Modifier.padding(start = 20.dp, top = 6.dp))
+        if (paired.isNotEmpty()) Line(tr("Paired devices"), Look.body.copy(color = Look.muted, fontSize = 12.sp), Modifier.padding(start = 20.dp, top = 6.dp))
         paired.forEach { d ->
             Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Line(if (forgetting == d) "Forget $d? It stops syncing until you pair it again." else d, Look.body.copy(fontSize = 15.sp), Modifier.weight(1f))
+                Line(if (forgetting == d) tr("Forget %s? It stops syncing until you pair it again.", d) else d, Look.body.copy(fontSize = 15.sp), Modifier.weight(1f))
                 if (forgetting == d) {
-                    Button("Yes, forget", primary = true) { PcHub.forget(d); forgetting = null; paired = PcHub.paired() }
-                    Button("Cancel") { forgetting = null }
-                } else Button("Forget") { forgetting = d }
+                    Button(tr("Yes, forget"), primary = true) { PcHub.forget(d); forgetting = null; paired = PcHub.paired() }
+                    Button(tr("Cancel")) { forgetting = null }
+                } else Button(tr("Forget")) { forgetting = d }
             }
         }
     }
@@ -213,18 +220,18 @@ private fun SyncRows() {
     var finding by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Line(PcSync.status, Look.body.copy(fontSize = 15.sp))
-        Line("Your cards stay on each device; reviews, known words and progress sync. The tablet must have kumapie open or its sync switch on.",
+        Line(tr("Your cards stay on each device; reviews, known words and progress sync. The tablet must have kumapie open or its sync switch on."),
             Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(address, { address = it }, Modifier.widthIn(min = 260.dp, max = 360.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
-                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (address.isEmpty()) Line("Tablet address, e.g. 192.168.0.154", Look.mono.copy(fontSize = 13.sp)); inner() } })
-            Button(if (finding) "Looking…" else "Find") {
+                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (address.isEmpty()) Line(tr("Tablet address, e.g. 192.168.0.154"), Look.mono.copy(fontSize = 13.sp)); inner() } })
+            Button(if (finding) tr("Looking…") else tr("Find")) {
                 if (!finding) { finding = true; scope.launch { PcSync.find()?.let { address = it }; finding = false } }
             }
             val same = PcSync.peer.paired() && address.trim().let { if (':' in it) it else "$it:${kumahub.srs.HubScan.PORT}" } == PcSync.peer.hub()
-            if (!same) Button(if (PcSync.peer.paired()) "Pair with this address" else "Pair", primary = !PcSync.peer.paired()) { if (address.isNotBlank()) PcSync.pair(address) }
-            if (PcSync.peer.paired()) Button(if (PcSync.busy) "Syncing…" else "Sync now", primary = true) { if (!PcSync.busy) PcSync.syncNow() }
+            if (!same) Button(if (PcSync.peer.paired()) tr("Pair with this address") else tr("Pair"), primary = !PcSync.peer.paired()) { if (address.isNotBlank()) PcSync.pair(address) }
+            if (PcSync.peer.paired()) Button(if (PcSync.busy) tr("Syncing…") else tr("Sync now"), primary = true) { if (!PcSync.busy) PcSync.syncNow() }
         }
     }
 }
@@ -235,19 +242,19 @@ internal fun ReviewRows(settings: Settings) {
     val prefs = settings.prefs
     val limits = remember { SettingsSync.limits(prefs) }
     val digits = { v: String -> v.filter(Char::isDigit).take(4) }
-    Field("New cards a day", limits.newPerDay.toString(), filter = digits, width = 96.dp) { it.toIntOrNull()?.let { n -> prefs.edit().putInt(SettingsSync.NEW_PER_DAY, n).apply() } }
-    Field("Reviews a day", limits.maxPerDay.toString(), filter = digits, width = 96.dp) { it.toIntOrNull()?.let { n -> prefs.edit().putInt(SettingsSync.MAX_PER_DAY, n).apply() } }
-    Line("Counted across all your devices.", Look.body.copy(color = Look.muted, fontSize = 12.sp), Modifier.padding(start = 20.dp, bottom = 6.dp))
+    Field(tr("New cards a day"), limits.newPerDay.toString(), filter = digits, width = 96.dp) { it.toIntOrNull()?.let { n -> prefs.edit().putInt(SettingsSync.NEW_PER_DAY, n).apply() } }
+    Field(tr("Reviews a day"), limits.maxPerDay.toString(), filter = digits, width = 96.dp) { it.toIntOrNull()?.let { n -> prefs.edit().putInt(SettingsSync.MAX_PER_DAY, n).apply() } }
+    Line(tr("Counted across all your devices."), Look.body.copy(color = Look.muted, fontSize = 12.sp), Modifier.padding(start = 20.dp, bottom = 6.dp))
     val dicts by PcDicts.yomitan.all.collectAsState()
     var order by remember { mutableStateOf(CardFrequency.order(prefs)) }
-    val choices = listOf(CardFrequency.FOLLOW to "Follow Hachidori", "harmonic" to "Harmonic mean", "average" to "Average rank") +
-        dicts.filter { it.enabled && it.freq > 0 }.map { "dict:${it.title}" to it.title } + listOf(CardFrequency.MINED to "Oldest mined first")
+    val choices = listOf(CardFrequency.FOLLOW to tr("Follow Hachidori"), "harmonic" to tr("Harmonic mean"), "average" to tr("Average rank")) +
+        dicts.filter { it.enabled && it.freq > 0 }.map { "dict:${it.title}" to it.title } + listOf(CardFrequency.MINED to tr("Oldest mined first"))
     Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Line("New cards order", Look.body.copy(fontSize = 16.sp))
+        Line(tr("New cards order"), Look.body.copy(fontSize = 16.sp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             choices.forEach { (value, label) -> Chip(label, order == value) { order = value; prefs.edit().putString(SettingsSync.NEW_ORDER, value).apply() } }
         }
-        Line("Words without a frequency come last.", Look.body.copy(color = Look.muted, fontSize = 12.sp))
+        Line(tr("Words without a frequency come last."), Look.body.copy(color = Look.muted, fontSize = 12.sp))
     }
 }
 

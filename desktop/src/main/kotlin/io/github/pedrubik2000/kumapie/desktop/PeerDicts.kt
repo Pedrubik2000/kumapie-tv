@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,7 +45,7 @@ internal fun PeerDicts() {
     LaunchedEffect(Unit) { theirs = withContext(Dispatchers.IO) { runCatching { ShareClient.list(peer.hub(), peer.deviceName(), secret).dicts }.getOrDefault(emptyList()) } }
     val todo = DictTake.missing(mine, theirs)
     if (todo.isEmpty() && said.isEmpty()) return
-    Line("On ${PcSync.prefsForHub.get(PeerSync.NAME) ?: "Main kumapie"}", Look.mincho(16.sp), Modifier.padding(top = 18.dp, bottom = 6.dp))
+    Line(tr("On %s", PcSync.prefsForHub.get(PeerSync.NAME) ?: "Main kumapie"), Look.mincho(16.sp), Modifier.padding(top = 18.dp, bottom = 6.dp))
     todo.forEachIndexed { i, d ->
         Row(Modifier.fillMaxWidth().background(block(if (i % 2 == 0) 6 else 3)).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -52,13 +53,13 @@ internal fun PeerDicts() {
                 Line(d.title, Look.body.copy(fontSize = 16.sp))
                 Line("%.1f MB".format(d.size / 1e6), Look.body.copy(color = Look.muted, fontSize = 12.sp))
             }
-            Button(if (taking == d.folder) "$percent%" else "Take") {
+            Button(if (taking == d.folder) "$percent%" else tr("Take")) {
                 if (taking == null) {
                     taking = d.folder; percent = 0; said = ""
                     scope.launch {
                         said = withContext(Dispatchers.IO) {
                             runCatching { DictTake.take(dicts, peer.hub(), peer.deviceName(), secret, d, theirs) { got, total -> percent = if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0 } }
-                                .fold({ "${d.title}: taken" }, { "Couldn't take ${d.title}: ${it.message}" })
+                                .fold({ tr("%s: taken", d.title) }, { tr("Couldn't take %1\$s: %2\$s", d.title, it.message) })
                         }
                         taking = null
                     }
@@ -87,11 +88,11 @@ object DictsCopy {
                 val theirs = ShareClient.list(hub, me, secret).dicts
                 val todo = DictTake.missing(dicts.all.value, theirs)
                 todo.forEachIndexed { i, d ->
-                    line = "Copying dictionaries ${i + 1} of ${todo.size}: ${d.title}"
-                    DictTake.take(dicts, hub, me, secret, d, theirs) { got, total -> line = "Copying dictionaries ${i + 1} of ${todo.size}: ${d.title} ${if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0}%" }
+                    line = tr("Copying dictionaries %1\$d of %2\$d: %3\$s", i + 1, todo.size, d.title)
+                    DictTake.take(dicts, hub, me, secret, d, theirs) { got, total -> line = tr("Copying dictionaries %1\$d of %2\$d: %3\$s %4\$d%%", i + 1, todo.size, d.title, if (total > 0) (got * 100 / total).toInt().coerceAtMost(99) else 0) }
                 }
-                line = if (todo.isEmpty()) "" else "Dictionaries copied from ${PcSync.prefsForHub.get(PeerSync.NAME) ?: "your other device"}"
-            }.onFailure { System.err.println("kumapie: dictionary copy: $it"); line = "Couldn't copy the dictionaries from ${PcSync.prefsForHub.get(PeerSync.NAME) ?: "your other device"}. Try again in Settings › Dictionaries." }
+                line = if (todo.isEmpty()) "" else tr("Dictionaries copied from %s", PcSync.prefsForHub.get(PeerSync.NAME) ?: tr("your other device"))
+            }.onFailure { System.err.println("kumapie: dictionary copy: $it"); line = tr("Couldn't copy the dictionaries from %s. Try again in Settings › Dictionaries.", PcSync.prefsForHub.get(PeerSync.NAME) ?: tr("your other device")) }
         }
     }
 }

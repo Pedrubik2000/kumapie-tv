@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,12 +28,12 @@ fun FinishScreen(settings: Settings, titleId: String?, heading: String, onNext: 
             Line(heading, Look.mincho(34.sp))
             related.media?.takeIf { settings.anilistToken.isNotEmpty() }?.let { AniListEditor(settings, it, scoreOnly = true) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                onNext?.let { Button("Watch next", primary = true, icon = "▶", onClick = it) }
-                Button("Back", onClick = onClose)
+                onNext?.let { Button(tr("Watch next"), primary = true, icon = "▶", onClick = it) }
+                Button(tr("Back"), onClick = onClose)
             }
             val like = related.like.take(3)
             if (like.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Caps("You may also like")
+                Caps(tr("You may also like"))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     like.forEach { p ->
                         Column(Modifier.width(220.dp).clicks { onOpen(p.found) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {

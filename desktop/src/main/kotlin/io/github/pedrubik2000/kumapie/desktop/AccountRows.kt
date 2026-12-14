@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +31,7 @@ import java.net.URI
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal const val LOG_OUT_ALL = "Log out on all your devices"
+internal val LOG_OUT_ALL get() = tr("Log out on all your devices")
 
 internal fun browse(url: String) { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) } }
 
@@ -46,29 +47,29 @@ internal fun AniListRows(settings: Settings, onChange: () -> Unit = {}) {
     var said by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     if (user != null) {
-        Choice("AniList", "Progress and scores you set here go to your list", if (user.isNullOrEmpty()) "Logged in" else "Logged in as $user", null)
+        Choice("AniList", tr("Progress and scores you set here go to your list"), if (user.isNullOrEmpty()) tr("Logged in") else tr("Logged in as %s", user), null)
         Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { settings.logOutAniList(); user = null; said = null; onChange() } }
         return
     }
     Panel {
-        Line("Log in so your progress and scores are saved to your AniList.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
-        Line("1. Press the button and allow kumapie in your browser. 2. Copy the code AniList shows. 3. Paste it below.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
+        Line(tr("Log in so your progress and scores are saved to your AniList."), Look.body.copy(fontSize = 15.sp), maxLines = 2)
+        Line(tr("1. Press the button and allow kumapie in your browser. 2. Copy the code AniList shows. 3. Paste it below."), Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Log in with AniList", primary = true) { browse(kumahub.anilist.AniListLogin.url()) }
+            Button(tr("Log in with AniList"), primary = true) { browse(kumahub.anilist.AniListLogin.url()) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp, max = 480.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
-                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line("Paste the AniList code here", Look.mono.copy(fontSize = 13.sp)); inner() } })
-            Button(if (busy) "Checking…" else "Connect") {
+                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line(tr("Paste the AniList code here"), Look.mono.copy(fontSize = 13.sp)); inner() } })
+            Button(if (busy) tr("Checking…") else tr("Connect")) {
                 val token = kumahub.anilist.AniListLogin.token(pasted)
                 if (busy) return@Button
-                if (token == null) { said = "That does not look like the code AniList shows."; return@Button }
+                if (token == null) { said = tr("That does not look like the code AniList shows."); return@Button }
                 busy = true
                 scope.launch {
                     runCatching { settings.logInAniList(token) }
                         .onSuccess { user = it; pasted = ""; onChange() }
-                        .onFailure { if (it is CancellationException) throw it; said = "AniList did not accept that code. Copy it again, whole." }
+                        .onFailure { if (it is CancellationException) throw it; said = tr("AniList did not accept that code. Copy it again, whole.") }
                     busy = false
                 }
             }
@@ -85,27 +86,27 @@ internal fun JimakuRows(settings: Settings, primary: Boolean = true, onChange: (
     var said by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     if (saved) {
-        Choice("Jimaku key", "Japanese lines for streamed episodes come from jimaku.cc", "Saved", null)
-        Row(Modifier.padding(top = 3.dp)) { Button("Change key") { saved = false; said = null } }
+        Choice(tr("Jimaku key"), tr("Japanese lines for streamed episodes come from jimaku.cc"), tr("Saved"), null)
+        Row(Modifier.padding(top = 3.dp)) { Button(tr("Change key")) { saved = false; said = null } }
         return
     }
     Panel {
-        Line("Jimaku gives kumapie the Japanese lines you tap to look up words. The key is free.", Look.body.copy(fontSize = 15.sp), maxLines = 2)
-        Line("1. Make a free account on jimaku.cc. 2. Open Account and copy your API key. 3. Paste it below.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
+        Line(tr("Jimaku gives kumapie the Japanese lines you tap to look up words. The key is free."), Look.body.copy(fontSize = 15.sp), maxLines = 2)
+        Line(tr("1. Make a free account on jimaku.cc. 2. Open Account and copy your API key. 3. Paste it below."), Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 3)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button("Open jimaku.cc", primary = primary) { browse(JIMAKU_ACCOUNT) }
+            Button(tr("Open jimaku.cc"), primary = primary) { browse(JIMAKU_ACCOUNT) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(pasted, { pasted = it; said = null }, Modifier.widthIn(min = 360.dp, max = 480.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 8.dp),
                 textStyle = Look.mono.copy(color = Look.ink, fontSize = 13.sp), singleLine = true, cursorBrush = SolidColor(Look.accent),
-                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line("Paste your Jimaku key", Look.mono.copy(fontSize = 13.sp)); inner() } })
-            Button(if (busy) "Checking…" else "Save") {
+                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (pasted.isEmpty()) Line(tr("Paste your Jimaku key"), Look.mono.copy(fontSize = 13.sp)); inner() } })
+            Button(if (busy) tr("Checking…") else tr("Save")) {
                 val key = pasted.trim()
                 if (busy) return@Button
-                if (key.isEmpty() || ' ' in key) { said = "That does not look like a Jimaku key. Copy it again from Account."; return@Button }
+                if (key.isEmpty() || ' ' in key) { said = tr("That does not look like a Jimaku key. Copy it again from Account."); return@Button }
                 busy = true
                 scope.launch {
-                    if (jimakuRefuses(key)) said = "Jimaku did not accept that key. Copy it again from Account, whole."
+                    if (jimakuRefuses(key)) said = tr("Jimaku did not accept that key. Copy it again from Account, whole.")
                     else { settings.jimakuKey = key; pasted = ""; saved = true; onChange() }
                     busy = false
                 }
@@ -135,17 +136,17 @@ internal fun RdRows(settings: Settings, tile: Boolean = false, showing: RdAuth.D
     var said by remember { mutableStateOf<String?>(RdAccount.ENDED_TEXT.takeIf { RdAccount.ended(settings) }) }
     var job by remember { mutableStateOf<Job?>(null) }
     if (state != RdAccount.State.OUT) {
-        if (tile) Line("Logged in", Look.mono.copy(color = Look.ink, fontSize = 13.sp))
-        else if (state == RdAccount.State.OURS) Choice("Real-Debrid", "While you are logged in, videos come from Real-Debrid instead of torrents.", "Logged in", null)
-        else Choice("Real-Debrid", "kumapie uses that key as it is.", "Logged in (Real-Debrid key from your other devices)", null)
+        if (tile) Line(tr("Logged in"), Look.mono.copy(color = Look.ink, fontSize = 13.sp))
+        else if (state == RdAccount.State.OURS) Choice("Real-Debrid", tr("While you are logged in, videos come from Real-Debrid instead of torrents."), tr("Logged in"), null)
+        else Choice("Real-Debrid", tr("kumapie uses that key as it is."), tr("Logged in (Real-Debrid key from your other devices)"), null)
         Row(Modifier.padding(top = 3.dp)) { Button(LOG_OUT_ALL) { RdAccount.logOut(settings); state = RdAccount.State.OUT; said = null; onState(state) } }
         return
     }
     Panel(tile) {
-        if (!tile) Line("Optional. Without Real-Debrid, kumapie plays through torrents. While you are logged in, videos come from Real-Debrid instead of torrents.", Look.body.copy(fontSize = 15.sp), maxLines = 3)
+        if (!tile) Line(tr("Optional. Without Real-Debrid, kumapie plays through torrents. While you are logged in, videos come from Real-Debrid instead of torrents."), Look.body.copy(fontSize = 15.sp), maxLines = 3)
         val d = device
         if (d == null) {
-            Button("Log in with Real-Debrid", primary = true) {
+            Button(tr("Log in with Real-Debrid"), primary = true) {
                 said = null
                 job = scope.launch {
                     val auth = RdAuth()
@@ -156,12 +157,12 @@ internal fun RdRows(settings: Settings, tile: Boolean = false, showing: RdAuth.D
                 }
             }
         } else {
-            Line("Your code", Look.body.copy(color = Look.muted, fontSize = 12.sp))
+            Line(tr("Your code"), Look.body.copy(color = Look.muted, fontSize = 12.sp))
             Line(d.user, Look.mono.copy(color = Look.accent, fontSize = 28.sp))
-            Line("Enter it on the Real-Debrid page that just opened. kumapie continues by itself.", Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 2)
+            Line(tr("Enter it on the Real-Debrid page that just opened. kumapie continues by itself."), Look.body.copy(color = Look.muted, fontSize = 12.sp), maxLines = 2)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button("Open the page again") { browse(d.url) }
-                Button("Cancel") { job?.cancel(); device = null }
+                Button(tr("Open the page again")) { browse(d.url) }
+                Button(tr("Cancel")) { job?.cancel(); device = null }
             }
         }
         said?.let { Line(it, Look.mono.copy(color = Colors.unknown, fontSize = 12.sp), maxLines = 2) }

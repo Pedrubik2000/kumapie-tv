@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,10 +42,10 @@ object PcShare {
     val store = SavedEpisodes { root }
 
     suspend fun useFolder(picked: File): String? = withContext(Dispatchers.IO) {
-        if (queue.busy()) return@withContext "Episodes are still copying. Change the folder when they finish."
+        if (queue.busy()) return@withContext tr("Episodes are still copying. Change the folder when they finish.")
         val f = if (picked.name.equals("saved", ignoreCase = true)) picked.parentFile ?: picked else picked
         val target = File(f, "saved").apply { mkdirs() }
-        if (!runCatching { File.createTempFile("kumapie", null, target).delete() }.getOrDefault(false)) return@withContext "kumapie can't write in that folder. Choose another one."
+        if (!runCatching { File.createTempFile("kumapie", null, target).delete() }.getOrDefault(false)) return@withContext tr("kumapie can't write in that folder. Choose another one.")
         val old = store.dir
         prefs.edit().putString(ROOT, f.path).apply()
         withContext(Dispatchers.Main) { root = f }
@@ -107,8 +108,8 @@ object PcShare {
         var fails = 0
         while (true) when (val end = CopyQueue.attempt(fails) { ShareClient.download(store, meta, ShareClient.fromUrl(url)) }) {
             CopyQueue.Done -> return
-            CopyQueue.NoSpace -> { said = "Not enough space: copies wait for free space"; CopyQueue.waitForSpace(store, SPACE_CHECK_MS); said = "" }
-            else -> { delay(2_000L shl fails++); if (end == CopyQueue.Failed) { said = "Couldn't copy ${meta.show} ${meta.number}"; return } }
+            CopyQueue.NoSpace -> { said = tr("Not enough space: copies wait for free space"); CopyQueue.waitForSpace(store, SPACE_CHECK_MS); said = "" }
+            else -> { delay(2_000L shl fails++); if (end == CopyQueue.Failed) { said = tr("Couldn't copy %1\$s %2\$s", meta.show, meta.number); return } }
         }
     }
 
@@ -117,7 +118,7 @@ object PcShare {
         page.load()
         val items = SeriesDownload.plan(page.episodes, from ?: page.next?.optString("id"), store.list().map { it.id }.toSet(), emptyMap())
         val count = SeriesDownload.queue(title, items, { id, n -> page.best(id, pickName(title.name, n), ::seededPick) }) { m, url -> url?.let { copy(m, it) } }
-        said = if (count == 0) "Nothing to download" else "Downloading $count episodes"
+        said = if (count == 0) tr("Nothing to download") else tr("Downloading %d episodes", count)
     } }
 }
 

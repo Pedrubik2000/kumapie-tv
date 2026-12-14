@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,7 +100,10 @@ fun Progress(fraction: Float, modifier: Modifier = Modifier) = Box(modifier.heig
     drawRect(Look.accent, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height))
 })
 
-enum class Tab(val label: String, val icon: String) { HOME("Home", "⌂"), LIBRARY("Library", "▦"), DISCOVER("Discover", "◇"), REVIEW("Review", "↻"), STATS("Stats", "▤"), SETTINGS("Settings", "≡") }
+enum class Tab(private val text: () -> String, val icon: String) {
+    HOME({ tr("Home") }, "⌂"), LIBRARY({ tr("Library") }, "▦"), DISCOVER({ tr("Discover") }, "◇"), REVIEW({ tr("Review") }, "↻"), STATS({ tr("Stats") }, "▤"), SETTINGS({ tr("Settings") }, "≡");
+    val label get() = text()
+}
 
 @Composable
 fun Rail(current: Tab?, onTab: (Tab) -> Unit) {
@@ -200,7 +204,7 @@ fun SpoilerSwitch() {
     Row(Modifier.clicks(NoSpoilers::flip).background(if (on) block(14) else Color.Transparent).padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(if (on) "●" else "○", style = Look.mono.copy(color = if (on) Look.accent else Look.muted, fontSize = 11.sp))
-        BasicText(if (on) "NO SPOILERS · ON" else "NO SPOILERS · OFF", style = Look.caps(11.sp, if (on) Look.ink else Look.muted, true))
+        BasicText(if (on) tr("NO SPOILERS · ON") else tr("NO SPOILERS · OFF"), style = Look.caps(11.sp, if (on) Look.ink else Look.muted, true))
     }
 }
 

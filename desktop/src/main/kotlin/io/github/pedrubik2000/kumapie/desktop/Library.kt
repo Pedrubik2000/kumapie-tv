@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -42,9 +43,15 @@ import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.ui.block
 
-private enum class Filter(val label: String) { ALL("All"), WATCHING("Watching"), PLANNING("Planning"), COMPLETED("Completed"), SAVED("Saved") }
+private enum class Filter(private val text: () -> String) {
+    ALL({ tr("All") }), WATCHING({ tr("Watching") }), PLANNING({ tr("Planning") }), COMPLETED({ tr("Completed") }), SAVED({ tr("Saved") });
+    val label get() = text()
+}
 
-private enum class Sort(val label: String) { RECENT("Recently watched"), TITLE("Title"), SCORE("Score") }
+private enum class Sort(private val text: () -> String) {
+    RECENT({ tr("Recently watched") }), TITLE({ tr("Title") }), SCORE({ tr("Score") });
+    val label get() = text()
+}
 
 private class Entry(val key: String, val name: String, val other: String, val poster: String, val line: String, val filters: Set<Filter>, val watchedAt: Long = 0,
                     val score: Int = 0, val format: String = "", val genres: List<String> = emptyList(), val open: () -> Unit)
@@ -53,8 +60,8 @@ private class Entry(val key: String, val name: String, val other: String, val po
 private fun DropPick(name: String, value: String?, options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.clicks { open = !open }.background(if (value != null && name != "Sort") Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp)) {
-            Line((if (value == null) name else "$name · $value").uppercase() + " ▾", Look.caps(11.sp, if (value != null && name != "Sort") Color.Black else Look.ink, true))
+        Row(Modifier.clicks { open = !open }.background(if (value != null && name != tr("Sort")) Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp)) {
+            Line((if (value == null) name else "$name · $value").uppercase() + " ▾", Look.caps(11.sp, if (value != null && name != tr("Sort")) Color.Black else Look.ink, true))
         }
         if (open) Popup(alignment = Alignment.TopStart, offset = androidx.compose.ui.unit.IntOffset(0, with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.roundToPx() }),
             onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
@@ -92,7 +99,7 @@ internal fun Library(mines: List<Mine>, saved: List<Found>, playedAt: Map<String
     }
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 36.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Library", color = Look.ink, size = 20.sp)
+            Caps(tr("Library"), color = Look.ink, size = 20.sp)
             Spacer(Modifier.width(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Filter.entries.forEach { f ->
@@ -107,19 +114,19 @@ internal fun Library(mines: List<Mine>, saved: List<Found>, playedAt: Map<String
             Spacer(Modifier.weight(1f))
             BasicTextField(query, { query = it }, singleLine = true, textStyle = Look.body, cursorBrush = SolidColor(Look.accent),
                 modifier = Modifier.width(260.dp).background(block(8)).padding(horizontal = 12.dp, vertical = 9.dp),
-                decorationBox = { inner -> Box { if (query.isEmpty()) Line("Search your shows", Look.body.copy(color = Look.muted)); inner() } })
+                decorationBox = { inner -> Box { if (query.isEmpty()) Line(tr("Search your shows"), Look.body.copy(color = Look.muted)); inner() } })
             Spacer(Modifier.width(8.dp))
-            DropPick("Sort", sort.label, Sort.entries.map { it.label to { sort = it } })
+            DropPick(tr("Sort"), sort.label, Sort.entries.map { it.label to { sort = it } })
         }
         val formats = remember(entries) { entries.map { it.format }.filter { it.isNotEmpty() }.distinct().sorted() }
         val genres = remember(entries) { entries.flatMap { it.genres }.distinct().sorted() }
         if (formats.isNotEmpty()) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            DropPick("Format", format, listOf("Any" to { format = null }) + formats.map { it to { format = it } })
-            DropPick("Genre", genre, listOf("Any" to { genre = null }) + genres.map { it to { genre = it } })
+            DropPick(tr("Format"), format, listOf(tr("Any") to { format = null }) + formats.map { it to { format = it } })
+            DropPick(tr("Genre"), genre, listOf(tr("Any") to { genre = null }) + genres.map { it to { genre = it } })
         }
         if (shown.isEmpty()) Column(Modifier.padding(top = 40.dp)) {
-            Caps(when { !active -> "Nothing here yet"; query.isNotBlank() -> "No show matches \"$query\""; else -> "Nothing here with these filters" })
-            if (active) Button("Clear filters", Modifier.padding(top = 14.dp), primary = true) { filter = Filter.ALL; query = ""; format = null; genre = null }
+            Caps(when { !active -> tr("Nothing here yet"); query.isNotBlank() -> tr("No show matches \"%s\"", query); else -> tr("Nothing here with these filters") })
+            if (active) Button(tr("Clear filters"), Modifier.padding(top = 14.dp), primary = true) { filter = Filter.ALL; query = ""; format = null; genre = null }
         }
         LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 40.dp)) {

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -44,32 +45,32 @@ internal fun DictProfilesRow() {
     fun act(work: () -> Unit) { scope.launch { withContext(Dispatchers.IO) { work() }; tick++ } }
 
     Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Caps("Profile")
+        Caps(tr("Profile"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            profiles.forEach { p -> Button(if (p.id == DictProfiles.MAIN) "Main" else p.name, primary = p.id == active) { act { dicts.useProfile(p.id) }; deleting = false; naming = null } }
-            Button("New profile") { name = ""; naming = ""; deleting = false }
+            profiles.forEach { p -> Button(if (p.id == DictProfiles.MAIN) tr("Main") else p.name, primary = p.id == active) { act { dicts.useProfile(p.id) }; deleting = false; naming = null } }
+            Button(tr("New profile")) { name = ""; naming = ""; deleting = false }
         }
         if (current != null && current.id != DictProfiles.MAIN && naming == null && !deleting) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button("Rename") { name = current.name; naming = current.id }
-            Button("Delete") { deleting = true }
+            Button(tr("Rename")) { name = current.name; naming = current.id }
+            Button(tr("Delete")) { deleting = true }
         }
         naming?.let { id ->
-            Field("Name", name, { name = it })
+            Field(tr("Name"), name, { name = it })
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (name.isNotBlank()) Button("Save", primary = true) {
+                if (name.isNotBlank()) Button(tr("Save"), primary = true) {
                     val n = name.trim()
                     act { if (id.isEmpty()) dicts.newProfile(n) else dicts.renameProfile(id, n) }
                     naming = null
                 }
-                Button("Cancel") { naming = null }
+                Button(tr("Cancel")) { naming = null }
             }
         }
         if (deleting && current != null) {
-            Line("Delete ${current.name}?", Look.body.copy(fontSize = 16.sp))
-            Line("It goes away on every device. Devices using it go back to Main.", Look.body.copy(color = Look.muted, fontSize = 12.sp))
+            Line(tr("Delete %s?", current.name), Look.body.copy(fontSize = 16.sp))
+            Line(tr("It goes away on every device. Devices using it go back to Main."), Look.body.copy(color = Look.muted, fontSize = 12.sp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button("Delete", primary = true) { act { dicts.deleteProfile(current.id) }; deleting = false }
-                Button("Cancel") { deleting = false }
+                Button(tr("Delete"), primary = true) { act { dicts.deleteProfile(current.id) }; deleting = false }
+                Button(tr("Cancel")) { deleting = false }
             }
         }
     }

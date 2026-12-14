@@ -78,7 +78,7 @@ fun DiscoverBrowse(settings: Settings, openFound: (Found) -> Unit) {
             if (more || (failed != null && items.isNotEmpty())) item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     failed?.let { Line(tr("Couldn't load more: %s", it), Look.body.copy(color = Look.muted)) }
-                    Button(if (failed != null) tr("Try again") else "More") { if (failed != null) attempt++ else page++ }
+                    Button(if (failed != null) tr("Try again") else tr("More")) { if (failed != null) attempt++ else page++ }
                 }
             }
         }

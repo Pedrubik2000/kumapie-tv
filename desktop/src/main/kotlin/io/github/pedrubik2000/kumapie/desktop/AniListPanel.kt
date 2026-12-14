@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 internal var aniListOpen by mutableStateOf(false)
 
 internal fun entryLine(e: AniList.Entry, format: String) = listOfNotNull(statusLabel(e.status),
-    e.status?.let { "Ep ${e.progress}" + e.episodes?.let { n -> " / $n" }.orEmpty() },
+    e.status?.let { if (e.episodes != null) tr("Ep %1\$d / %2\$d", e.progress, e.episodes) else tr("Ep %d", e.progress) },
     e.score.takeIf { it > 0 }?.let { "★ " + AniList.showScore(it, format) }).joinToString(" · ")
 
 
@@ -62,8 +62,8 @@ fun AniListLine(settings: Settings, titleId: String, modifier: Modifier = Modifi
     DisposableEffect(Unit) { onDispose { aniListOpen = false } }
     val m = media ?: return
     val text = when {
-        token.isEmpty() -> "Connect AniList"
-        entry == null -> if (tried) "AniList" else "AniList …"
+        token.isEmpty() -> tr("Connect AniList")
+        entry == null -> if (tried) "AniList" else tr("AniList …")
         else -> entryLine(entry!!, settings.anilistFormat).ifEmpty { "AniList" }
     }
     Box(modifier) {
@@ -88,10 +88,10 @@ fun AniListEditor(settings: Settings, media: Int, entry: AniList.Entry? = null, 
         Caps("AniList", color = Look.ink, size = 13.sp)
         val e = loaded
         when {
-            token.isEmpty() -> Line("Not connected. Log in with AniList in Settings > Accounts to track and rate your shows.", Look.body.copy(color = Look.muted), maxLines = 3)
+            token.isEmpty() -> Line(tr("Not connected. Log in with AniList in Settings > Accounts to track and rate your shows."), Look.body.copy(color = Look.muted), maxLines = 3)
             e != null -> Fields(settings, media, e, scoreOnly, onSaved)
             failed != null -> Line(failed!!, Look.body.copy(color = Colors.unknown), maxLines = 3)
-            else -> Caps("Loading…")
+            else -> Caps(tr("Loading…"))
         }
     }
 }
@@ -110,7 +110,7 @@ private fun Fields(settings: Settings, media: Int, first: AniList.Entry, scoreOn
     suspend fun push() {
         val next = base.copy(status = status ?: "CURRENT", progress = progress, score = score,
             completed = if (status == "COMPLETED" && base.completed.isEmpty()) java.time.LocalDate.now().toString() else base.completed)
-        said = "Saving…"
+        said = tr("Saving…")
         runCatching { if (!sync.edit("al:$media", next)) null to tr("Log in to AniList first") else sync.flushNow() to (sync.refusal("al:$media") ?: tr("Log in to AniList again").takeIf { sync.expired() }) }
             .onSuccess { (left, problem) -> said = problem ?: if ((left ?: 0) > 0) tr("Will send when online") else tr("Saved"); if (left != null && problem == null) { base = next; onSaved(next) } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; said = it.message ?: "$it" }
     }
@@ -123,20 +123,20 @@ private fun Fields(settings: Settings, media: Int, first: AniList.Entry, scoreOn
     DisposableEffect(Unit) { onDispose { if (dirty()) kotlinx.coroutines.runBlocking(Dispatchers.IO) { runCatching { push() } } } }
     fun touch() { if (status == null) status = "CURRENT" }
     if (!scoreOnly) {
-        Caps("Status")
+        Caps(tr("Status"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             AniList.STATUSES.forEach { s ->
                 Chip(statusLabel(s), status == s) { status = s; if (s == "COMPLETED") first.episodes?.let { progress = it } }
             }
         }
-        Caps("Progress")
+        Caps(tr("Progress"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Chip("−", false) { if (progress > 0) { progress--; touch() } }
             Line("$progress" + first.episodes?.let { " / $it" }.orEmpty(), Look.mono.copy(color = Look.ink, fontSize = 14.sp))
             Chip("+", false) { if (progress < (first.episodes ?: 9999)) { progress++; touch() } }
         }
     }
-    Caps("Score")
+    Caps(tr("Score"))
     val max = AniList.maxScore(format)
     if (max <= 10) FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         (0..max).forEach { n -> Chip(if (n == 0) "–" else "$n", score == n.toDouble()) { score = n.toDouble(); touch() } }
@@ -145,5 +145,5 @@ private fun Fields(settings: Settings, media: Int, first: AniList.Entry, scoreOn
         Line(if (score > 0) AniList.showScore(score, format) else "–", Look.mono.copy(color = Look.ink, fontSize = 14.sp))
         Chip("+", false) { score = (score + 5).coerceAtMost(max.toDouble()); touch() }
     }
-    said?.let { Line(it, Look.mono.copy(color = if (it == tr("Saved") || it == "Saving…") Look.accent else Colors.unknown), maxLines = 2) }
+    said?.let { Line(it, Look.mono.copy(color = if (it == tr("Saved") || it == tr("Saving…")) Look.accent else Colors.unknown), maxLines = 2) }
 }

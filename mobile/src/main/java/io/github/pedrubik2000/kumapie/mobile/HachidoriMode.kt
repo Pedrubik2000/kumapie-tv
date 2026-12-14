@@ -91,7 +91,7 @@ object HachidoriMode {
     fun route(activity: Activity) {
         val h = of(activity)
         if (!on(activity)) return
-        val app = io.github.pedrubik2000.kumapie.data.Settings(activity).prefs.getString(io.github.pedrubik2000.kumapie.lang.CardsTo.KEY, null)?.let { it != "anki" } ?: return
+        val app = !io.github.pedrubik2000.kumapie.lang.CardsTo.anki(io.github.pedrubik2000.kumapie.data.Settings(activity).prefs)
         if ((h.ankiTarget == AnkiTarget.APP) != app || activity.getSharedPreferences(PREFS, 0).getInt(PRESET_KEY, 0) != PRESET.hashCode()) presetFailed = !mineTo(activity, app)
     }
 

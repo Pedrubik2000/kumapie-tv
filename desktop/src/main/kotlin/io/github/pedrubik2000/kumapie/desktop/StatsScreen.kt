@@ -129,7 +129,7 @@ private fun Heatmap(days: Map<String, Double>) {
             Box(Modifier.fillMaxWidth().height(18.dp)) {
                 (0..52).forEach { w ->
                     val d = start.plusWeeks(w.toLong())
-                    if (d.dayOfMonth <= 7 && w < 51) Caps(d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), Modifier.padding(start = (cell + gap) * w), size = 10.sp)
+                    if (d.dayOfMonth <= 7 && w < 51) Caps(if (io.github.pedrubik2000.kumapie.i18n.Tr.spanish) listOf("ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC")[d.monthValue - 1] else d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH), Modifier.padding(start = (cell + gap) * w), size = 10.sp)
                 }
             }
             Canvas(Modifier.fillMaxWidth().height(cell * 7 + gap * 6)) {

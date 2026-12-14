@@ -19,7 +19,8 @@ class SettingsPullTest {
         val sibling = "Tab kumahon"
         SettingsPull.keep(prefs, sibling, secret)
         val mine = SetupCopy.ephemeral()
-        val state = tmp.newFile("settings.json").apply { delete() }
+        val saved = """{"shared.rd_token":{"v":"t0k","t":42,"by":"Tab"}}"""
+        val state = tmp.newFile("settings.json").apply { writeText(saved) }
         val pulled = java.io.File(tmp.root, "pulled.txt")
         fun ask(who: String = sibling, key: String = secret): kumahub.srs.hub.HubServer.Reply {
             val body = SiblingPull({ "Tab" }).request(who, mine)
@@ -33,6 +34,8 @@ class SettingsPullTest {
         assertEquals("t0k", part.getJSONObject("shared.rd_token").getString("v"))
         assertEquals("jk", part.getJSONObject("kumapie.jimaku_key").getString("v"))
         assertTrue(part.keys().asSequence().none { it.contains("not_synced") })
+        assertEquals(42L, part.getJSONObject("shared.rd_token").getLong("t"))
         assertEquals(410, ask().status)
+        assertEquals("a pull never writes the sync state", saved, state.readText())
     }
 }

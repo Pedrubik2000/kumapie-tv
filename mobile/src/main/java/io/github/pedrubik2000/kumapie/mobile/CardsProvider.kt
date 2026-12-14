@@ -43,7 +43,7 @@ class CardsProvider : ContentProvider() {
             val devices = java.io.File(ctx.filesDir, "devices")
             val r = runCatching {
                 io.github.pedrubik2000.kumapie.lang.SettingsPull.answer(io.github.pedrubik2000.kumapie.data.Settings(ctx).prefs, java.io.File(devices, "settings.json"),
-                    java.io.File(devices, "sibling-pulled.txt"), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, extras?.getString("sibling").orEmpty(), extras?.getString("sig"), extras?.getByteArray("body") ?: ByteArray(0))
+                    java.io.File(devices, "sibling-pulled.txt"), io.github.pedrubik2000.kumapie.lang.Progress.of(ctx).device, extras?.getString("device").orEmpty(), extras?.getString("sig"), extras?.getByteArray("body") ?: ByteArray(0))
             }.getOrElse { kumahub.srs.hub.HubServer.Reply(400, (it.message ?: it.toString()).toByteArray()) }
             return android.os.Bundle().apply { putInt("status", r.status); putByteArray("body", r.body); putString("sig", r.sig) }
         }

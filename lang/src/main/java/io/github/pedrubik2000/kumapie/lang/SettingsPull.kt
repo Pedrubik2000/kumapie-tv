@@ -20,6 +20,6 @@ object SettingsPull {
     fun answer(prefs: SharedPreferences, state: File, pulled: File, device: String, sibling: String, sig: String?, body: ByteArray, now: Long = System.currentTimeMillis()): HubServer.Reply {
         val secret = secrets(prefs).optString(sibling).takeIf { it.isNotEmpty() }
         val pull = pulls.getOrPut(pulled.canonicalPath) { SiblingPull({ device }, pulled) }
-        return pull.answer(sibling, listOfNotNull(secret), sig, body, SettingsSync.timed(prefs, state, device, now), SettingsSync::name)
+        return pull.answer(sibling, listOfNotNull(secret), sig, body, SettingsSync.timed(prefs, state, now), SettingsSync::name)
     }
 }

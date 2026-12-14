@@ -30,10 +30,12 @@ object SettingsSync {
 
     private fun sync(state: File, device: String = "", now: Long = 0L) = kumahub.settings.SettingsSync(state, { device }, ::name, ::key, { now })
 
-    fun timed(prefs: SharedPreferences, state: File, device: String, now: Long): Map<String, Pair<Any?, Long>> {
-        val all = prefs.all
-        val out = sync(state, device, now).outgoing(all)
-        return out.keys().asSequence().mapNotNull { n -> key(n)?.let { k -> k to (all[k] to out.getJSONObject(n).optLong("t")) } }.toMap()
+    fun timed(prefs: SharedPreferences, state: File, now: Long): Map<String, Pair<Any?, Long>> {
+        val saved = runCatching { JSONObject(state.readText()) }.getOrDefault(JSONObject())
+        return prefs.all.filterKeys { name(it) != null }.mapValues { (k, v) ->
+            val was = saved.optJSONObject(name(k)!!)
+            v to (was?.takeIf { it.opt("v")?.toString() == kumahub.setup.SetupCopy.encode(v).toString() }?.optLong("t") ?: now)
+        }
     }
 
     fun outgoing(prefs: SharedPreferences, state: File, device: String, now: Long): JSONObject =

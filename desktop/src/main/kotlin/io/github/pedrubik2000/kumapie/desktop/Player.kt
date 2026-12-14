@@ -64,6 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val HOVER_REST_MS = 250L
 
 @Composable
 internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, last: Boolean, onOpen: (Found) -> Unit, titleId: String? = null, fit: PcFit? = null) {
@@ -116,10 +117,13 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         return hdOpen(t.line, t.seg, r.left - screen.x, r.top - screen.y)
     }
     var hovered by remember { mutableStateOf<Pair<SubtitleTap.Word, Rect>?>(null) }
+    LaunchedEffect(ctl.index) { hovered = null }
     LaunchedEffect(hovered, Hd.scanHeld) {
         val (w, r) = hovered ?: return@LaunchedEffect
-        if (!Hd.on || picker.isOpen || !Hd.scans()) return@LaunchedEffect
-        kotlinx.coroutines.delay(Hd.scanDelayMs())
+        fun blocked() = !Hd.on || picker.isOpen || menu || !Hd.scans()
+        if (blocked()) return@LaunchedEffect
+        kotlinx.coroutines.delay(maxOf(Hd.scanDelayMs(), if (Hd.scanHeld) 0L else HOVER_REST_MS))
+        if (blocked()) return@LaunchedEffect
         val root = place[0]?.takeIf { it.isAttached }?.positionInRoot() ?: return@LaunchedEffect
         hdOpen(w.line, w.seg, r.left - root.x, r.top - root.y)
     }

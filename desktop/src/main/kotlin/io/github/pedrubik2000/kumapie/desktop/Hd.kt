@@ -78,7 +78,7 @@ object Hd {
 
     private fun option(name: String): Any? {
         val stamp = options.lastModified()
-        if (stamp != read.first) read = stamp to runCatching { JSONObject(options.readText()) }.getOrNull()
+        if (stamp != read.first) runCatching { JSONObject(options.readText()) }.getOrNull()?.let { read = stamp to it }
         val o = read.second ?: return null
         val profile = o.optJSONObject("local.activeProfile")?.optString("v")?.ifEmpty { null } ?: "ja"
         return o.optJSONObject("hd.p.$profile.$name")?.opt("v")
@@ -91,12 +91,7 @@ object Hd {
 
     fun scanDelayMs(): Long = (option("scanDelayMs") as? Number)?.toLong()?.coerceIn(0, 5000) ?: 0L
 
-    private fun activationCode(): Int? = when (val k = option("activationKey") as? String ?: "Shift") {
-        "Control" -> java.awt.event.KeyEvent.VK_CONTROL
-        "Meta" -> java.awt.event.KeyEvent.VK_WINDOWS
-        "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" -> java.awt.event.KeyEvent::class.java.getField("VK_" + k.removePrefix("Arrow").uppercase()).getInt(null)
-        else -> runCatching { java.awt.event.KeyEvent::class.java.getField("VK_" + k.uppercase()).getInt(null) }.getOrNull()
-    }
+    private fun activationCode(): Int? = keyCodeOf(option("activationKey") as? String ?: "Shift")
 
     init {
         java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ e ->
@@ -146,4 +141,15 @@ object Hd {
 internal fun startReason(t: Throwable): String {
     val root = generateSequence(t) { it.cause }.take(16).last()
     return root.message?.takeIf { it.isNotBlank() }?.let { "${root.javaClass.simpleName}: $it" } ?: root.javaClass.simpleName
+}
+
+internal fun keyCodeOf(name: String): Int? = when (name) {
+    "Control" -> java.awt.event.KeyEvent.VK_CONTROL
+    "Meta" -> java.awt.event.KeyEvent.VK_WINDOWS
+    "Backspace" -> java.awt.event.KeyEvent.VK_BACK_SPACE
+    "PageUp" -> java.awt.event.KeyEvent.VK_PAGE_UP
+    "PageDown" -> java.awt.event.KeyEvent.VK_PAGE_DOWN
+    "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" -> java.awt.event.KeyEvent::class.java.getField("VK_" + name.removePrefix("Arrow").uppercase()).getInt(null)
+    else -> if (name.length == 1) java.awt.event.KeyEvent.getExtendedKeyCodeForChar(name[0].code).takeIf { it != java.awt.event.KeyEvent.VK_UNDEFINED }
+        else runCatching { java.awt.event.KeyEvent::class.java.getField("VK_" + name.uppercase()).getInt(null) }.getOrNull()
 }

@@ -98,6 +98,7 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
         private const val LENGTH = 0x9BL
         private val TEXT = setOf("S_TEXT/UTF8", "S_TEXT/ASS", "S_TEXT/SSA")
         private val JAPANESE = Regex("""(?i)jap|jpn|日本""")
+        private val KANA = Regex("[\u3040-\u30FF]")
 
         fun pick(tracks: List<MkvIndex.Track>) = tracks.firstOrNull {
             it.type == 17L && it.codec in TEXT && !it.forced && !LiveLines.notDialogue(it.name) && !JAPANESE.containsMatchIn(it.name) &&
@@ -106,7 +107,9 @@ internal class EmbeddedEnglish(private val url: String, private val track: MkvIn
 
         private fun head(url: String) = MkvIndex.open(url, 0, HEAD)?.use { it.readNBytes(HEAD) }?.let(MkvIndex::head)
 
-        private fun cues(t: Mkv.Track) = Jimaku.cues(if (t.codec == "S_TEXT/UTF8") "x.srt" else "x.ass", Mkv.text(t).toByteArray(), Jimaku::plain)
+        private fun cues(t: Mkv.Track) = english(Jimaku.cues(if (t.codec == "S_TEXT/UTF8") "x.srt" else "x.ass", Mkv.text(t).toByteArray(), Jimaku::plain))
+
+        internal fun english(lines: List<Jimaku.Line>) = lines.takeIf { l -> l.count { KANA.containsMatchIn(it.text) } * 2 < l.size }.orEmpty()
 
         private fun english(url: String): Pair<MkvIndex.Head, MkvIndex.Track>? {
             val h = head(url) ?: return null

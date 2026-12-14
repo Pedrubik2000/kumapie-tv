@@ -56,9 +56,11 @@ class EmbeddedEnglishTest {
     }
 
     @Test
-    fun anUntaggedTrackIsNotEnglish() {
-        assertNull(EmbeddedEnglish.pick(MkvIndex.tracks(track(1, "S_TEXT/ASS", "", null))))
-        assertEquals(1L, EmbeddedEnglish.pick(MkvIndex.tracks(track(1, "S_TEXT/ASS", "English", null)))?.number)
+    fun anUntaggedTrackIsEnglishUnlessItsLinesAreJapanese() {
+        assertEquals(1L, EmbeddedEnglish.pick(MkvIndex.tracks(track(1, "S_TEXT/ASS", "", null)))?.number)
+        fun line(t: String) = io.github.pedrubik2000.kumapie.data.Jimaku.Line(0.0, 1.0, t)
+        assertEquals(2, EmbeddedEnglish.english(listOf(line("Hello"), line("World"))).size)
+        assertEquals(0, EmbeddedEnglish.english(listOf(line("こんにちは"), line("World"))).size)
     }
 
     @Test

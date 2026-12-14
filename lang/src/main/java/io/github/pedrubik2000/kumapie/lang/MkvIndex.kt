@@ -78,7 +78,7 @@ object MkvIndex {
         val parts = elements(b, t.from, t.to)
         fun one(id: Long) = parts.firstOrNull { it.id == id }
         Track(one(TRACK_NUMBER)?.let { number(b, it) } ?: 0, one(TRACK_TYPE)?.let { number(b, it) } ?: 0, one(CODEC)?.let { text(b, it) }.orEmpty(),
-            one(NAME)?.let { text(b, it) }.orEmpty(), (one(LANGUAGE_BCP47) ?: one(LANGUAGE))?.let { text(b, it) } ?: "und", one(FORCED)?.let { number(b, it) } == 1L, one(FRAME_DURATION)?.let { number(b, it) } ?: 0)
+            one(NAME)?.let { text(b, it) }.orEmpty(), (one(LANGUAGE_BCP47) ?: one(LANGUAGE))?.let { text(b, it) } ?: "eng", one(FORCED)?.let { number(b, it) } == 1L, one(FRAME_DURATION)?.let { number(b, it) } ?: 0)
     }
 
     fun chapters(b: ByteArray, from: Int = 0, to: Int = b.size): List<Chapter> = elements(b, from, to).filter { it.id == EDITION && it.whole }.flatMap { ed ->

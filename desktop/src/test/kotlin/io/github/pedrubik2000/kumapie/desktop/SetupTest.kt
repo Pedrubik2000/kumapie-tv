@@ -2,6 +2,7 @@ package io.github.pedrubik2000.kumapie.desktop
 
 import io.github.pedrubik2000.kumapie.data.Settings
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -27,5 +28,16 @@ class SetupTest {
         Setup.finish(s)
         assertFalse(Setup.due(s))
         s.prefs.edit().clear().apply()
+    }
+
+    @Test
+    fun copiedStepsFollowTheSyncedPrefs() {
+        assertEquals(emptySet(), copiedSteps { null })
+        assertEquals(emptySet(), copiedSteps { if (it == Settings.TORRENTS) "false" else "" })
+        assertEquals(setOf("AniList"), copiedSteps(mapOf("anilist_token" to "t")::get))
+        assertEquals(setOf("Videos"), copiedSteps(mapOf("rd_token" to "r")::get))
+        assertEquals(setOf("Videos"), copiedSteps(mapOf(Settings.TORRENTS to "true")::get))
+        assertEquals(setOf("Videos"), copiedSteps(mapOf("addons" to "[]")::get))
+        assertEquals(setOf("Subtitles"), copiedSteps(mapOf("jimaku_key" to "k")::get))
     }
 }

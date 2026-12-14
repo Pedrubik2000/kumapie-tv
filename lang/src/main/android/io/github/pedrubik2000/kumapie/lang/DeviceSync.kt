@@ -379,7 +379,7 @@ object DeviceSync {
     suspend fun discover(context: Context, ms: Long, onFound: (List<Pair<String, String>>) -> Unit = {}): List<Pair<String, String>> {
         val announced = NsdScan.scan(context, ms, SERVICE, Progress.of(context).device) { l -> found.value = l.map { it.name to it.address }.also(onFound) }.map { it.name to it.address }
         val hosts = announced.map { it.second.substringBeforeLast(':') }.toSet()
-        val swept = withContext(Dispatchers.IO) { kumahub.srs.HubScan.find() }.filter { it.substringBeforeLast(':') !in hosts }.map { "kumapie · ${it.substringBeforeLast(':')}" to it }
+        val swept = withContext(Dispatchers.IO) { kumahub.srs.HubScan.find() }.filter { it.substringBeforeLast(':') !in hosts }.map { it.substringBeforeLast(':') to it }
         return (announced + swept).also { if (swept.isNotEmpty()) { found.value = it; onFound(it) } }
     }
 }

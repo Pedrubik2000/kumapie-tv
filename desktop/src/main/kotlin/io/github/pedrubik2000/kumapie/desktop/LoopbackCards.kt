@@ -64,6 +64,8 @@ object LoopbackCards {
             return 200 to JSONObject().put("app", "kumapie").put("version", System.getProperty("jpackage.app-version") ?: "dev").put("api", 1)
         if (x.requestMethod == "GET" && path == "/hub")
             return 200 to PcHub.main().let { JSONObject().put("hub", it?.first ?: JSONObject.NULL).put("hubName", it?.second ?: JSONObject.NULL).put("hubApp", it?.let { PcHub.mainApp() } ?: JSONObject.NULL) }
+        if (x.requestMethod == "GET" && path == "/anki-preset")
+            return 200 to JSONObject().put("deck", CardsTo.deck).put("model", CardsTo.model).put("fields", JSONObject(CardsTo.preset))
         if (x.requestMethod != "POST") return 405 to JSONObject().put("error", "POST")
         val raw = x.requestBody.use { it.readNBytes(MAX_BODY + 1) }
         require(raw.size <= MAX_BODY) { "body over 8 MB" }
@@ -84,7 +86,8 @@ object LoopbackCards {
             "/state" -> 200 to api.state(o.getString("word"), o.optString("reading"))
             "/addContext" -> 200 to JSONObject().put("added", api.addContext(o.getString("key"), o.optString("word").ifEmpty { null }, o.getJSONObject("context")))
             "/import" -> 200 to api.import(o)
-            "/colours" -> 200 to JSONObject().put("rows", WordColours.rows(o.getString("text")))
+            "/anki" -> 200 to Hd.anki.answer(o)
+            "/colours" ->200 to JSONObject().put("rows", WordColours.rows(o.getString("text")))
             else -> 404 to JSONObject().put("error", "no route $path")
         }
     }

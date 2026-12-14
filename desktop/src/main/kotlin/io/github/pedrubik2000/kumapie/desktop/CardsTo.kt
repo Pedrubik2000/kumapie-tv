@@ -47,7 +47,7 @@ internal object CardsTo {
         if (!anki) return
         Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
         val mark = "$deck|$model|${preset.hashCode()}"
-        if (prefs.getString(PRESET, null) == mark || !Hd.pc.enabled) return
+        if (!Hd.pc.enabled || prefs.getString(PRESET, null) == mark && Hd.pc.ankiDeck().let { it == null || it == deck }) return
         presetFailed = !Hd.pc.presetAnki(deck, model, preset)
         if (!presetFailed) prefs.edit().putString(PRESET, mark).apply()
     }

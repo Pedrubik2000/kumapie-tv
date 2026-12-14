@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.JapaneseModel
@@ -55,7 +56,7 @@ object WordColours {
     private fun manual(c: Srs.Card) = WordFacts.hasTag(c.tags.split(' '), WordFacts.KNOWN_MANUALLY)
 
     fun rows(text: String, srs: Srs = Store.srs, model: JapaneseModel = Japanese.model, now: Long = System.currentTimeMillis()): JSONArray {
-        check(model.isReady) { "the Japanese dictionary isn't downloaded yet" }
+        check(model.isReady) { tr("the Japanese dictionary isn't downloaded yet") }
         KnownSources.followJitenInBackground(Settings(android.content.Context()))
         val k = known(srs, model)
         val marks = srs.myMarks()

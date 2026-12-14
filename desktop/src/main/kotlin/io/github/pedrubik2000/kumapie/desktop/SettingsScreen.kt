@@ -45,8 +45,8 @@ import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
 
 internal val SECTIONS get() = listOf(
-    "anilist" to "AniList", "rd" to "Real-Debrid (optional)", "folder" to "My folder", "jimaku" to "Japanese subtitles", "review" to "Review", "dicts" to "Dictionaries",
-    "watching" to "Watching", "hachidori" to "Hachidori", "device" to "You & this device", "storage" to "Storage & updates",
+    "anilist" to "AniList", "rd" to tr("Real-Debrid (optional)"), "folder" to tr("My folder"), "jimaku" to tr("Japanese subtitles"), "review" to tr("Review"), "dicts" to tr("Dictionaries"),
+    "watching" to tr("Watching"), "hachidori" to "Hachidori", "device" to tr("You & this device"), "storage" to tr("Storage & updates"),
 )
 
 @Composable
@@ -159,7 +159,7 @@ private fun SectionContent(settings: Settings, key: String, changed: () -> Unit,
         "storage" -> {
             SavedFolderRow()
             DeleteWatchedRow(settings)
-            Choice("Log for bug reports", "Click to open its folder, then send log.txt", logFile.path) {
+            Choice(tr("Log for bug reports"), tr("Click to open its folder, then send log.txt"), logFile.path) {
                 runCatching { java.awt.Desktop.getDesktop().open(logFile.parentFile.apply { mkdirs() }) }
             }
         }
@@ -248,8 +248,8 @@ internal fun ReviewRows(settings: Settings) {
     Line(tr("Counted across all your devices."), Look.body.copy(color = Look.muted, fontSize = 12.sp), Modifier.padding(start = 20.dp, bottom = 6.dp))
     val dicts by PcDicts.yomitan.all.collectAsState()
     var order by remember { mutableStateOf(CardFrequency.order(prefs)) }
-    val choices = listOf(CardFrequency.FOLLOW to "Follow Hachidori", "harmonic" to "Harmonic mean", "average" to "Average rank") +
-        dicts.filter { it.enabled && it.freq > 0 }.map { "dict:${it.title}" to it.title } + listOf(CardFrequency.MINED to "Oldest mined first")
+    val choices = listOf(CardFrequency.FOLLOW to tr("Follow Hachidori"), "harmonic" to tr("Harmonic mean"), "average" to tr("Average rank")) +
+        dicts.filter { it.enabled && it.freq > 0 }.map { "dict:${it.title}" to it.title } + listOf(CardFrequency.MINED to tr("Oldest mined first"))
     Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Line(tr("New cards order"), Look.body.copy(fontSize = 16.sp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -41,8 +41,9 @@ import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.block
 
-enum class Stage(val label: String) {
-    SOURCES(tr("Finding sources")), TORRENT(tr("Starting the torrent")), SUBS(tr("Japanese subtitles from Jimaku")), WORDS(tr("Splitting words"))
+enum class Stage(private val text: () -> String) {
+    SOURCES({ tr("Finding sources") }), TORRENT({ tr("Starting the torrent") }), SUBS({ tr("Japanese subtitles from Jimaku") }), WORDS({ tr("Splitting words") });
+    val label get() = text()
 }
 
 class Wait(first: List<Stage>) {

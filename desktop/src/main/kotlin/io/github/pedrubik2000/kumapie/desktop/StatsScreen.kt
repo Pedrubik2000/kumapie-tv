@@ -62,9 +62,9 @@ fun StatsScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caps(tr("Cards"))
-                Fact("Cards", "${c.cards}")
-                Fact("Due now", "${c.due}")
-                Fact("Reviewed today", "${c.reviewedToday}")
+                Fact(tr("Cards"), "${c.cards}")
+                Fact(tr("Due now"), "${c.due}")
+                Fact(tr("Reviewed today"), "${c.reviewedToday}")
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caps(tr("Words"))

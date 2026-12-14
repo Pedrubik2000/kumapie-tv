@@ -60,7 +60,7 @@ open class FitKeys {
 
     fun clearNudge(prefs: SharedPreferences, id: String): Double {
         val was = nudge(prefs, id)
-        prefs.edit().remove(nudgeKey(prefs, id)).remove(handKey(prefs, id)).apply()
+        prefs.edit().putFloat(nudgeKey(prefs, id), 0f).putBoolean(handKey(prefs, id), false).apply()
         return was
     }
 

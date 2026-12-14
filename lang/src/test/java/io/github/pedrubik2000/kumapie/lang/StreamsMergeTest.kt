@@ -18,4 +18,10 @@ class StreamsMergeTest {
         assertEquals(setOf("b:2"), other.map["alone_seen"])
         assertEquals(true, other.map["alone_flag"])
     }
+
+    @Test fun timingNudgesStayOnTheirDevice() {
+        val pc = JSONObject().put("alone_off_k:1:24|ep.mkv", 5.0).put("alone_off_k:1:24|ep.mkv|nudge", 1.0).put("alone_off_k:1:24|ep.mkv|hand", false)
+        val got = StreamsMerge.streams(emptyMap(), pc)
+        assertEquals(setOf("alone_off_k:1:24|ep.mkv"), got.keys)
+    }
 }

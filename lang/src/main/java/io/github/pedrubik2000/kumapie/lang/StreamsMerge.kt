@@ -14,7 +14,9 @@ object StreamsMerge {
     const val LAST = StreamKeys.LAST
     const val MARKS = SeenMarks.KEY
 
-    fun mine(prefs: SharedPreferences): Map<String, Any?> = prefs.all.filterKeys { it.startsWith(StreamKeys.PREFIX) && it != DONE }
+    fun mine(prefs: SharedPreferences): Map<String, Any?> = prefs.all.filterKeys { it.startsWith(StreamKeys.PREFIX) && it != DONE && !local(it) }
+
+    fun local(key: String) = key.endsWith("|nudge") || key.endsWith("|hand")
 
     fun json(streams: Map<String, Any?>): JSONObject = JSONObject().apply { streams.forEach { (k, v) -> put(k, if (v is Set<*>) JSONArray(v) else v) } }
 
@@ -36,7 +38,7 @@ object StreamsMerge {
         for (k in theirs.keys()) {
             val v = theirs.get(k)
             when {
-                k.startsWith(LAST) || k == DONE || k == MARKS -> Unit
+                k.startsWith(LAST) || k == DONE || k == MARKS || local(k) -> Unit
                 k == SAVED -> {
                     val had = objects(JSONArray((mine[k] as? String) ?: "[]"))
                     val ids = had.map { it.optString("id") }.toSet()

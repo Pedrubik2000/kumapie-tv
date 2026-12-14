@@ -71,7 +71,7 @@ class PoisonedPrefsTest {
             .put("alone_big", 123456789012L).put("alone_seen", org.json.JSONArray(listOf("a")))
         val out = StreamsMerge.streams(emptyMap(), theirs)
         assertEquals(null, out["alone_off_clean"])
-        assertEquals(false, out["alone_off_x|hand"])
+        assertEquals(null, out["alone_off_x|hand"])
         assertEquals(1.5f, out["alone_pos_a:1"])
         assertEquals(setOf("a"), out["alone_seen"])
         assertEquals(123456789012L.toFloat(), out["alone_big"])

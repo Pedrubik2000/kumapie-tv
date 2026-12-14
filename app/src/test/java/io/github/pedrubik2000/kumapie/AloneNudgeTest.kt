@@ -37,6 +37,7 @@ class AloneNudgeTest {
         assertEquals(0.0, AloneStream.kept(prefs, id), 0.0)
         assertFalse(AloneStream.handed(prefs, id))
         assertEquals(12.4f, prefs.getFloat(fitKey, 0f), 0f)
+        assertEquals(setOf(0f, false), prefs.all.filterKeys { it.endsWith("|nudge") || it.endsWith("|hand") }.values.toSet())
     }
 
     @Test fun resetBeforeTheFitLandsEndsAtTheFit() {

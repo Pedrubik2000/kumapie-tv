@@ -117,3 +117,12 @@ internal fun AddLine(name: String) {
         Caps(tr("+ ADD · %s", name), color = Colors.text, fontSize = 10.sp)
     }
 }
+
+@Composable
+internal fun RemoveLine() {
+    Row(Modifier.padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("hold"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 10.sp)
+        Text("↑", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 9.sp, modifier = Modifier.background(block(12)).padding(horizontal = 5.dp, vertical = 1.dp))
+        Caps("− " + tr("Remove card"), color = Colors.text, fontSize = 10.sp)
+    }
+}

@@ -23,8 +23,12 @@ class CardIndex(private val lang: String = "", private val removedFile: java.io.
         val manual = notes.filter { it.id in keysOf && it.hasTag(KnownWords.KNOWN_MANUALLY) }
         manualNotes = manual.map { it.id }.toSet()
         manualForms = manual.flatMap { keysOf.getValue(it.id) }.toSet()
+        version++
         this.due = due ?: this.due
     }
+
+    @Volatile var version = 0
+        private set
 
     @Volatile var changes = 0
         private set
@@ -33,6 +37,7 @@ class CardIndex(private val lang: String = "", private val removedFile: java.io.
 
     fun add(notes: List<AnkiCards.Note>, cards: List<AnkiCards.Card>, keys: (AnkiCards.Note) -> List<String> = ::spacedKeys) {
         val keysOf = notes.associate { it.id to keys(it) }
+        version++
         changes++
         val ids = cards.map { it.id }.toSet()
         val more = cards.flatMap { c -> keysOf[c.noteId].orEmpty().map { it to c } }.groupBy({ it.first }, { it.second })
@@ -41,6 +46,7 @@ class CardIndex(private val lang: String = "", private val removedFile: java.io.
 
     fun update(fresh: List<AnkiCards.Card>, due: Map<Long, String>?) {
         changes++
+        version++
         val byId = fresh.associateBy { it.id }
         byForm = byForm.mapValues { (_, cs) -> cs.map { byId[it.id] ?: it } }
         this.due = due ?: this.due

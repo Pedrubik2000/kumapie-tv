@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -159,5 +161,30 @@ class TvReviewTest {
         rule.press(Key.DirectionCenter)
         rule.press(Key.DirectionRight)
         rule.waitUntil(5_000) { rated == listOf(3) }
+    }
+
+    private fun lastFocused(): String? = rule.onAllNodes(isFocused()).fetchSemanticsNodes().lastOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
+    @OptIn(ExperimentalTestApi::class)
+    private fun pressDialog(k: Key) { rule.onAllNodes(isRoot()).onLast().performKeyInput { pressKey(k) }; rule.waitForIdle() }
+
+    @Test fun deleteAsksFirstAndCancelIsTheDefault() {
+        val card = io.github.pedrubik2000.kumapie.data.SrsCard("師匠", "フランメ「師匠」", "", "master", "review", "", 2, "", "ししょう")
+        val gone = mutableListOf<Long>()
+        rule.setContent { ReviewScreen(io.github.pedrubik2000.kumapie.lang.ReviewSource({ listOf(card) }, { _, _ -> }, delete = { gone += it.id }), testApi(Settings(LocalContext.current)), NO_NAV, "ja") }
+        rule.waitUntil(5_000) { rule.focusedTitle() == "Show" }
+        rule.press(Key.DirectionDown)
+        rule.waitUntil(5_000) { rule.focusedTitle() == "Delete card" }
+        rule.press(Key.DirectionCenter)
+        rule.waitUntil(5_000) { lastFocused() == "Cancel" }
+        rule.onNodeWithText("Delete this card?").assertIsDisplayed()
+        pressDialog(Key.DirectionCenter)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Delete this card?").fetchSemanticsNodes().isEmpty() }
+        assertEquals(emptyList<Long>(), gone)
+        rule.press(Key.DirectionCenter)
+        rule.waitUntil(5_000) { lastFocused() == "Cancel" }
+        pressDialog(Key.DirectionLeft)
+        rule.waitUntil(5_000) { lastFocused() == "Delete" }
+        pressDialog(Key.DirectionCenter)
+        rule.waitUntil(5_000) { gone == listOf(2L) }
     }
 }

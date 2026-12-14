@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.ui
 
+import io.github.pedrubik2000.kumapie.lang.minedNote
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -34,6 +35,7 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
     val picked = pickedCard(ctl, picker)
     val own = LocalContext.current.let { context -> remember(ctl.lang) { runCatching { ownCards(context, ctl.settings, ctl.lang) }.getOrDefault(false) } }
     val shown = picker.isOpen && picker.cardOpen
+    val removable = picker.isOpen && !rating.fresh && picker.selected?.word?.let { k -> runCatching { TvMining.languages.of(ctl.lang).known.minedNote(k) != null }.getOrDefault(false) } == true
     val mine = if (rating.fresh) "Undo" else if (own) "Add to reviews" else "Add to Anki"
     val bigger = when {
         !shown -> null
@@ -50,12 +52,12 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
         picker.isOpen && picker.inDef -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_DOWN, "Back to the line"),
             hint(pick, Action.PICK_AUDIO, "Hear"), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         shown && picked?.second in RATEABLE -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, ok ?: "Rate card", on = true),
-            hint(pick, Action.PICK_HEAR, "Hear"), line(), hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
+            hint(pick, Action.PICK_HEAR, "Hear"), line(), if (removable) hint(pick, Action.PICK_MINE, "Remove card") else null, hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         shown -> listOf(moveHint("Word", "←→"), bigger, hint(pick, Action.PICK_AUDIO, ok ?: "Hear"),
-            line(), hint(pick, Action.PICK_MINE, mine, extra = card.focusedName()?.let { " · $it" }.orEmpty()),
+            line(), hint(pick, Action.PICK_MINE, if (removable) "Remove card" else mine, extra = card.focusedName()?.let { " · $it" }.orEmpty()),
             hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         picker.isOpen -> listOf(moveHint("Word", "←→"), hint(pick, Action.PICK_AUDIO, "Meaning"),
-            line(), hint(pick, Action.PICK_MINE, mine),
+            line(), hint(pick, Action.PICK_MINE, if (removable) "Remove card" else mine),
             hint(pick, Action.PICK_MARK_KNOWN, "Known"), backHint("Close"))
         ctl.atSceneEnd -> listOf(hint(watch, Action.PLAY_PAUSE, "Play"), hint(watch, Action.REPLAY_LINE, "Line"),
             hint(watch, Action.WORD_PICKER, "Pick a word"), hint(watch, Action.PREVIOUS_SCENE, if (previousEnds) "Previous episode" else "Previous"),

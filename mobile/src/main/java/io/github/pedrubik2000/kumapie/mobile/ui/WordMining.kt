@@ -8,7 +8,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.pedrubik2000.kumapie.i18n.tr
-import io.github.pedrubik2000.kumapie.lang.Cards
+import io.github.pedrubik2000.kumapie.lang.minedNote
+import io.github.pedrubik2000.kumapie.lang.removeMined
 import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.lang.SrsCards
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
@@ -19,7 +20,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 
 internal object WordMining {
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -76,13 +76,11 @@ internal object WordMining {
 
     fun dismiss() { chip = null }
 
+    fun remove(app: Context, library: Library, ctl: SceneController, note: Long) { scope.launch { removeCard(app, library, ctl, note) } }
+
     private suspend fun removeCard(app: Context, library: Library, ctl: SceneController, note: Long) {
         val known = library.languages.of(ctl.lang).known
-        withContext(Dispatchers.IO) {
-            val pkg = known.ankiApp() ?: return@withContext
-            Cards.get(app).updateNote(pkg, note, setOf(kumahub.srs.Srs.DELETED), null)
-            known.reloadCards()
-        }
+        if (!known.removeMined(note)) return Toast.makeText(app, tr("Couldn't remove the card"), Toast.LENGTH_SHORT).show()
         repaintWords(ctl, known)
         Toast.makeText(app, tr("Card removed"), Toast.LENGTH_SHORT).show()
     }

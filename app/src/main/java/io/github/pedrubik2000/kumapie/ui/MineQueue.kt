@@ -10,6 +10,7 @@ import io.github.pedrubik2000.kumapie.data.Scene
 import io.github.pedrubik2000.kumapie.data.Segment
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.removeMined
 import io.github.pedrubik2000.kumapie.lang.Headword
 import io.github.pedrubik2000.kumapie.lang.Miner
 import io.github.pedrubik2000.kumapie.lang.SensePick
@@ -127,7 +128,8 @@ internal object MineQueue {
             TvMining.mined[key] = 0L
             ctl.words[key]?.let { w -> ctl.words[key] = w.copy(card = "b") }
         }
-        TvMining.note = tr("Added to %s", ctl.lang.deck) to null
+        io.github.pedrubik2000.kumapie.lang.CardsTo.seen(context)
+        if (alt == null && !io.github.pedrubik2000.kumapie.lang.CardsTo.hub(settings.prefs)) TvMining.armUndo(key) else TvMining.note = tr("Added to %s", ctl.lang.deck) to null
         Log.i("kumapie", "mine press: 'Added' after ${android.os.SystemClock.elapsedRealtime() - t0} ms, audio ${if (audio != null) "from played" else "to cut"}")
         val app = context.applicationContext
         scope.launch(Dispatchers.Main) {
@@ -174,6 +176,8 @@ internal object MineQueue {
             Log.w("kumapie", "mine job ${job.id} kept ($tries of $MAX_TRIES starts): $error")
             failed += file.name
             if (job.headword.isEmpty()) {
+                TvMining.pendingUndo.remove(job.key)
+                if (TvMining.undo?.first == job.key) TvMining.undo = null
                 TvMining.mined.remove(job.key)
                 ctls.forEach { c -> c.words[job.key]?.takeIf { it.card == "b" }?.let { w -> c.words[job.key] = w.copy(card = card) } }
             }
@@ -191,12 +195,24 @@ internal object MineQueue {
         val shot = shot(context, job.id)
         val picture = shot.takeIf { it.exists() }?.let { it.copyTo(File(context.cacheDir, "mining/job-shot.webp"), true) }
         val (said, note) = TvMining.miner(context, settings).mineCard(Miner.Request(job.episode, job.scene, job.line, w, picture, job.audio?.let(::File), strict = true)) {}
+        val already = said == tr("Already in your reviews")
+        if ((already || note == 0L) && TvMining.undo?.first == job.key) TvMining.undo = null
         listOfNotNull(shot.path, job.audio, File(dir(context), "${job.id}.json").path, File(dir(context), "${job.id}.json.tries").path).forEach { File(it).delete() }
         withContext(Dispatchers.Main) {
             if (job.headword.isEmpty()) TvMining.mined[job.key] = note
-            if (said == tr("Already in your reviews")) TvMining.note = "${job.surface}: $said" to null
+            if (already) TvMining.note = "${job.surface}: $said" to null
         }
-        val known = languages.of(job.episode.lang).known
+        val language = languages.of(job.episode.lang)
+        val known = language.known
+        if (job.headword.isEmpty() && TvMining.pendingUndo.remove(job.key)) {
+            if (note == 0L || already) { withContext(Dispatchers.Main) { TvMining.note = said to null }; return }
+            val ok = known.removeMined(note)
+            withContext(Dispatchers.Main) {
+                if (ok) { TvMining.mined.remove(job.key); ctls(job).forEach { repaint(language, it) } }
+                TvMining.note = tr(if (ok) "Card removed" else "Couldn't remove the card") to null
+            }
+            return
+        }
         runCatching {
             val ctls = ctls(job)
             if (ctls.isEmpty()) known.addNote(note)

@@ -31,7 +31,7 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.PitchMorae
 
 @Composable
-internal fun ReviewCard(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: () -> Unit, onRate: ((Int) -> Unit)?) {
+internal fun ReviewCard(card: SrsCard, shown: Boolean, onShow: () -> Unit, onListen: () -> Unit, onRate: ((Int) -> Unit)?, onDelete: (() -> Unit)? = null) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 700.dp
         val sentence = @Composable {
@@ -48,6 +48,7 @@ internal fun ReviewCard(card: SrsCard, shown: Boolean, onShow: () -> Unit, onLis
             Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!shown) Pill(tr("Show"), onShow, Modifier.fillMaxWidth(), primary = true)
                 if (card.audio.isNotEmpty()) Pill(tr("Listen"), onListen, Modifier.fillMaxWidth())
+                if (onDelete != null) Pill(tr("Delete card"), onDelete, Modifier.fillMaxWidth())
             }
         }
         if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {

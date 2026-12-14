@@ -114,7 +114,7 @@ internal val esSettings: Map<String, String> = mapOf(
     "updates itself" to "se actualiza solo",
     "Up" to "Subir",
     "Down" to "Bajar",
-    "Delete" to "Borrar",
+    "Delete" to "Eliminar",
     "Working…" to "Trabajando…",
     "Import %s dictionaries (.zip)" to "Importar diccionarios de %s (.zip)",
     "%1\$d of %2\$d imported." to "%1\$d de %2\$d importados.",

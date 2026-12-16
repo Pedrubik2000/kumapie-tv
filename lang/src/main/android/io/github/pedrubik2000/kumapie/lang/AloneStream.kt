@@ -54,6 +54,7 @@ class AloneStream(
 
     private suspend fun waitForFit() {
         step.value = tr("Aligning subtitles…")
+        stage.value = Stage.ALIGN
         if (!fit.waitForFit(torrent)) android.util.Log.i("kumapie", "start fit: none before play" + if (torrent) " (torrent, waited up to 30 s)" else "")
     }
 
@@ -69,6 +70,10 @@ class AloneStream(
     }
 
     val step = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    enum class Stage { ALIGN, WORDS, CARDS, DONE }
+
+    val stage = androidx.compose.runtime.mutableStateOf<Stage?>(null)
 
     private var saved: kotlinx.coroutines.Deferred<Boolean>? = null
     private var font: kotlinx.coroutines.Deferred<Unit>? = null
@@ -89,6 +94,7 @@ class AloneStream(
 
     suspend fun build(context: android.content.Context, languages: Languages, duration: Double, position: () -> Double, onWait: () -> Unit): EpisodeDetail {
         waitForFit()
+        stage.value = Stage.WORDS
         val tLines = android.os.SystemClock.elapsedRealtime()
         val english = runCatching { englishFiles?.await()?.let { Addons.fitEnglish(it, LiveLines.said(live.lines).map { it + live.offset }, duration) } }.getOrNull().orEmpty()
         addonPlaced = english.isNotEmpty()
@@ -102,6 +108,7 @@ class AloneStream(
         val tBuilt = android.os.SystemClock.elapsedRealtime()
         val known = languages.of(built0.lang).known
         val laps = Laps()
+        stage.value = Stage.CARDS
         laps("saved wait") { wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved) }
         val readBefore = reading?.isCompleted == true
         ep = laps("due+paint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } } }
@@ -114,6 +121,7 @@ class AloneStream(
             ep = laps("repaint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.apply(built0) } }
         }
         step.value = null
+        stage.value = Stage.DONE
         android.util.Log.i("kumapie", "words ready: lookup warm $warm ms, lines ${tLines - t0} ms after open, english ${tEnglish - tLines}, " +
             "build ${android.os.SystemClock.elapsedRealtime() - tEnglish} (builder ${tBuilt - tEnglish}, colours ${android.os.SystemClock.elapsedRealtime() - tBuilt}: $laps; ${live.source}, ${live.lines.size} lines, ${if (live.canFit) "fit later" else "no track to fit"}; cards read ${known.cardsRead}, readBefore $readBefore)")
         return ep.copy(video = video, resume = position())

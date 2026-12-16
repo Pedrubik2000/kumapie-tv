@@ -229,6 +229,12 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   with its pitch line, up to 2 patterns, the sentence's meaning, then the numbered senses dim). The target word in
   the sentence is bold in the accent colour, the rest normal weight: the one place the accent touches a subtitle
   word (his words). Ratings stacked in the rating colours, on the TV too. Narrow phones stack it in one column.
+- **Episode wait (tablet landscape, his pick C · Side panel, 2026-12-16).** The real art fills the screen at full
+  strength, cropped so the faces land in the left two-thirds (`ArtFocus`); WHILE YOU WAIT, title, episode and the
+  current step bottom-left. The right third is a see-through black panel (about 72 %) over the art, never solid
+  black: every step with its own progress line (real % for the download, otherwise the step's usual time; a done
+  step jumps full with an accent check, a waiting one is muted with an empty track), then a short divider and the
+  smaller If you like… pick (80 x 120 poster). This is the one see-through panel he asked for: over art, not video.
 
 ## TV
 

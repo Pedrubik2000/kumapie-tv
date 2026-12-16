@@ -49,6 +49,7 @@ import io.github.pedrubik2000.kumapie.data.nextQuery
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.forgetFile
 import io.github.pedrubik2000.kumapie.data.rememberFile
+import androidx.compose.runtime.collectAsState
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.ui.Colors
@@ -175,14 +176,34 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     Box(Modifier.fillMaxSize()) {
         Stage(library, player, live, d, playing, error, step, onBack, fix) { ctl = it }
         if (finished) FinishPhone(library.settings, media, io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(query["id"].orEmpty()).orEmpty(), query["show"].orEmpty(), query["type"] ?: "series", onOpen, onSeries, onBack)
+        val status = if (torrent && playing) io.github.pedrubik2000.kumapie.torrent.TorrentEngine.status.collectAsState().value else null
+        val stage = s?.stage?.value
+        val done = buildSet {
+            if (s == null) return@buildSet
+            val downloading = status?.phase == io.github.pedrubik2000.kumapie.torrent.TorrentPhase.DOWNLOADING
+            if (!torrent || downloading || loaded) add(WaitStep.SOURCES)
+            if (!torrent || loaded) add(WaitStep.READY)
+            if (loaded) add(WaitStep.OPEN)
+            if (live.lines.isNotEmpty()) add(WaitStep.SUBS)
+            if (d != null || stage != null && stage > io.github.pedrubik2000.kumapie.lang.AloneStream.Stage.ALIGN) add(WaitStep.ALIGN)
+            if (d != null || stage != null && stage > io.github.pedrubik2000.kumapie.lang.AloneStream.Stage.WORDS) add(WaitStep.WORDS)
+            if (d != null || stage == io.github.pedrubik2000.kumapie.lang.AloneStream.Stage.DONE) add(WaitStep.CARDS)
+        }
+        val clock = remember { WaitClock(library.settings.prefs, android.os.SystemClock::elapsedRealtime) }
+        LaunchedEffect(done) { clock.mark(done) }
         if (!ready && (d == null || alone != null && !loaded) && (slow || stuck)) {
-            val shown = if (s == null) step else when {
-                !loaded -> tr("Opening the video…")
-                live.lines.isEmpty() -> tr("Finding the Japanese subtitles…")
-                live.waitingFit -> tr("Fitting the subtitles…")
-                else -> s.step.value ?: dictWait ?: live.fitted?.let { tr("Subtitles fitted %s · colouring the words…", "%+.1f s".format(it)) } ?: tr("Colouring the words…")
+            val real = buildMap { if (status?.phase == io.github.pedrubik2000.kumapie.torrent.TorrentPhase.DOWNLOADING && !loaded) put(WaitStep.READY, status.percent / 100f) }
+            val labels = buildMap {
+                dictWait?.let { put(WaitStep.WORDS, it.removeSuffix("…")) }
+                if (stage == io.github.pedrubik2000.kumapie.lang.AloneStream.Stage.CARDS) s?.step?.value?.let { put(WaitStep.CARDS, it.removeSuffix("…")) }
             }
-            WaitPanel(library, query, shown, error, playing && !videoFailed && !(s != null && loaded), torrent, d, live.noLines, onBack)
+            val held = playing && !videoFailed && !(s != null && loaded)
+            val failure = when {
+                error != null && !held -> error
+                status?.phase == io.github.pedrubik2000.kumapie.torrent.TorrentPhase.FAILED -> io.github.pedrubik2000.kumapie.torrent.waitText(status).let { listOf(it.headline, it.detail).filter(String::isNotEmpty).joinToString(" · ") }
+                else -> null
+            }
+            WaitPanel(library, query, { if (s == null) emptyList() else clock.rows(done, real, labels) }, failure, d, live.noLines, onBack)
         }
         if (s != null && live.noLines && d == null) JimakuPanel(fix, why, { why = it }, Modifier.align(Alignment.Center))
     }

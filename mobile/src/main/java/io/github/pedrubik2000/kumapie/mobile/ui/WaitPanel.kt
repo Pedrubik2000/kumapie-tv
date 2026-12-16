@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -70,23 +70,26 @@ import io.github.pedrubik2000.kumapie.lang.WaitWords
 import io.github.pedrubik2000.kumapie.lang.WordCard
 import io.github.pedrubik2000.kumapie.lang.waitSummary
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
-import io.github.pedrubik2000.kumapie.torrent.TorrentEngine
-import io.github.pedrubik2000.kumapie.torrent.TorrentPhase
-import io.github.pedrubik2000.kumapie.torrent.TorrentStatus
-import io.github.pedrubik2000.kumapie.torrent.waitText
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
 import io.github.pedrubik2000.kumapie.ui.statusLabel
 import io.github.pedrubik2000.kumapie.ui.wordColor
+import androidx.compose.ui.graphics.asImageBitmap
+import coil3.request.allowHardware
+import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val ROWS = 12
+private const val TICK_MS = 100L
+private const val ART_PX = 1920
+private val PANEL = Color(0xB8000000)
 
 @Composable
-internal fun WaitPanel(library: Library, query: Map<String, String>, step: String, error: String?, playing: Boolean, torrent: Boolean,
+internal fun WaitPanel(library: Library, query: Map<String, String>, rows: () -> List<WaitRow>, failure: String?,
                        detail: EpisodeDetail?, noLines: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val id = query["id"].orEmpty()
@@ -95,43 +98,43 @@ internal fun WaitPanel(library: Library, query: Map<String, String>, step: Strin
     val episode = listOfNotNull(AloneStream.episodeNumber(id)?.let { tr("Episode %d", it) },
         query["title"]?.takeIf { it != show && it.isNotBlank() && !hide }).joinToString(" · ")
     val backdrop = remember(id) { Backdrops.saved(context, Addons.titleOf(id)) }
-    val status = (if (torrent && playing) TorrentEngine.status.collectAsState().value else null) ?: TorrentStatus()
-    val text = waitText(status)
-    val failed = (error != null && !playing) || (torrent && status.phase == TorrentPhase.FAILED)
-    val line = when {
-        failed -> error ?: text.headline
-        torrent && playing -> text.headline + text.detail.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
-        playing -> tr("Opening the video…")
-        else -> step
-    }
-    val fraction = if (torrent && playing && status.phase == TorrentPhase.DOWNLOADING) status.percent / 100f else null
+    val tick by produceState(0L) { while (true) { delay(TICK_MS); value++ } }
+    val steps = remember(tick, rows) { rows() }
+    val now = steps.firstOrNull { it.active }?.label
     val words = rememberWords(library, detail)
     val counts = detail?.words?.values?.mapNotNull { WaitPick.state(it) }.orEmpty()
     var tab by remember { mutableIntStateOf(0) }
     var card by remember { mutableStateOf<WaitWord?>(null) }
     val tabs = if (hide) listOf(1) else listOf(0, 1)
-    val body: @Composable (Boolean) -> Unit = { wide ->
-        Tabs(tabs, tab, AloneStream.episodeNumber(id), show, words?.rows?.size, wide) { tab = it }
-        if (tab == 0 && !hide) WordsTab(words, noLines, wide) { card = it } else SimilarTab(library, id, show)
+    val body: @Composable () -> Unit = {
+        Tabs(tabs, tab, AloneStream.episodeNumber(id), show, words?.rows?.size) { tab = it }
+        if (tab == 0 && !hide) WordsTab(words, noLines) { card = it } else SimilarTab(library, id, show)
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = null, indication = null) {}) {
         val wide = maxWidth > maxHeight
+        val aspect = maxWidth.value / maxHeight.value
         if (wide) {
-            Backdrop(backdrop, Modifier.fillMaxSize(), Brush.horizontalGradient(0f to Color(0x33000000), 0.4f to Color(0x8C000000), 0.52f to Color.Black))
-            Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 48.dp, end = 24.dp, bottom = 56.dp), verticalArrangement = Arrangement.Bottom) {
+            FocusedArt(backdrop, aspect, true, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x59000000), 0.18f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color(0xD9000000))))
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(2f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(start = 48.dp, end = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.Bottom) {
                     Heading(show, episode)
-                    StepBlock(line, failed, fraction, counts, onBack, Modifier.padding(top = 40.dp))
+                    Status(now, failure, counts, Modifier.padding(top = 20.dp))
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().padding(top = 56.dp, end = 40.dp)) { body(true) }
+                Column(Modifier.weight(1f).fillMaxHeight().background(PANEL).statusBarsPadding().navigationBarsPadding().padding(start = 36.dp, end = 36.dp, top = 64.dp)) {
+                    StepList(steps, failure, onBack)
+                    Box(Modifier.padding(vertical = 24.dp).fillMaxWidth().height(1.dp).background(block(12)))
+                    Column(Modifier.weight(1f)) { body() }
+                }
             }
         } else Column(Modifier.fillMaxSize().navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().fillMaxHeight(0.3f)) {
-                Backdrop(backdrop, Modifier.fillMaxSize(), Brush.verticalGradient(0f to Color(0x59000000), 0.6f to Color(0x8C000000), 1f to Color.Black))
-                Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 8.dp)) { Heading(show, episode) }
+                FocusedArt(backdrop, aspect / 0.3f, false, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x59000000), 0.5f to Color.Transparent, 1f to Color.Black)))
+                Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 8.dp)) { Column { Heading(show, episode) } }
             }
-            StepBlock(line, failed, fraction, counts, onBack, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 20.dp)) { body(false) }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { StepList(steps, failure, onBack) }
+            Column(Modifier.weight(1f).padding(horizontal = 20.dp)) { body() }
         }
         CancelButton(onBack, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 8.dp))
     }
@@ -152,9 +155,22 @@ private fun rememberWords(library: Library, detail: EpisodeDetail?): WaitWords? 
 }
 
 @Composable
-private fun Backdrop(image: String?, modifier: Modifier, scrim: Brush) = Box(modifier) {
-    if (image != null) coil3.compose.AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.5f)
-    Box(Modifier.fillMaxSize().background(scrim))
+private fun FocusedArt(image: String?, aspect: Float, panel: Boolean, modifier: Modifier) {
+    val context = LocalContext.current
+    val art by produceState<Pair<androidx.compose.ui.graphics.ImageBitmap, ArtFocus.Bias>?>(null, image, panel) {
+        if (image == null) return@produceState
+        val request = coil3.request.ImageRequest.Builder(context).data(image).size(ART_PX).precision(coil3.size.Precision.INEXACT).allowHardware(false).build()
+        val done = coil3.SingletonImageLoader.get(context).execute(request) as? coil3.request.SuccessResult ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val bitmap = done.image.toBitmap()
+            val h = maxOf(1, bitmap.height * ArtFocus.SIDE / bitmap.width)
+            val small = android.graphics.Bitmap.createScaledBitmap(bitmap, ArtFocus.SIDE, h, true)
+            val pixels = IntArray(ArtFocus.SIDE * h).also { small.getPixels(it, 0, ArtFocus.SIDE, 0, 0, ArtFocus.SIDE, h) }
+            bitmap.asImageBitmap() to ArtFocus.bias(pixels, ArtFocus.SIDE, h, aspect, panel)
+        }
+    }
+    val (bitmap, bias) = art ?: return Box(modifier)
+    androidx.compose.foundation.Image(bitmap, null, modifier, alignment = androidx.compose.ui.BiasAlignment(bias.x * 2 - 1, bias.y * 2 - 1), contentScale = ContentScale.Crop)
 }
 
 @Composable
@@ -172,25 +188,49 @@ private fun Heading(show: String, episode: String) {
 }
 
 @Composable
-private fun StepBlock(line: String, failed: Boolean, fraction: Float?, counts: List<WaitState>, onBack: () -> Unit, modifier: Modifier) = Column(modifier) {
-    Text(line, color = if (failed) Colors.unknown else Colors.text, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-    if (failed) Button(onBack, Modifier.padding(top = 16.dp), shape = RoundedCornerShape(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Colors.accent, contentColor = Color.Black)) { Text(tr("Back").uppercase(), fontFamily = LookFonts.caps) }
-    else {
-        if (fraction != null) ProgressBar(fraction, Modifier.padding(top = 10.dp).width(420.dp).fillMaxWidth())
-        if (counts.isNotEmpty()) Text(buildAnnotatedString {
-            listOf(WaitState.DUE to tr("due today"), WaitState.NEW to tr("new"), WaitState.MINED to tr("mined")).forEachIndexed { i, (s, label) ->
-                if (i > 0) append(" · ")
-                withStyle(SpanStyle(color = Colors.accent)) { append(counts.count { it == s }.toString()) }
-                append(" $label")
+private fun Status(now: String?, failure: String?, counts: List<WaitState>, modifier: Modifier) = Column(modifier) {
+    val line = failure ?: now?.let { "$it…" }
+    if (line != null) Text(line, color = if (failure != null) Colors.unknown else Colors.text, fontSize = 18.sp, lineHeight = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (failure == null && counts.isNotEmpty()) Text(buildAnnotatedString {
+        listOf(WaitState.DUE to tr("due today"), WaitState.NEW to tr("new"), WaitState.MINED to tr("mined")).forEachIndexed { i, (s, label) ->
+            if (i > 0) append(" · ")
+            withStyle(SpanStyle(color = Colors.accent)) { append(counts.count { it == s }.toString()) }
+            append(" $label")
+        }
+    }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+}
+
+@Composable
+private fun StepList(steps: List<WaitRow>, failure: String?, onBack: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    steps.forEach { r ->
+        val stuck = failure != null && r.active
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.label, color = if (stuck) Colors.unknown else if (r.done || r.active) Colors.text else Colors.dim, fontSize = 16.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (r.done) Icon(Icons.Default.Check, null, tint = Colors.accent, modifier = Modifier.padding(start = 12.dp).size(18.dp))
+                val tag = when {
+                    r.done || stuck -> ""
+                    r.real -> "${(r.fill * 100).toInt()}%"
+                    r.active -> r.leftMs?.let { "~${(it + 999) / 1000} s" } ?: ""
+                    else -> tr("Waiting")
+                }
+                if (tag.isNotEmpty()) Text(tag, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
             }
-        }, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, modifier = Modifier.padding(top = 18.dp))
+            ProgressBar(r.fill, Modifier.padding(top = 8.dp).fillMaxWidth())
+        }
+    }
+    if (failure != null) {
+        Text(failure, color = Colors.unknown, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Button(onBack, shape = RoundedCornerShape(0.dp), colors = ButtonDefaults.buttonColors(containerColor = Colors.accent, contentColor = Color.Black)) {
+            Text(tr("Back").uppercase(), fontFamily = LookFonts.caps)
+        }
     }
 }
 
 @Composable
-private fun Tabs(tabs: List<Int>, on: Int, number: Int?, show: String, count: Int?, wide: Boolean, onPick: (Int) -> Unit) =
-    Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (wide) 28.dp else 20.dp)) {
+private fun Tabs(tabs: List<Int>, on: Int, number: Int?, show: String, count: Int?, onPick: (Int) -> Unit) =
+    Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         tabs.forEach { t ->
             val label = if (t == 0) (if (number != null) tr("Words you'll meet in episode %d", number) else tr("Words you'll meet in this video")) + (count?.let { " $it" } ?: "")
             else tr("If you like %s…", show)
@@ -202,7 +242,7 @@ private fun Tabs(tabs: List<Int>, on: Int, number: Int?, show: String, count: In
     }
 
 @Composable
-private fun WordsTab(words: WaitWords?, noLines: Boolean, wide: Boolean, onTap: (WaitWord) -> Unit) {
+private fun WordsTab(words: WaitWords?, noLines: Boolean, onTap: (WaitWord) -> Unit) {
     val rows = words?.rows.orEmpty()
     if (rows.isEmpty()) return Text(waitSummary(words, noLines), color = Colors.dim, fontSize = 14.sp)
     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -211,11 +251,8 @@ private fun WordsTab(words: WaitWords?, noLines: Boolean, wide: Boolean, onTap: 
             Row(Modifier.fillMaxWidth().background(if (i % 2 == 0) block(6) else Color.Transparent).clickable { onTap(w) }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("%02d".format(i + 1), color = Colors.accent, fontFamily = LookFonts.mono, fontSize = 14.sp)
-                Text(w.word, color = tone, fontFamily = LookFonts.jpBig, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1, modifier = Modifier.width(if (wide) 96.dp else 84.dp))
-                if (wide) {
-                    Text(w.reading, color = Colors.dim, fontSize = 15.sp, maxLines = 1, modifier = Modifier.width(110.dp))
-                    Text(w.gloss, color = Colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                } else Column(Modifier.weight(1f)) {
+                Text(w.word, color = tone, fontFamily = LookFonts.jpBig, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1, modifier = Modifier.width(84.dp))
+                Column(Modifier.weight(1f)) {
                     if (w.reading.isNotEmpty()) Text(w.reading, color = Colors.dim, fontSize = 12.sp, maxLines = 1)
                     Text(w.gloss, color = Colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -251,12 +288,12 @@ private fun SimilarTab(library: Library, id: String, show: String) {
     val listed = added[p.id] ?: p.listed
     val meta = listOf(SimilarPicks.stats(p), p.genres.joinToString(", ")).filter { it.isNotEmpty() }
     val name = p.native.ifEmpty { p.romaji }
-    Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        coil3.compose.AsyncImage(p.cover, null, Modifier.size(110.dp, 165.dp).background(block(6)), contentScale = ContentScale.Crop)
+    Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        coil3.compose.AsyncImage(p.cover, null, Modifier.size(80.dp, 120.dp).background(block(6)), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f)) {
-            Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             meta.forEach { Text(it, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)) }
-            if (p.reasons.isNotEmpty()) Text(p.reasons.joinToString(" · "), color = Colors.text, fontSize = 14.sp, maxLines = 3, modifier = Modifier.padding(top = 10.dp))
+            if (p.reasons.isNotEmpty()) Text(p.reasons.joinToString(" · "), color = Colors.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     listed.isNotEmpty() -> {

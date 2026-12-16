@@ -99,7 +99,7 @@ internal fun WaitPanel(library: Library, query: Map<String, String>, rows: () ->
     val hide = remember(id) { WaitPick.hideTitle(library.settings.blurUnwatched, library.settings.prefs.getStringSet(io.github.pedrubik2000.kumapie.data.StreamKeys.SEEN, emptySet()).orEmpty(), id) }
     val episode = listOfNotNull(AloneStream.episodeNumber(id)?.let { tr("Episode %d", it) },
         query["title"]?.takeIf { it != show && it.isNotBlank() && !hide }).joinToString(" · ")
-    val backdrop = remember(id) { Backdrops.saved(context, Addons.titleOf(id)) }
+    val backdrop = io.github.pedrubik2000.kumapie.ui.PicturePreview.of(Addons.titleOf(id)) ?: remember(id) { Backdrops.saved(context, Addons.titleOf(id)) }
     val tick by produceState(0L) { while (true) { delay(TICK_MS); value++ } }
     val steps = remember(tick, rows) { rows() }
     val now = steps.firstOrNull { it.active }?.label
@@ -117,8 +117,8 @@ internal fun WaitPanel(library: Library, query: Map<String, String>, rows: () ->
         val aspect = maxWidth.value / maxHeight.value
         if (wide) {
             FocusedArt(backdrop, aspect, true, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x73000000), 0.5f to Color(0x80000000), 0.64f to Color(0xBF000000), 1f to Color(0xCC000000))))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x40000000), 0.18f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xB3000000))))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Color(0x1A000000), 0.64f to Color(0xA6000000), 1f to Color(0xBF000000))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x33000000), 0.15f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xC0000000))))
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(2f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(start = 48.dp, end = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.Bottom) {
                     Heading(show, episode)

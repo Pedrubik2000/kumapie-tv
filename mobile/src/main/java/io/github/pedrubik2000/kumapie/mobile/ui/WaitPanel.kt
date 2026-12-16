@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,7 +87,8 @@ import kotlinx.coroutines.withContext
 private const val ROWS = 12
 private const val TICK_MS = 100L
 private const val ART_PX = 1920
-private val PANEL = Color(0xB8000000)
+private val TRACK = Color(0xD9F2F2EF)
+private val TAG_W = 64.dp
 
 @Composable
 internal fun WaitPanel(library: Library, query: Map<String, String>, rows: () -> List<WaitRow>, failure: String?,
@@ -115,15 +117,16 @@ internal fun WaitPanel(library: Library, query: Map<String, String>, rows: () ->
         val aspect = maxWidth.value / maxHeight.value
         if (wide) {
             FocusedArt(backdrop, aspect, true, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x59000000), 0.18f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color(0xD9000000))))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x73000000), 0.5f to Color(0x80000000), 0.64f to Color(0xBF000000), 1f to Color(0xCC000000))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x40000000), 0.18f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xB3000000))))
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(2f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(start = 48.dp, end = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.Bottom) {
                     Heading(show, episode)
                     Status(now, failure, counts, Modifier.padding(top = 20.dp))
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().background(PANEL).statusBarsPadding().navigationBarsPadding().padding(start = 36.dp, end = 36.dp, top = 64.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(start = 8.dp, end = 40.dp, top = 40.dp)) {
                     StepList(steps, failure, onBack)
-                    Box(Modifier.padding(vertical = 24.dp).fillMaxWidth().height(1.dp).background(block(12)))
+                    Spacer(Modifier.height(40.dp))
                     Column(Modifier.weight(1f)) { body() }
                 }
             }
@@ -201,23 +204,25 @@ private fun Status(now: String?, failure: String?, counts: List<WaitState>, modi
 }
 
 @Composable
-private fun StepList(steps: List<WaitRow>, failure: String?, onBack: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+private fun StepList(steps: List<WaitRow>, failure: String?, onBack: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     steps.forEach { r ->
         val stuck = failure != null && r.active
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(r.label, color = if (stuck) Colors.unknown else if (r.done || r.active) Colors.text else Colors.dim, fontSize = 16.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (r.done) Icon(Icons.Default.Check, null, tint = Colors.accent, modifier = Modifier.padding(start = 12.dp).size(18.dp))
-                val tag = when {
-                    r.done || stuck -> ""
-                    r.real -> "${(r.fill * 100).toInt()}%"
-                    r.active -> r.leftMs?.let { "~${(it + 999) / 1000} s" } ?: ""
-                    else -> tr("Waiting")
+            Text(r.label, color = if (stuck) Colors.unknown else if (r.done || r.active) Colors.text else Colors.dim, fontSize = 18.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = TAG_W))
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(10.dp).background(TRACK)) {
+                    Box(Modifier.fillMaxWidth(r.fill.coerceIn(0f, 1f)).fillMaxHeight().background(Colors.accent))
                 }
-                if (tag.isNotEmpty()) Text(tag, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
+                Box(Modifier.width(TAG_W), contentAlignment = Alignment.CenterEnd) {
+                    when {
+                        r.done -> Icon(Icons.Default.Check, null, tint = Colors.text, modifier = Modifier.size(24.dp))
+                        stuck -> Unit
+                        r.real -> Text("${(r.fill * 100).toInt()}%", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp)
+                        r.active -> r.leftMs?.let { Text("~${(it + 999) / 1000} s", color = Colors.text, fontFamily = LookFonts.mono, fontSize = 16.sp) }
+                    }
+                }
             }
-            ProgressBar(r.fill, Modifier.padding(top = 8.dp).fillMaxWidth())
         }
     }
     if (failure != null) {
@@ -289,9 +294,9 @@ private fun SimilarTab(library: Library, id: String, show: String) {
     val meta = listOf(SimilarPicks.stats(p), p.genres.joinToString(", ")).filter { it.isNotEmpty() }
     val name = p.native.ifEmpty { p.romaji }
     Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        coil3.compose.AsyncImage(p.cover, null, Modifier.size(80.dp, 120.dp).background(block(6)), contentScale = ContentScale.Crop)
+        coil3.compose.AsyncImage(p.cover, null, Modifier.size(96.dp, 144.dp).background(block(6)), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f)) {
-            Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, color = Colors.text, fontFamily = jaFace(name), fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             meta.forEach { Text(it, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)) }
             if (p.reasons.isNotEmpty()) Text(p.reasons.joinToString(" · "), color = Colors.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

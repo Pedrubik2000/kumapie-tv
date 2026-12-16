@@ -229,12 +229,13 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   with its pitch line, up to 2 patterns, the sentence's meaning, then the numbered senses dim). The target word in
   the sentence is bold in the accent colour, the rest normal weight: the one place the accent touches a subtitle
   word (his words). Ratings stacked in the rating colours, on the TV too. Narrow phones stack it in one column.
-- **Episode wait (tablet landscape, his pick C · Side panel, 2026-12-16).** The real art fills the screen at full
-  strength, cropped so the faces land in the left two-thirds (`ArtFocus`); WHILE YOU WAIT, title, episode and the
-  current step bottom-left. The right third is a see-through black panel (about 72 %) over the art, never solid
-  black: every step with its own progress line (real % for the download, otherwise the step's usual time; a done
-  step jumps full with an accent check, a waiting one is muted with an empty track), then a short divider and the
-  smaller If you like… pick (80 x 120 poster). This is the one see-through panel he asked for: over art, not video.
+- **Episode wait (tablet landscape, his pick C · Side panel, 2026-12-16; target picture
+  C:\dojo\work\oficina\bench\gpt\C-design.png).** The real art fills the screen, a little darkened, cropped so the
+  faces land in the left two-thirds (`ArtFocus`); WHILE YOU WAIT, title, episode and the current step bottom-left.
+  The right third darkens into a see-through shade over the art (no panel edge, never solid black): every step as an
+  18 sp label over a thick 10 dp accent bar on a light track, a white check right of a done bar, the real % (download)
+  or "~12 s" (the step's usual time) right of the running bar; waiting steps muted with an empty track. Then the
+  If you like… pick (96 x 144 poster), no divider. His one see-through panel: over art, not video.
 
 ## TV
 

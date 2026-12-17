@@ -29,11 +29,10 @@ class ColourSources(context: Context, private val settings: Settings, val langua
         private set
 
     val app: String? get() = AnkiSource.appFor(choice, apps)
-    val kuma3: String? get() = AnkiSource.appFor(AnkiSource.KUMA3, apps)
-    val ankiDroid: String? get() = AnkiSource.appFor(AnkiSource.ANKIDROID, apps)
-    val kuma3On get() = AnkiSource.kuma3On(choice) && kuma3 != null
-    val ankiDroidOn get() = AnkiSource.droidOn(choice) && ankiDroid != null
-    val bothInstalled get() = kuma3 != null && ankiDroid != null
+    val installed: String? get() = AnkiSource.appFor(AnkiSource.DEVICE, apps)
+    val on get() = choice == AnkiSource.DEVICE && installed != null
+    var days by mutableIntStateOf(settings.ankiKnownDays)
+        private set
     val permitted: Boolean get() = stamp >= 0 && app?.let(known::hasPermission) != false
     val loadKey: Pair<String?, Int> get() = app to stamp
     val states get() = languages.map { it.known.ankiState }
@@ -52,10 +51,13 @@ class ColourSources(context: Context, private val settings: Settings, val langua
         reread()
     }
 
-    fun toggle(which: String): String? {
-        val kuma3Now = kuma3On != (which == AnkiSource.KUMA3)
-        val droidNow = ankiDroidOn != (which == AnkiSource.ANKIDROID)
-        return select(AnkiSource.choice(kuma3Now, droidNow))
+    fun toggle(): String? = select(if (on) AnkiSource.NONE else AnkiSource.DEVICE)
+
+    fun knownAfter(d: Int) {
+        if (d == days) return
+        settings.ankiKnownDays = d
+        days = d
+        scope.launch { languages.forEach { it.known.readAnkiSource(force = true) } }
     }
 
     fun select(wanted: String): String? {

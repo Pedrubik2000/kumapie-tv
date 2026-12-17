@@ -74,7 +74,6 @@ internal val esOnboarding: Map<String, String> = mapOf(
     "Import now" to "Importar ahora",
     "Not used" to "No se usa",
     "Known words and marks come from the sync · paired in step 1" to "Las palabras conocidas y las marcas vienen de la sincronización · emparejado en el paso 1",
-    "Also installed: kuma3 is used first" to "También instalado: se usa kuma3 primero",
     "Dictionaries for lookups and the word splitter. They finish in the background." to
         "Diccionarios para las consultas y el separador de palabras. Terminan en segundo plano.",
     "Japanese dictionaries" to "Diccionarios de japonés",

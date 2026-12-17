@@ -1,10 +1,5 @@
 package io.github.pedrubik2000.kumapie.ui
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.tv.material3.Text
-import io.github.pedrubik2000.kumapie.data.AnkiSource
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
@@ -40,12 +34,7 @@ import io.github.pedrubik2000.kumapie.lang.Language
 
 private const val JITEN = "jiten"
 private const val KUMAHON = "kumahon"
-
-private fun Context.activity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.activity()
-    else -> null
-}
+private const val ANKI = "anki"
 
 @Composable
 internal fun TvColourSources(settings: Settings, language: Language) {
@@ -58,18 +47,10 @@ internal fun TvColourSources(settings: Settings, language: Language) {
     var focusImport by remember { mutableIntStateOf(0) }
     val checkFocus = remember { FocusRequester() }
     var focusCheck by remember { mutableIntStateOf(0) }
-    val activity = remember(context) { context.activity() }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        sources.answered(granted) { activity?.shouldShowRequestPermissionRationale(it) }
-    }
-    fun askFor(permission: String?) {
-        permission?.let(ask::launch)
-    }
     LifecycleResumeEffect(Unit) {
         sources.resumed()
         onPauseOrDispose {}
     }
-    LaunchedEffect(sources.loadKey) { sources.load() }
     LaunchedEffect(focusImport) { if (focusImport > 0) runCatching { importFocus.requestFocus() } }
     LaunchedEffect(focusCheck) { if (focusCheck > 0) runCatching { checkFocus.requestFocus() } }
     fun expand(key: String) { open = if (open == key) null else key }
@@ -86,12 +67,12 @@ internal fun TvColourSources(settings: Settings, language: Language) {
                 Text(tr("Words and marks arrive when kumahon syncs with this device."), color = Colors.dim, fontSize = 14.sp)
             }
         }
-        val allow = { askFor(sources.select(sources.choice)) }
-        TvAnkiRow(sources, settings, AnkiSource.KUMA3, open == AnkiSource.KUMA3, { askFor(sources.toggle(AnkiSource.KUMA3)) }, allow) { expand(AnkiSource.KUMA3) }
-        TvAnkiRow(sources, settings, AnkiSource.ANKIDROID, open == AnkiSource.ANKIDROID, { askFor(sources.toggle(AnkiSource.ANKIDROID)) }, allow) { expand(AnkiSource.ANKIDROID) }
+        val total = sources.states.sumOf { it.collectAsState().value.count }
+        TvSourceRow(tr("Anki on the PC"), tr("Known words come from the PC's Anki by sync"), checked = total > 0, expanded = open == ANKI,
+            count = if (total > 0) tr("%s known", "%,d".format(total)) else tr("via sync"), canTick = false, onTick = {}, onExpand = { expand(ANKI) }) {
+            Text(tr("Turn on Anki in kumapie on the PC: its known words arrive here when the PC syncs."), color = Colors.dim, fontSize = 14.sp)
+        }
     }
-    if (sources.said.isNotEmpty()) Text(sources.said, color = Colors.text, fontSize = 14.sp)
-    if (sources.blocked) TvOpenSettings()
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -125,26 +106,3 @@ private fun TvJitenRow(jiten: ColourJiten, expanded: Boolean, importFocus: Focus
     }
 }
 
-@Composable
-private fun TvAnkiRow(sources: ColourSources, settings: Settings, which: String, expanded: Boolean, onTick: () -> Unit, onAllow: () -> Unit, onExpand: () -> Unit) {
-    val kuma3 = which == AnkiSource.KUMA3
-    val pkg = if (kuma3) sources.kuma3 else sources.ankiDroid
-    val active = pkg != null && pkg == sources.app
-    val total = sources.states.sumOf { it.collectAsState().value.count }
-    val first = sources.languages.first().lang
-    val subtitle = when {
-        pkg == null -> tr("Not installed on this device")
-        !kuma3 && sources.bothInstalled && sources.kuma3On -> tr("Also installed: kuma3 is used first")
-        active -> tr("On this device · deck %1\$s · field %2\$s", settings.ankiDecks(first).joinToString(", "), settings.ankiWordField(first))
-        else -> tr("On this device")
-    }
-    TvSourceRow(if (kuma3) "kuma3" else "AnkiDroid", subtitle, checked = if (kuma3) sources.kuma3On else sources.ankiDroidOn,
-        expanded = expanded, count = if (pkg == null) null else if (active) tr("%s known", "%,d".format(total)) else tr("Not used"),
-        dimCount = !active, onTick = { onTick() }, onExpand = onExpand) {
-        when {
-            pkg == null -> Text(tr("Install it on this device to use it."), color = Colors.dim, fontSize = 14.sp)
-            !active -> Text(if (!kuma3 && sources.kuma3On) tr("kuma3 is read instead, so AnkiDroid is not used.") else tr("Tick it to read its cards."), color = Colors.dim, fontSize = 14.sp)
-            else -> TvAnkiSettings(sources, settings, onAllow)
-        }
-    }
-}

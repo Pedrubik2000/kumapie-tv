@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.data.AnkiSource
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.Jiten
@@ -51,7 +52,7 @@ fun KnownWordsRows(settings: Settings) {
         busy = true
         said = tr("Reading Anki…")
         scope.launch {
-            said = runCatching { withContext(Dispatchers.IO) { KnownSources.readAnki(settings) } }
+            said = runCatching { withContext(Dispatchers.IO) { KnownSources.readAnki(settings, extra = CardsTo.deck.takeIf { CardsTo.anki }) } }
                 .fold({ ankiCount = it; "" }, { it.message.orEmpty() })
             busy = false
         }
@@ -103,7 +104,14 @@ fun KnownWordsRows(settings: Settings) {
                 Modifier.width(320.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp).onFocusChanged { if (!it.isFocused) save() },
                 textStyle = Look.body.copy(fontSize = 14.sp), singleLine = true, cursorBrush = SolidColor(Look.accent))
         }
-        if (!busy) Choice(tr("Read Anki again"), tr("Reviewed cards only; also re-read once a day when you open this page"), tr("Read  ›")) { save(); readAnki() }
+        if (!busy) Choice(tr("Read Anki again"), tr("Also re-read once a day when you open this page"), tr("Read  ›")) { save(); readAnki() }
+    }
+    if (ankiOn || CardsTo.anki) {
+        var days by remember { mutableStateOf(settings.ankiKnownDays) }
+        Line(tr("A word is known when its card's interval is at least:"), Look.mono, Modifier.padding(start = 20.dp, top = 4.dp))
+        Row(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            AnkiSource.DAY_CHOICES.forEach { d -> Chip(tr("%d days", d), d == days) { if (!busy && d != days) { settings.ankiKnownDays = d; days = d; readAnki() } } }
+        }
     }
     if (said.isNotEmpty()) Line(said, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
 }

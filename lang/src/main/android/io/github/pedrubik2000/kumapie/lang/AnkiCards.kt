@@ -208,7 +208,7 @@ class AnkiCards(private val context: Context) : Cards {
             ?.use { c -> if (c.moveToFirst()) c.getString(0).split(SEPARATOR) else null } ?: emptyList()
 
     companion object {
-        val PACKAGES = listOf("io.github.pedrubik2000.kuma3", "com.ichi2.anki.debug", "com.ichi2.anki")
+        val PACKAGES = listOf("com.ichi2.anki", "io.github.pedrubik2000.kuma3", "com.ichi2.anki.debug")
         private const val SEPARATOR = "\u001f"
     }
 }

@@ -70,7 +70,7 @@ class TvWordColouringTest {
         press(Key.DirectionRight)
         assertEquals(false, focused()?.contains("main server"))
         press(Key.DirectionLeft)
-        assertEquals(true, focused()?.let { it == "Count AnkiDroid as known words" || it.contains("main server") })
+        assertEquals(true, focused()?.let { it.startsWith("Count Most common words") || it.contains("main server") })
         press(Key.DirectionLeft)
         assertEquals(true, focused()?.let { it.contains("main server") || it.startsWith("Colour words") })
         press(Key.DirectionRight)
@@ -116,9 +116,9 @@ class TvWordColouringTest {
 
     @Test fun anAnkiRowOpensWithOk() {
         open(Settings(RuntimeEnvironment.getApplication()).apply { plainWords = false })
-        rule.onNodeWithText("kuma3").requestFocus()
+        rule.onNodeWithText("Anki on the PC").requestFocus()
         press(Key.DirectionCenter)
-        rule.onNodeWithText("Install it on this device to use it.").assertExists()
+        rule.onNodeWithText("Turn on Anki in kumapie on the PC: its known words arrive here when the PC syncs.").assertExists()
     }
 
     @Test fun backLeavesAndInOnboardingNotNowMakesTheSubtitlesPlain() {

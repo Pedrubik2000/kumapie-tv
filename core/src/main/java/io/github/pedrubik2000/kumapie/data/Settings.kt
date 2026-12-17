@@ -178,8 +178,12 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putString("frequency_style", value).apply()
 
     var ankiSource: String
-        get() = prefs.getString("anki_source", AnkiSource.NONE)?.takeIf { it in AnkiSource.CHOICES } ?: AnkiSource.NONE
+        get() = AnkiSource.stored(prefs.getString("anki_source", AnkiSource.NONE))
         set(value) = prefs.edit().putString("anki_source", value).apply()
+
+    var ankiKnownDays: Int
+        get() = prefs.getInt("anki_known_days", kumahub.words.AnkiKnown.DEFAULT_DAYS).takeIf { it in AnkiSource.DAY_CHOICES } ?: kumahub.words.AnkiKnown.DEFAULT_DAYS
+        set(value) = prefs.edit().putInt("anki_known_days", value).apply()
 
     fun ankiDecks(lang: Lang): List<String> = AnkiSource.decks(prefs.getString("anki_decks_${lang.code}", null), lang)
 

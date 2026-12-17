@@ -11,24 +11,23 @@ class AnkiSourceTest {
     private val kuma3 = "io.github.pedrubik2000.kuma3"
     private val droid = "com.ichi2.anki"
 
-    @Test fun kuma3IsUsedFirstWhenBothAreInstalled() {
-        assertEquals(kuma3, AnkiSource.appFor(AnkiSource.ANY, listOf(droid, kuma3)))
-        assertEquals(droid, AnkiSource.appFor(AnkiSource.ANY, listOf(droid)))
-        assertEquals(droid, AnkiSource.appFor(AnkiSource.ANKIDROID, listOf(kuma3, droid)))
-        assertEquals(kuma3, AnkiSource.appFor(AnkiSource.KUMA3, listOf(droid, kuma3)))
-        assertNull(AnkiSource.appFor(AnkiSource.KUMA3, listOf(droid)))
-        assertNull(AnkiSource.appFor(AnkiSource.ANY, emptyList()))
+    @Test fun ankiDroidIsUsedFirstThenKuma3() {
+        assertEquals(droid, AnkiSource.appFor(AnkiSource.DEVICE, listOf(kuma3, droid)))
+        assertEquals(kuma3, AnkiSource.appFor(AnkiSource.DEVICE, listOf(kuma3)))
+        assertNull(AnkiSource.appFor(AnkiSource.DEVICE, emptyList()))
         assertNull(AnkiSource.appFor(AnkiSource.NONE, listOf(kuma3, droid)))
     }
 
-    @Test fun theTwoTicksMakeOneChoiceAndBack() {
-        listOf(false to false, true to false, false to true, true to true).forEach { (k, d) ->
-            val c = AnkiSource.choice(k, d)
-            assertEquals(k, AnkiSource.kuma3On(c))
-            assertEquals(d, AnkiSource.droidOn(c))
-        }
-        assertEquals(AnkiSource.ANY, AnkiSource.choice(true, true))
-        assertEquals(AnkiSource.NONE, AnkiSource.choice(false, false))
+    @Test fun oldChoicesBecomeTheOneDeviceChoice() {
+        listOf("any", "kuma3", "ankidroid", "device").forEach { assertEquals(AnkiSource.DEVICE, AnkiSource.stored(it)) }
+        assertEquals(AnkiSource.NONE, AnkiSource.stored(null))
+        assertEquals(AnkiSource.NONE, AnkiSource.stored("none"))
+    }
+
+    @Test fun theTvCountsEveryDevicesAnkiList() {
+        val carded = org.json.JSONObject("{\"PC\":{\"made\":1,\"keys\":[],\"anki\":[\"猫\",\"犬\"]},\"tab\":{\"made\":2,\"keys\":[\"x\"]},\"PC2\":{\"anki\":[\"犬\",\"鳥\"]}}")
+        assertEquals(setOf("猫", "犬", "鳥"), WordSync.anki(carded))
+        assertEquals(emptySet<String>(), WordSync.anki(null))
     }
 
     @Test fun defaultsAreTodaysBehaviour() {
@@ -59,9 +58,9 @@ class AnkiSourceTest {
         assertEquals(listOf("上手"), CardIndex.spacedKeys(AnkiKnown.remap(n, "Expression", "Kana")))
     }
 
-    @Test fun theReadAsksForReviewedNotesOnly() {
-        assertEquals("\"deck:Japanese Mined\" -is:new", AnkiSource.reviewedSearch(AnkiSource.decks(null, Lang.JAPANESE)))
-        assertEquals("(\"deck:A\" or \"deck:B\") -is:new", AnkiSource.reviewedSearch(listOf("A", "B")))
+    @Test fun theReadAsksForKnownNotesOnly() {
+        assertEquals("\"deck:Japanese Mined\" (prop:ivl>=21 or \"tag:_card-status::i+0-manually\")", AnkiSource.knownSearch(AnkiSource.decks(null, Lang.JAPANESE), 21))
+        assertEquals("(\"deck:A\" or \"deck:B\") (prop:ivl>=7 or \"tag:_card-status::i+0-manually\")", AnkiSource.knownSearch(listOf("A", "B"), 7))
     }
 
     @Test fun fieldNamesComeAsJsonOrSeparated() {

@@ -75,7 +75,7 @@ object KnownSources {
 
     fun readAnki(settings: Settings, url: String = ANKI_URL, extra: String? = null): Int {
         val lang = Lang.JAPANESE
-        val ids = call("findNotes", JSONObject().put("query", AnkiSource.reviewedSearch((settings.ankiDecks(lang) + listOfNotNull(extra)).distinct())), url) as JSONArray
+        val ids = call("findNotes", JSONObject().put("query", AnkiSource.knownSearch((settings.ankiDecks(lang) + listOfNotNull(extra)).distinct(), settings.ankiKnownDays)), url) as JSONArray
         val notes = if (ids.length() == 0) JSONArray() else call("notesInfo", JSONObject().put("notes", ids), url) as JSONArray
         return ankiWords(notes, settings.ankiWordField(lang), settings.ankiReadingField(lang)).also { anki = save(ankiFile, it) }.size
     }

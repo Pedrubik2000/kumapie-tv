@@ -22,8 +22,8 @@ object CardsTo {
 
     fun hub(prefs: SharedPreferences) = tv && anki(prefs)
 
-    fun app(anki: Boolean, source: String, installed: Collection<String>, ownStore: Boolean, allowed: (String) -> Boolean): String? =
-        (if (anki && !tv) AnkiSource.appFor(source.takeIf { it != AnkiSource.NONE } ?: AnkiSource.ANY, installed)?.takeIf(allowed) else null)
+    fun app(anki: Boolean, installed: Collection<String>, ownStore: Boolean, allowed: (String) -> Boolean): String? =
+        (if (anki && !tv) AnkiSource.appFor(AnkiSource.DEVICE, installed)?.takeIf(allowed) else null)
             ?: SrsCards.PKG.takeIf { ownStore }
 
     fun copied(prefs: SharedPreferences) = prefs.getBoolean(COPIED, false)

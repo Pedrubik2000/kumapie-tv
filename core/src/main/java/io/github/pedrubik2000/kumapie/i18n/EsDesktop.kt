@@ -63,7 +63,6 @@ internal val esDesktop: Map<String, String> = mapOf(
     "On · %d words" to "Sí · %d palabras",
     "Anki decks" to "Mazos de Anki",
     "Read Anki again" to "Leer Anki otra vez",
-    "Reviewed cards only; also re-read once a day when you open this page" to "Solo tarjetas repasadas; también se vuelve a leer una vez al día al abrir esta página",
     "Read  ›" to "Leer  ›",
     "Anki isn't running, or AnkiConnect isn't installed in it." to "Anki no está abierto, o no tiene AnkiConnect instalado.",
     "Recently watched" to "Vistos hace poco",

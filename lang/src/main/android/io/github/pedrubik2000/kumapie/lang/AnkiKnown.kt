@@ -17,7 +17,8 @@ import java.io.File
 
 class AnkiNotSetUp : IllegalStateException(tr("That Anki isn't set up yet: open it once, then read Anki again."))
 
-class AnkiKnown(dir: File, private val settings: Settings, private val language: Language, private val anki: Cards, private val changed: () -> Unit = {}) {
+class AnkiKnown(dir: File, private val settings: Settings, private val language: Language, private val anki: Cards, private val changed: () -> Unit = {},
+                private val synced: (() -> Set<String>)? = null) {
     data class Read(val count: Int, val error: String? = null)
 
     private fun shown(w: Set<String>) = Noise.countable(w, language.lang).size
@@ -69,13 +70,17 @@ class AnkiKnown(dir: File, private val settings: Settings, private val language:
     suspend fun read(force: Boolean = false): Boolean = withContext(Dispatchers.IO) { mutex.withLock { readLocked(force) } }
 
     private suspend fun readLocked(force: Boolean): Boolean {
+        if (CardsTo.tv && synced != null) {
+            replace(runCatching(synced).getOrDefault(words))
+            return true
+        }
         val pkg = chosen()
         if (pkg == null) {
             replace(emptySet())
             return false
         }
         if (!force && settings.plainWords) return false
-        val search = AnkiSource.reviewedSearch(settings.ankiDecks(language.lang))
+        val search = AnkiSource.knownSearch(settings.ankiDecks(language.lang), settings.ankiKnownDays)
         val what = listOf(pkg, search, settings.ankiWordField(language.lang), settings.ankiReadingField(language.lang)).joinToString("\n")
         if (!force && words.isNotEmpty() && System.currentTimeMillis() - file.lastModified() < READ_EVERY_MS &&
             runCatching { whatFile.readText() }.getOrNull() == what) return true

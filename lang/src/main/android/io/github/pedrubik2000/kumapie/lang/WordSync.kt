@@ -25,6 +25,10 @@ object WordSync {
 
     fun ensure(load: () -> Unit) { if (!loaded) synchronized(this) { if (!loaded) { runCatching(load); loaded = true } } }
 
+    fun anki(carded: JSONObject?): Set<String> = HashSet<String>().also { out ->
+        carded?.keys()?.forEach { d -> carded.optJSONObject(d)?.optJSONArray("anki")?.let { a -> for (i in 0 until a.length()) out += a.getString(i) } }
+    }
+
     fun carded(mine: JSONObject, theirs: JSONObject?, device: String): JSONObject {
         val out = JSONObject(mine.toString())
         theirs?.keys()?.forEach { d ->

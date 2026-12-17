@@ -2,37 +2,18 @@ package io.github.pedrubik2000.kumapie.data
 
 object AnkiSource {
     const val NONE = "none"
-    const val ANY = "any"
-    const val KUMA3 = "kuma3"
-    const val ANKIDROID = "ankidroid"
+    const val DEVICE = "device"
     const val DEFAULT_WORD = "Word"
     const val DEFAULT_READING = "Reading"
-    val CHOICES = listOf(NONE, ANY, KUMA3, ANKIDROID)
+    val CHOICES = listOf(NONE, DEVICE)
+    val DAY_CHOICES = kumahub.srs.AnkiKnown.DAY_CHOICES
 
     private const val SEP = "\u001f"
-    private val KUMA3_APPS = listOf("io.github.pedrubik2000.kuma3", "com.ichi2.anki.debug")
-    private val ANKIDROID_APPS = listOf("com.ichi2.anki")
+    private val APPS = listOf("com.ichi2.anki", "io.github.pedrubik2000.kuma3", "com.ichi2.anki.debug")
 
-    fun appFor(choice: String, installed: Collection<String>): String? {
-        val wanted = when (choice) {
-            KUMA3 -> KUMA3_APPS
-            ANKIDROID -> ANKIDROID_APPS
-            ANY -> KUMA3_APPS + ANKIDROID_APPS
-            else -> emptyList()
-        }
-        return wanted.firstOrNull { it in installed }
-    }
+    fun appFor(choice: String, installed: Collection<String>): String? = if (choice == DEVICE) APPS.firstOrNull { it in installed } else null
 
-    fun kuma3On(choice: String) = choice == KUMA3 || choice == ANY
-
-    fun droidOn(choice: String) = choice == ANKIDROID || choice == ANY
-
-    fun choice(kuma3: Boolean, droid: Boolean) = when {
-        kuma3 && droid -> ANY
-        kuma3 -> KUMA3
-        droid -> ANKIDROID
-        else -> NONE
-    }
+    fun stored(value: String?): String = if (value == null || value == NONE) NONE else DEVICE
 
     fun decks(stored: String?, lang: Lang): List<String> = stored.orEmpty().split(SEP).filter { it.isNotBlank() }.ifEmpty { listOf(lang.deck) }
 
@@ -43,5 +24,5 @@ object AnkiSource {
         return if (terms.size == 1) terms.first() else terms.joinToString(" or ", "(", ")")
     }
 
-    fun reviewedSearch(decks: List<String>): String = search(decks) + " -is:new"
+    fun knownSearch(decks: List<String>, days: Int): String = search(decks) + " " + kumahub.words.AnkiKnown.clause(days)
 }

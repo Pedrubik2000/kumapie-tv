@@ -68,7 +68,7 @@ internal fun CardsToSection(library: Library) {
 
     fun choose(toAnki: Boolean) {
         if (toAnki == anki) return
-        val app = CardsTo.app(true, library.settings.ankiSource, Cards.get(context).installed(), false) { true }
+        val app = CardsTo.app(true, Cards.get(context).installed(), false) { true }
         if (toAnki && app == null) { note = tr("No kuma3 Anki or AnkiDroid on this device."); return }
         note = null
         CardsTo.set(prefs, toAnki)
@@ -82,7 +82,7 @@ internal fun CardsToSection(library: Library) {
     }
     Text(tr("Add to reviews and Hachidori's + send new cards here"), fontSize = 13.sp, color = Colors.dim)
     if (anki && !effective) {
-        val installed = CardsTo.app(true, library.settings.ankiSource, Cards.get(context).installed(), false) { true } != null
+        val installed = CardsTo.app(true, Cards.get(context).installed(), false) { true } != null
         Text(if (installed) tr("Allow kumapie to use Anki to send cards there") else tr("No Anki app on this tablet: cards stay in kumapie"), fontSize = 13.sp, color = Colors.accent)
     }
     if (anki && HachidoriMode.presetFailed) Text(tr("Couldn't set Hachidori's Anki fields: open Hachidori settings › Anki."), fontSize = 13.sp, color = Colors.accent)

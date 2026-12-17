@@ -38,7 +38,9 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         override fun put(key: String, value: Long) = settings.prefs.edit().putLong(key, value).apply()
     }, lang.code)
     private val lock = Mutex()
-    private val ankiKnown = AnkiKnown(dir, settings, language, anki) { if (!lock.isLocked) _status.value = describe() }
+    private val ankiKnown = AnkiKnown(dir, settings, language, anki, { if (!lock.isLocked) _status.value = describe() }) {
+        WordSync.anki(runCatching { JSONObject(File(context.filesDir, "devices/carded.json").readText()) }.getOrNull())
+    }
     val ankiState get() = ankiKnown.state
 
     data class Snapshot(val words: Map<String, WordFacts>, val time: Long, val app: String, val notes: Int, val cards: Int)
@@ -125,7 +127,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     fun ankiApp(allowed: (String) -> Boolean = ::hasPermission): String? {
         CardsTo.seen(context)
-        return CardsTo.app(CardsTo.anki(settings.prefs), settings.ankiSource, anki.installed(), srs.store(lang) != null, allowed)
+        return CardsTo.app(CardsTo.anki(settings.prefs), anki.installed(), srs.store(lang) != null, allowed)
     }
 
     private fun pkgNow(): String? = ankiApp()?.takeIf { it != SrsCards.PKG } ?: if (srs.active(lang)) SrsCards.PKG else lastReading?.pkg

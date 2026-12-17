@@ -63,7 +63,10 @@ object PcSync {
     private fun shared(): String = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all
         .filterKeys { io.github.pedrubik2000.kumapie.lang.SettingsSync.name(it) != null }.toSortedMap().toString()
 
-    private fun addProgress(req: JSONObject) { parts.putAll(req, own = true) }
+    private fun addProgress(req: JSONObject) {
+        parts.putAll(req, own = true)
+        req.optJSONObject("carded")?.optJSONObject(req.optString("device"))?.put("anki", org.json.JSONArray(KnownSources.anki.sorted()))
+    }
 
     private fun took(answer: JSONObject) { parts.takeAll(answer); CardsTo.refresh(); io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()) }
 

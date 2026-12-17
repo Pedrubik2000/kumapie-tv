@@ -53,7 +53,7 @@ internal fun ColourSourceList(library: Library, learning: List<Language>) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         sources.answered(granted) { activity?.shouldShowRequestPermissionRationale(it) }
     }
-    fun tick(which: String) { sources.toggle(which)?.let(ask::launch) }
+    fun tick() { sources.toggle()?.let(ask::launch) }
     LifecycleResumeEffect(Unit) {
         sources.resumed()
         onPauseOrDispose {}
@@ -77,10 +77,7 @@ internal fun ColourSourceList(library: Library, learning: List<Language>) {
             }
         }
         Box(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6))) {
-            AnkiRow(sources, settings, AnkiSource.KUMA3, open == AnkiSource.KUMA3, { tick(AnkiSource.KUMA3) }, { allow() }, { expand(AnkiSource.KUMA3) })
-        }
-        Box(Modifier.background(io.github.pedrubik2000.kumapie.ui.block(6))) {
-            AnkiRow(sources, settings, AnkiSource.ANKIDROID, open == AnkiSource.ANKIDROID, { tick(AnkiSource.ANKIDROID) }, { allow() }, { expand(AnkiSource.ANKIDROID) })
+            AnkiRow(sources, settings, open == ANKI, { tick() }, { allow() }, { expand(ANKI) })
         }
     }
     if (sources.said.isNotEmpty()) Text(sources.said, color = Colors.text, fontSize = 14.sp)
@@ -116,33 +113,40 @@ private fun JitenRow(jiten: ColourJiten, expanded: Boolean, importFocus: FocusRe
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AnkiRow(sources: ColourSources, settings: io.github.pedrubik2000.kumapie.data.Settings, which: String, expanded: Boolean,
+private fun AnkiRow(sources: ColourSources, settings: io.github.pedrubik2000.kumapie.data.Settings, expanded: Boolean,
                     onTick: () -> Unit, onAllow: () -> Unit, onExpand: () -> Unit) {
-    val kuma3 = which == AnkiSource.KUMA3
-    val pkg = if (kuma3) sources.kuma3 else sources.ankiDroid
-    val active = pkg != null && pkg == sources.app
+    val pkg = sources.installed
+    val active = sources.on
     val total = sources.states.sumOf { it.collectAsState().value.count }
     val first = sources.languages.first().lang
     val subtitle = when {
-        pkg == null -> tr("Not installed on this device")
-        !kuma3 && sources.bothInstalled && sources.kuma3On -> tr("Also installed: kuma3 is used first")
-        active -> tr("On this device · deck %1\$s · field %2\$s", settings.ankiDecks(first).joinToString(", "), settings.ankiWordField(first))
-        else -> tr("On this device")
+        pkg == null -> tr("No AnkiDroid or kuma3 on this device")
+        active -> tr("%1\$s · deck %2\$s · field %3\$s", ankiName(pkg), settings.ankiDecks(first).joinToString(", "), settings.ankiWordField(first))
+        else -> ankiName(pkg)
     }
-    val logo = if (kuma3) "k3" else "A"
-    val colour = if (kuma3) Colors.mined.copy(alpha = 0.55f) else Colors.due.copy(alpha = 0.55f)
-    ColourSourceRow(logo, colour, if (kuma3) "kuma3" else "AnkiDroid", subtitle, checked = if (kuma3) sources.kuma3On else sources.ankiDroidOn,
+    ColourSourceRow("A", Colors.due.copy(alpha = 0.55f), tr("Anki on this device"), subtitle, checked = active,
         expanded = expanded, count = if (pkg == null) null else if (active) tr("%s known", "%,d".format(total)) else tr("Not used"),
         dimCount = !active, onTick = { onTick() }, onExpand = onExpand) {
         when {
-            pkg == null -> Text(tr("Install it on this device to use it."), color = Glass.dim, fontSize = 13.sp)
-            !active -> Text(if (!kuma3 && sources.kuma3On) tr("kuma3 is read instead, so AnkiDroid is not used.") else tr("Tick it to read its cards."),
-                color = Glass.dim, fontSize = 13.sp)
-            else -> ColourAnkiSettings(sources, settings, onAllow = onAllow)
+            pkg == null -> Text(tr("Install AnkiDroid on this device to use it."), color = Glass.dim, fontSize = 13.sp)
+            !active -> Text(tr("Tick it to read its cards."), color = Glass.dim, fontSize = 13.sp)
+            else -> {
+                Text(tr("A word is known when its card's interval is at least:"), color = Glass.dim, fontSize = 13.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AnkiSource.DAY_CHOICES.forEach { d ->
+                        LookChip(selected = sources.days == d, onClick = { sources.knownAfter(d) }, label = { Text(tr("%d days", d)) })
+                    }
+                }
+                ColourAnkiSettings(sources, settings, onAllow = onAllow)
+            }
         }
     }
 }
 
+internal fun ankiName(pkg: String) = if (pkg == "com.ichi2.anki") "AnkiDroid" else "kuma3"
+
 private const val JITEN = "jiten"
 private const val KUMAHON = "kumahon"
+private const val ANKI = "anki"

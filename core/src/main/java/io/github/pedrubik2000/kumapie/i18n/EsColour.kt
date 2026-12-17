@@ -62,8 +62,9 @@ internal val esColour: Map<String, String> = mapOf(
     "Install AnkiDroid on this device to use it." to "Instala AnkiDroid en este dispositivo para usarlo.",
     "%1\$s · deck %2\$s · field %3\$s" to "%1\$s · mazo %2\$s · campo %3\$s",
     "A word is known when its card's interval is at least:" to "Una palabra es conocida cuando el intervalo de su tarjeta es de al menos:",
-    "Anki on the PC" to "Anki en el PC",
-    "Known words come from the PC's Anki by sync" to "Las palabras conocidas vienen del Anki del PC por sincronización",
-    "Turn on Anki in kumapie on the PC: its known words arrive here when the PC syncs." to "Activa Anki en kumapie en el PC: sus palabras conocidas llegan aquí cuando el PC se sincroniza.",
+    "Anki on your other devices" to "Anki en tus otros dispositivos",
+    "Known words from the Anki of your phone, tablet or PC, by sync" to "Palabras conocidas del Anki de tu teléfono, tableta o PC, por sincronización",
+    "Turn on Anki on a phone, tablet or PC: its known words arrive here when it syncs." to "Activa Anki en un teléfono, tableta o PC: sus palabras conocidas llegan aquí cuando se sincroniza.",
+    "%d known from Anki on your other devices." to "%d conocidas del Anki de tus otros dispositivos.",
     "Also re-read once a day when you open this page" to "También se vuelve a leer una vez al día cuando abres esta página",
 )

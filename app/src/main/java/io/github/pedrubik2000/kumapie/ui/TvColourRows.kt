@@ -67,10 +67,10 @@ internal fun TvColourSources(settings: Settings, language: Language) {
                 Text(tr("Words and marks arrive when kumahon syncs with this device."), color = Colors.dim, fontSize = 14.sp)
             }
         }
-        val total = sources.states.sumOf { it.collectAsState().value.count }
-        TvSourceRow(tr("Anki on the PC"), tr("Known words come from the PC's Anki by sync"), checked = total > 0, expanded = open == ANKI,
+        val total = remember(sources.states.sumOf { it.collectAsState().value.count }) { language.known.elsewhereAnki.size }
+        TvSourceRow(tr("Anki on your other devices"), tr("Known words from the Anki of your phone, tablet or PC, by sync"), checked = total > 0, expanded = open == ANKI,
             count = if (total > 0) tr("%s known", "%,d".format(total)) else tr("via sync"), canTick = false, onTick = {}, onExpand = { expand(ANKI) }) {
-            Text(tr("Turn on Anki in kumapie on the PC: its known words arrive here when the PC syncs."), color = Colors.dim, fontSize = 14.sp)
+            Text(tr("Turn on Anki on a phone, tablet or PC: its known words arrive here when it syncs."), color = Colors.dim, fontSize = 14.sp)
         }
     }
 }

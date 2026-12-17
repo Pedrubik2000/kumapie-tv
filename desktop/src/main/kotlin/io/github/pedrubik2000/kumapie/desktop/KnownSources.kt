@@ -17,6 +17,7 @@ object KnownSources {
     const val ANKI_URL = "http://127.0.0.1:8765"
     const val JITEN_KEY = "jiten_choice_ja"
     private const val RETRY_MS = 10 * 60_000L
+    private const val ELSEWHERE_MS = 30_000L
     private val dir = File(android.content.Context.dataDir, "known-ja")
     private val listFile = File(dir, "imported.txt")
     private val ankiFile = File(dir, "anki-known.txt")
@@ -35,7 +36,21 @@ object KnownSources {
     @Volatile var jitenProblem = ""
         private set
 
-    fun has(word: String) = word in imported || word in anki || word in jiten
+    fun has(word: String) = word in imported || word in anki || word in jiten || word in elsewhereAnki()
+
+    @Volatile private var elsewhereAt = 0L
+    @Volatile private var elsewhere: Set<String> = emptySet()
+
+    fun elsewhereAnki(now: Long = System.currentTimeMillis()): Set<String> {
+        if (now - elsewhereAt > ELSEWHERE_MS) {
+            elsewhere = runCatching {
+                Store.srs.db.query("SELECT body FROM carded_devices") { it.string(0) }
+                    .flatMapTo(HashSet()) { b -> JSONObject(b).optJSONArray("anki")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty() }
+            }.getOrDefault(elsewhere)
+            elsewhereAt = now
+        }
+        return elsewhere
+    }
 
     fun ankiAge() = System.currentTimeMillis() - ankiFile.lastModified()
 

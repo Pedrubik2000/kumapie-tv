@@ -116,9 +116,9 @@ class TvWordColouringTest {
 
     @Test fun anAnkiRowOpensWithOk() {
         open(Settings(RuntimeEnvironment.getApplication()).apply { plainWords = false })
-        rule.onNodeWithText("Anki on the PC").requestFocus()
+        rule.onNodeWithText("Anki on your other devices").requestFocus()
         press(Key.DirectionCenter)
-        rule.onNodeWithText("Turn on Anki in kumapie on the PC: its known words arrive here when the PC syncs.").assertExists()
+        rule.onNodeWithText("Turn on Anki on a phone, tablet or PC: its known words arrive here when it syncs.").assertExists()
     }
 
     @Test fun backLeavesAndInOnboardingNotNowMakesTheSubtitlesPlain() {

@@ -255,7 +255,8 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
     fun carded(): JSONObject {
         val snaps = snaps()
         val index = snaps.map { (l, _) -> languages.firstOrNull { it.lang == l }?.known?.cardForms().orEmpty() }
-        val own = DeviceCache.carded(snaps.map { it.second.cards } + index, progress.device) {
+        val anki = languages.firstOrNull { it.lang == Lang.JAPANESE }?.known?.ankiWords.orEmpty()
+        val own = DeviceCache.carded(snaps.map { it.second.cards } + index + listOf(anki), progress.device) {
             val keys = HashSet<String>(); val forms = HashMap<String, MutableSet<String>>()
             for ((i, s) in snaps.withIndex()) for (c in s.second.cards) {
                 val k = c.key ?: continue
@@ -263,7 +264,7 @@ class DeviceFiles(private val context: Context, private val languages: List<Lang
                 val main = k.substringAfter('|').lowercase().let { setOf(it, it.substringBefore('\t')) }
                 index[i][c.note]?.map { it.lowercase() }?.filter { '\t' !in it && it !in main }?.takeIf { it.isNotEmpty() }?.let { forms.getOrPut(k) { HashSet() } += it }
             }
-            WordSync.own(progress.device, System.currentTimeMillis(), keys, forms)
+            WordSync.own(progress.device, System.currentTimeMillis(), keys, forms).apply { getJSONObject(progress.device).put("anki", JSONArray(anki.sorted())) }
         }
         return DeviceCache.withOwn(DeviceCache.parsed(cardedFile) { JSONObject(it) }, progress.device, own.getJSONObject(progress.device))
     }

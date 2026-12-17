@@ -28,6 +28,7 @@ class AnkiSourceTest {
         val carded = org.json.JSONObject("{\"PC\":{\"made\":1,\"keys\":[],\"anki\":[\"猫\",\"犬\"]},\"tab\":{\"made\":2,\"keys\":[\"x\"]},\"PC2\":{\"anki\":[\"犬\",\"鳥\"]}}")
         assertEquals(setOf("猫", "犬", "鳥"), WordSync.anki(carded))
         assertEquals(emptySet<String>(), WordSync.anki(null))
+        assertEquals("a device leaves out its own list", setOf("犬", "鳥"), WordSync.anki(carded, except = "PC"))
     }
 
     @Test fun defaultsAreTodaysBehaviour() {

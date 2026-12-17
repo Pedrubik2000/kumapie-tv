@@ -38,9 +38,10 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         override fun put(key: String, value: Long) = settings.prefs.edit().putLong(key, value).apply()
     }, lang.code)
     private val lock = Mutex()
-    private val ankiKnown = AnkiKnown(dir, settings, language, anki, { if (!lock.isLocked) _status.value = describe() }) {
-        WordSync.anki(runCatching { JSONObject(File(context.filesDir, "devices/carded.json").readText()) }.getOrNull())
-    }
+    private val ankiKnown = AnkiKnown(dir, settings, language, anki, { if (!lock.isLocked) _status.value = describe() })
+    val ankiWords: Set<String> get() = ankiKnown.words
+    private val elsewhere = ElsewhereAnki(File(context.filesDir, "devices/carded.json")) { Progress.of(context).device }
+    val elsewhereAnki: Set<String> get() = elsewhere.words
     val ankiState get() = ankiKnown.state
 
     data class Snapshot(val words: Map<String, WordFacts>, val time: Long, val app: String, val notes: Int, val cards: Int)
@@ -116,7 +117,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
 
     fun importedCount(): Int = imported.count { !noise(it) }
 
-    private fun extraKnown(word: String) = noise(word) || word in imported || word in ankiKnown.words || language.autoKnown(word)
+    private fun extraKnown(word: String) = noise(word) || word in imported || word in ankiKnown.words || word in elsewhereAnki || language.autoKnown(word)
 
     private val _status = MutableStateFlow(describe())
     val status: StateFlow<String> = _status
@@ -156,7 +157,7 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         WordSync.ensure { DeviceFiles(context, listOf(language)).elsewhere() }
         if (cardIndex.due == null) kotlinx.coroutines.runBlocking { loadCards() }
         if (pkgNow() == SrsCards.PKG) runCatching { cardIndex.update(anki.cards(SrsCards.PKG, search), anki.due(SrsCards.PKG)) }
-        return cardIndex.known(snapshot?.words?.keys.orEmpty() + imported + ankiKnown.words, marked, { it in imported }, ::status)
+        return cardIndex.known(snapshot?.words?.keys.orEmpty() + imported + ankiKnown.words + elsewhereAnki, marked, { it in imported }, ::status)
     }
 
     @Volatile var dueAt = 0L; private set
@@ -489,7 +490,8 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         Snapshot(words, o.getLong("time"), o.getString("app"), o.getInt("notes"), o.getInt("cards"))
     }.getOrNull()
 
-    private fun fromAnki() = if (ankiKnown.words.none { !noise(it) }) "" else " " + tr("%d known from Anki.", ankiKnown.words.count { !noise(it) })
+    private fun fromAnki() = listOf(ankiKnown.words to "%d known from Anki.", elsewhereAnki to "%d known from Anki on your other devices.")
+        .joinToString("") { (w, text) -> w.count { !noise(it) }.let { n -> if (n == 0) "" else " " + tr(text, n) } }
 
     private fun describe(): String {
         val snap = snapshot ?: return tr("Anki not read yet.") + fromAnki()

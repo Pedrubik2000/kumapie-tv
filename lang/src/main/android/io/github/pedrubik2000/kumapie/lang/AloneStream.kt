@@ -128,7 +128,8 @@ class AloneStream(
         val known = languages.of(built0.lang).known
         val laps = Laps()
         stage.value = Stage.CARDS
-        laps("saved wait") { wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved) }
+        val plain = prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.PLAIN_WORDS, false)
+        if (!plain) laps("saved wait") { wait(tr("Loading your saved cards…"), CAP_SAVED_MS, saved) }
         val readBefore = reading?.isCompleted == true
         ep = laps("due+paint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.run { refreshDue(); apply(built0) } } }
         fit.built = live.offset - fit.startNudge
@@ -136,7 +137,7 @@ class AloneStream(
         live.stopUnlessFitting()
         val warm = laps("lookup warm") { LookupWarm.run(languages, ep) }
         laps("font wait") { wait(tr("Loading the subtitle font…"), CAP_FONT_MS, font) }
-        if (!readBefore && laps("read wait") { wait(tr("Reading all your cards…"), CAP_READ_MS, reading ?: known.startRead()) }) {
+        if (!plain && !readBefore && laps("read wait") { wait(tr("Reading all your cards…"), CAP_READ_MS, reading ?: known.startRead()) }) {
             ep = laps("repaint") { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { known.apply(built0) } }
         }
         step.value = null

@@ -148,9 +148,10 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
     val related = io.github.pedrubik2000.kumapie.data.rememberRelated(library.settings, title.id.takeIf { completed })
     var peer by remember(title.id) { mutableStateOf<Map<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>>(emptyMap()) }
     var here by remember(title.id) { mutableStateOf(emptySet<String>()) }
+    var subsReady by remember(title.id) { mutableStateOf(emptySet<String>()) }
     var copied by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(title.id) { peer = SharePeer.listed(context) }
-    LaunchedEffect(title.id, copied) { while (true) { here = SharePeer.here(context); kotlinx.coroutines.delay(5_000) } }
+    LaunchedEffect(title.id, copied) { while (true) { here = SharePeer.here(context); subsReady = io.github.pedrubik2000.kumapie.lang.SubsAhead.ready(library.settings.prefs); kotlinx.coroutines.delay(5_000) } }
     fun from(e: JSONObject) = SharePick.from(e.getString("id"), here, peer.keys)
     fun play(e: JSONObject?) {
         val source = SharePeer.source(context)
@@ -196,7 +197,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 val mark = if (watched) "✓" else if (ready) "▶" else ""
                 val blur = library.settings.blurUnwatched && !watched
                 val shared = peer[e.getString("id")]?.takeIf { from(e) == SharePick.From.PEER }
-                val badge = if (from(e) == SharePick.From.HERE) tr("Downloaded") else shared?.let(SharePick::badge)
+                val badge = if (from(e) == SharePick.From.HERE) (if (e.getString("id") in subsReady) tr("Downloaded · subtitles ready") else tr("Downloaded")) else shared?.let(SharePick::badge)
                 val strip = @Composable { if (shared != null) ShareStrip(shared.id, { play(e) }, { Share.copy(context.applicationContext, shared) }, { copied++ }) }
                 Box {
                     if (row == null) Column(Modifier.width(if (wide) 296.dp else 240.dp)) {

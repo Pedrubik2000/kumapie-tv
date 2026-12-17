@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -211,6 +212,11 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
     LaunchedEffect(Unit) { PcUpdate.check(settings.prefs) }
     val playing = screen is Screen.Stream
+    LaunchedEffect(Unit) { io.github.pedrubik2000.kumapie.player.JimakuFix.changed = PcShare::redoSubs; PcShare.prepareSubs() }
+    DisposableEffect(playing) {
+        if (playing) io.github.pedrubik2000.kumapie.data.Playing.on = true
+        onDispose { if (playing) io.github.pedrubik2000.kumapie.data.Playing.on = false }
+    }
     LaunchedEffect(playing, addons) {
         if (playing) return@LaunchedEffect
         while (io.github.pedrubik2000.kumapie.data.Pending.busy) kotlinx.coroutines.delay(50)

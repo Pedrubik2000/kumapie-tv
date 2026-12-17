@@ -154,6 +154,8 @@ private fun SectionContent(library: Library, key: String, onUpdate: (Updater.Rel
             SwitchRow(tr("Blur pictures of episodes I haven't watched (no spoilers)"), { settings.blurUnwatched }) { settings.blurUnwatched = it }
             SwitchRow(tr("Characters of each series: faces and names, made when it first opens"), { settings.seriesCharacters }) {
                 settings.seriesCharacters = it; io.github.pedrubik2000.kumapie.lang.SeriesCharacters.pruneSoon(app) }
+            SwitchRow(tr("Prepare subtitles only while charging"), { io.github.pedrubik2000.kumapie.mobile.local.SubsAheadWorker.whileCharging(app) }) {
+                io.github.pedrubik2000.kumapie.mobile.local.SubsAheadWorker.setWhileCharging(app, it) }
             LookGap(Modifier.padding(vertical = 8.dp))
             WordColouringRow(settings, onColouring)
             LookGap(Modifier.padding(vertical = 8.dp))

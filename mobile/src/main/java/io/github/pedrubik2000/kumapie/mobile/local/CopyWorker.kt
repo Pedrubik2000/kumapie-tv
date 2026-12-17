@@ -51,7 +51,7 @@ class CopyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             }
         }
         return when (end) {
-            CopyQueue.Done -> { fails().edit().remove(meta.id).apply(); manager().cancel(SPACE_ID); Result.success() }
+            CopyQueue.Done -> { fails().edit().remove(meta.id).apply(); manager().cancel(SPACE_ID); SubsAheadWorker.start(applicationContext); Result.success() }
             CopyQueue.NoSpace -> { note(SPACE_ID, tr("Not enough space"), name); Result.retry() }
             is CopyQueue.Again -> { fails().edit().putInt(meta.id, end.fails).apply(); Result.retry() }
             CopyQueue.Failed -> Result.failure().also { fails().edit().remove(meta.id).apply(); note(FAILED_ID + meta.id.hashCode() % NOTES, tr("Couldn't copy %s", name), "") }

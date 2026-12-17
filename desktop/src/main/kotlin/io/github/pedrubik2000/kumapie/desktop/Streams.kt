@@ -105,10 +105,10 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
     var menu by remember(title.id) { mutableStateOf<String?>(null) }
     var failed by remember(title.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(title.id) { page.load(); page.loadKept() }
-    var here by remember(title.id) { mutableStateOf(emptySet<String>()) }
+    var here by remember(title.id) { mutableStateOf(emptySet<String>() to emptySet<String>()) }
     var peer by remember(title.id) { mutableStateOf(emptyMap<String, io.github.pedrubik2000.kumapie.lang.SavedEpisodes.Meta>()) }
     LaunchedEffect(title.id) { peer = PcShare.peers(true) }
-    LaunchedEffect(title.id) { while (true) { here = withContext(Dispatchers.IO) { PcShare.store.list().map { it.id }.toSet() }; kotlinx.coroutines.delay(5_000) } }
+    LaunchedEffect(title.id) { while (true) { here = withContext(Dispatchers.IO) { PcShare.store.list().map { it.id }.toSet() to io.github.pedrubik2000.kumapie.lang.SubsAhead.ready(settings.prefs) }; kotlinx.coroutines.delay(5_000) } }
     LaunchedEffect(page.picking) { if (page.picking != null) page.loadFiles() }
     DisposableEffect(Unit) {
         keys = { e ->
@@ -183,7 +183,7 @@ fun StreamTitlePage(addons: Addons, settings: Settings, title: Found, onBack: ()
                                 id == next -> Tag("▶", Look.accent, Modifier.align(Alignment.TopStart))
                                 e.optBoolean("watched") -> Tag("✓", Color.Black, Modifier.align(Alignment.TopStart), Look.ink)
                             }
-                            if (id in here) Tag(tr("DOWNLOADED"), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink)
+                            if (id in here.first) Tag(if (id in here.second) tr("DOWNLOADED · SUBTITLES READY") else tr("DOWNLOADED"), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink)
                             else peer[id]?.let { Tag(io.github.pedrubik2000.kumapie.lang.SharePick.badge(it).uppercase(), Color.Black, Modifier.align(Alignment.BottomEnd), Look.ink) }
                         }
                         Caps(e.label(), Modifier.padding(top = 8.dp), Look.ink, 12.sp)

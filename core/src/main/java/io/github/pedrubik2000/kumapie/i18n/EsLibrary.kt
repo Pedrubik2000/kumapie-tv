@@ -13,6 +13,7 @@ internal val esLibrary: Map<String, String> = mapOf(
     "Shows you start in kumapie land here." to "Las series que empiezas en kumapie aparecen aquí.",
     "Main kumapie" to "Kumapie principal",
     "Downloaded" to "Descargado",
+    "Downloaded · subtitles ready" to "Descargado · subtítulos listos",
     "Download series" to "Descargar serie",
     "Nothing to download" to "Nada que descargar",
     "Downloading %d episodes" to "Descargando %d episodios",

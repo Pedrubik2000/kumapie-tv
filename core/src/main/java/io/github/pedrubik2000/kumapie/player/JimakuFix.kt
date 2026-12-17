@@ -34,7 +34,7 @@ class JimakuFix(private val live: LiveLines?, private val prefs: SharedPreferenc
 
     suspend fun pick(f: Pair<String, String>): String? {
         if (busy) return null
-        return attempt { Jimaku.picked(key, f, show, null, episode, file, songs) }
+        return attempt { Jimaku.picked(key, f, show, null, episode, file, songs) }.also { if (it == null) changed(show, id) }
     }
 
     fun close() { files = null; entries = null }
@@ -49,6 +49,7 @@ class JimakuFix(private val live: LiveLines?, private val prefs: SharedPreferenc
     fun setAlways(on: Boolean) {
         always = if (on && inUse.isNotEmpty()) JimakuRelease.releaseOf(inUse) else ""
         prefs.edit().apply { if (always.isEmpty()) remove(JimakuRelease.ALWAYS + show) else putString(JimakuRelease.ALWAYS + show, always) }.apply()
+        changed(show, id)
     }
 
     suspend fun search(query: String): String? {
@@ -63,6 +64,7 @@ class JimakuFix(private val live: LiveLines?, private val prefs: SharedPreferenc
         prefs.edit().putString(JimakuRelease.ENTRY + show, "$entry").apply()
         Jimaku.forgetMiss(show)
         entries = null
+        changed(show, id)
         return open()
     }
 
@@ -89,6 +91,8 @@ class JimakuFix(private val live: LiveLines?, private val prefs: SharedPreferenc
         fun pinned(prefs: SharedPreferences, show: String): String? = JimakuRelease.always(prefs, show).ifEmpty { null }?.let { tr("always %s", it) }
             ?: prefs.getString(JimakuRelease.ENTRY + show, null)?.let { tr("Jimaku entry %s", it) }
 
-        fun forget(prefs: SharedPreferences, show: String) { prefs.edit().remove(JimakuRelease.ALWAYS + show).remove(JimakuRelease.ENTRY + show).apply(); Jimaku.forgetMiss(show) }
+        @Volatile var changed: (String, String?) -> Unit = { _, _ -> }
+
+        fun forget(prefs: SharedPreferences, show: String) { prefs.edit().remove(JimakuRelease.ALWAYS + show).remove(JimakuRelease.ENTRY + show).apply(); Jimaku.forgetMiss(show); changed(show, null) }
     }
 }

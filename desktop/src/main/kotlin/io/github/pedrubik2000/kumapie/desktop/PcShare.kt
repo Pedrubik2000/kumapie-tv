@@ -99,6 +99,16 @@ object PcShare {
         override fun fileUrl(id: String) = peerUrl(id)
     }, settings.prefs::fileUsed, { f, id, name -> TitlePage(addons, f).run { loadKept(); best(id, name, ::seededPick) } })
 
+    fun prepareSubs() { scope.launch(Dispatchers.IO) {
+        io.github.pedrubik2000.kumapie.lang.SubsAhead.run(prefs, store, prefs.getString("jimaku_key", "").orEmpty(),
+            prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true), { io.github.pedrubik2000.kumapie.data.Playing.on }) { true }
+    } }
+
+    fun redoSubs(show: String, except: String?) {
+        io.github.pedrubik2000.kumapie.lang.SubsAhead.redo(prefs, store.list(), show, except, prefs.getBoolean(io.github.pedrubik2000.kumapie.data.Settings.SONG_LYRICS, true))
+        prepareSubs()
+    }
+
     private fun copy(meta: SavedEpisodes.Meta, url: String) {
         val turn = queue.add(meta.id) ?: return
         scope.launch { queue.inTurn(turn) { try { run(meta, url) } finally { queue.drop(meta.id) } } }
@@ -107,7 +117,7 @@ object PcShare {
     private suspend fun run(meta: SavedEpisodes.Meta, url: String) {
         var fails = 0
         while (true) when (val end = CopyQueue.attempt(fails) { ShareClient.download(store, meta, ShareClient.fromUrl(url)) }) {
-            CopyQueue.Done -> return
+            CopyQueue.Done -> { prepareSubs(); return }
             CopyQueue.NoSpace -> { said = tr("Not enough space: copies wait for free space"); CopyQueue.waitForSpace(store, SPACE_CHECK_MS); said = "" }
             else -> { delay(2_000L shl fails++); if (end == CopyQueue.Failed) { said = tr("Couldn't copy %1\$s %2\$s", meta.show, meta.number); return } }
         }

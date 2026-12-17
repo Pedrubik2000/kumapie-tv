@@ -28,6 +28,8 @@ open class FitKeys {
 
     fun offKey(id: String, file: String = "") = "alone_off_" + StreamedEpisode.addonId(id) + if (file.isEmpty()) "" else "|$file"
 
+    fun forgetFit(prefs: SharedPreferences, id: String, file: String = "") = prefs.edit().remove(offKey(id, file)).remove(offKey(id, file) + FIT).apply()
+
     fun isTrue(v: Any?) = v == true || v == "true"
 
     fun flag(prefs: SharedPreferences, key: String) = isTrue(prefs.all[key])

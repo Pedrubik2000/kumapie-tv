@@ -46,6 +46,11 @@ object Jimaku {
         }
     }
 
+    fun drop(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean) {
+        names.remove(slot(show, season, episode, videoName, songs))
+        savedFile(show, season, episode, videoName, songs)?.let { f -> f.delete(); java.io.File(f.path.removeSuffix(".json") + ".name").delete() }
+    }
+
     fun use(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean, name: String) { names[slot(show, season, episode, videoName, songs)] = name }
 
     fun inUse(show: String, season: Int?, episode: Int?, videoName: String, songs: Boolean): String = names[slot(show, season, episode, videoName, songs)]

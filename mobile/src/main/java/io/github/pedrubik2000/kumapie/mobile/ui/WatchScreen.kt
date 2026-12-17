@@ -196,6 +196,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         if (!ready && (d == null || alone != null && !loaded) && (slow || stuck)) {
             val real = buildMap { if (status?.phase == io.github.pedrubik2000.kumapie.torrent.TorrentPhase.DOWNLOADING && !loaded) put(WaitStep.READY, status.percent / 100f) }
             val labels = buildMap {
+                if (library.settings.plainWords) put(WaitStep.WORDS, tr("Splitting into words"))
                 dictWait?.let { put(WaitStep.WORDS, it.removeSuffix("…")) }
                 if (stage == io.github.pedrubik2000.kumapie.lang.AloneStream.Stage.CARDS) s?.step?.value?.let { put(WaitStep.CARDS, it.removeSuffix("…")) }
             }
@@ -205,7 +206,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
                 status?.phase == io.github.pedrubik2000.kumapie.torrent.TorrentPhase.FAILED -> io.github.pedrubik2000.kumapie.torrent.waitText(status).let { listOf(it.headline, it.detail).filter(String::isNotEmpty).joinToString(" · ") }
                 else -> null
             }
-            WaitPanel(library, query, { if (s == null) emptyList() else clock.rows(done, real, labels) }, failure, d, live.noLines, onBack)
+            WaitPanel(library, query, { if (s == null) emptyList() else clock.rows(done, real, labels).filter { !library.settings.plainWords || it.step != WaitStep.CARDS } }, failure, d, live.noLines, onBack)
         }
         if (s != null && live.noLines && d == null) JimakuPanel(fix, why, { why = it }, Modifier.align(Alignment.Center))
     }

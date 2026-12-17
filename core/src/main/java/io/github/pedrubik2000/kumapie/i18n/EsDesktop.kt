@@ -278,6 +278,7 @@ internal val esDesktop: Map<String, String> = mapOf(
     "Loading episodes…" to "Cargando episodios…",
     "click = play · right-click = other files, mark watched" to "clic = reproducir · clic derecho = otros archivos, marcar como visto",
     "DOWNLOADED" to "DESCARGADO",
+    "DOWNLOADED · SUBTITLES READY" to "DESCARGADO · SUBTÍTULOS LISTOS",
     "Couldn't change %s" to "No se pudo cambiar %s",
     "Files for %s" to "Archivos de %s",
     "Esc close" to "Esc cerrar",

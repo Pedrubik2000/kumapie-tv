@@ -215,9 +215,10 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val actions = MenuActions(::togglePause, ::togglePrimed, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::report, ::skip)
 
     val errors = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
+    val known = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val play = remember {
         {
-            val length = player.duration.takeIf { it > 0 }?.div(1000.0)
+            val length = (player.duration.takeIf { it > 0 } ?: known.get().takeIf { it > 0 })?.div(1000.0)
             val audio = player.audioTracks.firstOrNull { it.first == player.audioTrack }?.second.orEmpty()
             fit?.play(episode.video, length, audio, errors) ?: io.github.pedrubik2000.kumapie.lang.Plays.of(io.github.pedrubik2000.kumapie.player.LiveLines(null) { emptyList() },
                 episode.show, io.github.pedrubik2000.kumapie.lang.FitKeys.episodeNumber(episode.id), episode.video, "", "", false, length, 0.0, errors, audio = audio)
@@ -234,6 +235,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         player.open(episode.video)
         if (kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.seekable) delay(50) } == null) { errors += "video: didn't open in 15 s"; failed = true; backend.opened(false, 0); return@LaunchedEffect }
         backend.opened(true, player.duration)
+        known.set(player.duration)
         player.volume = volume
         player.loadAudio(pickJapanese = true)
         if (player.showSubs) player.showSubs = true

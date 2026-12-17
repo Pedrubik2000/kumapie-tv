@@ -81,14 +81,40 @@ Settings has all of this later (addons, keys), plus **Report a bug or share an i
 
 ## Credits
 
-- Dictionaries: [JMdict and JMnedict](https://www.edrdg.org/), © the Electronic Dictionary Research and Development
-  Group, used under [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html), in the Yomitan builds of
+kumapie is built on other people's work. Each project keeps its own licence.
+
+Code:
+
+- [KumaHub](https://github.com/Pedrubik2000/KumaHub) (GPL-3.0), the cards, sync and word splitter kumapie shares with
+  kumahon.
+- [Hachidori](https://github.com/Pedrubik2000/hachidori) (GPL-3.0), the dictionary popup on the tablet and the PC. It
+  is a fork of [Yomitan](https://github.com/yomidevs/yomitan) (GPL-3.0).
+- [hoshidicts](https://github.com/bee-san/hoshidicts) (GPL-3.0), the native dictionary engine.
+- [Sudachi](https://github.com/WorksApplications/Sudachi) and SudachiDict (Apache-2.0) split Japanese into words, with
+  a port of [Jiten](https://github.com/Sirush/Jiten)'s parser and deconjugator (Apache-2.0).
+- [Japanese Character Name Dictionary](https://github.com/bee-san/Japanese_Character_Name_Dictionary) by Autumn (Bee)
+  (MIT), ported to Kotlin in KumaHub for the character faces in word cards.
+- [VOICEVOX core](https://github.com/VOICEVOX/voicevox_core) (MIT) with ONNX Runtime (MIT) and the
+  [Open JTalk](https://open-jtalk.sourceforge.net) dictionary (Modified BSD) speak words on the phone and tablet.
+  Voice: VOICEVOX:ずんだもん, used under its [terms](https://zunko.jp/con_ongen_kiyaku.html).
+- Android: [Jetpack Compose](https://developer.android.com/jetpack/compose), Compose for TV,
+  [Media3 ExoPlayer](https://github.com/androidx/media), WorkManager and other AndroidX libraries (Apache-2.0);
+  [Coil](https://github.com/coil-kt/coil), [Haze](https://github.com/chrisbanes/haze),
+  [ZXing](https://github.com/zxing/zxing) and [Gson](https://github.com/google/gson) (Apache-2.0).
+- Fonts: Inter, Noto Serif JP, Oswald and IBM Plex Mono (SIL Open Font License 1.1).
+- The Windows app also ships a Java runtime, JCEF and Chromium, vlcj and libVLC, a torrent engine and other
+  libraries. The full list with licences is in [THIRD-PARTY.md](desktop/appResources/common/THIRD-PARTY.md).
+
+Data and services:
+
+- [JMdict and JMnedict](https://www.edrdg.org/), © the Electronic Dictionary Research and Development Group, used
+  under [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html), in the Yomitan builds of
   [yomidevs/jmdict-yomitan](https://github.com/yomidevs/jmdict-yomitan), downloaded on the first run.
-- Word splitter: [Sudachi](https://github.com/WorksApplications/Sudachi) and SudachiDict (Apache-2.0), with a port of
-  [Jiten](https://github.com/Sirush/Jiten)'s parser (Apache-2.0); dictionary lookups through
-  [hoshidicts](https://github.com/bee-san/hoshidicts) (GPL-3.0).
-- Subtitles from [Jimaku](https://jimaku.cc); titles and lists from [AniList](https://anilist.co) and
-  [Kitsu](https://kitsu.app); title difficulty from [Jiten](https://jiten.moe) (CC BY-SA 4.0).
+- The JPDB frequency list from [Kuuuube/yomitan-dictionaries](https://github.com/Kuuuube/yomitan-dictionaries),
+  downloaded on the first run.
+- Subtitles from [Jimaku](https://jimaku.cc); titles, lists and characters from [AniList](https://anilist.co) and
+  [Kitsu](https://kitsu.app); title difficulty from [Jiten](https://jiten.moe) (CC BY-SA 4.0); online word audio from
+  JapanesePod101.
 - Videos come from your own Real-Debrid account through [Torrentio](https://torrentio.strem.fun). kumapie hosts no
   video and is not affiliated with any of these services.
 

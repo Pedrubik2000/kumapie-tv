@@ -47,7 +47,8 @@ object HubReports {
     class Outbox(private val dir: File) {
         fun put(o: JSONObject): File {
             dir.mkdirs()
-            val f = File(dir, "${System.currentTimeMillis()}-${o.optString("kind")}.json")
+            val now = System.currentTimeMillis()
+            val f = generateSequence(0) { it + 1 }.map { File(dir, "$now-${"%04d".format(it)}-${o.optString("kind")}.json") }.first { !it.exists() }
             return f.also { write(it, o.toString()) }
         }
 

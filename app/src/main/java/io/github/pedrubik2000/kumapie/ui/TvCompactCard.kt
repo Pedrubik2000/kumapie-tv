@@ -65,6 +65,7 @@ internal class TvCardState {
     var expanded by mutableStateOf(emptySet<Int>())
     var focus by mutableIntStateOf(-1)
     var unfolded by mutableStateOf<String?>(null)
+    var used by mutableStateOf<Headword?>(null)
     val stops get() = altStops(alts, expanded, more)
 
     fun reset() {
@@ -73,17 +74,21 @@ internal class TvCardState {
         expanded = emptySet()
         focus = -1
         unfolded = null
+        used = null
     }
 
-    fun focusedHead(): Headword? = stops.getOrNull(focus)?.hw
+    fun focusedHead(): Headword? = stops.getOrNull(focus)?.hw ?: used
 
-    fun focusedName(): String? = stops.getOrNull(focus)?.let { s -> s.hw?.let { if (s.group == OTHER_READINGS) it.reading else it.expression } }
+    fun focusedName(): String? = stops.getOrNull(focus)?.let { s -> s.hw?.let { if (s.group == OTHER_READINGS) it.reading else it.expression } } ?: used?.expression
+
+    fun isUsed(h: Headword) = used?.let(::altKey) == altKey(h)
 
     fun activate() {
         val stop = stops.getOrNull(focus) ?: return
         when {
             stop.group == MEANINGS -> { open = true; focus = -1 }
             stop.hw == null -> expanded += stop.group
+            !isUsed(stop.hw) -> { used = stop.hw; unfolded = null }
             else -> unfolded = altKey(stop.hw).takeIf { it != unfolded }
         }
     }
@@ -135,7 +140,7 @@ internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: 
             message != null -> Text(message, color = Colors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
             wide -> OpenBody(sections)
             else -> {
-                if (ui.alts?.shorter?.isNotEmpty() == true) Text(tr("not this word? shorter matches below ↓"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
+                if (ui.used == null && ui.alts?.shorter?.isNotEmpty() == true) Text(tr("not this word? shorter matches below ↓"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
                 if (ui.unfolded != null) Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty() + " · " + dictsLabel(sections.size), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                 else {

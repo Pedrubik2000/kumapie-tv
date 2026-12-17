@@ -33,7 +33,7 @@ internal fun altStops(alts: Alts?, expanded: Set<Int>, more: Boolean): List<AltS
     if (alts == null || alts.none) return emptyList()
     val stops = ArrayList<AltStop>()
     if (more) stops += AltStop(MEANINGS, null)
-    listOf(alts.shorter, alts.readings, alts.words).forEachIndexed { g, rows ->
+    listOf(LONGER to alts.longer, SHORTER to alts.shorter, OTHER_READINGS to alts.readings, OTHER_WORDS to alts.words).forEach { (g, rows) ->
         val (shown, hidden) = folded(rows, g in expanded)
         shown.forEach { stops += AltStop(g, it) }
         if (hidden > 0) stops += AltStop(g, null, rows.drop(shown.size))
@@ -43,11 +43,17 @@ internal fun altStops(alts: Alts?, expanded: Set<Int>, more: Boolean): List<AltS
 
 internal const val MEANINGS = -1
 
+internal const val SHORTER = 0
+
 internal const val OTHER_READINGS = 1
+
+internal const val OTHER_WORDS = 2
+
+internal const val LONGER = 3
 
 internal fun dictsLabel(n: Int) = if (n == 1) tr("1 dict") else tr("%d dicts", n)
 
-private fun altTitle(group: Int) = when (group) { 0 -> tr("Shorter"); OTHER_READINGS -> tr("Other readings"); else -> tr("Other words") }
+private fun altTitle(group: Int) = when (group) { LONGER -> tr("Longer"); SHORTER -> tr("Shorter"); OTHER_READINGS -> tr("Other readings"); else -> tr("Other words") }
 
 @Composable
 internal fun AltRows(ui: TvCardState, font: FontFamily?) {
@@ -65,15 +71,16 @@ internal fun AltRows(ui: TvCardState, font: FontFamily?) {
         val bg = Modifier.padding(top = 3.dp).then(if (on) Modifier.bringIntoViewRequester(shown) else Modifier).background(if (on) Colors.accent else block(6))
         if (s.hw == null) MoreRow(s.hidden.map { if (s.group == OTHER_READINGS) it.reading else it.expression }, ink, dim, bg)
         else if (on && ui.unfolded == altKey(s.hw)) Unfolded(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, bg)
-        else AltRow(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, ink, dim, bg)
+        else AltRow(s.hw, ui.info[altKey(s.hw)].orEmpty(), font, ink, dim, bg, ui.isUsed(s.hw))
     }
 }
 
 private fun pitchOf(h: Headword) = h.pitches.flatMap { it.second }.firstOrNull()
 
 @Composable
-private fun AltRow(h: Headword, sections: List<DictSection>, font: FontFamily?, ink: Color, dim: Color, modifier: Modifier) {
+private fun AltRow(h: Headword, sections: List<DictSection>, font: FontFamily?, ink: Color, dim: Color, modifier: Modifier, used: Boolean) {
     Row(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (used) Text("✓", color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Text(h.expression, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = font, maxLines = 1)
         if (h.reading != h.expression) PitchReading(h.reading, pitchOf(h), font, Modifier, 11.sp, dim)
         Text(sections.firstOrNull()?.lines?.firstOrNull().orEmpty().replace('\n', ' '), color = ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

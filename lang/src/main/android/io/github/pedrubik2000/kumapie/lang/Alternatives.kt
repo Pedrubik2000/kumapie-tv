@@ -4,8 +4,8 @@ import io.github.pedrubik2000.kumapie.data.Lang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class Alts(val readings: List<Headword>, val shorter: List<Headword>, val words: List<Headword>) {
-    val none get() = readings.isEmpty() && shorter.isEmpty() && words.isEmpty()
+class Alts(val readings: List<Headword>, val shorter: List<Headword>, val words: List<Headword>, val longer: List<Headword> = emptyList()) {
+    val none get() = readings.isEmpty() && shorter.isEmpty() && words.isEmpty() && longer.isEmpty()
 }
 
 private fun headwordsOf(terms: List<YomitanDictionaries.Term>) =
@@ -21,6 +21,13 @@ suspend fun alternatives(ja: Japanese, hw: Headword, surface: String, lemma: Str
     else ja.lookup(Tap(hw.reading, 0, hw.reading.length)).filter { it.expression != hw.expression && !JapaneseLookup.kana(it.expression) && it.reading == hw.reading }
     Alts(readings, shorter, words)
 }
+
+suspend fun longer(ja: Japanese, text: String, offset: Int, surface: String, hw: Headword): List<Headword> = withContext(Dispatchers.Default) {
+    longerThan(ja.yomitan.scan(Lang.JAPANESE, text.substring(offset.coerceIn(0, text.length))), surface, hw.expression)
+}
+
+fun longerThan(scanned: List<Pair<String, YomitanDictionaries.Term>>, surface: String, head: String): List<Headword> =
+    headwordsOf(scanned.filter { it.first.length > surface.length && it.second.expression != head }.sortedByDescending { it.first.length }.map { it.second })
 
 fun <T> folded(rows: List<T>, expanded: Boolean): Pair<List<T>, Int> =
     if (expanded || rows.size < 4) rows to 0 else rows.take(2) to rows.size - 2

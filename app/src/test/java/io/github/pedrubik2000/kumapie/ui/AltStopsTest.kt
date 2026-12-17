@@ -25,18 +25,30 @@ class AltStopsTest {
         assertEquals(2, stops.size)
     }
 
-    @Test fun okUnfoldsFoldsAndListsAll() {
+    @Test fun okUsesTheWordThenFoldsAndUnfoldsAndListsAll() {
         val ui = TvCardState()
         ui.alts = Alts(emptyList(), emptyList(), words("書ける", "欠ける", "駆ける", "賭ける"))
         ui.focus = 0
+        ui.activate()
+        assertEquals("書ける", ui.used?.expression)
+        assertNull(ui.unfolded)
         ui.activate()
         assertEquals("書ける|かける", ui.unfolded)
         ui.activate()
         assertNull(ui.unfolded)
         ui.focus = 2
-        assertNull(ui.focusedHead())
+        assertEquals("書ける", ui.focusedHead()?.expression)
         ui.activate()
         assertEquals(4, ui.stops.size)
         assertEquals("駆ける", ui.stops[2].hw?.expression)
+        ui.focus = -1
+        assertEquals("書ける", ui.focusedName())
+        ui.reset()
+        assertNull(ui.used)
+    }
+
+    @Test fun longerComesAboveShorter() {
+        val stops = altStops(Alts(emptyList(), words("書"), emptyList(), words("書き込む")), emptySet(), false)
+        assertEquals(listOf(LONGER, SHORTER), stops.map { it.group })
     }
 }

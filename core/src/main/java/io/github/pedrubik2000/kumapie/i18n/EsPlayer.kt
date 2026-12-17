@@ -145,6 +145,8 @@ internal val esPlayer: Map<String, String> = mapOf(
     "No entry in your dictionaries" to "Sin entrada en tus diccionarios",
     "Other readings" to "Otras lecturas",
     "Shorter" to "Más cortas",
+    "Longer" to "Más largas",
+    "Use this word" to "Usar esta palabra",
     "Other words" to "Otras palabras",
     "+%d more" to "+%d más",
     "Walk the rows" to "Recorrer filas",

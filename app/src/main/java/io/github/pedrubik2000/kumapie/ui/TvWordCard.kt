@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import io.github.pedrubik2000.kumapie.lang.minedNote
 import io.github.pedrubik2000.kumapie.lang.removeMined
 import io.github.pedrubik2000.kumapie.lang.alternatives
+import io.github.pedrubik2000.kumapie.lang.longer
+import io.github.pedrubik2000.kumapie.lang.Alts
+import io.github.pedrubik2000.kumapie.lang.PersonalDictionary
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -79,11 +82,14 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
     var status by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { ui.open = false; ui.more = false; ui.reset() } }
     val message = status ?: when { sections == null -> tr("Looking it up…"); sections?.isEmpty() == true -> tr("Not in your %s dictionaries.", ctl.lang.displayName); else -> null }
-    CompactCard(anchor, ui, rating, TvCardWord(hw?.expression ?: word.lemma.ifBlank { segment.text }, hw?.reading?.takeIf { it.isNotBlank() } ?: word.reading,
+    val used = ui.used
+    val head = used ?: hw
+    CompactCard(anchor, ui, rating, TvCardWord(head?.expression ?: word.lemma.ifBlank { segment.text }, head?.reading?.takeIf { it.isNotBlank() } ?: word.reading,
         ui.alts?.let { it.readings.isNotEmpty() || it.words.isNotEmpty() } == true, cardState(word, segment.text), settings.japaneseFont,
-        (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").trim(), hw?.pitches?.flatMap { it.second }?.firstOrNull(),
-        hw?.frequencies.orEmpty(), settings.frequencyStyle, ctl.episode.portraits[key],
-        hw?.terms?.flatMap { it.glossaries }?.firstNotNullOfOrNull { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.who(it.raw) }.orEmpty(), word.card != null && word.card != "u", TvMining.languages.of(ctl.lang).known.minedNote(key) != null), message, sections.orEmpty())
+        if (used != null) "" else (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").trim(), head?.pitches?.flatMap { it.second }?.firstOrNull(),
+        head?.frequencies.orEmpty(), settings.frequencyStyle, ctl.episode.portraits[key].takeIf { used == null },
+        head?.terms?.flatMap { it.glossaries }?.firstNotNullOfOrNull { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.who(it.raw) }.orEmpty(), word.card != null && word.card != "u", TvMining.languages.of(ctl.lang).known.minedNote(key) != null),
+        message, if (used != null) ui.info[altKey(used)].orEmpty() else sections.orEmpty())
     LaunchedEffect(picker.line, picker.seg) {
         ui.open = false
         ui.more = false
@@ -102,8 +108,11 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
         ui.more = moreMeanings(sections.orEmpty()) > 0
         if (found != null) {
             val lemma = ctl.scene.def(picker.line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word.lemma.takeIf { it.isNotBlank() } ?: key
-            val others = alternatives(TvMining.languages.japanese, found, segment.text, lemma)
-            ui.info = withContext(Dispatchers.IO) { (others.shorter + others.readings + others.words).associate { coroutineContext.ensureActive(); altKey(it) to dictSections(it, y.of(Lang.JAPANESE)) } }
+            val ja = TvMining.languages.japanese
+            val cue = ctl.scene.cues[picker.line]
+            val near = alternatives(ja, found, segment.text, lemma)
+            val others = Alts(near.readings, near.shorter, near.words, longer(ja, cue.text, cue.segments.take(picker.seg).sumOf { it.text.length }, segment.text, found))
+            ui.info = withContext(Dispatchers.IO) { (others.longer + others.shorter + others.readings + others.words).associate { coroutineContext.ensureActive(); altKey(it) to dictSections(it, y.of(Lang.JAPANESE)) } }
             ui.alts = others
         }
         android.util.Log.i("kumapie", "word card: found in ${tFound - t0} ms, readings ${tShown - tFound}, definition ${android.os.SystemClock.elapsedRealtime() - tShown}")
@@ -114,7 +123,7 @@ private fun dictSections(found: Headword, dicts: List<io.github.pedrubik2000.kum
     val byDict = LinkedHashMap<String, MutableList<String>>()
     for (t in found.terms) for (g in t.glossaries) byDict.getOrPut(g.dict) { ArrayList() }.let { if (g.raw !in it) it += g.raw }
     val budget = GlossaryNodes.Budget(GlossaryNodes.MAX_CARD_CHARS, GlossaryNodes.MAX_CARD_BLOCKS)
-    return DictOrder.sorted(byDict.keys.toList(), dicts.map { it.folder }, { t -> dicts.firstOrNull { it.title == t }?.folder.orEmpty() }, { it }).map { d ->
+    return DictOrder.sorted(byDict.keys.toList(), dicts.map { it.folder }, { t -> dicts.firstOrNull { it.title == t }?.folder.orEmpty() }, { it }).sortedBy { it != PersonalDictionary.TITLE }.map { d ->
         val blocks = byDict.getValue(d).flatMap { raw -> GlossaryNodes.build(raw, budget) }
         val tags = blocks.flatMap { b -> b.runs.filter { it.pill }.map { it.text.trim() } }.filter { it.isNotEmpty() }.distinct().take(MAX_TAGS).joinToString(", ")
         val lines = GlossaryNodes.meaningLines(blocks).filter { it != found.expression }

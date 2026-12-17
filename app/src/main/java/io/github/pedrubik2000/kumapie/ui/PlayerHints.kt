@@ -45,7 +45,7 @@ internal fun PlayerHints(ctl: SceneController, picker: WordPicker, rating: TvRat
         else -> null
     }
     val ok = card.stops.getOrNull(card.focus)?.let { s ->
-        when { s.group == MEANINGS -> "More meanings"; s.hw == null -> "Show all"; card.unfolded == altKey(s.hw) -> "Fold"; else -> "Unfold" }
+        when { s.group == MEANINGS -> "More meanings"; s.hw == null -> "Show all"; !card.isUsed(s.hw) -> "Use this word"; card.unfolded == altKey(s.hw) -> "Fold"; else -> "Unfold" }
     }
     val hints: List<Hint?> = when {
         rating.open -> listOf(backHint("Cancel"))

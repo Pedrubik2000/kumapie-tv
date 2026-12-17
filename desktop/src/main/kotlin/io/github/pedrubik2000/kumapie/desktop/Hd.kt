@@ -131,7 +131,13 @@ object Hd {
     fun openSettings() = settings.open()
 
     fun show(segments: List<String>, seg: Int, char: Int, x: Int, y: Int): Boolean {
-        if (!on || !ready || PcDicts.yomitan.all.value.none { it.enabled }) return false
+        val why = when {
+            !on -> "Hachidori is off in kumapie"
+            !ready -> "Hachidori is still starting" + (problem?.let { " ($it)" } ?: "")
+            PcDicts.yomitan.all.value.none { it.enabled } -> "no dictionary is on"
+            else -> null
+        }
+        if (why != null) { System.err.println("hachidori: popup not shown: $why"); return false }
         val sentence = segments.joinToString("")
         return pc.showPopup(sentence, segments.take(seg).sumOf { it.length } + char, x, y, true)
     }

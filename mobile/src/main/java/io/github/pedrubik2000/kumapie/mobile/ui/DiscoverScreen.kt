@@ -197,7 +197,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
                 val mark = if (watched) "✓" else if (ready) "▶" else ""
                 val blur = library.settings.blurUnwatched && !watched
                 val shared = peer[e.getString("id")]?.takeIf { from(e) == SharePick.From.PEER }
-                val badge = if (from(e) == SharePick.From.HERE) (if (e.getString("id") in subsReady) tr("Downloaded · subtitles ready") else tr("Downloaded")) else shared?.let(SharePick::badge)
+                val badge = if (from(e) == SharePick.From.HERE) (if (e.getString("id") in subsReady) tr("Subtitles ready") else tr("Downloaded")) else shared?.let(SharePick::badge)
                 val strip = @Composable { if (shared != null) ShareStrip(shared.id, { play(e) }, { Share.copy(context.applicationContext, shared) }, { copied++ }) }
                 Box {
                     if (row == null) Column(Modifier.width(if (wide) 296.dp else 240.dp)) {

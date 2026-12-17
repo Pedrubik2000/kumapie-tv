@@ -185,11 +185,11 @@ private fun HubRows() {
         while (PcHub.on) { asked = PcHub.asked(); paired = PcHub.paired(); kotlinx.coroutines.delay(2_000) }
     }
     Choice(tr("This PC is the main hub"), if (PcHub.on) tr("Other devices sync through this PC: pair them with %s", PcHub.addresses.joinToString(tr(" or ")))
-        else tr("Off: this PC syncs through the tablet"), if (PcHub.on) tr("On") else tr("Off")) { if (PcHub.on) PcHub.turnOff() else PcHub.turnOn() }
+        else tr("Off: this PC syncs through the tablet"), if (PcHub.on) tr("On") else tr("Off")) { if (PcHub.on) PcHub.turnOff() else PcHub.turnOn(lan = true) }
     if (PcHub.on) {
         if (open == false) Choice(tr("Windows firewall"), tr("Other devices can't reach this PC yet. Windows asks for permission once; the Wi-Fi must be a Private network."), tr("Allow")) {
             Firewall.allow()
-            scope.launch { repeat(40) { kotlinx.coroutines.delay(1_500); if (withContext(Dispatchers.IO) { Firewall.allowed() }) { open = true; return@launch } } }
+            scope.launch { repeat(40) { kotlinx.coroutines.delay(1_500); if (withContext(Dispatchers.IO) { Firewall.allowed() }) { open = true; PcHub.openLan(); return@launch } } }
         }
         asked.forEach { a ->
             Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,

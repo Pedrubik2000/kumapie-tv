@@ -142,9 +142,29 @@ object PcHub {
         }
     }
 
+    private const val LAN = "hub_lan"
+    private val storeFile get() = File(android.content.Context.dataDir, "hub/store.json")
+
+    var lanOpen by mutableStateOf(false)
+        private set
+
+    private fun othersPaired(): Boolean = runCatching {
+        JSONObject(storeFile.readText()).optJSONObject("peers")?.keys()?.asSequence().orEmpty()
+            .any { it != PcSync.peer.deviceName() && !it.endsWith(kumahub.srs.hub.HubServer.SIBLING) }
+    }.getOrDefault(false)
+
+    private fun lanWanted() = prefs.getBoolean(LAN, false) || othersPaired() || Firewall.allowed()
+
+    fun openLan() {
+        prefs.edit().putBoolean(LAN, true).apply()
+        if (on && !lanOpen) scope.launch { hub?.stop(); hub = null; opened() }
+    }
+
     private fun open() {
         if (hub != null) return
-        val h = kumahub.srs.hub.LocalHub(File(android.content.Context.dataDir, "hub/store.json"), PcSync.peer.deviceName(), SyncProtocol.KUMAPIE,
+        val lan = lanWanted()
+        android.util.Log.i("kumapie", "hub: listening on " + if (lan) "the network" else "this PC only (no device paired, no firewall rule yet)")
+        val h = kumahub.srs.hub.LocalHub(storeFile, PcSync.peer.deviceName(), SyncProtocol.KUMAPIE, bind = if (lan) null else java.net.InetAddress.getLoopbackAddress(),
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
             cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() },
             setup = { device, secrets, sig, body -> setup.serve(secrets, device, sig, body) { kumahub.setup.SetupCopy.read(io.github.pedrubik2000.kumapie.lang.SetupParts.build(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all)) } })
@@ -154,6 +174,7 @@ object PcHub {
         h.server.relayHachidori()
         h.start()
         hub = h
+        lanOpen = lan
         if (!(PcSync.peer.paired() && PcSync.peer.hub() == loopback && h.store.secretOf(PcSync.peer.deviceName()) == PcSync.prefsForHub.get(PeerSync.SECRET))) h.join(PcSync.peer)
         PcSync.syncNow()
     }
@@ -180,8 +201,9 @@ object PcHub {
         }
     }
 
-    fun turnOn() {
-        if (on) return
+    fun turnOn(lan: Boolean = false) {
+        if (lan) prefs.edit().putBoolean(LAN, true).apply()
+        if (on) { if (lan) openLan(); return }
         on = true
         scope.launch {
             val p = PcSync.prefsForHub
@@ -198,6 +220,7 @@ object PcHub {
         scope.launch {
             hub?.stop()
             hub = null
+            lanOpen = false
             prefs.edit().putBoolean(KEY, false).apply()
             val p = PcSync.prefsForHub
             val back = SAVED.associateWith { p.get("$TABLET.$it") }
@@ -239,7 +262,15 @@ object PcHub {
 object Firewall {
     private const val RULE = "kumapie hub"
 
+    private const val RULES = "SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules"
+
+    fun ruled(rules: Collection<Any?>): Boolean = rules.any { r -> (r as? String)?.let { "|Name=$RULE|" in it && "|Action=Allow|" in it && "|Active=TRUE|" in it } == true }
+
     fun allowed(): Boolean = runCatching {
+        ruled(com.sun.jna.platform.win32.Advapi32Util.registryGetValues(com.sun.jna.platform.win32.WinReg.HKEY_LOCAL_MACHINE, RULES).values)
+    }.getOrElse { asked() }
+
+    private fun asked(): Boolean = runCatching {
         ProcessBuilder("netsh", "advfirewall", "firewall", "show", "rule", "name=$RULE").redirectErrorStream(true).start()
             .let { p -> p.inputStream.readAllBytes(); p.waitFor() == 0 }
     }.getOrDefault(false)

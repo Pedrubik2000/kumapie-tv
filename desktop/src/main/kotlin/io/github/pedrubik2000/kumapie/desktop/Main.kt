@@ -45,6 +45,7 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
     if (!Single.first()) return
     logToFile()
+    Runtime.getRuntime().addShutdownHook(Thread(::endChildren, "end-children"))
     Look.apply()
     Setup.open = Setup.due(Settings(android.content.Context()))
     PcHub.start()
@@ -90,6 +91,17 @@ private fun logToFile() = runCatching {
     println("--- kumapie ${System.getProperty("jpackage.app-version") ?: "dev"} started ${java.time.LocalDateTime.now()} on ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
 }
 
+private const val CHILD_GRACE_MS = 1_500L
+
+internal fun endChildren(grace: Long = CHILD_GRACE_MS) {
+    val until = System.currentTimeMillis() + grace
+    while (System.currentTimeMillis() < until && ProcessHandle.current().descendants().anyMatch { it.isAlive }) Thread.sleep(100)
+    ProcessHandle.current().descendants().filter { it.isAlive }.forEach { p ->
+        println("kumapie: ending ${p.info().command().orElse("?").substringAfterLast('\\')} (pid ${p.pid()}) left at exit")
+        p.destroyForcibly()
+    }
+}
+
 private fun androidx.compose.ui.window.ApplicationScope.quit() {
     Thread({ Thread.sleep(3000); println("kumapie: exit still running after 3 s, forcing it"); kotlin.system.exitProcess(0) }, "quit-watchdog").apply { isDaemon = true }.start()
     exitApplication()
@@ -99,7 +111,7 @@ private fun androidx.compose.ui.window.ApplicationScope.quit() {
 private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boolean) {
     var open by remember { mutableStateOf(shown || !Background.on) }
     androidx.compose.runtime.LaunchedEffect(Single.asked) { if (Single.asked > 0) open = true }
-    val state = rememberWindowState(width = 1600.dp, height = 900.dp)
+    val state = rememberWindowState(size = firstSize())
     if (Background.on) Tray(TrayIcon, tooltip = tr("kumapie: syncing"), onAction = { open = true }) {
         Item(tr("Open kumapie")) { open = true }
         Item(tr("Quit")) { quit() }
@@ -109,7 +121,7 @@ private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boo
         println("kumapie: close request, background=${Background.on}")
         if (Background.on) { if (fullScreen) toggleFullscreen(); open = false } else quit()
     }, title = "kumapie", state = state, onPreviewKeyEvent = { e ->
-        keys?.invoke(e) == true || e.type == KeyEventType.KeyDown && when {
+        HdPrep.covering || keys?.invoke(e) == true || e.type == KeyEventType.KeyDown && when {
             e.key == Key.F11 -> { toggleFullscreen(); true }
             e.key == Key.Escape && fullScreen -> { toggleFullscreen(); true }
             else -> false
@@ -119,8 +131,31 @@ private fun androidx.compose.ui.window.ApplicationScope.KumapieWindow(shown: Boo
         androidx.compose.runtime.LaunchedEffect(Single.asked) {
             if (Single.asked > 0) { window.extendedState = window.extendedState and java.awt.Frame.ICONIFIED.inv(); window.toFront(); window.requestFocus() }
         }
-        App()
+        Box(Modifier.fillMaxSize()) {
+            App()
+            HdPrepCover()
+        }
     }
+}
+
+private const val DESIGN_W = 1600f
+private const val DESIGN_H = 900f
+private const val FIT_H = 820f
+private const val SHRINK_BELOW = 0.95f
+private const val SHRINK_MIN = 0.6f
+private const val SCREEN_SHARE = 0.94f
+
+internal fun fitted(screenW: Float, screenH: Float) = androidx.compose.ui.unit.DpSize(
+    minOf(DESIGN_W, screenW * SCREEN_SHARE).dp, minOf(DESIGN_H, screenH * SCREEN_SHARE).dp)
+
+private fun firstSize(): androidx.compose.ui.unit.DpSize = runCatching {
+    val r = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    fitted(r.width.toFloat(), r.height.toFloat())
+}.getOrDefault(androidx.compose.ui.unit.DpSize(DESIGN_W.dp, DESIGN_H.dp))
+
+internal fun uiScale(w: Float, h: Float): Float {
+    val small = minOf(w / DESIGN_W, h / FIT_H)
+    return if (small < SHRINK_BELOW) small.coerceAtLeast(SHRINK_MIN) else (w / DESIGN_W).coerceIn(1f, 1.6f)
 }
 
 private var restore: Triple<Int, com.sun.jna.platform.win32.WinDef.RECT, Boolean>? = null
@@ -189,7 +224,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
     val base = androidx.compose.ui.platform.LocalDensity.current
-    val scale = (maxWidth.value / 1600f).coerceIn(1f, 1.6f)
+    val scale = uiScale(maxWidth.value, maxHeight.value)
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale)) {
     Box(Modifier.fillMaxSize()) {
         val s = screen

@@ -76,6 +76,7 @@ object Hd {
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
         pc.onPopupFrame = HdImage::take
         pc.onPopupCursor = HdImage::cursor
+        if (on) HdPrep.watch(File(home, "jcef"))
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie", imagePopup = true)
         CardsTo.route()
         ready = true

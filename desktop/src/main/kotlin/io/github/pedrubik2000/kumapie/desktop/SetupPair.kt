@@ -44,7 +44,7 @@ internal fun DevicesStep(stage: Int, setStage: (Int) -> Unit, from: String?, joi
                 Button(tr("Keep %s", from ?: tr("it")), primary = true) { next() }
             }
             Tile(tr("Make this PC the main device"), false, null, tr("This PC then has to stay on. Then pair your other devices with this PC (%s) in their sync settings.", PcHub.addresses.joinToString(tr(" or ")))) {
-                Button(tr("Make this PC main")) { PcHub.turnOn(); next() }
+                Button(tr("Make this PC main")) { PcHub.turnOn(lan = true); next() }
             }
         }
     }

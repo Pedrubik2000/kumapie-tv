@@ -94,7 +94,7 @@ object Plays {
     fun of(live: LiveLines, show: String, episode: Int?, video: String, addon: String, jimakuFile: String, addonEnglish: Boolean,
            length: Double?, nudge: Double, errors: List<String>, at: Long = System.currentTimeMillis(), audio: String = live.audio): Play {
         val subtitles = when (live.source) {
-            "jimaku" -> "Jimaku " + SubReports.fileName(jimakuFile).ifEmpty { "?" }
+            "jimaku" -> SubReports.fileName(jimakuFile).ifEmpty { null }?.let { "Jimaku $it" } ?: "subtitle file"
             "file" -> "embedded " + live.textTrack.ifEmpty { "track" }
             else -> "none"
         }

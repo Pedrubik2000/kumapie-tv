@@ -228,7 +228,6 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         io.github.pedrubik2000.kumapie.lang.Plays.current = play
         onDispose {
             if (io.github.pedrubik2000.kumapie.lang.Plays.current === play) io.github.pedrubik2000.kumapie.lang.Plays.current = null
-            runCatching { PcPlays.played(play()) }
         }
     }
     LaunchedEffect(Unit) {
@@ -316,6 +315,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             ctl.tick()
             ctl.report()
             backend.leave(ctl.position, player.duration)
+            runCatching { PcPlays.played(play()) }.onFailure { System.err.println("kumapie: play log: $it") }
             picker.release()
             player.release()
             fit?.close()

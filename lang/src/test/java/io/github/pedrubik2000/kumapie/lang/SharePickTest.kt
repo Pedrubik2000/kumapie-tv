@@ -38,6 +38,14 @@ class SharePickTest {
         assertEquals(3, DictTake.placeLikeThem(mine, d("X", "de"), s("X"), theirs))
     }
 
+    @Test fun anOlderRevisionOfADictionaryIHaveIsNotOffered() {
+        val url = "https://example.org/jmdict/index.json"
+        val mine = listOf(YomitanDictionaries.Dict("JMdict.2026-12-17", "JMdict [2026-12-17]", "ja", "", 1, 0, 0, 0, indexUrl = url))
+        fun s(folder: String, title: String, index: String?) = ShareClient.Dict(folder, title, 1, org.json.JSONObject().put("indexUrl", index ?: ""))
+        val theirs = listOf(s("JMdict.2026-12-12", "JMdict [2026-12-12]", url), s("KANJIDIC", "KANJIDIC", null))
+        assertEquals(listOf("KANJIDIC"), DictTake.missing(mine, theirs).map { it.folder })
+    }
+
     @Test fun deleteWatchedSkipsTheOpenEpisode() {
         val root = Files.createTempDirectory("open").toFile()
         val store = SavedEpisodes(root)

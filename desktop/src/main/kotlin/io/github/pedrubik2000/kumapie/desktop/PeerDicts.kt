@@ -33,7 +33,7 @@ import kumahub.srs.PeerSync
 internal fun PeerDicts() {
     val peer = PcSync.peer
     val secret = PcSync.prefsForHub.get(PeerSync.SECRET)
-    if (!peer.paired() || secret.isNullOrBlank()) return
+    if (PcHub.on || !peer.paired() || secret.isNullOrBlank()) return
     if (DictsCopy.line.isNotEmpty()) Line(DictsCopy.line, Look.body.copy(color = Look.muted, fontSize = 13.sp), Modifier.padding(bottom = 8.dp), maxLines = 3)
     val dicts = PcDicts.yomitan
     val scope = rememberCoroutineScope()
@@ -77,7 +77,7 @@ object DictsCopy {
     private var job: kotlinx.coroutines.Job? = null
 
     fun start() {
-        if (job?.isActive == true) return
+        if (job?.isActive == true || PcHub.on) return
         val peer = PcSync.peer
         val secret = PcSync.prefsForHub.get(PeerSync.SECRET) ?: return
         val hub = peer.hub()

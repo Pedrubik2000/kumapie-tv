@@ -8,7 +8,10 @@ import java.util.zip.ZipInputStream
 
 object DictTake {
     fun missing(mine: List<YomitanDictionaries.Dict>, theirs: List<ShareClient.Dict>): List<ShareClient.Dict> =
-        theirs.filter { t -> t.extra != null && mine.none { it.folder == t.folder || it.title == t.title } }
+        theirs.filter { t ->
+            val url = t.extra?.optString("indexUrl")?.takeIf { it.isNotBlank() }
+            t.extra != null && mine.none { it.folder == t.folder || it.title == t.title || (url != null && it.indexUrl == url) }
+        }
 
     fun take(dicts: YomitanDictionaries, address: String, me: String, secret: String, d: ShareClient.Dict, theirs: List<ShareClient.Dict>, progress: (Long, Long) -> Unit) {
         val meta = DictJson.fromJson(d.extra ?: throw IOException("no details for ${d.title}"))

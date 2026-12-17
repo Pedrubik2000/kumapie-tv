@@ -105,7 +105,7 @@ class StreamActivity : ComponentActivity() {
         val s = remember(p) {
             io.github.pedrubik2000.kumapie.lang.AloneStream(settings.prefs, io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs), p, id,
                 link.getQueryParameter("type") ?: "series", show, link.getQueryParameter("title") ?: show,
-                start.url, link.getQueryParameter("file").orEmpty(), keepsPlace = !intent.hasExtra(AT)) { note = it }
+                start.url, link.getQueryParameter("file").orEmpty(), keepsPlace = !intent.hasExtra(AT)) { note = it }.also { io.github.pedrubik2000.kumapie.lang.PcReports.ready(applicationContext); it.addon = link.getQueryParameter("addon").orEmpty() }
         }
         val live = s.live
         val started = io.github.pedrubik2000.kumapie.ui.rememberReady(p, torrent, shown != null || live.noLines, note != null, switch.hz != null)
@@ -117,6 +117,7 @@ class StreamActivity : ComponentActivity() {
                     reconnecting = false
                     if (!io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(p, e)) {
                         note = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
+                        s.failed("video: " + (e.cause?.message ?: e.message ?: e.errorCodeName))
                         if (!startedNow && s.keepsPlace) settings.prefs.forgetFile(id)
                         if (torrent && !startedNow) io.github.pedrubik2000.kumapie.torrent.TorrentEngine.playerFailed(note.orEmpty())
                         if (io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(start.url)) scope.launch {

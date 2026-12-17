@@ -94,6 +94,21 @@ class LiveLines(
 
     @Volatile var japaneseRefs = false
 
+    @Volatile var fitHow = ""
+        private set
+    @Volatile var fitMs: Long? = null
+        private set
+    @Volatile var textTrack = ""
+        private set
+    @Volatile var audio = ""
+        private set
+    private val runAt = System.currentTimeMillis()
+
+    private fun landed(how: String) {
+        fitHow = how
+        fitMs = System.currentTimeMillis() - runAt
+    }
+
     private val lead get() = if (needJimaku && !japaneseRefs) LineFit.LEAD_IN else 0.0
 
     private fun led(pieces: List<Pair<Double, Double?>>) = pieces.map { (at, o) -> at to o?.plus(lead) }
@@ -116,6 +131,9 @@ class LiveLines(
         android.util.Log.i("LiveLines", "text tracks: " + tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.joinToString { g ->
             (0 until g.length).joinToString { "${g.getTrackFormat(it).language} '${g.getTrackFormat(it).label.orEmpty()}'" } } +
             "; fit listens to " + dialogue(tracks)?.let { (g, i) -> "'${g.getTrackFormat(i).label.orEmpty()}'" })
+        textTrack = dialogue(tracks)?.let { (g, i) -> trackName(g.getTrackFormat(i)) }.orEmpty()
+        audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+            .flatMap { g -> (0 until g.length).filter(g::isTrackSelected).map { g.getTrackFormat(it).language.orEmpty() } }.firstOrNull { it.isNotEmpty() }.orEmpty()
         englishTrack = needJimaku && dialogue(tracks)?.let { (g, i) -> g.getTrackFormat(i).let { f -> f.language.orEmpty().startsWith("en") || f.label.orEmpty().contains("english", true) } } == true
         tracksKnown = true
         if (stopWhenKnown && !canFit) stop()
@@ -175,7 +193,7 @@ class LiveLines(
                 val (to, whole) = starts to seeded
                 val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LineFit.first(all, to, whole) }
                 if (whole) { pieced = all.size; if (f.pieces == null) otherCut = true else pieces = led(f.pieces) }
-                f.offset?.plus(lead)?.let { if (LineFit.replaceable(hand(), offset, guess)) offset = it; fitted = it; android.util.Log.i("LiveLines", "fitted $it s from ${refs.size} lines") }
+                f.offset?.plus(lead)?.let { if (LineFit.replaceable(hand(), offset, guess)) offset = it; fitted = it; landed((if (whole) "video's own lines" else "lines heard") + ", ${all.size}"); android.util.Log.i("LiveLines", "fitted $it s from ${refs.size} lines") }
             }
             if (fitted == null && !triedOthers && refs.size >= OTHERS_AFTER) {
                 triedOthers = true
@@ -191,7 +209,7 @@ class LiveLines(
                     starts = said(other)
                     lines = other
                     if (LineFit.replaceable(hand(), offset, guess)) offset = f
-                    fitted = f
+                    fitted = f; landed("Jimaku file ${i + 1}, ${all.size} lines")
                     switched(other)
                     break
                 }
@@ -217,6 +235,12 @@ class LiveLines(
             .flatMap { g -> (0 until g.length).map { g to it } }
             .filter { (g, i) -> g.getTrackFormat(i).let { f -> f.selectionFlags and C.SELECTION_FLAG_FORCED == 0 && !notDialogue(f.label.orEmpty()) } }
             .maxByOrNull { (g, i) -> if (g.getTrackFormat(i).language.orEmpty().startsWith("ja")) 1 else 0 }
+
+        fun trackName(f: androidx.media3.common.Format): String {
+            val picture = f.sampleMimeType in setOf(androidx.media3.common.MimeTypes.APPLICATION_PGS, androidx.media3.common.MimeTypes.APPLICATION_DVBSUBS,
+                androidx.media3.common.MimeTypes.APPLICATION_VOBSUB)
+            return listOf(f.language.orEmpty(), f.label?.let { "'$it'" }.orEmpty(), if (picture) "picture" else "text").filter { it.isNotEmpty() }.joinToString(" ")
+        }
 
         fun notDialogue(label: String) = Regex("""sign|song|forced|karaoke|\bop\b|\bed\b""",RegexOption.IGNORE_CASE).containsMatchIn(label)
 

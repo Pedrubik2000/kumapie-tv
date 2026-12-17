@@ -18,7 +18,7 @@ sealed interface StreamStart {
         suspend fun picked(d: Discovery, title: Found, id: String, name: String, f: JSONObject, kept: Boolean?): Pair<Map<String, String>, List<Found>?> {
             val list = if (kept == true) null else runCatching { d.save(title, true) }.getOrNull()
             return mapOf("lang" to "ja", "type" to title.type, "id" to id, "url" to f.getString("url"), "file" to f.optString("file"),
-                "title" to name, "show" to title.name) to list
+                "title" to name, "show" to title.name, "addon" to f.optString("short")) to list
         }
     }
 }

@@ -96,7 +96,8 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     val s = remember {
         alone?.let { io.github.pedrubik2000.kumapie.lang.AloneStream(library.settings.prefs,
             library.discovery as? io.github.pedrubik2000.kumapie.data.Addons, player, query["id"].orEmpty(), query["type"] ?: "series",
-            query["show"].orEmpty(), query["title"].orEmpty(), it.url, file) { e -> error = e } }
+            query["show"].orEmpty(), query["title"].orEmpty(), it.url, file) { e -> error = e }.also { a ->
+                io.github.pedrubik2000.kumapie.lang.PcReports.ready(context); a.addon = query["addon"].orEmpty() } }
     }
     val live = remember { s?.live ?: LiveLines(player) { emptyList() } }
     DisposableEffect(Unit) { onDispose { s?.leave(); s?.close() } }
@@ -126,6 +127,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
                 if (io.github.pedrubik2000.kumapie.player.DecodeRetry.recovered(player, e)) return
                 val said = tr("The video stopped: %1\$s", e.cause?.message ?: e.message ?: e.errorCodeName)
+                s?.failed("video: " + (e.cause?.message ?: e.message ?: e.errorCodeName))
                 if (io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) {
                     scope.launch { io.github.pedrubik2000.kumapie.lang.SharePeer.source(context.applicationContext, library.discovery).after(query)?.let(onNext) ?: run { error = said; videoFailed = true } }
                     return

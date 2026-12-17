@@ -12,7 +12,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-class PcFit(private val prefs: SharedPreferences, id: String, key: String, show: String, episode: Int?, file: String, songs: Boolean, lines: List<Jimaku.Line>) {
+class PcFit(private val prefs: SharedPreferences, private val id: String, key: String, private val show: String, private val episode: Int?, private val file: String,
+            private val songs: Boolean, lines: List<Jimaku.Line>) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val live = LiveLines(null, jimaku = { lines.map { Triple(it.start, it.end, it.text) } }, others = { skip ->
         Jimaku.lines(key, show, null, episode, file, skip, songs = songs, id = id, prefs = prefs).map { Triple(it.start, it.end, it.text) }
@@ -50,6 +51,9 @@ class PcFit(private val prefs: SharedPreferences, id: String, key: String, show:
         fitter.built = fitted
         fitter.save()
     }
+
+    fun play(video: String, length: Double?, audio: String, errors: List<String>) = io.github.pedrubik2000.kumapie.lang.Plays.of(live, show, episode, video, "",
+        Jimaku.inUse(show, null, episode, file, songs), false, length, FitKeys.nudge(prefs, id), errors, audio = audio)
 
     private val closed = java.util.concurrent.atomic.AtomicBoolean()
 

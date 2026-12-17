@@ -36,24 +36,29 @@ internal fun SubReportDialog(ctl: SceneController, prefs: SharedPreferences, shi
     var phase by remember { mutableStateOf("ask") }
     val report = remember { SubReports.of(ctl, prefs, shift) }
     val env = remember { CrashCollector.env(context, "mobile", BuildConfig.VERSION_NAME) }
+    val scope = rememberCoroutineScope()
     LookSheet({ if (phase != "sending") close() }, androidx.compose.material3.rememberModalBottomSheetState(
         skipPartiallyExpanded = true, confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || phase != "sending" })) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("Report the subtitle timing of this episode to your PC?"), color = Colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text(when (phase) {
-                "ask" -> tr("Sends the title, episode, subtitle file, the shifts and the lines on screen, nothing else.")
+                "ask" -> tr("Sends the title, episode, video source, subtitle file, how they were fitted, the lines on screen and your last plays, nothing else.")
                 "sending" -> tr("Sending…")
-                else -> tr("Open a ready-filled GitHub issue to send the report.")
+                else -> if (phase.startsWith("http")) tr("Open a ready-filled GitHub issue to send the report.") else phase
             }, color = Colors.dim, fontSize = 14.sp)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (phase == "ask") Pill(tr("Not now"), close)
                 when (phase) {
                     "ask" -> Pill(tr("Send"), {
                         phase = "sending"
-                        phase = SubReports.send(report, env).issue
+                        scope.launch {
+                            phase = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                SubReports.send(report, env) { io.github.pedrubik2000.kumapie.lang.PcReports.send(context, report, env) }
+                            }.let { it.said ?: it.issue }
+                        }
                     }, primary = true)
                     "sending" -> Unit
-                    else -> Pill(tr("Open the GitHub issue"), {
+                    else -> if (!phase.startsWith("http")) Pill(tr("Close"), close, primary = true) else Pill(tr("Open the GitHub issue"), {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(phase)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         close()
                     }, primary = true)

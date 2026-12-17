@@ -202,8 +202,11 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     fun report() {
         val env = io.github.pedrubik2000.kumapie.lang.CrashEnv("pc", System.getProperty("os.name").orEmpty(), System.getProperty("os.version").orEmpty(), System.getProperty("os.arch").orEmpty(),
             "desktop", System.getProperty("jpackage.app-version") ?: "dev")
-        browse(io.github.pedrubik2000.kumapie.lang.SubReports.send(io.github.pedrubik2000.kumapie.lang.SubReports.of(ctl, settings.prefs), env).issue)
-        say(tr("Opened a ready-filled report in your browser"))
+        val r = io.github.pedrubik2000.kumapie.lang.SubReports.of(ctl, settings.prefs)
+        scope.launch {
+            val d = withContext(Dispatchers.IO) { io.github.pedrubik2000.kumapie.lang.SubReports.send(r, env) { PcPlays.report(r, env) } }
+            if (d.said != null) say(d.said, 4_000L) else { browse(d.issue); say(tr("Opened a ready-filled report in your browser")) }
+        }
     }
     fun slow() { ctl.toggleSlow(); say(if (ctl.slow) tr("Speed 0.75×") else tr("Speed 1×")) }
     fun mode(m: io.github.pedrubik2000.kumapie.data.Subtitles) { ctl.changeSubtitles(m); say(tr("Subtitles: ") + tr(MENU_MODES.first { it.first == m }.second)) }
@@ -211,9 +214,26 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     fun skip(s: io.github.pedrubik2000.kumapie.player.Song) { ctl.seekTo(s.end); say(if (s.ending) tr("Ending skipped") else tr("Intro skipped")) }
     val actions = MenuActions(::togglePause, ::togglePrimed, ::nudge, ::resetTiming, ::slow, ::mode, { player.setAudio(it) }, ::replay, ::report, ::skip)
 
+    val errors = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
+    val play = remember {
+        {
+            val length = player.duration.takeIf { it > 0 }?.div(1000.0)
+            val audio = player.audioTracks.firstOrNull { it.first == player.audioTrack }?.second.orEmpty()
+            fit?.play(episode.video, length, audio, errors) ?: io.github.pedrubik2000.kumapie.lang.Plays.of(io.github.pedrubik2000.kumapie.player.LiveLines(null) { emptyList() },
+                episode.show, io.github.pedrubik2000.kumapie.lang.FitKeys.episodeNumber(episode.id), episode.video, "", "", false, length, 0.0, errors, audio = audio)
+        }
+    }
+    DisposableEffect(Unit) {
+        PcPlays.ready()
+        io.github.pedrubik2000.kumapie.lang.Plays.current = play
+        onDispose {
+            if (io.github.pedrubik2000.kumapie.lang.Plays.current === play) io.github.pedrubik2000.kumapie.lang.Plays.current = null
+            runCatching { PcPlays.played(play()) }
+        }
+    }
     LaunchedEffect(Unit) {
         player.open(episode.video)
-        if (kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.seekable) delay(50) } == null) { failed = true; backend.opened(false, 0); return@LaunchedEffect }
+        if (kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.seekable) delay(50) } == null) { errors += "video: didn't open in 15 s"; failed = true; backend.opened(false, 0); return@LaunchedEffect }
         backend.opened(true, player.duration)
         player.volume = volume
         player.loadAudio(pickJapanese = true)

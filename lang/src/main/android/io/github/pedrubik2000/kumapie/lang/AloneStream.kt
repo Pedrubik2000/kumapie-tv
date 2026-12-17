@@ -28,7 +28,7 @@ class AloneStream(
 
     val live = LiveLines(player, jimaku = {
         runCatching { Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, duration = ::duration, songs = songs, id = id, prefs = prefs) }
-            .onFailure { onError(it.message) }.getOrDefault(emptyList()).map { Triple(it.start, it.end, it.text) }
+            .onFailure { failed(it.message); onError(it.message) }.getOrDefault(emptyList()).map { Triple(it.start, it.end, it.text) }
     }, others = { skip ->
         Jimaku.lines(prefs.getString("jimaku_key", "").orEmpty(), show, null, episodeNumber(id), file, skip, songs = songs, id = id, prefs = prefs).map { Triple(it.start, it.end, it.text) }
     }, switched = { l -> Jimaku.keep(show, null, episodeNumber(id), file, l.map { Jimaku.Line(it.first, it.second, it.third) }, fitted = true, songs = songs) })
@@ -43,14 +43,32 @@ class AloneStream(
         url
     }
 
+    private val current: () -> Play = { play() }
+
     init {
+        Plays.current = current
         fit.start(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO), video, resolve = ::local) { index ->
             android.util.Log.i("kumapie", "mkv index: " + index.starts.size + " line starts, " + index.frameRate + " fps, " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms after open")
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { frameRate.value = index.frameRate }
         }
     }
 
-    fun close() = fit.close()
+    private val errors = java.util.concurrent.CopyOnWriteArrayList<String>()
+    @Volatile private var lengthS: Double? = null
+    var addon = ""
+
+    fun failed(message: String?) { message?.takeIf { it.isNotBlank() }?.let(errors::add) }
+
+    fun play(): Play = Plays.of(live, show, episodeNumber(id), video, addon,
+        Jimaku.inUse(show, null, episodeNumber(id), file, songs), addonPlaced, lengthS, nudge(prefs, id), errors)
+
+    private val recorded = java.util.concurrent.atomic.AtomicBoolean()
+
+    fun close() {
+        fit.close()
+        if (Plays.current === current) Plays.current = null
+        if (!recorded.getAndSet(true)) runCatching { Plays.sink?.invoke(play()) }
+    }
 
     private suspend fun waitForFit() {
         step.value = tr("Aligning subtitles…")
@@ -93,6 +111,7 @@ class AloneStream(
     }
 
     suspend fun build(context: android.content.Context, languages: Languages, duration: Double, position: () -> Double, onWait: () -> Unit): EpisodeDetail {
+        if (duration > 0) lengthS = duration
         waitForFit()
         stage.value = Stage.WORDS
         val tLines = android.os.SystemClock.elapsedRealtime()
@@ -165,6 +184,7 @@ class AloneStream(
     }
 
     fun savePlace(positionMs: Long, durationMs: Long) {
+        if (durationMs > 0) lengthS = durationMs / 1000.0
         if (!keepsPlace || !worthSaving(positionMs, durationMs)) return
         lastMs = positionMs
         lastDurationMs = durationMs

@@ -82,13 +82,16 @@ internal fun TvCrashDialog(send: suspend () -> Delivery, mark: () -> Unit, close
                             Button(onClick = {
                                 mark()
                                 phase = "sending"
-                                scope.launch { phase = send().issue }
+                                scope.launch { phase = send().let { it.said ?: it.issue } }
                             }, modifier = Modifier.focusRequester(focus)) { Caps(tr("Send"), fontSize = 16.sp) }
                             Button(onClick = no) { Caps(tr("Not now"), fontSize = 16.sp) }
                         }
                     }
                     "sending" -> Text(tr("Sending…"), color = Colors.text, fontSize = 20.sp)
-                    else -> Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    else -> if (!p.startsWith("http")) Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(p, color = Colors.text, fontSize = 20.sp)
+                        Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Caps(tr("Close"), fontSize = 16.sp) }
+                    } else Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Text(tr("Scan with your phone to open a ready-filled GitHub issue."), color = Colors.text, fontSize = 20.sp)
                             Button(onClick = close, modifier = Modifier.focusRequester(focus)) { Caps(tr("Close"), fontSize = 16.sp) }

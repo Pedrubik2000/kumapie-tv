@@ -9,11 +9,12 @@ data class ReportCue(val start: Double, val end: Double, val text: String)
 data class SubReport(
     val title: String, val titleId: String, val anilist: Int?, val episode: Int?, val source: String, val videoFile: String,
     val shift: Double, val nudge: Double, val savedKey: String, val position: Double,
-    val now: ReportCue?, val next: List<ReportCue>, val media: String,
+    val now: ReportCue?, val next: List<ReportCue>, val media: String, val play: Play? = null,
 )
 
 object SubReports {
     private const val TEXT_MAX = 120
+    private const val PLAY_MIN = 60
 
     private fun clean(s: String) = CrashReports.scrub(s).take(TEXT_MAX)
 
@@ -34,7 +35,7 @@ object SubReports {
         return prefs.getString("anilist_of_kitsu_" + titleId.removePrefix("kitsu:").substringBefore(':'), null)?.toIntOrNull()
     }
 
-    fun of(ctl: SceneController, prefs: SharedPreferences, shift: Double? = null): SubReport {
+    fun of(ctl: SceneController, prefs: SharedPreferences, shift: Double? = null, play: Play? = Plays.now()): SubReport {
         val id = ctl.episode.id
         val file = prefs.getString(FitKeys.fileKey(id), "").orEmpty()
         val key = FitKeys.offKey(id, file)
@@ -44,7 +45,17 @@ object SubReports {
             anilistOf(prefs, id),
             FitKeys.episodeNumber(id), if (io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(id)) "jimaku" else "pc", fileName(file),
             shift ?: prefs.getFloat(key, 0f).toDouble(), FitKeys.nudge(prefs, id), clean(key),
-            ctl.position, now, next, mediaName(ctl.episode.video))
+            ctl.position, now, next, mediaName(ctl.episode.video), play)
+    }
+
+    fun json(r: SubReport, e: CrashEnv, plays: org.json.JSONArray, at: Long = System.currentTimeMillis()): org.json.JSONObject {
+        fun c(x: ReportCue) = org.json.JSONObject().put("start", x.start).put("end", x.end).put("text", x.text)
+        return org.json.JSONObject().put("kind", "timing").put("at", at).put("app", e.app).put("version", e.version).put("model", e.model)
+            .put("title", r.title).put("titleId", r.titleId).put("anilist", r.anilist ?: org.json.JSONObject.NULL).put("episode", r.episode ?: org.json.JSONObject.NULL)
+            .put("source", r.source).put("videoFile", r.videoFile).put("video", r.media).put("key", r.savedKey)
+            .put("shift", r.shift).put("nudge", r.nudge).put("position", r.position)
+            .put("now", r.now?.let(::c) ?: org.json.JSONObject.NULL).put("next", org.json.JSONArray(r.next.map(::c)))
+            .put("play", r.play?.json() ?: org.json.JSONObject.NULL).put("plays", plays)
     }
 
 
@@ -59,6 +70,7 @@ object SubReports {
         fun url(cues: Boolean, n: Int, extra: Boolean): String {
             val body = "kumapie ${e.version} (${e.app}), ${e.model}\n\n- Source: ${r.source} ${r.videoFile.take(n)}\n" +
                 (if (extra) "- Video: ${r.media.take(n)}\n- Key: ${r.savedKey.take(n)}\n" else "") +
+                (if (n > 0) r.play?.lines()?.joinToString("") { "- ${it.take(maxOf(n, PLAY_MIN))}\n" }.orEmpty() else "") +
                 "- Shift: ${f(r.shift)} s, nudge: ${f(r.nudge)} s\n- Position: ${f(r.position)} s\n" +
                 (if (cues) "- Now: ${r.now?.let(::c)}\n" + r.next.joinToString("") { "- Next: ${c(it)}\n" } else "")
             return "${CrashReports.ISSUES}?title=${enc("Subtitle timing: " + r.title.take(n) + " ep " + (r.episode ?: "?"))}&body=${enc(body)}"
@@ -67,6 +79,6 @@ object SubReports {
         return tries.firstNotNullOfOrNull { (cues, n, extra) -> url(cues, n, extra).takeIf { it.length <= cap } } ?: url(false, 0, false)
     }
 
-    fun send(r: SubReport, e: CrashEnv, qrCap: Int = 0): Delivery =
-        ReportSender.deliver(qrCap) { cap -> issueUrl(r, e, cap) }
+    fun send(r: SubReport, e: CrashEnv, qrCap: Int = 0, toPc: () -> String? = { null }): Delivery =
+        ReportSender.deliver(qrCap, toPc) { cap -> issueUrl(r, e, cap) }
 }

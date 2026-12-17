@@ -43,6 +43,7 @@ object KumapieHub {
             tr = { tr(it) }, onChange = { mirror(s) }, merger = mergeRule,
             cards = kumahub.srs.hub.CardHub({ Cards.get(context).srs.own(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).srs }, { CardMedia.dir(context) },
                 { runCatching { Log.i("kumapie", it) } }) { Cards.get(context).srs.own(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE).let { o -> kotlin.concurrent.thread(isDaemon = true) { runCatching { o.ranks?.fill() } }; o.limits() } })
+        HubReports.add(s) { File(context.filesDir, "reports") }
         current = s
         return s
     }

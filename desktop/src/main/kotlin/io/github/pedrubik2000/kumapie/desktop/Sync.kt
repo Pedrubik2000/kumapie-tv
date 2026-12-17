@@ -150,6 +150,7 @@ object PcHub {
             setup = { device, secrets, sig, body -> setup.serve(secrets, device, sig, body) { kumahub.setup.SetupCopy.read(io.github.pedrubik2000.kumapie.lang.SetupParts.build(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all)) } })
         ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC", LocalFiles::shared, PcShare.store)
         io.github.pedrubik2000.kumapie.lang.HubAnki.add(h.server) { fields, tags, media -> check(CardsTo.anki) { tr("Anki is off on the PC: choose Cards go to Anki there.") }; CardsTo.send(fields, tags, media) }
+        io.github.pedrubik2000.kumapie.lang.HubReports.add(h.server) { PcPlays.reports }
         h.server.relayHachidori()
         h.start()
         hub = h

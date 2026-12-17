@@ -42,8 +42,18 @@ object LoopbackCards {
         if (r.body.isNotEmpty()) x.responseBody.use { it.write(r.body) }
     }
 
+    private fun media(x: HttpExchange) {
+        val name = x.requestURI.query?.split('&')?.firstOrNull { it.startsWith("name=") }?.let { java.net.URLDecoder.decode(it.removePrefix("name="), "UTF-8") }
+        if (!LocalToken.ok(token, x.requestHeaders.getFirst("X-Kumapie-Token"))) return x.sendResponseHeaders(401, -1)
+        val file = name?.takeIf { x.requestMethod == "GET" }?.let(api::mediaFile) ?: return x.sendResponseHeaders(404, -1)
+        x.responseHeaders.add("Content-Type", java.net.URLConnection.guessContentTypeFromName(file.name) ?: "application/octet-stream")
+        x.sendResponseHeaders(200, file.length())
+        x.responseBody.use { o -> file.inputStream().use { it.copyTo(o) } }
+    }
+
     private fun answer(x: HttpExchange) {
         if (x.requestURI.path == "/settings-pull") return pull(x)
+        if (x.requestURI.path == "/media") return media(x)
         val (status, body) = runCatching { route(x) }.getOrElse { e ->
             when (e) {
                 is IllegalArgumentException, is org.json.JSONException -> 400
@@ -75,9 +85,10 @@ object LoopbackCards {
             "/queue" -> 200 to JSONObject().put("cards", api.queue(o.optLong("now", System.currentTimeMillis())))
             "/answer" -> {
                 val c = api.find(o.getString("key"), o.optString("word").ifEmpty { null }) ?: return 404 to JSONObject().put("error", "no card")
-                api.rate(c, o.optInt("rating"), o.optLong("id"), o.optLong("timeMs", System.currentTimeMillis()))
+                api.rate(c, o.optInt("rating"), o.optLong("id"), o.optLong("timeMs", System.currentTimeMillis()), o.optString("device"))
                 200 to JSONObject().put("ok", true)
             }
+            "/undo" -> 200 to JSONObject().put("card", api.undo(o.optString("device")) ?: return 409 to JSONObject().put("error", "nothing to undo"))
             "/mine" -> {
                 val card = o.getJSONObject("card")
                 if (CardsTo.anki) {

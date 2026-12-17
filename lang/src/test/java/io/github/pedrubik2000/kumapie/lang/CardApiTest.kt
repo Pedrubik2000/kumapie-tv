@@ -74,6 +74,27 @@ class CardApiTest {
         assertTrue(runCatching { api.rate(own.srs.card(c.id)!!, 3, 1_700_000_000_000_456L) }.exceptionOrNull() is IllegalStateException)
     }
 
+    @Test fun undoTakesBackTheDevicesLastAnswerOnce() {
+        val a = own.srs.card(api.find(api.put(wire("猫[ねこ]")).key, "猫[ねこ]")!!.id)!!
+        val b = own.srs.card(api.find(api.put(wire("犬[いぬ]")).key, "犬[いぬ]")!!.id)!!
+        api.rate(a, 3, 1_700_000_000_000_001L, 1_700_000_000_000L, "tablet kumahon")
+        api.rate(b, 4, 1_700_000_000_100_001L, 1_700_000_000_100L, "PC kumahon")
+        assertEquals("猫[ねこ]", api.undo("tablet kumahon")!!.getString("word"))
+        assertTrue(api.card(own.srs.card(a.id)!!)!!.isNull("lastReview"))
+        assertEquals(null, api.undo("tablet kumahon"))
+        own.srs.rate(b.id, 1, now = 1_700_000_000_200L)
+        assertEquals("a newer answer from kumapie itself is not undone", null, api.undo("PC kumahon"))
+        assertEquals(1_700_000_000_200L, api.card(own.srs.card(b.id)!!)!!.getLong("lastReview"))
+    }
+
+    @Test fun mediaIsServedByNameOnly() {
+        media.mkdirs()
+        File(media, "a.mp3").writeBytes(ByteArray(3))
+        assertEquals(3L, api.mediaFile("a.mp3")!!.length())
+        assertEquals(null, api.mediaFile("../ja.db"))
+        assertEquals(null, api.mediaFile("b.mp3"))
+    }
+
     @Test fun mediaIsCopiedCreateOnly() {
         val a = File(dir, "a.png").apply { writeBytes(ByteArray(10)) }
         assertEquals("a.png" to "added", api.copy(a.path))

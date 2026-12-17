@@ -36,9 +36,14 @@ class CardsProvider : ContentProvider() {
     private fun allowed() = DictRows.requireAllowedCaller(requireNotNull(context))
 
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
-        if (method != "hub" && method != "sibling" && method != "settings-pull") return super.call(method, arg, extras)
+        if (method != "hub" && method != "sibling" && method != "settings-pull" && method != "undo") return super.call(method, arg, extras)
         allowed()
         val ctx = requireNotNull(context)
+        if (method == "undo") return android.os.Bundle().apply {
+            runCatching { api().undo(extras?.getString("device").orEmpty()) }
+                .onSuccess { c -> putBoolean("undone", c != null); c?.let { putString("card", it.toString()); putString("key", it.optString("key")); putString("word", it.optString("word")) } }
+                .onFailure { putString("error", it.message ?: it.toString()) }
+        }
         if (method == "settings-pull") {
             val devices = java.io.File(ctx.filesDir, "devices")
             val r = runCatching {
@@ -89,7 +94,7 @@ class CardsProvider : ContentProvider() {
         allowed()
         if (uri.pathSegments != listOf("rate")) return 0
         val c = card(uri) ?: return 0
-        api().rate(c, v?.getAsInteger("rating") ?: 0, v?.getAsLong("id") ?: 0)
+        api().rate(c, v?.getAsInteger("rating") ?: 0, v?.getAsLong("id") ?: 0, device = v?.getAsString("device").orEmpty())
         return 1
     }
 

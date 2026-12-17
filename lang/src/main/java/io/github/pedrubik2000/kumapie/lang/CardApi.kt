@@ -22,6 +22,7 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
     companion object {
         const val MAX_MEDIA = 64L shl 20
         const val MAX_FILES = 50
+        const val KEPT_ANSWERS = 50
         private val TYPES = setOf("mp3", "ogg", "opus", "wav", "m4a", "aac", "flac", "webm", "mp4", "webp", "jpg", "jpeg", "png", "gif", "avif")
 
         fun live(c: Srs.Card) = " ${c.tags} ".let { " ${Srs.DELETED} " !in it && " ${ReviewLimits.SUSPENDED} " !in it }
@@ -50,14 +51,41 @@ class CardApi(private val own: OwnCards, private val mediaDir: () -> File, priva
 
     fun queue(now: Long): JSONArray = JSONArray(own.due(now).mapNotNull(::card))
 
-    fun rate(c: Srs.Card, rating: Int, id: Long, timeMs: Long = System.currentTimeMillis()) {
+    fun rate(c: Srs.Card, rating: Int, id: Long, timeMs: Long = System.currentTimeMillis(), device: String = "") {
         require(rating in 1..4) { "rating 1-4" }
         require(id > 0) { "id: the review's own unique id" }
         check(live(c)) { "card deleted or suspended" }
         synchronized(srs.mineLock) {
-            if (srs.db.query("SELECT 1 FROM revlog WHERE id = ? AND card = ?", arrayOf(id, c.id)) { 1 }.isEmpty()) srs.rate(c.id, rating, now = timeMs, revlogId = id)
+            if (srs.db.query("SELECT 1 FROM revlog WHERE id = ? AND card = ?", arrayOf(id, c.id)) { 1 }.isEmpty()) {
+                srs.rate(c.id, rating, now = timeMs, revlogId = id)
+                saveAnswers(answers().apply { put(JSONObject().put("card", c.id).put("id", id).put("device", device)) })
+            }
         }
     }
+
+    private val answersFile get() = File(mediaDir().absoluteFile.parentFile, "local-answers.json")
+
+    private fun answers(): JSONArray = runCatching { JSONArray(answersFile.readText()) }.getOrDefault(JSONArray())
+
+    private fun saveAnswers(a: JSONArray) {
+        val kept = JSONArray().apply { for (i in maxOf(0, a.length() - KEPT_ANSWERS) until a.length()) put(a.get(i)) }
+        runCatching { answersFile.writeText(kept.toString()) }.onFailure { log("local answers not saved: $it") }
+    }
+
+    fun undo(device: String): JSONObject? = synchronized(srs.mineLock) {
+        val a = answers()
+        val i = (a.length() - 1 downTo 0).firstOrNull { a.getJSONObject(it).optString("device").let { d -> d.isEmpty() || d == device } } ?: return null
+        val r = a.getJSONObject(i)
+        a.remove(i)
+        saveAnswers(a)
+        val cardId = r.getLong("card")
+        val last = srs.db.query("SELECT id FROM revlog WHERE card = ? ORDER BY time DESC, id DESC LIMIT 1", arrayOf("$cardId")) { it.long(0) }.firstOrNull()
+        if (last != r.getLong("id")) return null
+        srs.undo(cardId)
+        srs.card(cardId)?.let(::card)
+    }
+
+    fun mediaFile(name: String): File? = File(mediaDir(), name).takeIf { CardWire.safe(name) && it.isFile }
 
     fun delete(key: String, word: String?): Srs.Card? = synchronized(srs.mineLock) {
         find(key, word)?.takeUnless(CardDelete::deleted)?.let { CardDelete.delete(srs, it.id) }

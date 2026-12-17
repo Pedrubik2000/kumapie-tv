@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object HachidoriMode {
-    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.5/hachidori-android-0.5.5.zip"
-    private const val RELEASE_SHA = "a2d2b0fa6a2705c8a62c426fa4670d95ae84a7d3f364d0827ad9f3e1bdb7e93b"
+    private const val RELEASE = "https://github.com/Pedrubik2000/hachidori/releases/download/android-0.5.6/hachidori-android-0.5.6.zip"
+    private const val RELEASE_SHA = "d02bdcf0e9dd26f84583e4503cd61514878fb191a49597873e0fca69e0493387"
 
     fun of(context: Context): Hachidori = Hachidori.get(context).also {
         if (it.backend == null) it.backend = LocalBackend.get(context, YomitanDictionaries.get(context).base)
@@ -78,7 +78,7 @@ object HachidoriMode {
         val h = of(activity)
         val before = h.ankiTarget
         h.ankiTarget = if (app) AnkiTarget.APP else AnkiTarget.ANKICONNECT
-        val preset = attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET)
+        val preset = attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET, listOf("hachidori", MARK))
         if (preset) activity.getSharedPreferences(PREFS, 0).edit().putInt(PRESET_KEY, PRESET.hashCode()).apply()
         val ok = preset || (!app && runCatching { activity.packageManager.getPackageInfo(ANKICONNECT, 0) }.isSuccess)
         if (!ok) h.ankiTarget = before
@@ -99,7 +99,33 @@ object HachidoriMode {
         "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
     private const val ANKICONNECT = "io.github.pedrubik2000.ankiconnect"
     private const val PREFS = "hachidori_host"
-    private const val PRESET_KEY = "preset2"
+    private const val PRESET_KEY = "preset3"
+    const val MARK = "kumapie::android"
+
+    fun removeNotes(context: Context, ids: List<Long>): Boolean {
+        if (ids.isEmpty()) return false
+        if (!io.github.pedrubik2000.kumapie.lang.CardsTo.anki(io.github.pedrubik2000.kumapie.data.Settings(context).prefs)) {
+            val srs = io.github.pedrubik2000.kumapie.lang.Cards.get(context).srs
+            return ids.map(srs::remove).all { it }
+        }
+        val info = anki("notesInfo", org.json.JSONObject().put("notes", org.json.JSONArray(ids))) as? org.json.JSONArray ?: return false
+        val ours = (0 until info.length()).map(info::getJSONObject).filter { n -> n.optJSONArray("tags")?.let { t -> (0 until t.length()).any { t.getString(it) == MARK } } == true }
+        if (ours.size != ids.size) return false
+        anki("deleteNotes", org.json.JSONObject().put("notes", org.json.JSONArray(ours.map { it.getLong("noteId") })))
+        return true
+    }
+
+    private fun anki(action: String, params: org.json.JSONObject): Any? {
+        val c = java.net.URL("http://127.0.0.1:8765").openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 3_000; c.readTimeout = 10_000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(org.json.JSONObject().put("action", action).put("version", 6).put("params", params).toString().toByteArray()) }
+            val o = org.json.JSONObject(c.inputStream.bufferedReader().readText())
+            if (!o.isNull("error")) throw java.io.IOException("$action: ${o.get("error")}")
+            return o.opt("result")
+        } finally { c.disconnect() }
+    }
     private const val CUT_WAIT_MS = 8_000L
 
     fun on(context: Context): Boolean = Hachidori.get(context).let { it.enabled && it.extensions.current() != null }
@@ -136,6 +162,7 @@ class HachidoriStore : HachidoriStoreProvider() {
                 appAnki = AppAnkiConnect(app, { id, f -> HachidoriMode.addScene(app, id, f) }) { n -> HachidoriMode.browsed.value = n }::answer
                 scenePicture = { HachidoriMode.sceneBytes(app, "Image") }
                 sceneAudio = { HachidoriMode.sceneBytes(app, "Sentence Audio") }
+                removeNotes = { ids -> HachidoriMode.removeNotes(app, ids) }
             }
         }
         return super.onCreate()

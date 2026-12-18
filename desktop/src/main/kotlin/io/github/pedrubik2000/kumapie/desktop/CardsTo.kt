@@ -50,7 +50,7 @@ internal object CardsTo {
         Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
         val mark = "${Lang.JAPANESE.deck}|$model|${preset.hashCode()}|${CardRemoval.MARK}"
         if (!Hd.pc.enabled || prefs.getString(PRESET, null) == mark) return
-        presetFailed = !Hd.pc.presetAnki(deck, model, preset, listOf("hachidori", CardRemoval.MARK))
+        presetFailed = !Hd.pc.presetAnki(deck, model, preset, listOf("hachidori", CardRemoval.MARK), refresh = true)
         if (!presetFailed) prefs.edit().putString(PRESET, mark).apply()
     }
 

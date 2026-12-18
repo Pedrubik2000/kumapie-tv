@@ -79,7 +79,7 @@ object HachidoriMode {
         val h = of(activity)
         val before = h.ankiTarget
         h.ankiTarget = if (app) AnkiTarget.APP else AnkiTarget.ANKICONNECT
-        val preset = attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET, listOf("hachidori", MARK))
+        val preset = attach(activity) && h.presetAnki(Lang.JAPANESE.deck, Lang.JAPANESE.noteTypes.first(), PRESET, listOf("hachidori", MARK), refresh = true)
         if (preset) activity.getSharedPreferences(PREFS, 0).edit().putInt(PRESET_KEY, PRESET.hashCode()).apply()
         val ok = preset || (!app && runCatching { activity.packageManager.getPackageInfo(ANKICONNECT, 0) }.isSuccess)
         if (!ok) h.ankiTarget = before

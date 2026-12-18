@@ -36,6 +36,8 @@ class SettingsSyncTest {
         assertEquals(setOf("seek_step"), SettingsSync.incoming(pc, ps, hub(sent)))
         assertEquals(5, pc.map["seek_step"])
         assertFalse(SettingsSync.pending(pc, ps, "seek_step"))
+        assertTrue(SettingsSync.took("seek_step"))
+        assertFalse(SettingsSync.took("seek_step"))
     }
 
     @Test fun onlyAboutYouSettingsTravel() {

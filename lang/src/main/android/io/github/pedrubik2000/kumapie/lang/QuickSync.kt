@@ -27,12 +27,16 @@ object QuickSync {
     private val gate = QuickSettings.Gate()
     private val pool = Executors.newSingleThreadExecutor { Thread(it, "quick-settings").apply { isDaemon = true } }
 
+    private const val TEST_HUB = "10.0.2.2:"
+
+    private fun peer(settings: Settings) = DeviceSync.with(settings)?.takeIf { !DeviceSync.EMULATOR || it.address.startsWith(TEST_HUB) }
+
     fun pending(context: Context, key: String): Boolean =
         SettingsSync.pending(Settings(context).prefs, File(File(context.filesDir, "devices"), "settings.json"), key)
 
     fun changed(context: Context) {
         val app = context.applicationContext
-        if (DeviceSync.with(Settings(app)) == null) return
+        if (peer(Settings(app)) == null) return
         runCatching {
             WorkManager.getInstance(app).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<QuickSyncWorker>()
                 .setInitialDelay(GAP_S, TimeUnit.SECONDS).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
@@ -41,14 +45,14 @@ object QuickSync {
 
     fun front(context: Context): Boolean {
         val app = context.applicationContext
-        if (DeviceSync.with(Settings(app)) == null || !gate.pass()) return false
+        if (peer(Settings(app)) == null || !gate.pass()) return false
         pool.execute { exchange(app) }
         return true
     }
 
     fun exchange(context: Context): Boolean {
         val settings = Settings(context)
-        val peer = DeviceSync.with(settings) ?: return false
+        val peer = peer(settings) ?: return false
         val hub = DeviceSync.withPort(peer.address)
         val device = Progress.of(context).device
         var took = emptySet<String>()

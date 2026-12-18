@@ -236,7 +236,7 @@ object DeviceSync {
     private var ticker: Job? = null
     private var watching = false
 
-    private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key != null) wanted?.let { if (QuickSync.pending(it, key)) QuickSync.changed(it) } }
+    private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key != null) wanted?.let { if (!SettingsSync.took(key) && QuickSync.pending(it, key)) QuickSync.changed(it) } }
 
     @Synchronized private fun watch(context: Context) {
         if (watching) return

@@ -39,6 +39,10 @@ object SettingsSync {
         }
     }
 
+    private val taken: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    fun took(key: String): Boolean = taken.remove(key)
+
     fun pending(prefs: SharedPreferences, state: File, key: String): Boolean {
         val name = name(key) ?: return false
         val was = runCatching { JSONObject(state.readText()) }.getOrNull()?.optJSONObject(name)?.opt("v")?.takeIf { it != JSONObject.NULL }
@@ -60,7 +64,7 @@ object SettingsSync {
         HdSync.incoming(theirs)
         val all = prefs.all
         val edit = prefs.edit()
-        return sync(state).incoming(theirs, all) { changes -> changes.filterNot { (k, v) -> put(edit, k, v, all[k]) }.keys.also { edit.commit() } }
+        return sync(state).incoming(theirs, all) { changes -> taken += changes.keys; changes.filterNot { (k, v) -> put(edit, k, v, all[k]) }.keys.also { edit.commit() } }
     }
 
     private fun put(edit: SharedPreferences.Editor, k: String, v: Any?, current: Any?): Boolean = when {

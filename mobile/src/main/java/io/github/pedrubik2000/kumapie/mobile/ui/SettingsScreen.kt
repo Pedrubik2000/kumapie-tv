@@ -269,10 +269,10 @@ private fun YomitanSection(library: Library, learning: Set<String> = emptySet())
     Text(tr("Dictionaries that can update themselves are checked weekly on Wi-Fi."), fontSize = 12.sp, color = Colors.dim)
     if (said.isNotEmpty()) Text(said, fontSize = 13.sp, color = Colors.dim)
     deleting?.let { d ->
-        LookDialog(tr("Delete %s?", d.title), { deleting = null }, body = { Text(tr("You can import it again later.")) },
+        LookDialog(tr("Remove %s from all your devices?", d.title), { deleting = null }, body = { Text(tr("It is deleted on every device that syncs with this one. You can import it again later.")) },
             buttons = {
                 Pill(tr("Cancel"), { deleting = null })
-                Pill(tr("Delete"), { scope.launch(Dispatchers.IO) { dicts.delete(d.folder) }; deleting = null }, primary = true)
+                Pill(tr("Remove"), { scope.launch(Dispatchers.IO) { io.github.pedrubik2000.kumapie.lang.DictFollow.removeEverywhere(dicts, d.folder) }; deleting = null }, primary = true)
             })
     }
 }

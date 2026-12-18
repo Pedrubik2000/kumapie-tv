@@ -124,6 +124,8 @@ internal val esSettings: Map<String, String> = mapOf(
     "Dictionaries that can update themselves are checked weekly on Wi-Fi." to
         "Los diccionarios que se actualizan solos se revisan cada semana con Wi-Fi.",
     "Delete %s?" to "¿Borrar %s?",
+    "Remove %s from all your devices?" to "¿Quitar %s de todos tus dispositivos?",
+    "It is deleted on every device that syncs with this one. You can import it again later." to "Se borra en todos los dispositivos que se sincronizan con este. Puedes importarlo de nuevo más tarde.",
     "You can import it again later." to "Puedes importarlo de nuevo más tarde.",
     "Cancel" to "Cancelar",
 

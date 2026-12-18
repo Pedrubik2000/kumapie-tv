@@ -49,6 +49,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
     private val _all = MutableStateFlow(runCatching { load() }.onFailure { Log.w("kumapie", "yomitan list: $it") }.getOrDefault(emptyList()))
     private val _shown = MutableStateFlow(_all.value.filterNot { it.hidden })
     val all: StateFlow<List<Dict>> = _shown
+    val everything: List<Dict> get() = _all.value
     val series get() = _all.value.filter { it.hidden && it.owner.isEmpty() }
     internal val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
     init { if (!prefs.contains(DictOrder.KEY) || !prefs.contains(DictProfiles.KEY)) saveOrders(_all.value) }
@@ -96,6 +97,7 @@ class YomitanDictionaries private constructor(private val context: Context) {
                 var gone = emptyList<Dict>()
                 edit(strict = true) { l -> withImported(l, d, replacing?.folder).let { gone = it.second; it.first } }
                 gone.filter { it.folder != folder }.forEach { removeFolder(base, it.folder) }
+                DictFollow.added(prefs, d.title)
             }
             return tr("%1\$s %2\$s: imported (%3\$s)", r.getString("title"), r.optString("revision"), listOf(r.optLong("terms") to tr("words"),
                 r.optLong("freq") to tr("frequencies"), r.optLong("pitch") to tr("pronunciations")).filter { it.first > 0 }

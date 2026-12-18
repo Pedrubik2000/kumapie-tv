@@ -328,7 +328,7 @@ object DeviceSync {
                     exchange(context, p)
                 }.onFailure { runCatching { files(context).share() } }.getOrThrow()
             }
-        }.onSuccess { failedAt = 0L; settings.prefs.edit().putLong(OK, System.currentTimeMillis()).apply() }
+        }.onSuccess { failedAt = 0L; settings.prefs.edit().putLong(OK, System.currentTimeMillis()).apply(); DictFollowJob.start(context) }
             .getOrElse { failedAt = System.currentTimeMillis(); tr("%1\$s: not synced with %2\$s: %3\$s", now(), peer.name, it.message ?: it.toString()) }
         say(settings, line)
         line

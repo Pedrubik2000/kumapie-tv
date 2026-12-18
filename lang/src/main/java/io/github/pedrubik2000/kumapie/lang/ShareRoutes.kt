@@ -12,16 +12,20 @@ import java.util.zip.ZipOutputStream
 object ShareRoutes {
     private val none = ByteArray(0)
 
-    fun add(server: HubServer, context: Context, label: String, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() }, saved: SavedEpisodes = SavedEpisodes.of(context)) {
+    fun add(server: HubServer, context: Context, label: String, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() }, saved: SavedEpisodes = SavedEpisodes.of(context),
+            origin: ((String) -> String)? = null) {
         val y = YomitanDictionaries.get(context)
-        add(server, saved, y.base, File(context.cacheDir, "share"), { f -> y.all.value.firstOrNull { it.folder == f }?.let(DictJson::toJson) }, label, audio = FastAudio.dir(context), local = local) { y.all.value.map { it.folder to it.title } }
+        add(server, saved, y.base, File(context.cacheDir, "share"), { f -> y.everything.firstOrNull { it.folder == f }?.let { d -> DictJson.toJson(d).apply { if (origin != null && d.owner.isNotEmpty()) put(DictFollow.ORIGIN, origin(f)) } } },
+            label, audio = FastAudio.dir(context), local = local, owned = { if (origin == null) emptyList() else y.everything.filter { it.owner.isNotEmpty() }.map { it.folder to it.title } }, follow = origin != null) { y.all.value.map { it.folder to it.title } }
     }
 
     fun add(server: HubServer, store: SavedEpisodes, dictBase: File, cache: File, meta: (String) -> JSONObject? = { null }, label: String = "",
-            relay: ShareRelay = ShareRelay(server.store), audio: File? = null, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() }, dicts: () -> List<Pair<String, String>>) {
+            relay: ShareRelay = ShareRelay(server.store), audio: File? = null, local: () -> List<Pair<SavedEpisodes.Meta, File>> = { emptyList() },
+            owned: () -> List<Pair<String, String>> = { emptyList() }, follow: Boolean = false, dicts: () -> List<Pair<String, String>>) {
         server.route(ShareRelay.LIST) { call ->
             val mine = local()
-            val o = list(store, dictBase, dicts(), meta, mine.map { it.first }).put("label", label)
+            val o = list(store, dictBase, if (DictFollow.FLAG in call.query) dicts() + owned() else dicts(), meta, mine.map { it.first }).put("label", label)
+            if (follow) o.put(DictFollow.FLAG, true)
             audio?.let(FastAudio::manifest)?.let { o.put("audio", JSONObject().put("version", it.getString("bundleVersion")).put("size", FastAudio.size(audio))) }
             if (ShareRelay.OWN !in call.query) {
                 val here = store.list().map { it.id }.toSet() + mine.map { it.first.id }
@@ -49,7 +53,7 @@ object ShareRoutes {
         }
         server.route(AudioSources.ROUTE) { call -> AudioSources.hub(audio, call.query).let { (code, body) -> Reply(code, body) } }
         server.route("/share/dict") { call ->
-            folder(dictBase, call.query["folder"].orEmpty(), dicts())?.let { Reply(200, none, file = zip(it, cache)) } ?: Reply(404, none)
+            folder(dictBase, call.query["folder"].orEmpty(), dicts() + owned())?.let { Reply(200, none, file = zip(it, cache)) } ?: Reply(404, none)
         }
     }
 

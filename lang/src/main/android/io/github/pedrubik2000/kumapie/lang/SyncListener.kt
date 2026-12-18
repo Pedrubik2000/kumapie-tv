@@ -33,7 +33,8 @@ object SyncListener {
         if (announce) pairable = true
         val s = server ?: runCatching { open(app, DeviceSync.PORT).also { it.start() } }.getOrElse { open(app, 0).also { it.start() } }.also {
             server = it
-            ShareRoutes.add(it, app, android.provider.Settings.Global.getString(app.contentResolver, "device_name") ?: Build.MODEL.orEmpty())
+            ShareRoutes.add(it, app, android.provider.Settings.Global.getString(app.contentResolver, "device_name") ?: Build.MODEL.orEmpty(),
+                origin = if (DictFollowJob.here(app)) { f -> DictFollow.origin(io.github.pedrubik2000.kumapie.data.Settings(app).prefs, Progress.of(app).device, f) } else null)
             Log.i("kumapie", "sync: answering on port ${it.localPort}")
         }
         if (!announce || registration != null) return

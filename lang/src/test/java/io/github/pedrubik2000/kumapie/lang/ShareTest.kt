@@ -147,4 +147,24 @@ class ShareTest {
         assertEquals(10L, s.file(meta.id)!!.length())
         assertTrue(s.remove(meta.id))
     }
+
+    @Test fun theFollowListAddsOwnedDictionariesOnlyForACallerThatAsks() {
+        val dicts = File(root, "yomitan").apply { listOf("jmdict", "chars-a").forEach { File(this, it).mkdirs(); File(this, "$it/a.json").writeText("x") } }
+        val h = HubServer(HubStore(File(root, "hub.json"), "PC"), 0, InetAddress.getLoopbackAddress())
+        h.store.addPeer("Tab", "sec")
+        val owned = YomitanDictionaries.Dict("chars-a", "A · characters", "ja", "1", 1, 0, 0, 0, owner = "app.kumahon", key = "chars:a")
+        ShareRoutes.add(h, saved("pc"), dicts, File(root, "cache"), { f -> if (f == "chars-a") DictJson.toJson(owned).put(DictFollow.ORIGIN, "Tab") else org.json.JSONObject().put("folder", f) },
+            owned = { listOf("chars-a" to "A · characters") }, follow = true) { listOf("jmdict" to "JMdict") }
+        h.start()
+        server = h
+        val address = "127.0.0.1:${h.localPort}"
+        val plain = ShareClient.list(address, "Tab", "sec")
+        assertEquals(listOf("jmdict"), plain.dicts.map { it.folder })
+        assertTrue(plain.follow)
+        val wide = ShareClient.list(address, "Tab", "sec", DictFollow.LIST)
+        assertEquals(listOf("jmdict", "chars-a"), wide.dicts.map { it.folder })
+        assertEquals("Tab", wide.dicts.last().extra!!.getString(DictFollow.ORIGIN))
+        assertTrue(DictFollow.wanted(emptyList(), wide.dicts, "Tab", emptySet(), emptySet()).none { it.folder == "chars-a" })
+        assertEquals(200, PeerSync.open(address, "/share/dict?folder=chars-a", "Tab", "sec").responseCode)
+    }
 }

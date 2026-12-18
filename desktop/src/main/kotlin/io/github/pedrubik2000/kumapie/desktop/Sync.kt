@@ -68,7 +68,7 @@ object PcSync {
         req.optJSONObject("carded")?.optJSONObject(req.optString("device"))?.put("anki", org.json.JSONArray(KnownSources.anki.sorted()))
     }
 
-    private fun took(answer: JSONObject) { parts.takeAll(answer); CardsTo.refresh(); io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()) }
+    private fun took(answer: JSONObject) { parts.takeAll(answer); PcHub.follow(); CardsTo.refresh(); io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()) }
 
     private fun said(): String = peer.status()
         .replace("tap to pair", "use Pair below").replace("tap Allow", "allow").replace("then tap here again", "then click Pair again")
@@ -163,15 +163,18 @@ object PcHub {
         if (on && !lanOpen) scope.launch { hub?.stop(); hub = null; opened() }
     }
 
+    fun follow() { hub?.let { PcDictFollow.poke(it.store) } }
+
     private fun open() {
         if (hub != null) return
         val lan = lanWanted()
         android.util.Log.i("kumapie", "hub: listening on " + if (lan) "the network" else "this PC only (no device paired, no firewall rule yet)")
         val h = kumahub.srs.hub.LocalHub(storeFile, PcSync.peer.deviceName(), SyncProtocol.KUMAPIE, bind = if (lan) null else java.net.InetAddress.getLoopbackAddress(),
-            log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow() },
+            log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow(); follow() },
             cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() },
             setup = { device, secrets, sig, body -> setup.serve(secrets, device, sig, body) { kumahub.setup.SetupCopy.read(io.github.pedrubik2000.kumapie.lang.SetupParts.build(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all)) } })
-        ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC", LocalFiles::shared, PcShare.store)
+        ShareRoutes.add(h.server, Japanese.context, System.getenv("COMPUTERNAME") ?: "PC", LocalFiles::shared, PcShare.store,
+            origin = { f -> io.github.pedrubik2000.kumapie.lang.DictFollow.origin(prefs, PcSync.peer.deviceName(), f) })
         io.github.pedrubik2000.kumapie.lang.HubAnki.add(h.server) { fields, tags, media -> check(CardsTo.anki) { tr("Anki is off on the PC: choose Cards go to Anki there.") }; CardsTo.send(fields, tags, media) }
         io.github.pedrubik2000.kumapie.lang.HubReports.add(h.server) { PcPlays.reports }
         h.server.relayHachidori()

@@ -29,7 +29,7 @@ object QuickSync {
 
     private const val TEST_HUB = "10.0.2.2:"
 
-    private fun peer(settings: Settings) = DeviceSync.with(settings)?.takeIf { !DeviceSync.EMULATOR || it.address.startsWith(TEST_HUB) }
+    internal fun peer(settings: Settings) = DeviceSync.with(settings)?.takeIf { !DeviceSync.EMULATOR || it.address.startsWith(TEST_HUB) }
 
     fun pending(context: Context, key: String): Boolean =
         SettingsSync.pending(Settings(context).prefs, File(File(context.filesDir, "devices"), "settings.json"), key)
@@ -63,6 +63,7 @@ object QuickSync {
                     { part.out(false) as JSONObject }, { took = part.take(it) }) { QuickSettings.http(hub, device, peer.secret, it) }
             }
         }
+        if (took.any { it.startsWith(DictFollow.REMOVED) }) DictFollowJob.start(context)
         if ("ui_lang" in took) io.github.pedrubik2000.kumapie.i18n.Tr.use(settings.menuLanguage)
         if ("speaks" in took) io.github.pedrubik2000.kumapie.data.Lang.speaker = settings.speaks
         Log.i("kumapie", "quick settings: " + if (ok) "with ${peer.name} · took $took" else "${peer.name} not reached, kept for the next sync")

@@ -38,7 +38,7 @@ class ShareRelay(private val hub: HubStore, private val port: Int = HubServer.PO
         return HubServer.Upstream(code, c.contentLengthLong, span, c.inputStream)
     }
 
-    private fun reach(device: String): Pair<String, String>? {
+    fun reach(device: String): Pair<String, String>? {
         val ip = hub.addressOf(device)?.takeIf { it.isNotEmpty() } ?: return null
         val secret = hub.secretOf(device) ?: return null
         return (if (':' in ip) "[$ip]:$port" else "$ip:$port") to secret

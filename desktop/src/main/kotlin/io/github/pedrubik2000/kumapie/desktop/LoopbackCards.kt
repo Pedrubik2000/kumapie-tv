@@ -71,7 +71,7 @@ object LoopbackCards {
         if (!LocalToken.ok(token, x.requestHeaders.getFirst("X-Kumapie-Token"))) return 401 to JSONObject().put("error", "token")
         val path = x.requestURI.path
         if (x.requestMethod == "GET" && path == "/version")
-            return 200 to JSONObject().put("app", "kumapie").put("version", System.getProperty("jpackage.app-version") ?: "dev").put("api", 1)
+            return 200 to JSONObject().put("app", "kumapie").put("version", System.getProperty("jpackage.app-version") ?: "dev").put("api", 1).put("dictRemove", true)
         if (x.requestMethod == "GET" && path == "/hub")
             return 200 to PcHub.main().let { JSONObject().put("hub", it?.first ?: JSONObject.NULL).put("hubName", it?.second ?: JSONObject.NULL).put("hubApp", it?.let { PcHub.mainApp() } ?: JSONObject.NULL) }
         if (x.requestMethod == "GET" && path == "/anki-preset")
@@ -110,6 +110,14 @@ object LoopbackCards {
                 val c = api.delete(o.getString("key"), o.optString("word").ifEmpty { null }) ?: return 404 to JSONObject().put("error", "no card")
                 CardRemoval.done(listOf(c.word))
                 200 to JSONObject().put("key", o.getString("key")).put("word", c.word)
+            }
+            "/dict-remove" -> {
+                val title = o.getString("title")
+                val prefs = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs
+                val here = PcDicts.yomitan.everything.firstOrNull { it.title == title && it.owner.isEmpty() }
+                if (here != null) io.github.pedrubik2000.kumapie.lang.DictFollow.removeEverywhere(PcDicts.yomitan, here.folder)
+                else io.github.pedrubik2000.kumapie.lang.DictFollow.mark(prefs, title)
+                200 to JSONObject().put("title", title).put("id", io.github.pedrubik2000.kumapie.lang.DictFollow.id(title)).put("deleted", here != null)
             }
             "/state" -> 200 to api.state(o.getString("word"), o.optString("reading"))
             "/addContext" -> 200 to JSONObject().put("added", api.addContext(o.getString("key"), o.optString("word").ifEmpty { null }, o.getJSONObject("context")))

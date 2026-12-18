@@ -63,11 +63,11 @@ fun DictionariesPage(onBack: () -> Unit) = SubtitlePage(tr("Dictionaries"), onBa
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (deleting == d) {
                 Column(Modifier.weight(1f)) {
-                    Line(tr("Delete %s?", d.title), Look.body.copy(fontSize = 16.sp))
-                    Line(tr("You can import it again later."), Look.body.copy(color = Look.muted, fontSize = 12.sp))
+                    Line(tr("Remove %s from all your devices?", d.title), Look.body.copy(fontSize = 16.sp))
+                    Line(tr("It is deleted on every device that syncs with this one. You can import it again later."), Look.body.copy(color = Look.muted, fontSize = 12.sp))
                 }
                 Button(tr("Cancel")) { deleting = null }
-                Button(tr("Delete"), primary = true) { scope.launch(Dispatchers.IO) { dicts.delete(d.folder) }; deleting = null }
+                Button(tr("Remove"), primary = true) { scope.launch(Dispatchers.IO) { io.github.pedrubik2000.kumapie.lang.DictFollow.removeEverywhere(dicts, d.folder) }; deleting = null }
                 return@Row
             }
             Column(Modifier.weight(1f)) {

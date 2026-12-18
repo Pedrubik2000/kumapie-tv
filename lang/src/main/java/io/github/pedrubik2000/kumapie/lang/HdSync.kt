@@ -27,7 +27,9 @@ object HdSync {
         val hd = JSONObject()
         for (n in theirs.keys()) if (n.startsWith(SHARED + HD)) theirs.optJSONObject(n)?.let { hd.put(n.removePrefix(SHARED), it) }
         if (hd.length() == 0) return
-        file(hd) ?: return
+        val before = file(JSONObject()) ?: return
+        val after = file(hd) ?: return
+        if (hd.keys().asSequence().none { after.opt(it)?.toString() != before.opt(it)?.toString() }) return
         sort = null
         runCatching { changed() }
     }

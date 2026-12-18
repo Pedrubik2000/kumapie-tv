@@ -13,10 +13,19 @@ class HdSyncTest {
         .put(HdSync.SORT, JSONObject().put("v", "JPDB").put("t", 7L).put("by", "PC-bbbbbb"))
         .put("other", JSONObject().put("v", 1).put("t", 1L).put("by", "x"))
     private val given = mutableListOf<JSONObject>()
+    private var reads = 0
 
     @After fun tearDown() { HdSync.store = null; HdSync.changed = {} }
 
-    private fun wire() { HdSync.store = { theirs -> given += theirs; file }; HdSync.sortDictionary(0) }
+    private fun wire() {
+        HdSync.store = { theirs ->
+            reads++
+            if (theirs.length() > 0) given += theirs
+            for (n in theirs.keys()) if (theirs.getJSONObject(n).getLong("t") > (file.optJSONObject(n)?.optLong("t") ?: -1L)) file.put(n, theirs.getJSONObject(n))
+            JSONObject(file.toString())
+        }
+        HdSync.sortDictionary(0)
+    }
 
     @Test fun outgoingCarriesEachHachidoriNameWithItsOwnStamp() {
         wire()
@@ -42,6 +51,20 @@ class HdSyncTest {
         assertEquals(1, given.size)
     }
 
+    @Test fun incomingTellsOnlyWhenTheStoreTookSomethingNewer() {
+        wire()
+        var told = 0
+        HdSync.changed = { told++ }
+        fun theme(t: Long) = JSONObject().put("shared.hd.g.theme", JSONObject().put("v", "light").put("t", t).put("by", "PC-bbbbbb"))
+        HdSync.incoming(theme(9L))
+        assertEquals(1, told)
+        HdSync.incoming(theme(9L))
+        HdSync.incoming(theme(3L))
+        assertEquals(1, told)
+        HdSync.incoming(theme(10L))
+        assertEquals(2, told)
+    }
+
     @Test fun aDeviceWithoutTheStoreSkipsThem() {
         val out = JSONObject()
         HdSync.outgoing(out)
@@ -53,7 +76,7 @@ class HdSyncTest {
     @Test fun theFrequencySortingDictionaryIsRead() {
         wire()
         assertEquals("JPDB", HdSync.sortDictionary(200_000))
-        assertTrue(given.isNotEmpty())
+        assertTrue(reads > 0)
         assertEquals(900, CardFrequency.rank(linkedMapOf("BCCWJ" to 100, "JPDB" to 900), CardFrequency.FOLLOW, HdSync.sortDictionary(200_001)))
     }
 }

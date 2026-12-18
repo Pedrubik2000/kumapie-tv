@@ -132,7 +132,8 @@ object PcHub {
 
     val addresses: List<String> get() = HubScan.localAddresses().map { "$it:${HubScan.PORT}" }
 
-    private val loopback get() = "127.0.0.1:${HubScan.PORT}"
+    val rig: List<Int>? = System.getProperty("kumapie.rig")?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }
+    private val loopback get() = "127.0.0.1:${rig?.first() ?: HubScan.PORT}"
 
     fun start() { if (on) scope.launch { opened() } }
 
@@ -167,9 +168,9 @@ object PcHub {
 
     private fun open() {
         if (hub != null) return
-        val lan = lanWanted()
+        val lan = rig == null && lanWanted()
         android.util.Log.i("kumapie", "hub: listening on " + if (lan) "the network" else "this PC only (no device paired, no firewall rule yet)")
-        val h = kumahub.srs.hub.LocalHub(storeFile, PcSync.peer.deviceName(), SyncProtocol.KUMAPIE, bind = if (lan) null else java.net.InetAddress.getLoopbackAddress(),
+        val h = kumahub.srs.hub.LocalHub(storeFile, PcSync.peer.deviceName(), SyncProtocol.KUMAPIE, port = rig?.first() ?: kumahub.srs.hub.HubServer.PORT, bind = if (lan) null else java.net.InetAddress.getLoopbackAddress(),
             log = { android.util.Log.i("kumapie", it) }, changed = { PcSync.syncNow(); follow() },
             cards = kumahub.srs.hub.CardHub({ Store.srs }, { Store.mediaDir }, { android.util.Log.i("kumapie", it) }) { kotlin.concurrent.thread(isDaemon = true) { runCatching { Store.own.ranks?.fill() } }; Store.own.limits() },
             setup = { device, secrets, sig, body -> setup.serve(secrets, device, sig, body) { kumahub.setup.SetupCopy.read(io.github.pedrubik2000.kumapie.lang.SetupParts.build(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs.all)) } })

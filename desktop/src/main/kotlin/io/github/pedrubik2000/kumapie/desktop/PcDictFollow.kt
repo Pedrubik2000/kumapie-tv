@@ -19,7 +19,7 @@ object PcDictFollow {
         val dicts = PcDicts.yomitan
         val log = { line: String -> android.util.Log.i("kumapie", line); Unit }
         DictFollow.tidy(DictFollow.store(dicts), prefs, log = log)
-        val relay = ShareRelay(hub)
+        val relay = PcHub.rig?.let { ShareRelay(hub, it.last()) } ?: ShareRelay(hub)
         for (device in hub.peers() - hub.hubName) {
             val (address, secret) = relay.reach(device) ?: continue
             runCatching { DictFollow.pass(dicts, prefs, address, hub.hubName, secret, device, log) }

@@ -316,7 +316,7 @@ object DeviceSync {
 
     suspend fun syncNow(context: Context): String = withContext(Dispatchers.IO) {
         val settings = Settings(context)
-        if (EMULATOR) return@withContext ""
+        if (EMULATOR && QuickSync.peer(settings) == null) return@withContext ""
         val peer = with(settings) ?: return@withContext lock.withLock { runCatching { files(context).share() }; "" }
         val line = runCatching {
             lock.withLock {

@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 internal object HdShare {
     const val ANDROID_MARK = "kumapie::android"
-    private val PER_DEVICE = Regex("""hd\.d\..*|hd\.p\.[^.]+\.(audioSources|audioAutoplay)""")
+    private val PER_DEVICE = Regex("""hd\.d\..*|hd\.p\.[^.]+\.(audioSources|lookupMode)""")
     private val ANKI = Regex("""hd\.p\.[^.]+\.anki""")
 
     fun wire(exchange: (JSONObject) -> JSONObject) {

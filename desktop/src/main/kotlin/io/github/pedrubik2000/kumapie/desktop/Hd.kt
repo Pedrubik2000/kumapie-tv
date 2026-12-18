@@ -70,7 +70,7 @@ object Hd {
         Runtime.getRuntime().addShutdownHook(Thread { runCatching { store.close() } })
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; HdImage.clear() }
-        HdSync.local = { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
+        HdShare.wire { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
         HdSync.log = pc.log
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
@@ -78,6 +78,7 @@ object Hd {
         pc.onPopupCursor = HdImage::cursor
         if (on) HdPrep.watch(File(home, "jcef"))
         pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie", imagePopup = true)
+        CardsTo.chosenDeck = pc::ankiDeck
         CardsTo.route()
         ready = true
         followProfile()

@@ -21,7 +21,8 @@ internal object CardsTo {
     private const val COPIED = "pc_cards_copied_to_anki"
     private const val PRESET = "pc_hd_anki_preset"
     val model: String = Lang.JAPANESE.noteTypes.first()
-    val deck: String = Lang.JAPANESE.deck
+    @Volatile var chosenDeck: () -> String? = { null }
+    val deck: String get() = chosenDeck()?.ifBlank { null } ?: Lang.JAPANESE.deck
     val preset = mapOf("Word" to "{expression}", "Sentence" to "{cloze-prefix}{cloze-body}{cloze-suffix}", MinedCard.DEF_BI to "{main-definition}",
         "Image" to "{screenshot}", "Sentence Audio" to "{sentence-audio}")
 
@@ -47,8 +48,8 @@ internal object CardsTo {
         Hd.pc.ankiSeen = if (anki) Hd::peek else null
         if (!anki) return
         Thread { runCatching { KnownSources.readAnki(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()), extra = deck) } }.apply { isDaemon = true }.start()
-        val mark = "$deck|$model|${preset.hashCode()}|${CardRemoval.MARK}"
-        if (!Hd.pc.enabled || prefs.getString(PRESET, null) == mark && Hd.pc.ankiDeck().let { it == null || it == deck }) return
+        val mark = "${Lang.JAPANESE.deck}|$model|${preset.hashCode()}|${CardRemoval.MARK}"
+        if (!Hd.pc.enabled || prefs.getString(PRESET, null) == mark) return
         presetFailed = !Hd.pc.presetAnki(deck, model, preset, listOf("hachidori", CardRemoval.MARK))
         if (!presetFailed) prefs.edit().putString(PRESET, mark).apply()
     }

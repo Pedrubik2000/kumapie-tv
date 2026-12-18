@@ -32,4 +32,17 @@ class CardsToTest {
         kotlin.test.assertTrue(q.endsWith(" \"Word:a\\\"b\\*c\\_d\\\\e\""), q)
         kotlin.test.assertTrue(q.startsWith("\"deck:${CardsTo.deck}\" \"note:${CardsTo.model}\""), q)
     }
+
+    @Test
+    fun ownCardsFollowTheDeckChosenInHachidori() {
+        val fixed = io.github.pedrubik2000.kumapie.data.Lang.JAPANESE.deck
+        try {
+            assertEquals(fixed, CardsTo.deck)
+            CardsTo.chosenDeck = { "Kiku" }
+            assertEquals("Kiku", CardsTo.deck)
+            kotlin.test.assertTrue(CardsTo.wordQuery("猫").startsWith("\"deck:Kiku\" "))
+            CardsTo.chosenDeck = { "" }
+            assertEquals(fixed, CardsTo.deck)
+        } finally { CardsTo.chosenDeck = { null } }
+    }
 }

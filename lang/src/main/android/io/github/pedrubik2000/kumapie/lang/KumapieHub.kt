@@ -54,7 +54,7 @@ object KumapieHub {
     }
 
     fun gate(context: Context, path: String): HubServer.Reply? = when {
-        DeviceSync.EMULATOR -> HubServer.Reply(409, "emulator: device sync off".toByteArray())
+        DeviceSync.EMULATOR && QuickSync.peer(Settings(context)) == null -> HubServer.Reply(409, "emulator: device sync off".toByteArray())
         path == "/sync" && Playing.holds() -> HubServer.Reply(409, tr("Busy playing a video: it will sync later.").toByteArray())
         else -> null
     }

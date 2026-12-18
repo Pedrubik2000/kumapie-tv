@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 internal object HdShare {
     const val ANDROID_MARK = "kumapie::android"
-    private const val DICTIONARIES = "hd.d."
+    private val PER_DEVICE = Regex("""hd\.d\..*|hd\.p\.[^.]+\.(audioSources|audioAutoplay)""")
     private val ANKI = Regex("""hd\.p\.[^.]+\.anki""")
 
     fun wire(exchange: (JSONObject) -> JSONObject) {
@@ -21,7 +21,7 @@ internal object HdShare {
     private fun shared(entries: JSONObject, from: String, to: String): JSONObject {
         val out = JSONObject()
         for (name in entries.keys()) {
-            if (name.startsWith(DICTIONARIES)) continue
+            if (PER_DEVICE.matches(name)) continue
             val entry = entries.get(name)
             out.put(name, if (ANKI.matches(name) && entry is JSONObject) marked(entry, from, to) else entry)
         }

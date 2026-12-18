@@ -64,13 +64,17 @@ class HdShareTest {
         assertEquals("Kiku", deck(file.getJSONObject("hd.p.ja.anki")))
     }
 
-    @Test fun dictionaryListsStayOnEachSide() {
+    @Test fun dictionaryListsAndAudioSourcesStayOnEachSide() {
         val pcList = JSONObject().put("v", JSONObject().put("dictionaries", JSONArray(listOf("pc-only")))).put("t", 5L).put("by", "pc:DESKTOP:kumapie")
         file.put("hd.d.ja", pcList)
         wire()
         val out = JSONObject()
         HdSync.outgoing(out)
         assertFalse(out.has("shared.hd.d.ja"))
+        HdSync.incoming(JSONObject().put("shared.hd.p.ja.audioSources", JSONObject().put("v", JSONArray(listOf("http://127.0.0.1:5050"))).put("t", 99L).put("by", "SM-T970:app.kumahon"))
+            .put("shared.hd.p.ja.audioAutoplay", JSONObject().put("v", true).put("t", 99L).put("by", "SM-T970:app.kumahon")))
+        assertFalse(file.has("hd.p.ja.audioSources"))
+        assertFalse(file.has("hd.p.ja.audioAutoplay"))
         HdSync.incoming(JSONObject().put("shared.hd.d.ja", JSONObject().put("v", JSONObject().put("dictionaries", JSONArray(listOf("tablet")))).put("t", 99L).put("by", "SM-T970:app.kumahon"))
             .put("shared.hd.p.ja.popupOpacityPercent", JSONObject().put("v", 95).put("t", 9L).put("by", "SM-T970:app.kumahon")))
         assertEquals(pcList.toString(), file.getJSONObject("hd.d.ja").toString())

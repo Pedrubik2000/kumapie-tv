@@ -73,6 +73,7 @@ object Hd {
         HdShare.wire { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
         HdSync.log = pc.log
+        io.github.pedrubik2000.hachidori.SettingsSignal.listen { if (!HdSync.receiving) { pc.syncSettings(); PcSync.syncNow() } }
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
         pc.onPopupFrame = HdImage::take
         pc.onPopupCursor = HdImage::cursor

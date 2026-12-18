@@ -236,7 +236,7 @@ object DeviceSync {
     private var ticker: Job? = null
     private var watching = false
 
-    private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key != null && SettingsSync.name(key) != null) wanted?.let(::paired) }
+    private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key != null) wanted?.let { if (QuickSync.pending(it, key)) QuickSync.changed(it) } }
 
     @Synchronized private fun watch(context: Context) {
         if (watching) return
@@ -259,7 +259,7 @@ object DeviceSync {
 
     @Synchronized private fun foreground(context: Context) {
         val settings = Settings(context)
-        if (due(settings.prefs.getLong(OK, 0L), System.currentTimeMillis()) && unmetered(context)) paired(context)
+        if (due(settings.prefs.getLong(OK, 0L), System.currentTimeMillis()) && unmetered(context)) paired(context) else QuickSync.front(context)
         ticker?.cancel()
         ticker = ticks.launch { while (true) { delay(EVERY_MS); if (unmetered(context)) paired(context) } }
     }

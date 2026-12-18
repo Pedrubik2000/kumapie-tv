@@ -20,6 +20,24 @@ class SettingsSyncTest {
         }
     }
 
+    @Test fun onlyALocalChangeIsPendingNeverAValueThatWasSentOrTaken() {
+        val tab = Prefs(mapOf("seek_step" to 5, "popup_height" to 300))
+        val ts = state()
+        assertTrue(SettingsSync.pending(tab, ts, "seek_step"))
+        assertFalse(SettingsSync.pending(tab, ts, "popup_height"))
+        val sent = SettingsSync.outgoing(tab, ts, "tab", 1000)
+        assertFalse(SettingsSync.pending(tab, ts, "seek_step"))
+        tab.map["seek_step"] = 10
+        assertTrue(SettingsSync.pending(tab, ts, "seek_step"))
+
+        val pc = Prefs(mapOf("seek_step" to 3))
+        val ps = state()
+        SettingsSync.outgoing(pc, ps, "pc", 500)
+        assertEquals(setOf("seek_step"), SettingsSync.incoming(pc, ps, hub(sent)))
+        assertEquals(5, pc.map["seek_step"])
+        assertFalse(SettingsSync.pending(pc, ps, "seek_step"))
+    }
+
     @Test fun onlyAboutYouSettingsTravel() {
         val p = Prefs(mapOf("rd_token" to "RD", "seek_step" to 5, "learning" to setOf("ja"), "anki_decks_ja" to "Core", "popup_height" to 300, "server" to "x", "alone_saved" to "[]"))
         val out = SettingsSync.outgoing(p, state(), "tab", 1000)

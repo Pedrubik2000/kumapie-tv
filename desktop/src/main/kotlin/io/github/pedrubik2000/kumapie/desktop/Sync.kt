@@ -25,7 +25,7 @@ import java.io.File
 object PcSync {
     private const val EVERY_MS = 15 * 60_000L
     private const val POLL_MS = 5_000L
-    private const val CHECK_MS = 30_000L
+    private const val CHECK_MS = 5_000L
     private const val WAIT_MS = 3 * 60_000L
 
     private val prefs = FilePeerPrefs(File(android.content.Context.dataDir, "sync/peer.properties"))

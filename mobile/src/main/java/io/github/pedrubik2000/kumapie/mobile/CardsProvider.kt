@@ -36,9 +36,10 @@ class CardsProvider : ContentProvider() {
     private fun allowed() = DictRows.requireAllowedCaller(requireNotNull(context))
 
     override fun call(method: String, arg: String?, extras: android.os.Bundle?): android.os.Bundle? {
-        if (method != "hub" && method != "sibling" && method != "settings-pull" && method != "undo") return super.call(method, arg, extras)
+        if (method != "hub" && method != "sibling" && method != "settings-pull" && method != "undo" && method != "settings-sync") return super.call(method, arg, extras)
         allowed()
         val ctx = requireNotNull(context)
+        if (method == "settings-sync") return android.os.Bundle().apply { putBoolean("asked", io.github.pedrubik2000.kumapie.lang.QuickSync.front(ctx)) }
         if (method == "undo") return android.os.Bundle().apply {
             runCatching { api().undo(extras?.getString("device").orEmpty()) }
                 .onSuccess { c -> putBoolean("undone", c != null); c?.let { putString("card", it.toString()); putString("key", it.optString("key")); putString("word", it.optString("word")) } }

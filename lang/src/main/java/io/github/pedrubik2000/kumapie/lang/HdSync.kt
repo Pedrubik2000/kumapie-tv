@@ -16,6 +16,9 @@ object HdSync {
     @Volatile var changed: () -> Unit = {}
     @Volatile var log: (String) -> Unit = {}
     @Volatile private var sort: Pair<Long, String?>? = null
+    private val taking = ThreadLocal<Boolean>()
+
+    val receiving: Boolean get() = taking.get() == true
 
     fun outgoing(out: JSONObject) {
         val file = file(JSONObject()) ?: return
@@ -28,7 +31,8 @@ object HdSync {
         for (n in theirs.keys()) if (n.startsWith(SHARED + HD)) theirs.optJSONObject(n)?.let { hd.put(n.removePrefix(SHARED), it) }
         if (hd.length() == 0) return
         val before = file(JSONObject()) ?: return
-        val after = file(hd) ?: return
+        taking.set(true)
+        val after = try { file(hd) } finally { taking.remove() } ?: return
         if (hd.keys().asSequence().none { after.opt(it)?.toString() != before.opt(it)?.toString() }) return
         sort = null
         runCatching { changed() }

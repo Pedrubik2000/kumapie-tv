@@ -39,6 +39,13 @@ object SettingsSync {
         }
     }
 
+    fun pending(prefs: SharedPreferences, state: File, key: String): Boolean {
+        val name = name(key) ?: return false
+        val was = runCatching { JSONObject(state.readText()) }.getOrNull()?.optJSONObject(name)?.opt("v")?.takeIf { it != JSONObject.NULL }
+        val v = prefs.all[key] ?: return was != null
+        return was?.toString() != kumahub.setup.SetupCopy.encode(v).toString()
+    }
+
     fun outgoing(prefs: SharedPreferences, state: File, device: String, now: Long): JSONObject =
         sync(state, device, now).outgoing(keepSecrets(prefs.all, state)).also { HdSync.outgoing(it) }
 

@@ -65,6 +65,15 @@ class HdSyncTest {
         assertEquals(2, told)
     }
 
+    @Test fun theStoreKnowsAMergeComesFromASyncOnlyWhileItRuns() {
+        var during: Boolean? = null
+        HdSync.store = { theirs -> if (theirs.length() > 0) during = HdSync.receiving; JSONObject(theirs.toString()) }
+        assertEquals(false, HdSync.receiving)
+        HdSync.incoming(JSONObject().put("shared.hd.g.theme", JSONObject().put("v", "light").put("t", 9L).put("by", "PC-bbbbbb")))
+        assertEquals(true, during)
+        assertEquals(false, HdSync.receiving)
+    }
+
     @Test fun aDeviceWithoutTheStoreSkipsThem() {
         val out = JSONObject()
         HdSync.outgoing(out)

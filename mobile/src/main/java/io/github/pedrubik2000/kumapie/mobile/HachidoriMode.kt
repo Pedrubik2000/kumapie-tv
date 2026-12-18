@@ -33,6 +33,7 @@ object HachidoriMode {
         io.github.pedrubik2000.kumapie.lang.HdSync.store = { theirs -> io.github.pedrubik2000.hachidori.HachidoriSettings.exchange(LocalBackend.get(app, YomitanDictionaries.get(app).base), theirs) }
         io.github.pedrubik2000.kumapie.lang.HdSync.changed = { Hachidori.get(app).dictionariesChanged() }
         io.github.pedrubik2000.kumapie.lang.HdSync.log = { android.util.Log.w("kumapie", it) }
+        io.github.pedrubik2000.hachidori.SettingsSignal.listen { if (!io.github.pedrubik2000.kumapie.lang.HdSync.receiving) io.github.pedrubik2000.kumapie.lang.QuickSync.changed(app) }
     }
 
     class Scene(val line: String, val surface: String, val cut: suspend (surface: String) -> Map<String, String>) {

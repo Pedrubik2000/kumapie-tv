@@ -20,9 +20,9 @@ object PcDictFollow {
         val log = { line: String -> android.util.Log.i("kumapie", line); Unit }
         DictFollow.tidy(DictFollow.store(dicts), prefs, log = log)
         val relay = PcHub.rig?.let { ShareRelay(hub, it.last()) } ?: ShareRelay(hub)
-        for (device in hub.peers() - hub.hubName) {
+        for (device in (hub.peers() - hub.hubName).filterNot { it.endsWith(kumahub.srs.hub.HubServer.SIBLING) }) {
             val (address, secret) = relay.reach(device) ?: continue
-            runCatching { DictFollow.pass(dicts, prefs, address, hub.hubName, secret, device, log) }
+            runCatching { DictFollow.pass(dicts, prefs, address, hub.hubName, secret, device, log) }.onFailure { log("dictionaries: $device not asked now: ${it.message}") }
         }
     }
 }

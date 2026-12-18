@@ -7,6 +7,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class HdShareTest {
     private val file = JSONObject()
@@ -26,7 +27,7 @@ class HdShareTest {
         JSONObject(file.toString())
     }
 
-    @AfterTest fun tearDown() { HdSync.store = null; HdSync.local = null; HdSync.changed = {} }
+    @AfterTest fun tearDown() { HdSync.store = null; HdSync.local = null; HdSync.changed = {}; HdShare.joined = { true }; HdShare.join = {} }
 
     @Test fun aDeckChosenOnThePcGoesOutToTheHubWithTheAndroidMark() {
         file.put("hd.p.ja.anki", anki("Kiku", CardRemoval.MARK, 20L, "pc:DESKTOP:kumapie"))
@@ -64,21 +65,45 @@ class HdShareTest {
         assertEquals("Kiku", deck(file.getJSONObject("hd.p.ja.anki")))
     }
 
-    @Test fun dictionaryListsAndAudioSourcesStayOnEachSide() {
-        val pcList = JSONObject().put("v", JSONObject().put("dictionaries", JSONArray(listOf("pc-only")))).put("t", 5L).put("by", "pc:DESKTOP:kumapie")
-        file.put("hd.d.ja", pcList)
+    private fun list(vararg ids: String) = JSONObject().put("dictionaries", JSONArray(ids.map { JSONObject().put("id", it).put("enabled", true) }))
+
+    @Test fun audioSourcesStayOnEachSide() {
         wire()
+        HdSync.incoming(JSONObject().put("shared.hd.p.ja.audioSources", JSONObject().put("v", JSONArray(listOf("http://127.0.0.1:5050"))).put("t", 99L).put("by", "SM-T970:app.kumahon"))
+            .put("shared.hd.p.ja.popupOpacityPercent", JSONObject().put("v", 95).put("t", 9L).put("by", "SM-T970:app.kumahon")))
+        assertFalse(file.has("hd.p.ja.audioSources"))
+        assertEquals(95, file.getJSONObject("hd.p.ja.popupOpacityPercent").getInt("v"))
+    }
+
+    @Test fun theFirstTimeTheHubsDictionaryListWinsEvenWhenThePcsIsNewer() {
+        var joined = false
+        HdShare.joined = { joined }
+        HdShare.join = { joined = true }
+        file.put("hd.d.ja", JSONObject().put("v", list("pc-only")).put("t", 500L).put("by", "pc:DESKTOP:kumahon"))
+        wire()
+        val before = JSONObject()
+        HdSync.outgoing(before)
+        assertFalse(before.has("shared.hd.d.ja"))
+        assertFalse(joined)
+        HdSync.incoming(JSONObject().put("shared.hd.d.ja", JSONObject().put("v", list("tablet-1", "tablet-2")).put("t", 100L).put("by", "SM-T970:app.kumahon")))
+        assertTrue(joined)
+        assertEquals(list("tablet-1", "tablet-2").toString(), file.getJSONObject("hd.d.ja").getJSONObject("v").toString())
+        assertEquals(501L, file.getJSONObject("hd.d.ja").getLong("t"))
+        val after = JSONObject()
+        HdSync.outgoing(after)
+        assertEquals("SM-T970:app.kumahon", after.getJSONObject("shared.hd.d.ja").getString("by"))
+    }
+
+    @Test fun afterJoiningTheNewestDictionaryListWinsBothWays() {
+        file.put("hd.d.ja", JSONObject().put("v", list("a", "b")).put("t", 500L).put("by", "pc:DESKTOP:kumapie"))
+        wire()
+        HdSync.incoming(JSONObject().put("shared.hd.d.ja", JSONObject().put("v", list("old")).put("t", 100L).put("by", "SM-T970:app.kumahon")))
+        assertEquals(list("a", "b").toString(), file.getJSONObject("hd.d.ja").getJSONObject("v").toString())
         val out = JSONObject()
         HdSync.outgoing(out)
-        assertFalse(out.has("shared.hd.d.ja"))
-        HdSync.incoming(JSONObject().put("shared.hd.p.ja.audioSources", JSONObject().put("v", JSONArray(listOf("http://127.0.0.1:5050"))).put("t", 99L).put("by", "SM-T970:app.kumahon"))
-            .put("shared.hd.p.ja.lookupMode", JSONObject().put("v", "tap").put("t", 99L).put("by", "SM-T970:app.kumahon")))
-        assertFalse(file.has("hd.p.ja.audioSources"))
-        assertFalse(file.has("hd.p.ja.lookupMode"))
-        HdSync.incoming(JSONObject().put("shared.hd.d.ja", JSONObject().put("v", JSONObject().put("dictionaries", JSONArray(listOf("tablet")))).put("t", 99L).put("by", "SM-T970:app.kumahon"))
-            .put("shared.hd.p.ja.popupOpacityPercent", JSONObject().put("v", 95).put("t", 9L).put("by", "SM-T970:app.kumahon")))
-        assertEquals(pcList.toString(), file.getJSONObject("hd.d.ja").toString())
-        assertEquals(95, file.getJSONObject("hd.p.ja.popupOpacityPercent").getInt("v"))
+        assertEquals(500L, out.getJSONObject("shared.hd.d.ja").getLong("t"))
+        HdSync.incoming(JSONObject().put("shared.hd.d.ja", JSONObject().put("v", list("b", "a", "c")).put("t", 900L).put("by", "Pixel 8a:kumapie")))
+        assertEquals(list("b", "a", "c").toString(), file.getJSONObject("hd.d.ja").getJSONObject("v").toString())
     }
 
     @Test fun audioAutoplayIsOneChoiceAndThePcKeepsItsOwnLookupMode() {

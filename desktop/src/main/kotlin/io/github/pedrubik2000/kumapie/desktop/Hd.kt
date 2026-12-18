@@ -19,6 +19,7 @@ import org.json.JSONObject
 import java.io.File
 
 object Hd {
+    private const val LISTS_JOINED = "hd_lists_joined"
     val pc = HachidoriPc().also { it.removeNotes = CardRemoval::removeNotes }
     private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
     private val home = File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"), "kumapie")
@@ -70,6 +71,9 @@ object Hd {
         Runtime.getRuntime().addShutdownHook(Thread { runCatching { store.close() } })
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; HdImage.clear() }
+        val prefs = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs
+        HdShare.joined = { prefs.getBoolean(LISTS_JOINED, false) }
+        HdShare.join = { prefs.edit().putBoolean(LISTS_JOINED, true).apply() }
         HdShare.wire { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
         HdSync.log = pc.log

@@ -6,12 +6,32 @@ import org.json.JSONObject
 
 internal object HdShare {
     const val ANDROID_MARK = "kumapie::android"
-    private val PER_DEVICE = Regex("""hd\.d\..*|hd\.p\.[^.]+\.(audioSources|lookupMode)""")
+    private val PER_DEVICE = Regex("""hd\.p\.[^.]+\.(audioSources|lookupMode)""")
+    private const val LISTS = "hd.d."
+    @Volatile var joined: () -> Boolean = { true }
+    @Volatile var join: () -> Unit = {}
     private val ANKI = Regex("""hd\.p\.[^.]+\.anki""")
 
     fun wire(exchange: (JSONObject) -> JSONObject) {
         HdSync.local = exchange
-        HdSync.store = { theirs -> given(exchange(taken(theirs))) }
+        HdSync.store = { theirs ->
+            val first = !joined()
+            val lists = first && theirs.keys().asSequence().any { it.startsWith(LISTS) }
+            val file = exchange(taken(if (lists) winning(theirs, exchange(JSONObject())) else theirs))
+            if (lists) join()
+            given(file).also { out -> if (first && !lists) out.keys().asSequence().filter { it.startsWith(LISTS) }.toList().forEach(out::remove) }
+        }
+    }
+
+    private fun winning(theirs: JSONObject, mine: JSONObject): JSONObject {
+        val out = JSONObject(theirs.toString())
+        for (name in theirs.keys()) {
+            if (!name.startsWith(LISTS)) continue
+            val entry = out.optJSONObject(name) ?: continue
+            val have = mine.optJSONObject(name)?.optLong("t") ?: continue
+            if (entry.optLong("t") <= have) entry.put("t", have + 1)
+        }
+        return out
     }
 
     fun given(file: JSONObject): JSONObject = shared(file, CardRemoval.MARK, ANDROID_MARK)

@@ -249,7 +249,7 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   light colour, so a focused chip or checkbox also carries a 3 dp black bar on its bottom edge, and a focused
   selected chip a black tick before its label. Chips: unselected 10 % block, selected full light with black
   text, focused accent.
-- **The accent colour row** (Settings > Buttons and language) is the one row that is not filled when focused:
+- **The accent colour row** (Settings > On this device) is the one row that is not filled when focused:
   it keeps its 6 % block with an accent bar on its left edge so the swatches stay readable; Left / Right
   changes the accent and the whole app recolours at once.
 - **Rail.** The current page is an 8 % block with the accent bar and an accent icon; the focused item is the
@@ -257,9 +257,14 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
 - **Keyboard.** No frame; keys 10 % blocks, the OK key 16 %, the focused key accent.
 - **Key hints** sit directly on the bottom shade: the key as a 12 % block (16 % black on an accent fill), the
   action beside it.
-- **TV Settings: eight categories, one job each** (his pick C of four, 2026-11-30, after an Intent check):
-  Subtitles / Words / Shows / Video sources / Remote / Language and colour / Sync / This TV. A category with no
-  rows in the current state is not shown; destructive rows are last in their category. No catch-all category.
+- **Settings: the same seven sections on phone, tablet, TV and PC** (his picks 2026-12-19: grouping A by activity,
+  layout A · Two panes; board plans/mockups/kumapie-settings-layout, picture kumapie-settings-A-real.jpg):
+  Watching (Subtitles, Subtitle style, Player, Word colouring) / Looking up words (Dictionaries, Popup, Word audio,
+  Hachidori) / Review (Cards, Known words) / Shows (AniList, Home, Library and Discover, Titles) / Video sources
+  (Accounts and addons, Subtitle sources, Files) / Sync / On this device (Language and look, Storage, then the
+  device's own parts). TV, tablet, PC: the section column on the left (current = accent bar), the whole section
+  on the right as one scroll, its parts as accent caps headings. Phone: the list of seven (name + mono summary),
+  then one page per section with the same headings. A part with no rows on a device is not shown.
 - **Sync is one thing: the main hub** (his words, 2026-11-30: "I only want to sync with the main hub"). The Sync
   category is a status sentence ("Syncing with …", "This TV is the main hub", "Not syncing") and at most "Sync
   now" and "Set up sync (again)"; every choice (find the hub, make this TV the hub, stop syncing) lives behind

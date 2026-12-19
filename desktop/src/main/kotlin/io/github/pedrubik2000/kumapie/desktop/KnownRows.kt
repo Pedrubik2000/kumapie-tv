@@ -58,32 +58,6 @@ fun KnownWordsRows(settings: Settings) {
         }
     }
     LaunchedEffect(Unit) { if (ankiOn && KnownSources.ankiAge() > DAY) readAnki() }
-    var choice by remember { mutableStateOf(KnownSources.jitenChoice(settings)) }
-    var jitenBusy by remember { mutableStateOf(false) }
-    var jitenSaid by remember { mutableStateOf("") }
-    fun follow() {
-        jitenBusy = true
-        scope.launch {
-            withContext(Dispatchers.IO) { KnownSources.followJiten(settings) }
-            jitenSaid = KnownSources.jitenProblem
-            jitenBusy = false
-        }
-    }
-    fun choose(c: Pair<Int, Set<String>>?) { KnownSources.chooseJiten(settings, c); choice = c; follow() }
-    LaunchedEffect(Unit) { follow() }
-
-    Choice(tr("Jiten frequency list"), tr("Words up to a rank count as known; the same choice as on the tablet"),
-        choice?.let { (top, _) -> if (jitenBusy) tr("Downloading…") else tr("Top %1\$d · %2\$d words", top, KnownSources.jiten.size) } ?: tr("Off")) {
-        if (!jitenBusy) choose(if (choice == null) Jiten.TOPS[2] to Jiten.SETS.keys else null)
-    }
-    choice?.let { (top, sets) ->
-        Row(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Jiten.TOPS.forEach { Chip(tr("Top %d", it), it == top) { if (!jitenBusy) choose(it to sets) } }
-            Jiten.SETS.forEach { (key, label) -> Chip(label, key in sets) { if (!jitenBusy) choose(top to if (key in sets) sets - key else sets + key) } }
-        }
-    }
-    if (jitenSaid.isNotEmpty()) Line(jitenSaid, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
-
     Choice(tr("Known words list"), tr("A Jiten known-words export: .csv, or one word per line"), if (imported > 0) tr("%d words  ›", imported) else tr("Choose a file  ›")) {
         pickList()?.let { f -> said = runCatching { imported = KnownSources.importFile(f); "" }.getOrElse { tr("Couldn't read that file: %s", it.message) } }
     }
@@ -114,6 +88,36 @@ fun KnownWordsRows(settings: Settings) {
         }
     }
     if (said.isNotEmpty()) Line(said, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
+}
+
+@Composable
+fun JitenRows(settings: Settings) {
+    val scope = rememberCoroutineScope()
+    var choice by remember { mutableStateOf(KnownSources.jitenChoice(settings)) }
+    var jitenBusy by remember { mutableStateOf(false) }
+    var jitenSaid by remember { mutableStateOf("") }
+    fun follow() {
+        jitenBusy = true
+        scope.launch {
+            withContext(Dispatchers.IO) { KnownSources.followJiten(settings) }
+            jitenSaid = KnownSources.jitenProblem
+            jitenBusy = false
+        }
+    }
+    fun choose(c: Pair<Int, Set<String>>?) { KnownSources.chooseJiten(settings, c); choice = c; follow() }
+    LaunchedEffect(Unit) { follow() }
+
+    Choice(tr("Jiten frequency list"), tr("Words up to a rank count as known; the same choice as on the tablet"),
+        choice?.let { (top, _) -> if (jitenBusy) tr("Downloading…") else tr("Top %1\$d · %2\$d words", top, KnownSources.jiten.size) } ?: tr("Off")) {
+        if (!jitenBusy) choose(if (choice == null) Jiten.TOPS[2] to Jiten.SETS.keys else null)
+    }
+    choice?.let { (top, sets) ->
+        Row(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Jiten.TOPS.forEach { Chip(tr("Top %d", it), it == top) { if (!jitenBusy) choose(it to sets) } }
+            Jiten.SETS.forEach { (key, label) -> Chip(label, key in sets) { if (!jitenBusy) choose(top to if (key in sets) sets - key else sets + key) } }
+        }
+    }
+    if (jitenSaid.isNotEmpty()) Line(jitenSaid, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
 }
 
 private const val DAY = 24 * 60 * 60_000L

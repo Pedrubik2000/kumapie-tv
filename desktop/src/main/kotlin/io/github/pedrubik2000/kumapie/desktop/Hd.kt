@@ -24,11 +24,7 @@ object Hd {
     private val switcher = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "hachidori-switch").apply { isDaemon = true } }
     private val home = File(System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"), "kumapie")
     private val offMark = File(home, "hachidori/hachidori-off")
-    private val enabledMark = File(home, "hachidori/hachidori-enabled")
-    private val fresh = (!enabledMark.isFile && !offMark.isFile && Setup.due(Settings(android.content.Context())))
-        .also { if (it) runCatching { enabledMark.parentFile.mkdirs(); enabledMark.writeText("1") } }
-    var on by mutableStateOf(fresh || enabledMark.isFile)
-        private set
+    val on = true
     var ready by mutableStateOf(false)
         private set
     var showing by mutableStateOf(false)
@@ -81,8 +77,9 @@ object Hd {
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
         pc.onPopupFrame = HdImage::take
         pc.onPopupCursor = HdImage::cursor
-        if (on) HdPrep.watch(File(home, "jcef"))
-        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true.takeIf { fresh }, app = "kumapie", imagePopup = true)
+        runCatching { offMark.delete() }
+        HdPrep.watch(File(home, "jcef"))
+        pc.start(File(home, "hachidori"), ext, store, File(home, "jcef"), osrPopup = false, enable = true, app = "kumapie", imagePopup = true)
         CardsTo.chosenDeck = pc::ankiDeck
         CardsTo.route()
         ready = true
@@ -123,14 +120,6 @@ object Hd {
     }
 
     fun followProfile() = switcher.execute { runCatching { PcDicts.yomitan.followHachidori() }.onFailure { System.err.println("hachidori: profile: $it") } }
-
-    fun flip() {
-        if (!ready) return
-        on = !on
-        val want = on
-        if (!want) settings.close()
-        switcher.execute { runCatching { pc.enabled = want; if (want) { offMark.delete(); CardsTo.route() } else runCatching { offMark.parentFile.mkdirs(); offMark.writeText("1") } }.onFailure { on = false; runCatching { pc.enabled = false }; failed(it) } }
-    }
 
     private val settings = PcSettingsWindow(pc) { tr("Hachidori settings") }
 

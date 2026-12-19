@@ -41,8 +41,6 @@ fun shot(args: Array<String>) = runBlocking {
         Triple(name, when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 160 }) @Composable { App(screen) }
     } + listOf<Pair<String, @Composable () -> Unit>>(
         "finish" to { found?.let { FinishScreen(settings, it.id, "Episode 4 finished", {}, {}, {}) } },
-        "subtitle-style" to { SubtitleStylePage(settings) {} },
-        "word-colouring" to { WordColouringPage(settings) {} },
         "wait-steps" to { WaitScreen(sample, 1, remember { Wait(listOf(Stage.SOURCES, Stage.SUBS, Stage.WORDS)).apply {
             detail[Stage.SOURCES] = "Death.Note.S01E01.1080p.mkv"; reach(Stage.TORRENT); torrentStep("Downloading 34% · 6.2 MB/s · 41 peers")
             note = "No Real-Debrid copy of this episode, so it plays from the torrent."
@@ -50,7 +48,6 @@ fun shot(args: Array<String>) = runBlocking {
         "wait-error" to { WaitScreen(sample, 1, remember { Wait(listOf(Stage.SOURCES, Stage.SUBS, Stage.WORDS)).apply {
             detail[Stage.SOURCES] = "Death.Note.S01E01.1080p.mkv"; reach(Stage.TORRENT); torrentStep("Downloading 100% · 6.2 MB/s · 41 peers"); reach(Stage.SUBS, "0 lines"); failed = Stage.SUBS
         } }, {}, { SubsProblem(settings, StreamPick(sample, "x:1", "Death Note 1"), "Death Note", "", "Jimaku has no Japanese subtitles for Death Note episode 1", {}, {}, {}, {}) }) },
-        "word-colouring-off" to { remember { settings.plainWords = true }; WordColouringPage(settings) {} },
         "dictionaries" to { Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
         "dict-profiles" to { remember { PcDicts.yomitan.let { if (it.profiles().size < 2) it.newProfile("Anime") } }; Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 900.dp)) { DictionariesPage {} } } },
         "update-banner" to { remember { PcUpdate.tag = "desktop-1.0.62" }; Box(Modifier.fillMaxSize()) { UpdateBanner(Modifier.align(androidx.compose.ui.Alignment.BottomEnd)) } },

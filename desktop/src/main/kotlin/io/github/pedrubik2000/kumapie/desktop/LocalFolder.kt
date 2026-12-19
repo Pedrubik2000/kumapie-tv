@@ -41,16 +41,21 @@ internal suspend fun chooseFolder(settings: Settings): String? =
     askFolder(tr("Choose your videos folder"))?.let { LocalFiles.setFolder(settings, it); LocalFiles.refresh(settings); it.path }
 
 @Composable
-internal fun FolderRows(settings: Settings) {
+internal fun FolderRow(settings: Settings) {
     val scope = rememberCoroutineScope()
-    val addons = remember { Addons(settings.addons, settings.prefs) }
     var folder by remember { mutableStateOf(LocalFiles.folder(settings)) }
-    var fixing by remember { mutableStateOf<LocalFiles.Group?>(null) }
-    LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
     Choice(tr("My folder"), tr("Videos here and in its subfolders show up in your Library"), folder ?: tr("Choose…")) {
         scope.launch { chooseFolder(settings)?.let { folder = it } }
     }
-    if (folder == null) return
+}
+
+@Composable
+internal fun MatchRows(settings: Settings) {
+    val scope = rememberCoroutineScope()
+    val addons = remember { Addons(settings.addons, settings.prefs) }
+    var fixing by remember { mutableStateOf<LocalFiles.Group?>(null) }
+    LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
+    if (LocalFiles.folder(settings) == null) return
     val groups = LocalFiles.groups
     Choice(tr("Scan again"), if (LocalFiles.scanning) tr("Looking at your files and matching them to AniList…") else tr("%1\$d shows · %2\$d files", groups.size, groups.sumOf { it.eps.size }),
         if (LocalFiles.scanning) "…" else tr("Scan")) { scope.launch { LocalFiles.refresh(settings, force = true) } }

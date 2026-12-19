@@ -81,4 +81,4 @@ private fun AddonsField(addons: List<String>, save: (List<String>) -> Unit) {
     }) { CapsText(tr("Add")) }
 }
 
-internal fun Settings.hasKitsu() = Addons.KITSU in addons
+internal fun Settings.hasKitsu() = addons.isEmpty() || Addons.KITSU in addons

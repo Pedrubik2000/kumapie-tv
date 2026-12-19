@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 internal const val STYLE_SHARE = 0.38f
 
 @Composable
-internal fun SubtitleStylePage(settings: Settings, english: Boolean, onBack: () -> Unit, sample: Boolean = false) {
+internal fun SubtitleStylePage(settings: Settings, onBack: () -> Unit, sample: Boolean = false) {
     val first = remember { FocusRequester() }
     var note by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onBack)
@@ -51,7 +51,7 @@ internal fun SubtitleStylePage(settings: Settings, english: Boolean, onBack: () 
             note = null
         }
     }
-    val rows = subtitleStyleRows(settings, tv = true, english = english)
+    val rows = subtitleStyleRows(settings, tv = true)
     Box(Modifier.fillMaxSize().onBackKey(onBack = onBack).then(if (sample) Modifier.background(Arcade.background) else Modifier)) {
         if (sample) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(1f - STYLE_SHARE), contentAlignment = Alignment.Center) { SubtitleSample(settings, true) }
         Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(STYLE_SHARE).background(Color.Black)) {

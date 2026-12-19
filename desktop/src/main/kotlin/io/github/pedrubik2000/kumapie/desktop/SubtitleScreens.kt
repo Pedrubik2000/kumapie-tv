@@ -56,7 +56,7 @@ fun SubtitleStyleRows(settings: Settings) {
     Box(Modifier.fillMaxWidth().background(block(6)), contentAlignment = Alignment.Center) {
         SubtitleSample(settings, tv = false, Modifier.padding(vertical = 24.dp))
     }
-    subtitleStyleRows(settings, tv = false, english = true).forEach { r ->
+    subtitleStyleRows(settings, tv = false).forEach { r ->
         Row(Modifier.fillMaxWidth().background(block(6)).clicks { r.step(1, true) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(r.label, Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
             Line("‹", Look.body.copy(color = Look.muted, fontSize = 22.sp), Modifier.clicks { r.step(-1, false) }.padding(horizontal = 14.dp, vertical = 12.dp))

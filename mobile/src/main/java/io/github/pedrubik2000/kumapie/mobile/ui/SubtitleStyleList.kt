@@ -52,18 +52,18 @@ internal fun SubtitleStyleList(ctl: SceneController) {
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text("‹ " + tr("Options") + " › " + tr("Subtitle style"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,
             modifier = Modifier.clickable { settings.subtitleStyleOpen = false }.padding(vertical = 8.dp))
-        StyleRows(settings, ctl.showEnglish)
+        StyleRows(settings)
     }
 }
 
 @Composable
 internal fun SubtitleStyleInline(settings: Settings) {
     io.github.pedrubik2000.kumapie.ui.SubtitleSample(settings, tv = false)
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { StyleRows(settings, true) }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { StyleRows(settings) }
 }
 
 @Composable
-private fun StyleRows(settings: Settings, english: Boolean) {
+private fun StyleRows(settings: Settings) {
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(note) {
         if (note != null) {
@@ -71,7 +71,7 @@ private fun StyleRows(settings: Settings, english: Boolean) {
             note = null
         }
     }
-    subtitleStyleRows(settings, tv = false, english = english).forEach { r ->
+    subtitleStyleRows(settings, tv = false).forEach { r ->
         r.group?.let { CapsLabel(it, Modifier.padding(top = 10.dp, bottom = 2.dp)) }
         Row(Modifier.fillMaxWidth().alpha(if (r.note == null) 1f else 0.5f).background(block(6)).clickable { r.step(1, true) }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {

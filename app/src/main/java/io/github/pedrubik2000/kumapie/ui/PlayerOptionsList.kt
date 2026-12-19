@@ -56,7 +56,7 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
     LaunchedEffect(page, search) { if (!page && !search) (if (fromStyle) styleRow else first).requestFocus() }
     LaunchedEffect(page, search, ctl.playing) { if ((page || search) && ctl.playing) ctl.pause() }
     if (page) {
-        SubtitleStylePage(ctl.settings, ctl.showEnglish, onBack = { page = false })
+        SubtitleStylePage(ctl.settings, onBack = { page = false })
         return
     }
     if (search && fix != null) {

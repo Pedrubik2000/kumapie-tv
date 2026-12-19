@@ -63,7 +63,7 @@ internal fun WatchingSection(settings: Settings, first: FocusRequester, colour: 
 @Composable
 private fun StyleRows(settings: Settings) {
     var reset by remember { mutableStateOf(false) }
-    subtitleStyleRows(settings, tv = true, english = true).forEachIndexed { i, r ->
+    subtitleStyleRows(settings, tv = true).forEachIndexed { i, r ->
         StepperRow(r.label, r.note.orEmpty(), r.value) { by -> reset = false; r.step(by, true) }
         if (i == 0) Text(JapaneseFonts.SAMPLE, fontSize = 26.sp, color = Colors.text, fontFamily = JapaneseFonts.family(settings.japaneseFont), maxLines = 1, softWrap = false,
             modifier = Modifier.padding(horizontal = 16.dp))

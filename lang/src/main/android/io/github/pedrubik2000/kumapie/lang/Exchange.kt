@@ -68,7 +68,7 @@ internal class FilesSide(private val context: Context, hub: String? = null) : Ex
         files.takeFsrs(answer.optJSONObject("fsrs"))
         val changed = files.parts.settings.take(answer.optJSONObject(SettingsSync.PART))
         if ("ui_lang" in changed) io.github.pedrubik2000.kumapie.i18n.Tr.use(settings.menuLanguage)
-        if ("speaks" in changed) io.github.pedrubik2000.kumapie.data.Lang.speaker = settings.speaks
+        if ("speaks" in changed || "ui_lang" in changed) io.github.pedrubik2000.kumapie.data.Lang.speaker = settings.speaks
         files.share()
     }
 }

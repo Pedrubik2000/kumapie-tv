@@ -39,14 +39,10 @@ data class SubtitleStyle(
             fun int(i: Int) = p[i].toIntOrNull()
             return SubtitleStyle(
                 size = int(0)?.takeIf { it in SIZES } ?: base.size,
-                bold = int(1)?.let { it == 1 },
                 color = int(2)?.takeIf { it in 0..2 } ?: 0,
                 border = int(3)?.takeIf { it in BORDERS },
-                shadow = int(4)?.takeIf { it in 0..2 } ?: 0,
                 position = int(5)?.takeIf { it in 0..2 } ?: 0,
-                spacing = int(6)?.takeIf { it in 0..2 } ?: 1,
                 box = int(7)?.takeIf { it in 0..2 },
-                english = int(8)?.takeIf { it in ENGLISH } ?: DEFAULT_ENGLISH,
             )
         }
 

@@ -65,7 +65,7 @@ object QuickSync {
         }
         if (took.any { it.startsWith(DictFollow.REMOVED) }) DictFollowJob.start(context)
         if ("ui_lang" in took) io.github.pedrubik2000.kumapie.i18n.Tr.use(settings.menuLanguage)
-        if ("speaks" in took) io.github.pedrubik2000.kumapie.data.Lang.speaker = settings.speaks
+        if ("speaks" in took || "ui_lang" in took) io.github.pedrubik2000.kumapie.data.Lang.speaker = settings.speaks
         Log.i("kumapie", "quick settings: " + if (ok) "with ${peer.name} · took $took" else "${peer.name} not reached, kept for the next sync")
         return ok
     }

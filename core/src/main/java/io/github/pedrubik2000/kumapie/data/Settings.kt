@@ -24,13 +24,12 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putString("owner", value).apply()
 
     var speaks: String
-        get() = prefs.getString("speaks", null)
-            ?: if (java.util.Locale.getDefault().language == "es") "es" else "en"
+        get() = menuLanguage.ifEmpty { if (java.util.Locale.getDefault().language == "es") "es" else "en" }
         set(value) { prefs.edit().putString("speaks", value).apply(); Lang.speaker = value }
 
     var menuLanguage: String
         get() = prefs.getString("ui_lang", "") ?: ""
-        set(value) { prefs.edit().putString("ui_lang", value).apply(); io.github.pedrubik2000.kumapie.i18n.Tr.use(value) }
+        set(value) { prefs.edit().putString("ui_lang", value).apply(); io.github.pedrubik2000.kumapie.i18n.Tr.use(value); Lang.speaker = speaks }
 
     var addons: List<String>
         get() = prefs.getString("addons", "").orEmpty().lines().filter { it.isNotBlank() }
@@ -170,7 +169,7 @@ class Settings(context: Context) {
         set(value) = prefs.edit().putString("home_style", if (value) "classic" else "netflix").apply()
 
     var homeFade: Boolean
-        get() = prefs.getBoolean("home_fade", true)
+        get() = true
         set(value) = prefs.edit().putBoolean("home_fade", value).apply()
 
     var frequencyStyle: String

@@ -32,8 +32,9 @@ class SubtitleStyleTest {
 
     @Test
     fun savedTextComesBackAndBadTextIsTheDefault() {
-        val s = SubtitleStyle(size = 130, bold = true, color = 2, border = 6, shadow = 1, position = 2, spacing = 2, box = 1, english = 90)
+        val s = SubtitleStyle(size = 130, color = 2, border = 6, position = 2, box = 1)
         assertEquals(s, SubtitleStyle.decode(s.encode()))
+        assertEquals(s, SubtitleStyle.decode(s.copy(bold = true, shadow = 1, spacing = 2, english = 90).encode()))
         assertEquals(SubtitleStyle(), SubtitleStyle.decode(SubtitleStyle().encode()))
         assertEquals(SubtitleStyle(), SubtitleStyle.decode("nonsense"))
         assertEquals(SubtitleStyle(), SubtitleStyle.decode(null))

@@ -40,6 +40,7 @@ import io.github.pedrubik2000.kumapie.data.SKIP_BOTH
 import io.github.pedrubik2000.kumapie.data.SKIP_OFF
 import io.github.pedrubik2000.kumapie.data.SKIP_OPENING
 import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.player.STEP_SECONDS
 import io.github.pedrubik2000.kumapie.lang.CardFrequency
 import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import io.github.pedrubik2000.kumapie.ui.block
@@ -87,9 +88,19 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
             Part(tr("Subtitles"))
             var subtitles by remember { mutableStateOf(settings.subtitles) }
             Choice(tr("Subtitles"), tr("Click to cycle"), subtitles.label(Lang.JAPANESE)) { subtitles = subtitles.next(); settings.subtitles = subtitles }
+            var songs by remember { mutableStateOf(settings.songLyrics) }
+            Choice(tr("Song lyrics"), tr("Openings and endings, from the subtitles"), if (songs) tr("On") else tr("Off")) {
+                songs = !songs
+                settings.songLyrics = songs
+            }
             Part(tr("Subtitle style"))
             SubtitleStyleRows(settings)
             Part(tr("Player"))
+            var step by remember { mutableStateOf(settings.seekStep) }
+            Choice(tr("← → on the keyboard"), tr("The line before / after if it's this close, else this far"), "$step s") {
+                step = STEP_SECONDS[(STEP_SECONDS.indexOf(step) + 1) % STEP_SECONDS.size]
+                settings.seekStep = step
+            }
             var skip by remember { mutableStateOf(settings.skipSongs) }
             Choice(tr("Skip songs"), tr("Openings and endings"), skip.replaceFirstChar(Char::uppercase)) {
                 skip = when (skip) { SKIP_OFF -> SKIP_OPENING; SKIP_OPENING -> SKIP_BOTH; else -> SKIP_OFF }; settings.skipSongs = skip

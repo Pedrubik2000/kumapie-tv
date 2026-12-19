@@ -4,6 +4,8 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,18 +71,22 @@ fun KnownWordsRows(settings: Settings) {
         settings.prefs.edit().putBoolean(KnownSources.ANKI_ON, ankiOn).apply()
         if (ankiOn) readAnki() else { KnownSources.clearAnki(); ankiCount = 0; said = "" }
     }
-    if (ankiOn && !CardsTo.anki) {
+    if (ankiOn || CardsTo.anki) {
         var decks by remember { mutableStateOf(settings.ankiDecks(lang).joinToString(", ")) }
         fun save() = decks.split(',').map(String::trim).filter(String::isNotEmpty).let { if (it.isNotEmpty() && it != settings.ankiDecks(lang)) settings.setAnkiDecks(lang, it) }
-        Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!CardsTo.anki) Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(tr("Anki decks"), Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
             BasicTextField(decks, { decks = it },
                 Modifier.width(320.dp).background(block(10)).padding(horizontal = 10.dp, vertical = 6.dp).onFocusChanged { if (!it.isFocused) save() },
                 textStyle = Look.body.copy(fontSize = 14.sp), singleLine = true, cursorBrush = SolidColor(Look.accent))
         }
-        if (!busy) Choice(tr("Read Anki again"), tr("Also re-read once a day when you open this page"), tr("Read  ›")) { save(); readAnki() }
-    }
-    if (ankiOn || CardsTo.anki) {
+        var refresh by remember { mutableStateOf(0) }
+        AnkiFields(settings, lang, busy, refresh) { readAnki() }
+        if (!busy) Choice(tr("Read Anki again"), tr("Also re-read once a day when you open this page"), tr("Read  ›")) {
+            if (!CardsTo.anki) save()
+            refresh++
+            readAnki()
+        }
         var days by remember { mutableStateOf(settings.ankiKnownDays) }
         Line(tr("A word is known when its card's interval is at least:"), Look.mono, Modifier.padding(start = 20.dp, top = 4.dp))
         Row(Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -88,6 +94,52 @@ fun KnownWordsRows(settings: Settings) {
         }
     }
     if (said.isNotEmpty()) Line(said, Look.mono, Modifier.padding(top = 4.dp), maxLines = 2)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnkiFields(settings: Settings, lang: Lang, busy: Boolean, refresh: Int, reread: () -> Unit) {
+    var types by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var type by remember { mutableStateOf("") }
+    var word by remember { mutableStateOf(settings.ankiWordField(lang)) }
+    var reading by remember { mutableStateOf(settings.ankiReadingField(lang)) }
+    var problem by remember { mutableStateOf("") }
+    LaunchedEffect(refresh) {
+        runCatching { withContext(Dispatchers.IO) { KnownSources.ankiFields() } }
+            .onSuccess { types = it; if (type !in it) type = ""; problem = "" }
+            .onFailure { problem = it.message.orEmpty() }
+    }
+    if (problem.isNotEmpty()) Line(problem, Look.mono, Modifier.padding(start = 20.dp), maxLines = 2)
+    if (types.isEmpty()) return
+    val fields = types[type] ?: types.values.flatten()
+    Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Line(tr("Note type (to list its fields)"), Look.body)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(tr("All"), type.isEmpty()) { type = "" }
+            types.keys.forEach { name -> Chip(name, type == name) { type = name } }
+        }
+        AnkiField(tr("Word field"), fields, word, busy) {
+            word = it
+            settings.setAnkiWordField(lang, it)
+            reread()
+        }
+        AnkiField(tr("Reading field"), fields, reading, busy) {
+            reading = it
+            settings.setAnkiReadingField(lang, it)
+            reread()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnkiField(label: String, fields: List<String>, selected: String, busy: Boolean, choose: (String) -> Unit) {
+    Line(label, Look.body)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (fields + selected).distinct().forEach { field ->
+            Chip(field, field == selected) { if (!busy && field != selected) choose(field) }
+        }
+    }
 }
 
 @Composable

@@ -21,14 +21,6 @@ import io.github.pedrubik2000.kumapie.lang.AudioSources
 import io.github.pedrubik2000.kumapie.lang.DictProfiles
 import io.github.pedrubik2000.kumapie.ui.block
 
-internal var Settings.popupWidth: Int
-    get() = prefs.getInt("popup_width", 460)
-    set(value) = prefs.edit().putInt("popup_width", value).apply()
-
-internal var Settings.popupHeight: Int
-    get() = prefs.getInt("popup_height", 650)
-    set(value) = prefs.edit().putInt("popup_height", value).apply()
-
 @Composable
 internal fun LookupSettings(settings: Settings) {
     Part(tr("Popup"))
@@ -38,9 +30,10 @@ internal fun LookupSettings(settings: Settings) {
         PopupDimension(tr("Height"), "popupHeightPx", settings.popupHeight, 200..900) { settings.popupHeight = it }
     }
     var style by remember { mutableStateOf(settings.frequencyStyle) }
-    Choice(tr("Word frequency"), tr("On the word card"), if (style == "lists") tr("By list") else tr("Bar")) {
+    Choice(tr("Word frequency"), tr("Popup and word card"), if (style == "lists") tr("By list") else tr("Bar")) {
         style = if (style == "lists") "bar" else "lists"
         settings.frequencyStyle = style
+        Hd.updatePopup("averageFrequency") { style == "bar" }
     }
     Hint(tr("On the word card, click a dictionary name to remember whether it opens expanded."))
     Part(tr("Word audio"))

@@ -17,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.Tr
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.DictFollow
+import io.github.pedrubik2000.kumapie.lang.HdSync
 import io.github.pedrubik2000.kumapie.lang.Recommended
 import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
 import io.github.pedrubik2000.kumapie.mobile.offline.Library
@@ -117,34 +119,41 @@ internal fun YomitanSection(library: Library) {
     }
 }
 
-var Settings.popupWidth: Int
-    get() = prefs.getInt("popup_width", 460)
-    set(value) = prefs.edit().putInt("popup_width", value).apply()
-var Settings.popupHeight: Int
-    get() = prefs.getInt("popup_height", 650)
-    set(value) = prefs.edit().putInt("popup_height", value).apply()
-
 @Composable
 internal fun FrequencyStyleRow(settings: Settings) {
+    val scope = rememberCoroutineScope()
     StepRow(tr("Word frequency"), listOf(tr("Bar"), tr("By list")), { if (settings.frequencyStyle == "lists") 1 else 0 }) {
         settings.frequencyStyle = if (it == 0) "bar" else "lists"
+        scope.launch(Dispatchers.IO) { HdSync.setPopupOption("averageFrequency", it == 0) }
     }
 }
 
+private val WIDE = 280..1200
+private val TALL = 200..900
+
 @Composable
 internal fun PopupSize(settings: Settings) {
-    var w by remember { mutableStateOf(settings.popupWidth.toString()) }
-    var h by remember { mutableStateOf(settings.popupHeight.toString()) }
+    val scope = rememberCoroutineScope()
+    var w by remember { mutableStateOf(settings.popupWidth.coerceIn(WIDE).toString()) }
+    var h by remember { mutableStateOf(settings.popupHeight.coerceIn(TALL).toString()) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { (HdSync.popupOption("popupWidthPx") as? Number)?.toInt() to (HdSync.popupOption("popupHeightPx") as? Number)?.toInt() }
+            .let { (hw, hh) -> hw?.let { w = it.toString() }; hh?.let { h = it.toString() } }
+    }
+    fun save(text: String, range: IntRange, option: String, local: (Int) -> Unit) {
+        val v = text.toIntOrNull()?.takeIf { it in range } ?: return
+        local(v)
+        scope.launch(Dispatchers.IO) { HdSync.setPopupOption(option, v) }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr("Max width"), fontSize = 14.sp)
-        LookTextField(w, { v -> w = v.filter(Char::isDigit).take(4); w.toIntOrNull()?.takeIf { it >= 240 }?.let { settings.popupWidth = it } },
-            singleLine = true, isError = (w.toIntOrNull() ?: 0) < 240, modifier = Modifier.width(80.dp))
+        LookTextField(w, { v -> w = v.filter(Char::isDigit).take(4); save(w, WIDE, "popupWidthPx") { settings.popupWidth = it } },
+            singleLine = true, isError = w.toIntOrNull() !in WIDE, modifier = Modifier.width(80.dp))
         Text(tr("height"), fontSize = 14.sp)
-        LookTextField(h, { v -> h = v.filter(Char::isDigit).take(4); h.toIntOrNull()?.takeIf { it >= 300 }?.let { settings.popupHeight = it } },
-            singleLine = true, isError = (h.toIntOrNull() ?: 0) < 300, modifier = Modifier.width(80.dp))
+        LookTextField(h, { v -> h = v.filter(Char::isDigit).take(4); save(h, TALL, "popupHeightPx") { settings.popupHeight = it } },
+            singleLine = true, isError = h.toIntOrNull() !in TALL, modifier = Modifier.width(80.dp))
         Text("dp", fontSize = 14.sp)
     }
-    if ((w.toIntOrNull() ?: 0) < 240 || (h.toIntOrNull() ?: 0) < 300)
-        Text(tr("At least 240 wide and 300 high; until then the popup keeps %1\$d × %2\$d.", settings.popupWidth, settings.popupHeight),
-            fontSize = 13.sp, color = Colors.unknown)
+    if (w.toIntOrNull() !in WIDE || h.toIntOrNull() !in TALL)
+        Text(tr("Width 280 to 1200, height 200 to 900; until then the popup keeps its last size."), fontSize = 13.sp, color = Colors.unknown)
 }

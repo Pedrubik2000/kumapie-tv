@@ -9,6 +9,7 @@ object HdSync {
     private const val SHARED = "shared."
     private const val HD = "hd."
     private const val FRESH_MS = 30_000L
+    val PER_DEVICE = Regex("""hd\.p\.[^.]+\.(popupWidthPx|popupHeightPx)""")
 
     @Volatile var store: ((JSONObject) -> JSONObject)? = null
         set(value) { field = value; sort = null }
@@ -22,13 +23,13 @@ object HdSync {
 
     fun outgoing(out: JSONObject) {
         val file = file(JSONObject()) ?: return
-        for (n in file.keys()) if (n.startsWith(HD)) file.optJSONObject(n)?.let { out.put(SHARED + n, it) }
+        for (n in file.keys()) if (n.startsWith(HD) && !PER_DEVICE.matches(n)) file.optJSONObject(n)?.let { out.put(SHARED + n, it) }
     }
 
     fun incoming(theirs: JSONObject?) {
         if (store == null || theirs == null) return
         val hd = JSONObject()
-        for (n in theirs.keys()) if (n.startsWith(SHARED + HD)) theirs.optJSONObject(n)?.let { hd.put(n.removePrefix(SHARED), it) }
+        for (n in theirs.keys()) if (n.startsWith(SHARED + HD) && !PER_DEVICE.matches(n.removePrefix(SHARED))) theirs.optJSONObject(n)?.let { hd.put(n.removePrefix(SHARED), it) }
         if (hd.length() == 0) return
         val before = file(JSONObject()) ?: return
         taking.set(true)
@@ -58,6 +59,22 @@ object HdSync {
         val v = if (id == DictProfiles.MAIN) HD_MAIN else id
         own(JSONObject().put(ACTIVE, JSONObject().put("v", v).put("t", now).put("by", "kumapie"))) ?: return
         runCatching { changed() }
+    }
+
+    fun popupOption(name: String): Any? = activeKey(name)?.let { own(JSONObject())?.optJSONObject(it)?.opt("v") }
+
+    fun setPopupOption(name: String, value: Any, now: Long = System.currentTimeMillis()) {
+        val key = activeKey(name) ?: return
+        val old = own(JSONObject())?.optJSONObject(key)
+        if (old?.opt("v")?.toString() == value.toString()) return
+        own(JSONObject().put(key, JSONObject().put("v", value).put("t", maxOf(now, (old?.optLong("t") ?: 0L) + 1)).put("by", "kumapie"))) ?: return
+        runCatching { changed() }
+    }
+
+    private fun activeKey(name: String): String? {
+        if (local == null && store == null) return null
+        val id = activeProfile() ?: DictProfiles.MAIN
+        return "hd.p.${if (id == DictProfiles.MAIN) HD_MAIN else id}.$name"
     }
 
     private fun own(theirs: JSONObject): JSONObject? = (local ?: store)?.let { f -> runCatching { f(theirs) }.onFailure { log("hachidori settings: $it") }.getOrNull() }

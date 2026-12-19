@@ -172,6 +172,14 @@ class Settings(context: Context) {
         get() = true
         set(value) = prefs.edit().putBoolean("home_fade", value).apply()
 
+    var popupWidth: Int
+        get() = prefs.getInt("popup_width", 460)
+        set(value) = prefs.edit().putInt("popup_width", value).apply()
+
+    var popupHeight: Int
+        get() = prefs.getInt("popup_height", 650)
+        set(value) = prefs.edit().putInt("popup_height", value).apply()
+
     var frequencyStyle: String
         get() = prefs.getString("frequency_style", "bar")?.takeIf { it == "lists" } ?: "bar"
         set(value) = prefs.edit().putString("frequency_style", value).apply()

@@ -16,14 +16,6 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.AudioSources
 
-internal var Settings.popupWidth: Int
-    get() = prefs.getInt("popup_width", 460)
-    set(value) = prefs.edit().putInt("popup_width", value).apply()
-
-internal var Settings.popupHeight: Int
-    get() = prefs.getInt("popup_height", 650)
-    set(value) = prefs.edit().putInt("popup_height", value).apply()
-
 @Composable
 internal fun PopupSize(settings: Settings) {
     val screen = LocalConfiguration.current

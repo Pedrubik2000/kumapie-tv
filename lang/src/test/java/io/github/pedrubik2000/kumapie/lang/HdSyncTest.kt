@@ -36,6 +36,17 @@ class HdSyncTest {
         assertEquals("Tab-aaaaaa", out.getJSONObject("shared.hd.g.theme").getString("by"))
     }
 
+    @Test fun popupSizeStaysOnItsDevice() {
+        wire()
+        HdSync.setPopupOption("popupWidthPx", 700, 10L)
+        assertEquals(700, file.getJSONObject("hd.p.ja.popupWidthPx").getInt("v"))
+        val out = JSONObject()
+        HdSync.outgoing(out)
+        assertTrue(out.keys().asSequence().none { "popupWidthPx" in it })
+        HdSync.incoming(JSONObject().put("shared.hd.p.ja.popupHeightPx", JSONObject().put("v", 300).put("t", 99L).put("by", "PC-bbbbbb")))
+        assertTrue(!file.has("hd.p.ja.popupHeightPx"))
+    }
+
     @Test fun incomingHandsExactlyTheHachidoriNamesToTheStore() {
         wire()
         var told = 0

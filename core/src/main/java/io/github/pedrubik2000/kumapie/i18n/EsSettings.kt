@@ -40,8 +40,8 @@ internal val esSettings: Map<String, String> = mapOf(
     "Couldn't reach %s to check it. It's saved and will be tried when you make an episode." to
         "No se pudo contactar a %s para comprobarla. Está guardada y se probará al crear un episodio.",
     "%1\$s answered %2\$s. It's saved; try again later." to "%1\$s respondió %2\$s. Está guardada; inténtalo más tarde.",
-    "At least 240 wide and 300 high; until then the popup keeps %1\$d × %2\$d." to
-        "Mínimo 240 de ancho y 300 de alto; mientras tanto la ventana sigue en %1\$d × %2\$d.",
+    "Width 280 to 1200, height 200 to 900; until then the popup keeps its last size." to
+        "Ancho de 280 a 1200 y alto de 200 a 900; mientras tanto la ventana mantiene su último tamaño.",
     "Back" to "Volver",
     "Menu language" to "Idioma del menú",
     "Phone's language" to "Idioma del teléfono",

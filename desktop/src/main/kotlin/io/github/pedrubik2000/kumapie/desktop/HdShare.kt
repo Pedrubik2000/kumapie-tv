@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 internal object HdShare {
     const val ANDROID_MARK = "kumapie::android"
-    private val PER_DEVICE = Regex("""hd\.p\.[^.]+\.(audioSources|lookupMode)""")
+    private val PER_DEVICE = Regex("""hd\.p\.[^.]+\.(audioSources|lookupMode|popupWidthPx|popupHeightPx)""")
     private const val LISTS = "hd.d."
     @Volatile var joined: () -> Boolean = { true }
     @Volatile var join: () -> Unit = {}

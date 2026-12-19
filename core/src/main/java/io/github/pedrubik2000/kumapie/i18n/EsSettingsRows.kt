@@ -140,4 +140,10 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "There: your Jimaku key, your Real-Debrid token and your AniList login." to "Ahí: tu clave de Jimaku, tu token de Real-Debrid y tu sesión de AniList.",
     "This PC" to "Este PC",
     "Pausing, speed and the audio track stay in the player's options." to "Las pausas, la velocidad y la pista de audio siguen en las opciones del reproductor.",
+    "Height" to "Alto",
+    "On the word card, click a dictionary name to remember whether it opens expanded." to "En la tarjeta de la palabra, haz clic en el nombre de un diccionario para recordar si se abre desplegado.",
+    "Outside the range. The popup keeps its last size." to "Fuera del rango. La ventana mantiene su último tamaño.",
+    "The PC at home (word card)" to "El PC de casa (tarjeta de la palabra)",
+    "Computer voice (Hachidori)" to "Voz del ordenador (Hachidori)",
+    "Popup and word card" to "Ventana y tarjeta de la palabra",
 )

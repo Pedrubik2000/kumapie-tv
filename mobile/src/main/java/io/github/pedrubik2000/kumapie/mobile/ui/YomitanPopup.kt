@@ -70,7 +70,10 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
                 GlassChip(h.expression + if (h.reading.isNotBlank() && h.reading != h.expression) "  ${h.reading}" else "", i == selected) { selected = i }
             }
         }
-        Column { Header(hw, onSpeak, library.languages.japanese.audio); if (nested.isEmpty()) status?.invoke() }
+        Column {
+            Header(hw, onSpeak, library.languages.japanese.audio, library.settings.frequencyStyle)
+            if (nested.isEmpty()) status?.invoke()
+        }
         fitFor?.let { f -> remember(hw) { f(hw) } }?.let {
             Text(tr("In this line: %s", it), color = Colors.text, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -107,7 +110,11 @@ fun YomitanPopup(library: Library, lang: Lang, headwords: List<Headword>, onSpea
 }
 
 @Composable
-internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAudio) {
+internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAudio, frequencyStyle: String) {
+    val byList = frequencyStyle == "lists"
+    val frequency = @Composable {
+        io.github.pedrubik2000.kumapie.ui.FrequencyLine(hw.frequencies, frequencyStyle, hw.expression.any { it in '一'..'鿿' || it == '々' }, 12.sp)
+    }
     val downsteps = hw.pitches.flatMap { it.second }.distinct()
     val badges = buildList {
         hw.terms.flatMap { it.ipa }.distinct().take(2).forEach { add(it) }
@@ -119,7 +126,7 @@ internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAu
             val kana = hw.reading.ifBlank { hw.expression }
             if (kana != hw.expression || downsteps.isNotEmpty()) PitchReading(kana, downsteps.firstOrNull())
             Text(hw.expression, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Colors.text)
-            io.github.pedrubik2000.kumapie.ui.FrequencyLine(hw.frequencies, "bar", hw.expression.any { it in '一'..'鿿' || it == '々' }, 12.sp)
+            if (!byList) frequency()
         }
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             badges.forEach { b ->
@@ -129,6 +136,7 @@ internal fun Header(hw: Headword, onSpeak: (Headword) -> Unit, audio: JapaneseAu
         }
         SpeakButton(hw, onSpeak, audio)
     }
+    if (byList) Row(Modifier.horizontalScroll(rememberScrollState())) { frequency() }
 }
 
 @Composable

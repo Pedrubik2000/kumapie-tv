@@ -115,7 +115,7 @@ internal fun WordCardA(library: Library, ctl: SceneController, picker: WordPicke
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }) {
             Column(Modifier.background(Color.Black).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 back?.let { b -> BackChip(ctl, b) { picker.tap(b.first, b.second) } }
-                CardTop(language, hw, look != null, segment.text, kind, state)
+                CardTop(language, hw, look != null, segment.text, kind, state, library.settings.frequencyStyle)
                 CardContent(library, ctl, hw, line, more, { more = it })
                 if (!more) alts?.let { AltRows(language, it) { h -> picked = h } }
                 removable?.let { n -> Text("− " + tr("Remove card"), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp,

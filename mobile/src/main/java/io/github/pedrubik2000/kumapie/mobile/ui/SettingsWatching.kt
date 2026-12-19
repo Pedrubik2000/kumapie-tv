@@ -64,7 +64,7 @@ internal fun BlockSwitch(text: String, read: () -> Boolean, write: (Boolean) -> 
     Row(Modifier.fillMaxWidth().background(block(6)).padding(start = 12.dp)) { SwitchRow(text, read, write) }
 
 @Composable
-private fun StepRow(label: String, options: List<String>, index: () -> Int, shown: (() -> String)? = null, pick: (Int) -> Unit) {
+internal fun StepRow(label: String, options: List<String>, index: () -> Int, shown: (() -> String)? = null, pick: (Int) -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     val i = remember(tick) { index() }
     val value = remember(tick) { shown?.invoke() ?: options.getOrElse(i) { options.first() } }

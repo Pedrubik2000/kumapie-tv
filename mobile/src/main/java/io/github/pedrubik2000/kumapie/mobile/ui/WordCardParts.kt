@@ -56,8 +56,8 @@ internal fun BackChip(ctl: SceneController, to: Pair<Int, Int>, onClick: () -> U
 }
 
 @Composable
-internal fun CardTop(language: Japanese, hw: Headword?, looked: Boolean, surface: String, kind: CardKind, state: String?) {
-    if (hw != null) Header(hw, language::say, language.audio)
+internal fun CardTop(language: Japanese, hw: Headword?, looked: Boolean, surface: String, kind: CardKind, state: String?, frequencyStyle: String) {
+    if (hw != null) Header(hw, language::say, language.audio, frequencyStyle)
     else Text(surface, color = Colors.text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
     val (text, color) = when (kind) {
         CardKind.RATE -> (tr("in your reviews") + " · " + when (state) { "d" -> tr("due today"); "b" -> tr("not reviewed yet"); else -> tr("not due yet") }) to

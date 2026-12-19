@@ -125,6 +125,13 @@ var Settings.popupHeight: Int
     set(value) = prefs.edit().putInt("popup_height", value).apply()
 
 @Composable
+internal fun FrequencyStyleRow(settings: Settings) {
+    StepRow(tr("Word frequency"), listOf(tr("Bar"), tr("By list")), { if (settings.frequencyStyle == "lists") 1 else 0 }) {
+        settings.frequencyStyle = if (it == 0) "bar" else "lists"
+    }
+}
+
+@Composable
 internal fun PopupSize(settings: Settings) {
     var w by remember { mutableStateOf(settings.popupWidth.toString()) }
     var h by remember { mutableStateOf(settings.popupHeight.toString()) }

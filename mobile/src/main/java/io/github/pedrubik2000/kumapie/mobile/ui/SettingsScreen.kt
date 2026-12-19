@@ -165,6 +165,7 @@ private fun SectionContent(library: Library, key: String, onUpdate: (Updater.Rel
         "lookup" -> {
             Part("Dictionaries"); YomitanSection(library)
             Part("Popup"); PopupSize(settings)
+            FrequencyStyleRow(settings)
             Part("Word audio"); VoiceSection()
             LookGap(Modifier.padding(top = 8.dp)); HachidoriRow(library)
         }

@@ -50,22 +50,13 @@ fun SubtitlePage(title: String, onBack: () -> Unit, content: @Composable () -> U
 }
 
 @Composable
-fun SubtitleStyleLinkRow(settings: Settings, onOpen: () -> Unit) =
-    Choice(tr("Subtitle style"), tr("Font, size, edge and position"), settings.subtitleStyle.summary(JapaneseFonts.label(settings.japaneseFont)) + "  ›", onOpen)
-
-@Composable
-fun WordColouringLinkRow(settings: Settings, onOpen: () -> Unit) =
-    Choice(tr("Word colouring"), if (settings.plainWords) tr("Off: plain subtitles") else tr("On: colours by what you know"), "›", onOpen)
-
-@Composable
-fun SubtitleStylePage(settings: Settings, onBack: () -> Unit) = SubtitlePage(tr("Subtitle style"), onBack) {
+fun SubtitleStyleRows(settings: Settings) {
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(note) { if (note != null) { delay(3_000); note = null } }
-    Box(Modifier.fillMaxWidth().padding(bottom = 10.dp).background(block(6)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().background(block(6)), contentAlignment = Alignment.Center) {
         SubtitleSample(settings, tv = false, Modifier.padding(vertical = 24.dp))
     }
     subtitleStyleRows(settings, tv = false, english = true).forEach { r ->
-        r.group?.let { Caps(it, Modifier.padding(top = 12.dp, bottom = 4.dp)) }
         Row(Modifier.fillMaxWidth().background(block(6)).clicks { r.step(1, true) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(r.label, Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))
             Line("‹", Look.body.copy(color = Look.muted, fontSize = 22.sp), Modifier.clicks { r.step(-1, false) }.padding(horizontal = 14.dp, vertical = 12.dp))
@@ -73,7 +64,7 @@ fun SubtitleStylePage(settings: Settings, onBack: () -> Unit) = SubtitlePage(tr(
             Line("›", Look.body.copy(color = Look.muted, fontSize = 22.sp), Modifier.clicks { r.step(1, false) }.padding(horizontal = 14.dp, vertical = 12.dp))
         }
     }
-    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Button(tr("Reset subtitle style")) { settings.resetSubtitleStyle(); note = tr("Back to default") }
         note?.let { Line(it, Look.mono) }
     }
@@ -130,20 +121,18 @@ internal fun SubsProblem(settings: Settings, pick: StreamPick, show: String, fil
 }
 
 @Composable
-fun WordColouringPage(settings: Settings, onBack: () -> Unit) = SubtitlePage(tr("Word colouring"), onBack) {
+fun WordColouringRows(settings: Settings) {
     var on by remember { mutableStateOf(!settings.plainWords) }
-    Line(tr("Colour words in the subtitles by what you know, so new words stand out while you watch."), Look.body.copy(color = Look.muted, fontSize = 14.sp),
-        Modifier.padding(bottom = 10.dp), maxLines = 2)
-    Choice(tr("Colour words in subtitles"), tr("Off: plain subtitles"), if (on) tr("On") else tr("Off")) { on = !on; settings.plainWords = !on }
+    Choice(tr("Colour words in subtitles"), if (on) tr("On: colours by what you know") else tr("Off: plain subtitles"), if (on) tr("On") else tr("Off")) { on = !on; settings.plainWords = !on }
+    if (!on) return
     Column(Modifier.fillMaxWidth().background(block(6)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        BasicText(ColourSample.line(on), Modifier.fillMaxWidth(), Look.body.copy(fontSize = 26.sp, textAlign = TextAlign.Center))
-        if (on) ColourSample.legend().forEach { (colour, label) ->
+        BasicText(ColourSample.line(true), Modifier.fillMaxWidth(), Look.body.copy(fontSize = 26.sp, textAlign = TextAlign.Center))
+        ColourSample.legend().forEach { (colour, label) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(12.dp).background(colour))
                 Line(label, Look.body.copy(fontSize = 14.sp))
             }
         }
     }
-    if (on) Line(tr("kumapie's own cards always count (known = card reviewed once)."), Look.mono, Modifier.padding(top = 8.dp), maxLines = 2)
-    if (on) KnownWordsRows(settings)
+    JitenRows(settings)
 }

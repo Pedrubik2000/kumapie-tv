@@ -43,7 +43,6 @@ internal fun CardStorageRows(settings: Settings) {
             tick++
         }
     }
-    SetHeading(tr("Storage"))
     SetStatus(s.line())
     ActionRow(tr("Remove known cards"), tr("%s marked Known. Reviews and colours stay.", cardCount(s.known)),
         if (armed == true) tr("Yes, remove %d", s.known) else tr("Remove")) { press(true) }

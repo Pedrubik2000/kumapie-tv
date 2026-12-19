@@ -22,7 +22,6 @@ internal fun SourcesGroup(settings: Settings, first: FocusRequester) {
     var adding by remember { mutableStateOf("") }
     val add = remember { FocusRequester() }
     LaunchedEffect(addons) { names = runCatching { Addons(addons, settings.prefs).names() }.getOrDefault(emptyList()) }
-    SetHeading(tr("Stremio addons"))
     SetNote(tr("Titles (Kitsu), links (a torrent addon with your debrid key) or subtitles (OpenSubtitles v3)."))
     addons.forEachIndexed { i, a ->
         ConfirmRow(names.getOrNull(i).orEmpty().ifEmpty { tr("(no answer)") }, Addons.base(a).substringAfter("//").substringBefore('/'), tr("Remove"), tr("Remove this addon?"), tr("Yes, remove"),

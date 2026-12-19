@@ -101,9 +101,8 @@ class SetupPage(private val settings: Settings, private val context: Context, pr
         if (part != SetupPart.ANILIST) {
             f["jimaku"]?.takeIf { it.isNotEmpty() }?.let { settings.jimakuKey = it }
             settings.streamTorrents(f["torrents"] == "on")
-            settings.setSources(kitsu = f["kitsu"] == "on", english = f["english"] == "on", rd = f["rd"].orEmpty())
+            settings.setSources(kitsu = settings.addons.isEmpty() || Addons.KITSU in settings.addons, english = f["english"] == "on", rd = f["rd"].orEmpty())
         }
-        f["anilist"]?.let { settings.anilist = it }
         if (f["anilist_logout"] == "1") settings.logOutAniList()
         return f["anilist_token"]?.takeIf { it.isNotEmpty() }?.let { t -> runCatching { settings.logInAniList(t) }.exceptionOrNull() }
     }
@@ -122,11 +121,7 @@ class SetupPage(private val settings: Settings, private val context: Context, pr
             <a href="https://real-debrid.com/apitoken" target="_blank">real-debrid.com/apitoken</a></p>
             <input name="rd" placeholder="${tr("Real-Debrid token")}" autocomplete="off">
             <label><input type="checkbox" name="torrents"${if (settings.torrents) " checked" else ""}> ${tr("Stream torrents without Real-Debrid: it downloads the video on this device and shares pieces with others while it plays. Your IP address is visible to them: a VPN is wise.")}</label>
-            <label><input type="checkbox" name="kitsu"${tick(Addons.KITSU)}> ${tr("Kitsu: anime titles, posters and episodes to pick from")}</label>
             <label><input type="checkbox" name="english"${tick(Addons.OPENSUBTITLES)}> ${tr("English under the lines: OpenSubtitles (free, no account)")}</label>"""
-        val username = if (part != SetupPart.ALL) "" else """
-            <p>${tr("Your AniList lists (optional): what you're watching and plan to watch, at the top of Discover. Your profile must be public.")}</p>
-            <input name="anilist" placeholder="${tr("AniList username")}" value="${settings.anilist.replace("\"", "")}" autocomplete="off">"""
         val login = if (part == SetupPart.KEYS) "" else """
             <h2>AniList${set(settings.anilistToken.isNotEmpty())}</h2>
             <p>${tr("Log in so kumapie keeps your AniList in step: a title you add goes to Planning, one you start to Watching, one you finish to Completed. Log in there, then copy the token it shows and paste it here.")}
@@ -143,7 +138,7 @@ class SetupPage(private val settings: Settings, private val context: Context, pr
             </form>"""
         return """
             <h1>${tr("Set up kumapie")}</h1>
-            <form method="post">$keys$username$login
+            <form method="post">$keys$login
             <button>${tr("Save")}</button>
             </form>$dictionary""".trimIndent()
     }

@@ -128,6 +128,11 @@ internal fun SetHeading(text: String, modifier: Modifier = Modifier) =
         modifier = modifier.padding(start = 16.dp, top = 14.dp, bottom = 2.dp))
 
 @Composable
+internal fun SetPart(text: String) =
+    Text(text.uppercase(), color = Colors.accent, fontSize = 12.sp, letterSpacing = 0.14.em, fontFamily = LookFonts.caps,
+        modifier = Modifier.padding(top = 18.dp, bottom = 2.dp))
+
+@Composable
 internal fun SetPlain(left: String, right: String) =
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(left, color = Colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

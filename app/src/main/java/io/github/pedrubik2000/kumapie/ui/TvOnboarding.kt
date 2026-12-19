@@ -280,8 +280,8 @@ internal fun PhonePage(settings: Settings, part: SetupPart = SetupPart.ALL, onSa
             Text(url, color = Colors.accent, fontSize = 16.sp)
             Text(when (part) {
                 SetupPart.ANILIST -> tr("There: the AniList login link and the token field.")
-                SetupPart.KEYS -> tr("There: your Jimaku key, your Real-Debrid token and Kitsu.")
-                SetupPart.ALL -> tr("There: your Jimaku key, your Real-Debrid token, Kitsu and your AniList username.")
+                SetupPart.KEYS -> tr("There: your Jimaku key and your Real-Debrid token.")
+                SetupPart.ALL -> tr("There: your Jimaku key, your Real-Debrid token and your AniList login.")
             }, color = Colors.dim, fontSize = 16.sp)
             @Suppress("UNUSED_EXPRESSION") saved
             val p = settings.prefs
@@ -289,10 +289,8 @@ internal fun PhonePage(settings: Settings, part: SetupPart = SetupPart.ALL, onSa
             if (!aniList) {
                 row(settings.jimakuKey.isNotEmpty(), tr("Japanese subtitles (Jimaku)"))
                 row(settings.addons.any { "torrentio.strem.fun" in it } && (settings.torrents || io.github.pedrubik2000.kumapie.data.Startup.rdKey(settings.rdToken, settings.addons).isNotEmpty()), tr("Videos (Torrentio)"))
-                row(Addons.KITSU in settings.addons, "Kitsu")
                 row(Addons.OPENSUBTITLES in settings.addons, tr("English subtitles (OpenSubtitles)"))
             }
-            if (part == SetupPart.ALL) row(settings.anilist.isNotEmpty(), "AniList" + settings.anilist.let { if (it.isEmpty()) "" else ": $it" })
             if (part != SetupPart.KEYS) row(settings.anilistToken.isNotEmpty(), tr("AniList login: your lists stay in step"))
         }
     }

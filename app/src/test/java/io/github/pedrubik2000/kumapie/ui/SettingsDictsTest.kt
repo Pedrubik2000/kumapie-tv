@@ -59,7 +59,7 @@ class SettingsDictsTest {
 
     private fun open() {
         SettingsFocus.returning = true
-        SettingsFocus.group = SettingsCat.WORDS.ordinal
+        SettingsFocus.group = SettingsCat.LOOKUP.ordinal
         rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
         rule.waitForIdle()
     }

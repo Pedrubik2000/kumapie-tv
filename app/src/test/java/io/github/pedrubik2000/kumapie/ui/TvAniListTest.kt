@@ -43,17 +43,16 @@ class TvAniListTest {
     private fun open() = rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
 
     private fun toRows(downs: Int) {
-        rule.waitUntil(5_000) { focused() == "Subtitles" }
+        rule.waitUntil(5_000) { focused() == "Watching" }
         repeat(downs) { press(Key.DirectionDown) }
         press(Key.DirectionRight)
     }
 
     @Test fun theGroupColumnSwitchesPagesAndRightEntersTheRows() {
         open()
-        rule.waitUntil(5_000) { focused() == "Subtitles" }
-        rule.onNodeWithText("Japanese subtitle font", substring = true).assertExists()
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        rule.onNodeWithText("Subtitle display mode", substring = true).assertExists()
+        repeat(3) { press(Key.DirectionDown) }
         assertEquals("Shows", focused())
         rule.onNodeWithText("Blur episodes I haven't watched", substring = true).assertExists()
         press(Key.DirectionRight)
@@ -64,8 +63,8 @@ class TvAniListTest {
 
     private fun openAddonField() {
         open()
-        rule.waitUntil(5_000) { focused() == "Subtitles" }
-        repeat(3) { press(Key.DirectionDown) }
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        repeat(4) { press(Key.DirectionDown) }
         rule.onNodeWithText("Add an addon", substring = true).requestFocus()
         press(Key.DirectionCenter)
         rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasImeAction(androidx.compose.ui.text.input.ImeAction.Done)).fetchSemanticsNodes().isNotEmpty() }
@@ -88,9 +87,8 @@ class TvAniListTest {
     @Test fun leftFromAButtonInAPageReturnsToItsGroupAndThePageDoesNotChange() {
         io.github.pedrubik2000.kumapie.ui.PickStore(settings.prefs).notForMe(1, "A")
         open()
-        rule.waitUntil(5_000) { focused() == "Subtitles" }
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        repeat(3) { press(Key.DirectionDown) }
         rule.onNodeWithText("Not for me: 1 titles").requestFocus()
         press(Key.DirectionLeft)
         assertEquals("Shows", focused())
@@ -108,7 +106,7 @@ class TvAniListTest {
 
     @Test fun theSectionIsFirstAndLogInIsWhereTheFocusStarts() {
         open()
-        toRows(2)
+        toRows(3)
         assertEquals("AniList", focused())
         rule.onNodeWithText("Not logged in", substring = true).assertExists()
         val top = { t: String -> rule.onNodeWithText(t).fetchSemanticsNode().boundsInRoot.top }
@@ -117,7 +115,7 @@ class TvAniListTest {
 
     @Test fun logInShowsTheQrPageWithOnlyTheAniListPart() {
         open()
-        toRows(2)
+        toRows(3)
         press(Key.DirectionCenter)
         rule.onNodeWithText("Hide the QR code").assertExists()
         rule.onNodeWithText("Log in to AniList from your phone").assertExists()
@@ -128,7 +126,7 @@ class TvAniListTest {
     @Test fun expiredLoginSaysSo() {
         settings.prefs.edit().putBoolean("anilist_logged_out", true).commit()
         open()
-        toRows(2)
+        toRows(3)
         rule.onNodeWithText("Login expired: log in again").assertExists()
     }
 
@@ -136,7 +134,7 @@ class TvAniListTest {
         settings.anilist = "pedro"
         settings.anilistToken = "t"
         open()
-        toRows(2)
+        toRows(3)
         rule.onNodeWithText("Logged in as pedro", substring = true).assertExists()
         press(Key.DirectionCenter)
         rule.onNodeWithText("Yes, log out").assertExists()
@@ -169,8 +167,8 @@ class TvAniListTest {
             if (inButtons.value) Button(onClick = { inButtons.value = false }) { androidx.tv.material3.Text("Back from buttons") }
             else SettingsScreen(Settings(context), testApi(Settings(context)), NO_NAV, onUpdate = {}, onButtons = { inButtons.value = true })
         }
-        rule.waitUntil(5_000) { focused() == "Subtitles" }
-        repeat(4) { press(Key.DirectionDown) }
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        repeat(6) { press(Key.DirectionDown) }
         rule.onNodeWithText("Change buttons").requestFocus()
         press(Key.DirectionCenter)
         rule.onNodeWithText("Back from buttons").assertExists()

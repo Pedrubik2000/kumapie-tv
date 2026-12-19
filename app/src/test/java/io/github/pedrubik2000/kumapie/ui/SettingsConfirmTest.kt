@@ -38,7 +38,8 @@ class SettingsConfirmTest {
     private fun openOnRemoveKey() {
         settings.jimakuKey = "abc123"
         rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
-        rule.waitUntil(5_000) { focused() == "Subtitles" }
+        rule.waitUntil(5_000) { focused() == "Watching" }
+        repeat(4) { press(Key.DirectionDown) }
         rule.onNodeWithText("Forget the Jimaku key").requestFocus()
         rule.waitForIdle()
     }

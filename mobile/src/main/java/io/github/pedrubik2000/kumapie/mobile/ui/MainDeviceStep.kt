@@ -42,24 +42,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun rowLabel(row: String) = when (row) {
-    "anilist" -> tr("AniList account and list")
-    "keys" -> tr("Real-Debrid + Jimaku keys")
-    "colouring" -> tr("Word colouring and known words")
-    SetupBundle.SYNC -> tr("Mined words and reviews")
-    else -> tr("Menu and meanings language")
-}
-
 private fun available(row: String, got: Got?) = when (got) {
     is Got.Ok -> row == SetupBundle.SYNC || row in got.parts
     is Got.Old -> row == SetupBundle.SYNC
     else -> true
-}
-
-private fun rowSub(row: String, hub: Hub, got: Got?): String? = when (got) {
-    is Got.Ok -> if (row == SetupBundle.SYNC) tr("Stays paired and syncs") else got.summary[row]?.takeIf { it.isNotBlank() } ?: tr("Nothing to copy")
-    is Got.Old -> if (row == SetupBundle.SYNC) tr("Stays paired and syncs") else tr("Update kumapie on %s to copy this", hub.name)
-    else -> null
 }
 
 @Composable
@@ -71,7 +57,6 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var typing by rememberSaveable { mutableStateOf(false) }
     var typed by rememberSaveable { mutableStateOf("") }
-    var unticked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(flow) { flow.start() }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -80,11 +65,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
         }
         Text(tr("A kumapie on the home Wi-Fi already has your AniList, keys and known words."), color = Glass.dim, fontSize = 13.sp, lineHeight = 18.sp)
         val shown = phase
-        val hub = when (shown) {
-            is Phase.Waiting -> shown.hub
-            is Phase.Ready -> shown.hub
-            else -> null
-        }
+        val hub = (shown as? Phase.Ready)?.hub
         val got = (shown as? Phase.Ready)?.got
         when (shown) {
             is Phase.Looking -> Text(tr("Looking for kumapie on this network…"), color = Glass.dim)
@@ -94,21 +75,6 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
             is Phase.Waiting -> WaitingHub(shown)
             is Phase.Done -> DoneCard(shown)
             is Phase.Ready -> Unit
-        }
-        val deviceChosen = !typing && (shown as? Phase.Pick)?.let { p -> p.hubs.any { it.address == (picked ?: p.auto) } } == true
-        if (shown is Phase.Ready || shown is Phase.Waiting || deviceChosen) Column(Modifier.fillMaxWidth()) {
-            CapsLabel(tr("Copy from it · untick to set up here instead"), Modifier.padding(top = 6.dp, bottom = 4.dp), Colors.dim)
-            MainDeviceFlow.ROWS.forEach { row ->
-                val on = available(row, got)
-                val sub = rowSub(row, hub ?: Hub("", ""), got)
-                Row(Modifier.fillMaxWidth().alpha(if (on) 1f else 0.5f), verticalAlignment = Alignment.CenterVertically) {
-                    ColourCheck(on && row !in unticked, rowLabel(row), on) { unticked = if (it) unticked - row else unticked + row }
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        Text(rowLabel(row), color = Colors.text, fontSize = 14.sp)
-                        if (sub != null) Text(sub, color = Glass.dim, fontSize = 12.sp)
-                    }
-                }
-            }
         }
         val target = if (typing) typed.trim().takeIf { it.isNotEmpty() }?.let { Hub("", it) } else (shown as? Phase.Pick)?.hubs?.firstOrNull { it.address == (picked ?: shown.auto) }
         val fresh = { if (!busy) { busy = true; host.launch { withContext(Dispatchers.IO) { flow.fresh() }; onDone() } } }
@@ -127,7 +93,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                             busy = true
                             host.launch {
                                 withContext(Dispatchers.IO) {
-                                    flow.finish(hub, got, MainDeviceFlow.ROWS.filter { it !in unticked && available(it, got) }.toSet())
+                                    flow.finish(hub, got, MainDeviceFlow.ROWS.filter { available(it, got) }.toSet())
                                 }
                                 OnboardingDicts.start(context)
                                 onDone()

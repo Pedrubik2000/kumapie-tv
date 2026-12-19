@@ -37,7 +37,6 @@ internal fun VoiceSection() {
     val state by remember { voices.state(lang) }.collectAsState(initial = null)
     var ready by remember { mutableStateOf(voices.isReady(lang)) }
     LaunchedEffect(state) { ready = voices.isReady(lang) }
-    CapsLabel(tr("Word audio"), Modifier, Colors.dim)
     val prefs = remember { Settings(context).prefs }
     var order by remember { mutableStateOf(prefs.getString(AudioSources.KEY, null)) }
     fun save(v: String) { order = v; prefs.edit().putString(AudioSources.KEY, v).apply() }

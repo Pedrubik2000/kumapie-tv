@@ -100,30 +100,10 @@ internal fun LanguagePage(settings: Settings, onContinue: () -> Unit) {
 
 @Composable
 internal fun AniListPage(settings: Settings, caption: String, copiedFrom: String?, onContinue: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var anilist by remember { mutableStateOf(settings.anilist) }
-    var said by remember { mutableStateOf<String?>(null) }
     PageHead(caption, tr("AniList"), tr("Home, Library and Discover come from your AniList anime list."))
     if (copiedFrom != null) CopiedCard(settings.anilist, tr("%s · copied from %s", tr("AniList"), copiedFrom))
-    else {
-        LookTextField(anilist, { anilist = it; said = null }, Modifier.fillMaxWidth(), label = tr("AniList username"), singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-        said?.let { Text(it, color = Colors.text, fontSize = 13.sp) }
-        if (anilist.isNotBlank()) Pill(tr("Check"), {
-            said = tr("Checking with %s…", "AniList")
-            scope.launch {
-                said = runCatching { AniList.rows(anilist.trim(), settings.prefs) }
-                    .fold({ r -> tr("✓ %d titles in your lists", r.sumOf { it.second.size }) }, { it.message ?: it.toString() })
-            }
-        })
-        AniListLogin(settings)
-    }
-    StepBar {
-        Pill(tr("Continue"), {
-            if (copiedFrom == null && (anilist.isNotBlank() || settings.anilistToken.isEmpty())) settings.anilist = anilist
-            onContinue()
-        }, primary = true)
-    }
+    else AniListLogin(settings)
+    StepBar { Pill(tr("Continue"), onContinue, primary = true) }
 }
 
 @Composable
@@ -132,7 +112,6 @@ internal fun VideosPage(settings: Settings, caption: String, copiedFrom: String?
     val scope = rememberCoroutineScope()
     var jimaku by remember { mutableStateOf(settings.jimakuKey) }
     var rd by remember { mutableStateOf(settings.rdToken) }
-    var kitsu by remember { mutableStateOf(true) }
     var english by remember { mutableStateOf(true) }
     var said by remember { mutableStateOf("") }
     var failed by remember { mutableIntStateOf(0) }
@@ -154,16 +133,15 @@ internal fun VideosPage(settings: Settings, caption: String, copiedFrom: String?
         TextCaps(tr("Open jimaku.cc"), { open("https://jimaku.cc/login") })
         KeyField(jimaku, { jimaku = it; settings.jimakuKey = it }, tr("Jimaku API key"), KeyService.JIMAKU)
         if (said.isNotEmpty()) Text(said, color = if (said == checking) Glass.dim else Colors.unknown, fontSize = 13.sp)
-        OnbCheckRow(kitsu, tr("Kitsu: anime titles, posters and episodes to pick from")) { kitsu = it }
         OnbCheckRow(english, tr("English under the lines: OpenSubtitles (free, no account)")) { english = it }
     }
     if (copiedFrom == null) Text(tr("Skip: nothing plays until both keys are in"), color = Glass.dim, fontSize = 12.sp)
     StepBar {
-        if (copiedFrom == null) TextCaps(tr("Skip"), { settings.setSources(kitsu, english, rd); onContinue() })
+        if (copiedFrom == null) TextCaps(tr("Skip"), { settings.setSources(settings.hasKitsu(), english, rd); onContinue() })
         Pill(tr("Continue"), {
             if (copiedFrom != null) onContinue()
             else if (said != checking) scope.launch {
-                settings.setSources(kitsu, english, rd)
+                settings.setSources(settings.hasKitsu(), english, rd)
                 said = checking
                 val g = Startup.rdCheck(settings, failed)
                 if (g == io.github.pedrubik2000.kumapie.data.RdGate.UNREACHABLE) failed++

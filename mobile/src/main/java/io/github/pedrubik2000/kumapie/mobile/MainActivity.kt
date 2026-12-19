@@ -189,7 +189,7 @@ fun App(library: Library) {
     }
 
     Row(Modifier.fillMaxSize().background(io.github.pedrubik2000.kumapie.ui.Colors.background)) {
-    io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch}, onSettings = { stack += Screen.Settings("device") })
+    io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch}, onSettings = { stack += Screen.Settings("sync") })
     io.github.pedrubik2000.kumapie.mobile.ui.CrashPrompt(show = gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last() == Screen.Home)
     if (wide() && tab != "-") Box(Modifier.fillMaxHeight().width(80.dp), contentAlignment = Alignment.CenterStart) {
         TabletRail(main + extra, tab, { top(null) })
@@ -243,11 +243,11 @@ fun App(library: Library) {
             is Screen.Settings -> SettingsScreen(library,
                 onUpdate = { update = it }, section = screen.section)
             Screen.Stats -> StatsScreen(library)
-            Screen.Library -> LibraryScreen(library, onOpen = { stack += Screen.Discover(it) }, onLogin = { stack += Screen.Settings("anilist") }, onBack = { stack.removeAt(stack.lastIndex) })
+            Screen.Library -> LibraryScreen(library, onOpen = { stack += Screen.Discover(it) }, onLogin = { stack += Screen.Settings("shows") }, onBack = { stack.removeAt(stack.lastIndex) })
             Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) })
         }
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last().let { it == Screen.Home || it is Screen.Discover })
-            io.github.pedrubik2000.kumapie.mobile.ui.RdMissingLine(settings, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) { stack += Screen.Settings(null) }
+            io.github.pedrubik2000.kumapie.mobile.ui.RdMissingLine(settings, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) { stack += Screen.Settings("sources") }
         update?.let { UpdateDialog(it, onClose = { update = null }) }
     }
     }

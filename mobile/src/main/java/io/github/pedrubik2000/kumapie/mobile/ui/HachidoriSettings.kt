@@ -1,18 +1,15 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
 import android.app.Activity
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.hachidori.Hachidori
 import io.github.pedrubik2000.kumapie.i18n.tr
@@ -21,58 +18,45 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private class HachidoriSwitch(private val activity: Activity?, private val context: android.content.Context, private val scope: CoroutineScope) {
-    var on by mutableStateOf(Hachidori.get(context).enabled)
+private class HachidoriReady(private val activity: Activity?, private val context: android.content.Context, private val scope: CoroutineScope) {
     var status by mutableStateOf<String?>(null)
-    fun turn(want: Boolean) {
-        on = want
-        Hachidori.get(context).enabled = want
-        if (!want) { Hachidori.get(context).run { hidePopup(); activity?.let(::detach) }; status = null; return }
+    fun ensure() {
+        Hachidori.get(context).enabled = true
+        if (HachidoriMode.on(context)) return
         status = tr("Downloading Hachidori…")
         scope.launch {
             HachidoriMode.install(context).fold(
                 { status = null; activity?.let { HachidoriMode.attach(it); HachidoriMode.route(it) } },
-                { on = false; Hachidori.get(context).enabled = false; status = tr("Couldn't download Hachidori: %s", it.message ?: it.toString()) })
-        }
-    }
-
-    @Composable
-    fun Details() {
-        status?.let { Text(it, fontSize = 13.sp, color = Colors.dim) }
-        if (on && status == null && activity != null) {
-            LookButton({ HachidoriMode.of(activity).openSettings(activity) }) { Text(tr("Open Hachidori settings")) }
+                { status = tr("Couldn't download Hachidori: %s", it.message ?: it.toString()) })
         }
     }
 }
 
 @Composable
-private fun rememberHachidoriSwitch(): HachidoriSwitch {
+private fun rememberHachidoriReady(): HachidoriReady {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    return remember { HachidoriSwitch(context as? Activity, context, scope) }
+    val h = remember { HachidoriReady(context.activity(), context, scope) }
+    LaunchedEffect(Unit) { h.ensure() }
+    return h
 }
 
 @Composable
-internal fun HachidoriSection(library: io.github.pedrubik2000.kumapie.mobile.offline.Library) {
-    val h = rememberHachidoriSwitch()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SwitchRow(tr("Hachidori popup when I tap a word"), { h.on }, h::turn)
-        h.Details()
-        if (!rememberCardsTo(library)) LinelessCards(library)
+internal fun HachidoriRow(library: io.github.pedrubik2000.kumapie.mobile.offline.Library) {
+    val h = rememberHachidoriReady()
+    val activity = LocalContext.current.activity()
+    OpenRow(tr("Open Hachidori settings"), h.status ?: "Hachidori", enabled = h.status == null && activity != null) {
+        activity?.let { HachidoriMode.of(it).openSettings(it) }
     }
+    if (!rememberCardsTo(library)) LinelessCards(library)
 }
 
 @Composable
 internal fun PopupPage(caption: String, onContinue: () -> Unit) {
-    val h = rememberHachidoriSwitch()
-    PageHead(caption, tr("Popup"), tr("What opens when you tap a word. Hachidori is Yomitan's popup and can link to Anki on your computer. You can change it later in Settings › Hachidori."))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LookChip(!h.on, { h.turn(false) }, { Text(tr("kumapie's popup")) })
-        LookChip(h.on, { h.turn(true) }, { Text("Hachidori") })
-    }
-    h.Details()
+    val h = rememberHachidoriReady()
+    PageHead(caption, tr("Popup"), tr("What opens when you tap a word: Hachidori, Yomitan's popup. It can link to Anki on your computer."))
+    h.status?.let { Text(it, fontSize = 13.sp, color = Colors.dim) }
     StepBar {
-        TextCaps(tr("Later"), onContinue)
         Pill(tr("Continue"), onContinue, primary = true)
     }
 }

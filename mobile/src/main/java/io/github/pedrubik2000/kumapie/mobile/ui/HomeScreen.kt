@@ -195,7 +195,7 @@ fun HomeScreen(
                     shows == null -> CircularProgressIndicator(Modifier.align(Alignment.Center).then(edge))
                     all.isEmpty() && streams.isEmpty() && library.settings.anilistToken.isEmpty() -> Column(Modifier.fillMaxSize().then(edge)) {
                         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Bottom) {
-                            PhoneAniListCard(onLogIn = { onSettings("anilist") }, onDiscover = onDiscover, modifier = Modifier.padding(bottom = 24.dp))
+                            PhoneAniListCard(onLogIn = { onSettings("shows") }, onDiscover = onDiscover, modifier = Modifier.padding(bottom = 24.dp))
                         }
                     }
                     else -> Rows(library, all.filter { it.lang == lang }, streams, wide, onShow, onPlay, hidden, { menu = it },

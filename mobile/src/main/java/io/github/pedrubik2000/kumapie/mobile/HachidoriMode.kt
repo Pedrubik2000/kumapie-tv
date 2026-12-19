@@ -136,8 +136,7 @@ object HachidoriMode {
     }
 
     fun refresh(activity: ComponentActivity) {
-        val h = Hachidori.get(activity)
-        if (!h.enabled) return
+        Hachidori.get(activity).enabled = true
         activity.lifecycleScope.launch {
             install(activity)
             route(activity)

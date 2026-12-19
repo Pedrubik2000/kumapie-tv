@@ -102,6 +102,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
             Part(tr("Dictionaries"))
             DictProfilesRow()
             DictionariesLinkRow { openPage("dicts") }
+            LookupSettings(settings)
             Part("Hachidori")
             Choice(tr("Hachidori settings"), Hd.problem ?: if (Hd.ready) tr("Popup look, scanning, audio and Anki, in their own window") else tr("Starting…"),
                 tr("Open"), Hd::openSettings.takeIf { Hd.ready })
@@ -210,7 +211,7 @@ internal fun Choice(label: String, hint: String, value: String, onClick: (() -> 
     }
 
 @Composable
-private fun Field(label: String, initial: String, mask: Boolean = false, filter: (String) -> String = { it }, width: androidx.compose.ui.unit.Dp = 320.dp, save: (String) -> Unit) {
+internal fun Field(label: String, initial: String, mask: Boolean = false, filter: (String) -> String = { it }, width: androidx.compose.ui.unit.Dp = 320.dp, save: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Line(label, Look.body.copy(fontSize = 16.sp), Modifier.weight(1f))

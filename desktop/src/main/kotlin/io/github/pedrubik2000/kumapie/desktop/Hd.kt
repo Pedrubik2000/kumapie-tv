@@ -12,6 +12,7 @@ import io.github.pedrubik2000.hachidori.PcStore
 import io.github.pedrubik2000.hachidori.SETTINGS
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.AnkiConnect
+import io.github.pedrubik2000.kumapie.lang.AudioSources
 import io.github.pedrubik2000.kumapie.lang.HdSync
 import io.github.pedrubik2000.kumapie.lang.followHachidori
 import org.json.JSONArray
@@ -67,13 +68,17 @@ object Hd {
         Runtime.getRuntime().addShutdownHook(Thread { runCatching { store.close() } })
         pc.onPopupShown = { showing = true }
         pc.onPopupHidden = { showing = false; HdImage.clear() }
-        val prefs = io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs
+        val settings = Settings(android.content.Context())
+        val prefs = settings.prefs
         HdShare.joined = { prefs.getBoolean(LISTS_JOINED, false) }
         HdShare.join = { prefs.edit().putBoolean(LISTS_JOINED, true).apply() }
         HdShare.wire { theirs -> JSONObject(store.call(SETTINGS, JSONArray(listOf(theirs.toString())).toString())) }
         HdSync.changed = { pc.dictionariesChanged() }
         HdSync.log = pc.log
-        io.github.pedrubik2000.hachidori.SettingsSignal.listen { if (!HdSync.receiving) { pc.syncSettings(); PcSync.syncNow() } }
+        io.github.pedrubik2000.hachidori.SettingsSignal.listen {
+            if (!HdSync.receiving) { pc.syncSettings(); PcSync.syncNow() }
+            if (ready) prepareProfile(settings)
+        }
         io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.listLock = io.github.pedrubik2000.hachidori.DictionaryListLock
         pc.onPopupFrame = HdImage::take
         pc.onPopupCursor = HdImage::cursor
@@ -83,18 +88,51 @@ object Hd {
         CardsTo.chosenDeck = pc::ankiDeck
         CardsTo.route()
         ready = true
+        prepareProfile(settings)
         followProfile()
     }
 
     private val options = File(home, "files/hachidori-settings.json")
     private var read: Pair<Long, JSONObject?> = 0L to null
 
-    private fun option(name: String): Any? {
+    private var prepared: String? = null
+
+    private fun prepareProfile(settings: Settings) = switcher.execute {
+        val profile = activeProfile()
+        if (prepared == profile) return@execute
+        prepared = profile
+        if (option("popupWidthPx") == null) updatePopup("popupWidthPx") { settings.popupWidth.coerceIn(280, 1200) }
+        if (option("popupHeightPx") == null) updatePopup("popupHeightPx") { settings.popupHeight.coerceIn(200, 900) }
+        val order = settings.prefs.getString(AudioSources.KEY, null)
+        val sources = option("audioSources") as? JSONArray
+        if (order != null || usesAppAudio(sources)) updateAudio(order.orEmpty())
+    }
+
+    @Synchronized private fun activeProfile(): String {
         val stamp = options.lastModified()
         if (stamp != read.first) runCatching { JSONObject(options.readText()) }.getOrNull()?.let { read = stamp to it }
-        val o = read.second ?: return null
-        val profile = o.optJSONObject("local.activeProfile")?.optString("v")?.ifEmpty { null } ?: "ja"
-        return o.optJSONObject("hd.p.$profile.$name")?.opt("v")
+        return popupProfile(read.second)
+    }
+
+    @Synchronized fun option(name: String): Any? {
+        val profile = activeProfile()
+        return read.second?.optJSONObject("hd.p.$profile.$name")?.opt("v")
+    }
+
+    fun updatePopup(name: String, value: (Any?) -> Any) {
+        val exchange = HdSync.local ?: return
+        val profile = activeProfile()
+        switcher.execute {
+            runCatching {
+                val file = exchange(JSONObject())
+                if (popupProfile(file) != profile) return@execute
+                val change = popupChange(file, name, System.currentTimeMillis(), value)
+                val key = "hd.p.$profile.$name"
+                if (change.getJSONObject(key).get("v").toString() == file.optJSONObject(key)?.opt("v")?.toString()) return@execute
+                exchange(change)
+                pc.syncSettings()
+            }.onFailure { pc.log("popup settings: $it") }
+        }
     }
 
     var scanHeld by mutableStateOf(false)

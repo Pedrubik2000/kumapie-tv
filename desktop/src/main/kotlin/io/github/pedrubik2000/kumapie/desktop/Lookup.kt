@@ -61,6 +61,7 @@ internal object PcWordAudio {
         val (e, r) = hw.expression to hw.reading
         return AudioSources.gather(order, mapOf(
             AudioSources.PACK to { AudioSources.packCandidates(AudioSources.pack(FastAudio.dir(Japanese.context)), e, r) },
+            AudioSources.HUB to { hubAudio(e, r, all) },
             AudioSources.JPOD to { AudioSources.jpodCandidates(e, r) },
         ), all)
     }
@@ -135,7 +136,8 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
             }
         }
     }
-    FrequencyLine(hw.frequencies, "bar", hw.expression.any { it in '一'..'鿿' || it == '々' }, 12.sp)
+    val settings = remember { Settings(Japanese.context) }
+    FrequencyLine(hw.frequencies, settings.frequencyStyle, hw.expression.any { it in '一'..'鿿' || it == '々' }, 12.sp)
     WordStatus(word, surface)
     var more by remember(entry) { mutableStateOf(false) }
     val first = entry.choices?.let { it.choices.getOrNull(it.chosen) }
@@ -143,10 +145,15 @@ internal fun ColumnScope.LookupBody(entry: PcLookup.Entry?, surface: String, wor
     if (more) {
         Line(tr("▾ less"), Look.mono, Modifier.clicks { more = false })
         Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            glossaries.forEach { (dict, entries) ->
+            glossaries.entries.forEachIndexed { i, (dict, entries) ->
+                val key = "popup_open_$dict"
+                var open by remember(hw, dict) { mutableStateOf(settings.prefs.getBoolean(key, i < 2)) }
                 Column(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Caps(WordChoices.shortDictName(dict))
-                    entries.flatMap { it.senses }.forEach { Line(it, Look.body.copy(fontSize = 16.sp), maxLines = 6) }
+                    Caps((if (open) "▾ " else "▸ ") + WordChoices.shortDictName(dict), Modifier.fillMaxWidth().clicks {
+                        open = !open
+                        settings.prefs.edit().putBoolean(key, open).apply()
+                    })
+                    if (open) entries.flatMap { it.senses }.forEach { Line(it, Look.body.copy(fontSize = 16.sp), maxLines = 6) }
                 }
             }
         }

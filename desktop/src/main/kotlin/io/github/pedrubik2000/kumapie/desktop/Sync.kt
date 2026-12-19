@@ -1,6 +1,8 @@
 package io.github.pedrubik2000.kumapie.desktop
 
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.lang.AudioSources
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -68,7 +70,14 @@ object PcSync {
         req.optJSONObject("carded")?.optJSONObject(req.optString("device"))?.put("anki", org.json.JSONArray(KnownSources.anki.sorted()))
     }
 
-    private fun took(answer: JSONObject) { parts.takeAll(answer); PcHub.follow(); CardsTo.refresh(); io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()) }
+    private fun took(answer: JSONObject) {
+        val before = Settings(android.content.Context()).prefs.getString(AudioSources.KEY, null)
+        parts.takeAll(answer)
+        PcHub.follow()
+        CardsTo.refresh()
+        val after = Settings(android.content.Context()).prefs.getString(AudioSources.KEY, null)
+        if (after != null && after != before && Hd.ready) Hd.updateAudio(after)
+    }
 
     private fun said(): String = peer.status()
         .replace("tap to pair", "use Pair below").replace("tap Allow", "allow").replace("then tap here again", "then click Pair again")

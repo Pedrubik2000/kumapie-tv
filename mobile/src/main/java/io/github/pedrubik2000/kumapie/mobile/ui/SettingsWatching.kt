@@ -38,7 +38,7 @@ internal fun WatchingSection(library: Library, learning: Set<String>, onColourin
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         StepRow(tr("Subtitle display mode"), MODES.map { it.label(Lang.JAPANESE) }, { MODES.indexOf(settings.subtitles) },
             { settings.subtitles.label(Lang.JAPANESE) }) { settings.subtitles = MODES[it] }
-        BlockSwitch(tr("Song lyrics: openings and endings show their lyrics when the subtitles have them"), { settings.songLyrics }) { settings.songLyrics = it }
+        BlockSwitch(tr("Song lyrics"), { settings.songLyrics }) { settings.songLyrics = it }
     }
     if ("ja" in learning) {
         Part("Subtitle style")

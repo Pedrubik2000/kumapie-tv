@@ -270,6 +270,7 @@ internal fun PhonePage(settings: Settings, part: SetupPart = SetupPart.ALL, onSa
     val url = remember { page.start() }
     DisposableEffect(Unit) { onDispose { page.stop() } }
     val aniList = part == SetupPart.ANILIST
+    if (part == SetupPart.WORDS && url == null) return Text(tr("network error"), color = Colors.dim)
     if (heading) Heading(if (aniList) tr("Log in to AniList from your phone") else tr("Set up kumapie from your phone"))
     if (url == null) return Text(if (aniList) tr("This TV isn't on a home network: connect it, then log in here.") else tr("This TV isn't on a home network: connect it, or add the keys in Settings later."), color = Colors.dim)
     Row(Modifier.padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
@@ -279,10 +280,15 @@ internal fun PhonePage(settings: Settings, part: SetupPart = SetupPart.ALL, onSa
             Text(tr("Scan this with your phone's camera (on the same Wi-Fi), or open:"), color = Colors.text, fontSize = 16.sp)
             Text(url, color = Colors.accent, fontSize = 16.sp)
             Text(when (part) {
+                SetupPart.WORDS -> tr("A Jiten known-words export: .csv, or one word per line")
                 SetupPart.ANILIST -> tr("There: the AniList login link and the token field.")
                 SetupPart.KEYS -> tr("There: your Jimaku key and your Real-Debrid token.")
                 SetupPart.ALL -> tr("There: your Jimaku key, your Real-Debrid token and your AniList login.")
             }, color = Colors.dim, fontSize = 16.sp)
+            if (part == SetupPart.WORDS) {
+                if (saved > 0) Text(tr("%d words imported as known.", japaneseKnown(context, settings).importedCount()), color = Colors.text)
+                return@Column
+            }
             @Suppress("UNUSED_EXPRESSION") saved
             val p = settings.prefs
             @Composable fun row(ok: Boolean, what: String) = Text((if (ok) "✓ " else "· ") + what, color = if (ok) Colors.text else Colors.dim, fontSize = 16.sp)

@@ -27,7 +27,7 @@ import java.net.Socket
 import java.net.URLDecoder
 import kotlin.concurrent.thread
 
-enum class SetupPart { ALL, KEYS, ANILIST }
+enum class SetupPart { ALL, KEYS, ANILIST, WORDS }
 
 class SetupPage(private val settings: Settings, private val context: Context, private val part: SetupPart = SetupPart.ALL, private val onSaved: () -> Unit) {
     private val code = (1..10).map { "abcdefghjkmnpqrstuvwxyz23456789".random() }.joinToString("")
@@ -56,6 +56,7 @@ class SetupPage(private val settings: Settings, private val context: Context, pr
         val length = header("Content-Length").toIntOrNull() ?: 0
         if (path.substringBefore('?') != "/$code") return@use answer(c, 404, "<p>Not here.</p>")
         if (method == "POST" && header("Content-Type").startsWith("multipart/form-data")) return@use answer(c, 200, upload(input, length, header("Content-Type")))
+        if (part == SetupPart.WORDS) return@use answer(c, 200, wordsForm())
         if (method == "POST") {
             val body = String(read(input, length.coerceAtMost(8192)), Charsets.UTF_8)
             val failed = save(body.split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { URLDecoder.decode(it[0], "UTF-8") to URLDecoder.decode(it[1], "UTF-8").trim() } }.toMap())
@@ -67,6 +68,17 @@ class SetupPage(private val settings: Settings, private val context: Context, pr
     }
 
     private suspend fun upload(input: InputStream, length: Int, type: String): String {
+        if (part == SetupPart.WORDS) {
+            if (length > 4 shl 20) return skip(input, length, "<p>${tr("Too big: %d MB at most.", 4)}</p>")
+            val words = knownFileWords(read(input, length.coerceAtLeast(0)), type)
+            if (words.isEmpty()) return "<p>${tr("Couldn't read that file: %s", tr("Known words (.csv, .txt)"))}</p>"
+            val known = japaneseKnown(context, settings)
+            known.setImported(io.github.pedrubik2000.kumapie.lang.ImportedSources.LEGACY, words)
+            if (known.importedWords != words) return "<p>${tr("Failed: %s", tr("Import"))}</p>"
+            known.jitenChoice = null
+            onSaved()
+            return "<p>${tr("%d words imported as known.", known.importedCount())}</p>"
+        }
         if (length > 64 shl 20) return skip(input, length, "<p>${tr("Too big: %d MB at most.", 64)}</p>")
         val free = YomitanDictionaries.get(context).base.usableSpace
         if (!Recommended.fits(length.toLong(), free)) return skip(input, length, "<h1>${tr("Not enough space on the TV")}</h1><p>" +
@@ -105,6 +117,18 @@ class SetupPage(private val settings: Settings, private val context: Context, pr
         }
         if (f["anilist_logout"] == "1") settings.logOutAniList()
         return f["anilist_token"]?.takeIf { it.isNotEmpty() }?.let { t -> runCatching { settings.logInAniList(t) }.exceptionOrNull() }
+    }
+
+    private fun wordsForm(): String {
+        val count = japaneseKnown(context, settings).importedWords.size
+        return """
+            <h1>${tr("Known words (.csv, .txt)")}</h1>
+            <form method="post" enctype="multipart/form-data">
+            <p>${tr("A Jiten known-words export: .csv, or one word per line")}</p>
+            <input type="file" name="words" accept=".csv,.txt" required>
+            ${if (count == 0) "" else """<label><input type="checkbox" required> ${tr("Remove %d imported words on every synced device?", count)}</label>"""}
+            <button>${tr("Import")}</button>
+            </form>"""
     }
 
     private fun form(): String {

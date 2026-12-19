@@ -85,6 +85,10 @@ internal fun LookupSection(settings: Settings, first: FocusRequester) {
 internal fun ReviewSection(settings: Settings, first: FocusRequester) {
     SetPart(tr("Cards"))
     CardsToRows(settings, Modifier.focusRequester(first))
+    if (!rememberCardsToAnki(settings)) ReviewLimitsRows(settings)
+    SetPart(tr("Known words"))
+    KnownFileRow(settings)
+    AnkiKnownRows(settings)
 }
 
 @Composable

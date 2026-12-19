@@ -45,7 +45,7 @@ import io.github.pedrubik2000.kumapie.player.SceneController
 private fun settingLabel(english: String) = tr(english, "").trim().trimEnd(':').trim()
 
 @Composable
-internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: () -> Unit, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null) {
+internal fun PlayerOptions(ctl: SceneController, player: androidx.media3.common.Player, onClose: () -> Unit, onHelp: () -> Unit, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null) {
     val first = remember { FocusRequester() }
     val styleRow = remember { FocusRequester() }
     val last = remember { FocusRequester() }
@@ -74,10 +74,13 @@ internal fun PlayerOptions(ctl: SceneController, onClose: () -> Unit, onHelp: ()
                 Caps(tr("Options"), color = Colors.dim, fontSize = 11.sp, mono = true, modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 8.dp))
                 OptionRow(settingLabel("After each line: %s"), if (ctl.pauseAtSceneEnd) tr("pause") else tr("play on"), ctl::togglePauseAtSceneEnd,
                     { ctl.togglePauseAtSceneEnd() }, Modifier.focusRequester(first).focusProperties { up = last })
+                OptionRow(tr("Pause before line"), if (ctl.pauseAtSceneStart) tr("On") else tr("Off"),
+                    ctl::togglePauseAtSceneStart, { ctl.togglePauseAtSceneStart() })
                 OptionRow(settingLabel("i+0 lines (no new or due word): %s").replace("I+0", "i+0"),
                     if (ctl.playThroughKnown) tr("play through") else tr("pause"), ctl::togglePlayThroughKnown, { ctl.togglePlayThroughKnown() })
                 OptionRow(settingLabel("Word colours: %s"), if (ctl.plainWords) tr("off (lookup only)") else tr("on"), ctl::togglePlainWords, { ctl.togglePlainWords() })
                 OptionRow(settingLabel("Speed: %s"), if (ctl.slow) "0.75x" else tr("normal"), ctl::toggleSlow, { ctl.toggleSlow() })
+                AudioTrackRow(player)
                 OptionRow(settingLabel("Subtitles: %s"), ctl.subtitles.label(ctl.lang), { ctl.changeSubtitles(ctl.subtitles.next()) },
                     { ctl.changeSubtitles(ctl.subtitles.next()) })
                 fix?.let { SubtitleFileRows(it) { search = true } }

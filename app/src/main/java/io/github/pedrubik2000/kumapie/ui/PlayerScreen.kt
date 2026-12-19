@@ -64,7 +64,8 @@ import kotlinx.coroutines.launch
 fun rememberPlayer(video: String, resume: Double?, lang: String? = null): ExoPlayer {
     val context = LocalContext.current
     val player = remember {
-        io.github.pedrubik2000.kumapie.player.videoPlayer(context, lang).apply {
+        io.github.pedrubik2000.kumapie.player.videoPlayer(context, null).apply {
+            if (lang != null) preferSpokenAudio(lang, context)
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
             setMediaItem(MediaItem.fromUri(video), ((resume ?: 0.0) * 1000).toLong())
             prepare()
@@ -279,7 +280,7 @@ fun ScenePlayer(api: io.github.pedrubik2000.kumapie.data.Backend, settings: Sett
                 else if (picker.selected?.word != null) TvJapaneseCard(settings, ctl, picker, it, card, rating)
             }
         }
-        if (options) PlayerOptions(ctl, onClose = { options = false; focus.requestFocus() },
+        if (options) PlayerOptions(ctl, player, onClose = { options = false; focus.requestFocus() },
             onHelp = { options = false; help = true; focus.requestFocus() }, fix = fix)
         if (rating.fresh && picker.isOpen) RatedToast(rating, pickerBindings, Modifier.align(Alignment.TopCenter).padding(top = 80.dp))
         val notAtEnd by remember(ctl) { derivedStateOf { ctl.skipTarget() != null || !ctl.stepEnds() } }

@@ -146,4 +146,7 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "The PC at home (word card)" to "El PC de casa (tarjeta de la palabra)",
     "Computer voice (Hachidori)" to "Voz del ordenador (Hachidori)",
     "Popup and word card" to "Ventana y tarjeta de la palabra",
+    "← → on the keyboard" to "← → en el teclado",
+    "No words found in that file." to "No hay palabras en ese archivo.",
+    "%d s" to "%d s",
 )

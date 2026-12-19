@@ -97,7 +97,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
             SubtitleStyleRows(settings)
             Part(tr("Player"))
             var step by remember { mutableStateOf(settings.seekStep) }
-            Choice(tr("← → on the keyboard"), tr("The line before / after if it's this close, else this far"), "$step s") {
+            Choice(tr("← → on the keyboard"), tr("The line before / after if it's this close, else this far"), tr("%d s", step)) {
                 step = STEP_SECONDS[(STEP_SECONDS.indexOf(step) + 1) % STEP_SECONDS.size]
                 settings.seekStep = step
             }

@@ -65,6 +65,7 @@ class SpokenAudio(private val player: ExoPlayer, lang: String, private val conte
     override fun onTracksChanged(tracks: Tracks) {
         val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.length > 0 }
         if (audio.size < 2 || audio.any { it.isSelected && spoken(it.getTrackFormat(0)) }) return
+        if (audio.any { it.mediaTrackGroup in player.trackSelectionParameters.overrides }) return
         val spokenOnes = audio.filter { spoken(it.getTrackFormat(0)) }
         val want = spokenOnes.firstOrNull { it.isTrackSupported(0) } ?: run {
             spokenOnes.firstOrNull()?.getTrackFormat(0)?.let { f ->

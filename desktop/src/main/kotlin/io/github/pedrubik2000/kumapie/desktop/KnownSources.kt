@@ -88,6 +88,16 @@ object KnownSources {
 
     fun clearImported() { imported = save(listFile, emptySet()) }
 
+    internal fun ankiFields(url: String = ANKI_URL): Map<String, List<String>> {
+        fun names(action: String, params: JSONObject): List<String> {
+            val result = call(action, params, url) as JSONArray
+            return List(result.length(), result::getString)
+        }
+        return names("modelNames", JSONObject()).associateWith { model ->
+            names("modelFieldNames", JSONObject().put("modelName", model))
+        }
+    }
+
     fun readAnki(settings: Settings, url: String = ANKI_URL, extra: String? = null): Int {
         val lang = Lang.JAPANESE
         val ids = call("findNotes", JSONObject().put("query", AnkiSource.knownSearch((settings.ankiDecks(lang) + listOfNotNull(extra)).distinct(), settings.ankiKnownDays)), url) as JSONArray

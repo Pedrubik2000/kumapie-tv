@@ -55,7 +55,7 @@ internal class MenuActions(val togglePause: () -> Unit, val togglePrimed: () -> 
 @Composable
 internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double, act: MenuActions, modifier: Modifier, fix: JimakuFix? = null,
                         onFile: (Pair<String, String>) -> Unit = {}, onTyping: (Boolean) -> Unit = {}) {
-    Column(modifier.width(500.dp).background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
+    Column(modifier.width(500.dp).background(Color.Black).pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Caps(tr("Player"), color = Look.accent, size = 12.sp)
             Spacer(Modifier.weight(1f))
@@ -66,6 +66,9 @@ internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double,
         }
         MenuRow(tr("Pause before line"), null) {
             MenuChip(if (ctl.pauseAtSceneStart) tr("On") else tr("Off"), ctl.pauseAtSceneStart, act.togglePrimed)
+        }
+        MenuRow(tr("Wait only on lines with a new or due word"), null) {
+            MenuChip(if (ctl.playThroughKnown) tr("On") else tr("Off"), ctl.playThroughKnown, ctl::togglePlayThroughKnown)
         }
         Column(Modifier.fillMaxWidth().background(block(8)).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -144,8 +147,7 @@ private fun SubtitleFileMenu(fix: JimakuFix, onFile: (Pair<String, String>) -> U
 private fun MenuRow(label: String, key: String?, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Line(label, Look.body)
-        Spacer(Modifier.weight(1f))
+        Line(label, Look.body, Modifier.weight(1f), maxLines = 2)
         content()
         Spacer(Modifier.width(10.dp))
         Box(Modifier.width(28.dp)) { key?.let { Key(it) } }

@@ -35,7 +35,15 @@ class KnownSourcesTest {
         server.createContext("/") { ex ->
             val req = JSONObject(ex.requestBody.bufferedReader().readText())
             seen += req.getString("action")
-            val result: Any = if (req.getString("action") == "findNotes") JSONArray().put(1) else JSONArray().put(info("猫", "ねこ"))
+            val result = when (req.getString("action")) {
+                "modelNames" -> JSONArray().put("Basic").put("Japanese")
+                "modelFieldNames" -> if (req.getJSONObject("params").getString("modelName") == "Japanese") {
+                    JSONArray().put("Expression").put("Kana")
+                } else JSONArray().put("Front").put("Back")
+                "findNotes" -> JSONArray().put(1)
+                else -> JSONArray().put(JSONObject().put("fields", JSONObject()
+                    .put("Expression", JSONObject().put("value", "猫")).put("Kana", JSONObject().put("value", "ねこ"))))
+            }
             val out = JSONObject().put("result", result).put("error", JSONObject.NULL).toString().toByteArray()
             ex.sendResponseHeaders(200, out.size.toLong())
             ex.responseBody.use { it.write(out) }
@@ -43,10 +51,13 @@ class KnownSourcesTest {
         server.start()
         try {
             val url = "http://127.0.0.1:${server.address.port}"
+            val fields = KnownSources.ankiFields(url)
+            assertEquals(mapOf("Basic" to listOf("Front", "Back"), "Japanese" to listOf("Expression", "Kana")), fields)
+            val (word, reading) = fields.getValue("Japanese")
             val ids = KnownSources.call("findNotes", JSONObject(), url) as JSONArray
             val notes = KnownSources.call("notesInfo", JSONObject().put("notes", ids), url) as JSONArray
-            assertEquals(setOf("猫"), KnownSources.ankiWords(notes, "Word", "Reading"))
-            assertEquals(listOf("findNotes", "notesInfo"), seen)
+            assertEquals(setOf("猫"), KnownSources.ankiWords(notes, word, reading))
+            assertEquals(listOf("modelNames", "modelFieldNames", "modelFieldNames", "findNotes", "notesInfo"), seen)
         } finally { server.stop(0) }
     }
 

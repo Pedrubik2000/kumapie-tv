@@ -54,22 +54,21 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.update.Updater
 import kotlinx.coroutines.launch
 
-internal object SettingsFocus { var returning = false; var group = 0; var reopen = false }
+internal object SettingsFocus { var returning = false; var group = 0; var reopen = false; var toButtons = false }
 
-internal class SettingsActions(val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit, val onStyle: () -> Unit)
+internal class SettingsActions(val onUpdate: (Updater.Release) -> Unit, val onColouring: () -> Unit, val onButtons: () -> Unit)
 
 internal enum class SettingsCat {
-    SUBTITLES, WORDS, SHOWS, SOURCES, REMOTE, LANGUAGE, SYNC, THIS_TV;
+    WATCHING, LOOKUP, REVIEW, SHOWS, SOURCES, SYNC, DEVICE;
 
     fun title(): String = when (this) {
-        SUBTITLES -> tr("Subtitles")
-        WORDS -> tr("Words")
+        WATCHING -> tr("Watching")
+        LOOKUP -> tr("Looking up words")
+        REVIEW -> tr("Review")
         SHOWS -> tr("Shows")
         SOURCES -> tr("Video sources")
-        REMOTE -> tr("Remote")
-        LANGUAGE -> tr("Language and colour")
         SYNC -> tr("Sync")
-        THIS_TV -> tr("This TV")
+        DEVICE -> tr("On this device")
     }
 }
 
@@ -79,6 +78,7 @@ internal fun settingsCats(): List<SettingsCat> = SettingsCat.entries
 internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kumapie.data.Discovery, nav: RailNav, onUpdate: (Updater.Release) -> Unit,
                    onButtons: () -> Unit = {}) {
     val back = remember { SettingsFocus.returning.also { SettingsFocus.returning = false } }
+    val toButtons = remember { (back && SettingsFocus.toButtons).also { SettingsFocus.toButtons = false } }
     val cats = settingsCats()
     var catAt by remember { mutableIntStateOf(if (back) SettingsFocus.group else 0) }
     val group = cats.indexOfFirst { it.ordinal == catAt }.coerceAtLeast(0)
@@ -93,13 +93,11 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var colouring by remember { mutableStateOf(false) }
     var fromColouring by remember { mutableStateOf(false) }
-    var styling by remember { mutableStateOf(false) }
-    if (styling) return SubtitleStylePage(settings, english = true, onBack = { styling = false; fromColouring = true }, sample = true)
     if (colouring) return TvWordColouring(settings, onboarding = false, onBack = {
         colouring = false
         fromColouring = true
     })
-    val actions = SettingsActions(onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.group = cats[group].ordinal; onButtons() }, { styling = true })
+    val actions = SettingsActions(onUpdate, { colouring = true }, { SettingsFocus.returning = true; SettingsFocus.toButtons = true; SettingsFocus.group = cats[group].ordinal; onButtons() })
     TvPage(api, RailAt.SETTINGS, nav, toContent = groups[group]) {
         CompositionLocalProvider(LocalToGroups provides { runCatching { groups[group].requestFocus() } },
             LocalRowHint provides { hint.value = it }) {
@@ -114,7 +112,7 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
         if (fromColouring) {
             fromColouring = false
             runCatching { colour.requestFocus() }
-        } else if (back) runCatching { (if (cats[group] == SettingsCat.REMOTE) buttons else first).requestFocus() }
+        } else if (back) runCatching { (if (toButtons) buttons else first).requestFocus() }
         else runCatching { groups[group].requestFocus() }
     }
 }
@@ -186,14 +184,13 @@ private fun SettingsPage(cat: SettingsCat, settings: Settings, t: FocusTargets, 
             .focusGroup().verticalScroll(scroll).padding(bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(cat.title(), color = Colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = LookFonts.ui, modifier = Modifier.padding(bottom = 4.dp))
             when (cat) {
-                SettingsCat.SUBTITLES -> SubtitlesGroup(settings, t.first, t.colour, actions.onStyle)
-                SettingsCat.WORDS -> WordsGroup(settings, t.first, t.colour, actions.onColouring)
-                SettingsCat.SHOWS -> ShowsGroup(settings, t.first)
-                SettingsCat.SOURCES -> SourcesGroup(settings, t.first)
-                SettingsCat.REMOTE -> RemoteGroup(settings, t.first, t.buttons, help, actions.onButtons)
-                SettingsCat.LANGUAGE -> LanguageGroup(settings, t.first)
+                SettingsCat.WATCHING -> WatchingSection(settings, t.first, t.colour, actions.onColouring)
+                SettingsCat.LOOKUP -> LookupSection(settings, t.first)
+                SettingsCat.REVIEW -> ReviewSection(settings, t.first)
+                SettingsCat.SHOWS -> ShowsSection(settings, t.first)
+                SettingsCat.SOURCES -> SourcesSection(settings, t.first)
                 SettingsCat.SYNC -> SyncGroup(settings, t.first)
-                SettingsCat.THIS_TV -> ThisTvGroup(settings, t.first, actions.onUpdate)
+                SettingsCat.DEVICE -> DeviceSection(settings, t.first, t.buttons, help, actions.onButtons, actions.onUpdate)
             }
         }
     }

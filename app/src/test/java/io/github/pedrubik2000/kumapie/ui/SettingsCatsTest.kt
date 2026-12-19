@@ -48,8 +48,8 @@ class SettingsCatsTest {
 
     private fun pair() = settings.prefs.edit().putString("sync_with", """{"name":"Tab S7","address":"10.0.0.5:47823","secret":"s"}""").apply()
 
-    @Test fun eightCategories() {
-        assertEquals(listOf("Subtitles", "Words", "Shows", "Video sources", "Remote", "Language and colour", "Sync", "This TV"),
+    @Test fun sevenSections() {
+        assertEquals(listOf("Watching", "Looking up words", "Review", "Shows", "Video sources", "Sync", "On this device"),
             settingsCats().map { it.title() })
     }
 
@@ -92,8 +92,8 @@ class SettingsCatsTest {
         press(Key.DirectionCenter)
     }
 
-    @Test fun comingBackToAnotherCategoryThanRemoteFocusesItsFirstRow() {
-        openIn(SettingsCat.LANGUAGE)
+    @Test fun comingBackWithoutTheButtonsPageFocusesTheFirstRow() {
+        openIn(SettingsCat.DEVICE)
         assertEquals("Menu language", focused())
     }
 

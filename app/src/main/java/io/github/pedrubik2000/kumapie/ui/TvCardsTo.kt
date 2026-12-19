@@ -37,7 +37,7 @@ internal fun rememberCardsToAnki(settings: Settings): Boolean {
 }
 
 @Composable
-internal fun CardsToRows(settings: Settings) {
+internal fun CardsToRows(settings: Settings, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val anki = rememberCardsToAnki(settings)
@@ -50,7 +50,7 @@ internal fun CardsToRows(settings: Settings) {
             runCatching { AnkiConnect.Own({ Cards.get(context).srs.own(Lang.JAPANESE) }, CardMedia.dir(context), File(context.cacheDir, "tmp")).notes(null) }.getOrDefault(emptyList())
         }
     }
-    StepperRow(tr("Cards go to"), tr("Where new cards from videos are kept"), if (anki) "Anki" else "kumapie") { CardsTo.set(settings.prefs, !anki) }
+    StepperRow(tr("Cards go to"), tr("Where new cards from videos are kept"), if (anki) "Anki" else "kumapie", modifier) { CardsTo.set(settings.prefs, !anki) }
     if (!anki) return
     SetNote(tr("Sent to the Anki of the main device. Your kumapie cards stay here, hidden, and come back if you switch."))
     if (mine.isNotEmpty() && !copied) ActionRow(tr("Copy my %s to Anki", cardCount(mine.size)), tr("Once. Cards already in Anki are skipped."), if (busy) tr("Copying…") else tr("Copy")) {

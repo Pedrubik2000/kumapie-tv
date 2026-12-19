@@ -43,6 +43,8 @@ import io.github.pedrubik2000.kumapie.player.KeyContext
 import io.github.pedrubik2000.kumapie.player.defaultBindings
 import io.github.pedrubik2000.kumapie.player.isReservedKey
 
+internal val HIDDEN_ACTIONS = setOf(Action.SLOW, Action.PAUSE_AT_SCENE_END, Action.HELP, Action.PICK_READING)
+
 @Composable
 fun ButtonsScreen(settings: Settings) {
     val keys = remember {
@@ -78,7 +80,7 @@ fun ButtonsScreen(settings: Settings) {
                     item(key = context.name) {
                         Heading(context.text, Modifier.padding(top = 10.dp))
                     }
-                    items(Action.entries.filter { it.context == context }, key = { it.name }) { action ->
+                    items(Action.entries.filter { it.context == context && it !in HIDDEN_ACTIONS }, key = { it.name }) { action ->
                         val fr = focus.getOrPut(action) { FocusRequester() }
                         val buttons = keys.getValue(context).filterValues { it == action }.keys
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

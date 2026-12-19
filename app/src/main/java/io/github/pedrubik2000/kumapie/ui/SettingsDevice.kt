@@ -36,7 +36,7 @@ internal fun PhoneRow(settings: Settings) {
 }
 
 @Composable
-internal fun DataRows(settings: Settings) {
+internal fun ExportRows() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var status by remember { mutableStateOf("") }
@@ -54,6 +54,11 @@ internal fun DataRows(settings: Settings) {
     val shown = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     if (status.isNotEmpty()) SetStatus(status, Modifier.bringIntoViewRequester(shown))
     androidx.compose.runtime.LaunchedEffect(status) { if (status.isNotEmpty()) runCatching { shown.bringIntoView() } }
+}
+
+@Composable
+internal fun StorageRows(settings: Settings) {
+    val context = LocalContext.current
     val usbHere = remember { CardMedia.usbDir(context) != null }
     var onUsb by remember { mutableStateOf(settings.prefs.getBoolean(CardMedia.USB, false)) }
     if (!usbHere) SetStatus(tr("Card pictures and audio: kept on this TV (no USB drive plugged in)"))

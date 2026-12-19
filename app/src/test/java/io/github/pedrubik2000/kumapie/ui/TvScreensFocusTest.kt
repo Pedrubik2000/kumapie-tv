@@ -58,7 +58,6 @@ class TvOnboardingTest {
             }
             androidx.activity.compose.BackHandler { backs++ }
         }
-        rule.onNodeWithText("JAPANESE DICTIONARIES").assertExists()
         rule.onNodeWithText("Free on this TV:", substring = true).assertExists()
         rule.onNodeWithText("Start watching").requestFocus()
         rule.press(Key.DirectionUp)
@@ -70,14 +69,13 @@ class TvOnboardingTest {
         assertEquals("Back from the entry is the step's Back", 1, backs)
     }
 
-    @Test fun settingsHaveTheDictionariesEntryUnderTheFont() {
+    @Test fun lookingUpWordsOpensOnTheDictionaries() {
         SettingsFocus.returning = true
-        SettingsFocus.group = SettingsCat.WORDS.ordinal
+        SettingsFocus.group = SettingsCat.LOOKUP.ordinal
         rule.setContent { SettingsScreen(Settings(LocalContext.current), testApi(Settings(LocalContext.current)), NO_NAV, onUpdate = {}) }
-        rule.onNodeWithText("JAPANESE DICTIONARIES").assertExists()
+        rule.onNodeWithText("DICTIONARIES").assertExists()
         rule.onNodeWithText("Free on this TV:", substring = true).assertExists()
-        rule.onNodeWithText("Word colouring").requestFocus()
-        rule.press(Key.DirectionDown)
+        rule.waitForIdle()
         assertEquals("Add a dictionary", rule.focusedTitle())
         rule.press(Key.DirectionCenter)
         rule.onNodeWithText("Hide the QR code").assertExists()

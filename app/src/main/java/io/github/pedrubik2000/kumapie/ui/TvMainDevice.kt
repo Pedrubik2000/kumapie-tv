@@ -62,7 +62,6 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
     val phase by flow.phase.collectAsState()
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
-    var ticked by remember { mutableStateOf(ROWS.toSet()) }
     var address by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<String?>(null) }
     (phase as? Phase.Pick)?.let { p -> LaunchedEffect(p.hubs) { if (p.hubs.none { it.address == picked }) picked = p.auto } }
@@ -92,17 +91,13 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
         if (p != null && !inside) runCatching { (if (p.hubs.isNotEmpty()) card else field).requestFocus() }
     }
     val found = (phase as? Phase.Pick)?.let { it.hubs.isNotEmpty() } ?: (phase is Phase.Ready || phase is Phase.Waiting)
-    val saves = if (!found) 0 else ROWS.take(3).count { it in ticked && available(phase, it) }
+    val saves = if (!found) 0 else ROWS.take(3).count { available(phase, it) }
     Column(Modifier.fillMaxWidth().onFocusChanged { inside = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         TvStepHeader(tr("Step %1\$d of %2\$d", 1, steps) + " · " + if (saves > 0) tr("Optional · saves %d steps", saves) else tr("Optional"),tr("Do you already use kumapie on another device?"),
             tr("A kumapie on the home Wi-Fi already has your AniList, keys and known words."))
         MainHubs(phase, picked.takeIf { address.isBlank() }, card) { picked = it; address = ""; note = "" }
         MainStatus(phase)
         if (note.isNotEmpty()) Text(note, color = Colors.accent, fontSize = 18.sp)
-        if (phase is Phase.Ready || phase is Phase.Waiting || deviceChosen) {
-            TvCaption(tr("Copy from it · untick to set up here instead"), Modifier.padding(top = 6.dp))
-            MainTicks(phase, ticked) { ticked = it }
-        }
         TvCaption(tr("Type the address"), Modifier.padding(top = 6.dp))
         TvTextField(address, { address = it }, onDone = ::pair,
             modifier = Modifier.width(560.dp).focusRequester(field).focusProperties { down = pairButton; right = pairButton },
@@ -114,7 +109,7 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
             TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("No, this is my first") else if (address.isNotBlank()) tr("Connect") else tr("Yes, pair with it"), Modifier.focusRequester(pairButton)) {
                 if (looking) Unit
                 else if (nothing) { job?.cancel(); flow.fresh(); onAdvance() }
-                else if (ready != null) { flow.finish(ready.hub, ready.got, ticked.filter { available(phase, it) }.toSet()); OnboardingDicts.start(context); onAdvance() } else pair()
+                else if (ready != null) { flow.finish(ready.hub, ready.got, ROWS.filter { available(phase, it) }.toSet()); OnboardingDicts.start(context); onAdvance() } else pair()
             }
             if (!nothing) {
                 Text(tr("or") + " ", color = Colors.dim, fontSize = 16.sp)
@@ -152,36 +147,6 @@ private fun MainStatus(phase: Phase) {
             if (phase.old) Text(tr("Allow shows in Settings > Sync with another device on %s", phase.hub.name), color = Colors.dim, fontSize = 14.sp)
         }
         is Phase.Done, is Phase.Ready -> Unit
-    }
-}
-
-@Composable
-private fun MainTicks(phase: Phase, ticked: Set<String>, onTicked: (Set<String>) -> Unit) {
-    val ready = phase as? Phase.Ready
-    Column(Modifier.fillMaxWidth().background(block(6))) {
-        ROWS.forEach { part ->
-            val enabled = available(phase, part)
-            val label = when (part) {
-                "anilist" -> tr("AniList account and list")
-                "keys" -> tr("Real-Debrid + Jimaku keys")
-                "colouring" -> tr("Word colouring and known words")
-                SetupBundle.SYNC -> tr("Mined words and reviews")
-                else -> tr("Menu and meanings language")
-            }
-            val sub = when {
-                ready == null -> ""
-                !enabled -> if (ready.got == SetupBundle.Got.Old) tr("Update kumapie on %s to copy this", ready.hub.name) else tr("Nothing to copy")
-                part == SetupBundle.SYNC -> tr("Paired with %s", ready.hub.name)
-                else -> (ready.got as? SetupBundle.Got.Ok)?.summary?.get(part).orEmpty()
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvCheck(part in ticked && enabled, label, enabled) { onTicked(if (it) ticked + part else ticked - part) }
-                Column {
-                    Text(label, color = if (enabled) Colors.text else Colors.dim, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    if (sub.isNotEmpty()) Text(sub, color = Colors.dim, fontSize = 14.sp)
-                }
-            }
-        }
     }
 }
 

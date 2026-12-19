@@ -86,7 +86,7 @@ class TvOnboardingFlowTest {
 
     private fun press(k: Key) { rule.onRoot().performKeyInput { pressKey(k) }; rule.waitForIdle() }
 
-    @Test fun theDpadStartsOnPairAndUpWalksTheFieldTheTicksAndTheHub() {
+    @Test fun theDpadStartsOnPairAndUpWalksTheFieldAndTheHub() {
         open()
         assertEquals("Yes, pair with it", focused())
         press(Key.DirectionUp)
@@ -94,18 +94,17 @@ class TvOnboardingFlowTest {
         val trail = mutableListOf<String?>()
         repeat(8) { if (focused().orEmpty().startsWith("kumapie on").not()) { press(Key.DirectionUp); trail += focused() } }
         assertTrue(focused().orEmpty().startsWith("kumapie on Tab S7+"))
-        assertEquals(5, trail.size - 1)
+        assertEquals(0, trail.size - 1)
         repeat(8) { if (focused() != "Yes, pair with it") press(Key.DirectionDown) }
         assertEquals("Yes, pair with it", focused())
     }
 
-    @Test fun theTicksWaitForADevice() {
+    @Test fun pickingADeviceShowsNoCopyList() {
         val two = listOf(hub, "Pixel 8a" to "192.168.0.162:47823")
         open(api(hubs = two))
-        rule.onNodeWithText("Mined words and reviews").assertDoesNotExist()
         rule.onNodeWithText("kumapie on Tab S7+").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
-        rule.onNodeWithText("Mined words and reviews").assertExists()
+        rule.onNodeWithText("Mined words and reviews").assertDoesNotExist()
     }
 
     @Test fun theTitleStaysWhenFocusReachesTheBottomButtons() {
@@ -145,7 +144,7 @@ class TvOnboardingFlowTest {
         val got = SetupBundle.Got.Ok(parts, mapOf("anilist" to "Pedrubik", "keys" to "Jimaku, Real-Debrid"))
         open(api(allowed = DeviceSync.Poll.ALLOWED, fetch = got, apply = { settings.prefs.edit().putStringSet(Onboarding.COPIED, setOf("anilist", "keys")).commit() }))
         rule.onNodeWithText("Yes, pair with it").performSemanticsAction(SemanticsActions.OnClick)
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Pedrubik")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Continue ›")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         assertEquals(setOf(Onboarding.ANILIST, Onboarding.VIDEOS), Onboarding.copied(settings.prefs))

@@ -41,7 +41,7 @@ class SettingsSyncTest {
     }
 
     @Test fun onlyAboutYouSettingsTravel() {
-        val p = Prefs(mapOf("rd_token" to "RD", "seek_step" to 5, "learning" to setOf("ja"), "anki_decks_ja" to "Core", "popup_height" to 300, "server" to "x", "alone_saved" to "[]"))
+        val p = Prefs(mapOf("rd_token" to "RD", "seek_step" to 5, "learning" to setOf("ja"), "anki_decks_ja" to "Core", "popup_height" to 300, "popup_width" to 500, "server" to "x", "alone_saved" to "[]"))
         val out = SettingsSync.outgoing(p, state(), "tab", 1000)
         assertEquals(setOf("shared.rd_token", "kumapie.seek_step", "kumapie.learning", "kumapie.anki_decks_ja"), out.keys().asSequence().toSet())
         assertEquals(-1L, out.getJSONObject("shared.rd_token").getLong("t"))

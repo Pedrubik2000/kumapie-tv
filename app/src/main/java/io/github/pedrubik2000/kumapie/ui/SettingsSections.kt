@@ -75,6 +75,10 @@ private fun StyleRows(settings: Settings) {
 internal fun LookupSection(settings: Settings, first: FocusRequester) {
     SetPart(tr("Dictionaries"))
     SetDictionaries(settings, first)
+    SetPart(tr("Popup"))
+    PopupSize(settings)
+    SetPart(tr("Word audio"))
+    WordAudioRows(settings)
 }
 
 @Composable

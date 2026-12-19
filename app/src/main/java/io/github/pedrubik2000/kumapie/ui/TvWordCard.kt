@@ -47,7 +47,7 @@ internal object TvLookAhead {
         val cue = ctl.scene.cues.getOrNull(line) ?: return null
         val segment = cue.segments.getOrNull(seg) ?: return null
         val key = segment.word ?: return null
-        val now = listOf(System.identityHashCode(ctl.scene), line, seg)
+        val now = listOf(System.identityHashCode(ctl.scene), line, seg, TvMining.yomitan.version)
         job?.takeIf { spot == now }?.let { return it }
         val word = ctl.words[key]
         val lemma = ctl.scene.def(line, key)?.lemma?.takeIf { it.isNotBlank() } ?: word?.lemma?.takeIf { it.isNotBlank() }
@@ -84,7 +84,7 @@ internal fun TvJapaneseCard(settings: Settings, ctl: SceneController, picker: Wo
     val message = status ?: when { sections == null -> tr("Looking it up…"); sections?.isEmpty() == true -> tr("Not in your %s dictionaries.", ctl.lang.displayName); else -> null }
     val used = ui.used
     val head = used ?: hw
-    CompactCard(anchor, ui, rating, TvCardWord(head?.expression ?: word.lemma.ifBlank { segment.text }, head?.reading?.takeIf { it.isNotBlank() } ?: word.reading,
+    CompactCard(settings, anchor, ui, rating, TvCardWord(head?.expression ?: word.lemma.ifBlank { segment.text }, head?.reading?.takeIf { it.isNotBlank() } ?: word.reading,
         ui.alts?.let { it.readings.isNotEmpty() || it.words.isNotEmpty() } == true, cardState(word, segment.text), settings.japaneseFont,
         if (used != null) "" else (ctl.scene.meanings[key] ?: word.meaning).substringAfter(" = ").trim(), head?.pitches?.flatMap { it.second }?.firstOrNull(),
         head?.frequencies.orEmpty(), settings.frequencyStyle, ctl.episode.portraits[key].takeIf { used == null },

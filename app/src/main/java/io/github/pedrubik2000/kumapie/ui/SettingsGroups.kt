@@ -23,6 +23,10 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.Lang
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.lang.DictProfiles
+import io.github.pedrubik2000.kumapie.lang.activeProfile
+import io.github.pedrubik2000.kumapie.lang.profiles
+import io.github.pedrubik2000.kumapie.lang.useProfile
 import kotlinx.coroutines.launch
 
 @Composable
@@ -48,6 +52,16 @@ internal fun SetDictionaries(settings: Settings, first: FocusRequester? = null) 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val yomitan = remember { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(context.applicationContext) }
     val all by yomitan.all.collectAsState()
+    val version by DictProfiles.version.collectAsState()
+    val profiles = remember(version, all) { yomitan.profiles() }
+    val choose = profiles.size > 1
+    if (choose) {
+        val index = profiles.indexOfFirst { it.id == yomitan.activeProfile() }.coerceAtLeast(0)
+        val current = profiles[index]
+        StepperRow(tr("Profile"), tr("Dictionaries"), if (current.id == DictProfiles.MAIN) tr("Main") else current.name, Modifier.entry(first, true)) {
+            yomitan.useProfile(profiles[(index + it).mod(profiles.size)].id)
+        }
+    }
     val japanese = all.filter { it.lang == Lang.JAPANESE.code }
     val sizes by androidx.compose.runtime.produceState(emptyMap<String, Long>(), japanese) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -65,17 +79,18 @@ internal fun SetDictionaries(settings: Settings, first: FocusRequester? = null) 
     if (japanese.isEmpty()) SetPlain(tr("None yet."), "")
     japanese.forEachIndexed { i, d ->
         androidx.compose.runtime.key(d.folder) {
-            SetRow(d.title, sizes[d.folder]?.let { "${mb(it)} MB" } ?: "", Modifier.focusRequester(rows.getOrPut(d.folder) { FocusRequester() }).entry(first, i == 0), RowHint.OPEN,
-                onOk = { menu = d.folder }) { SetValue("\u203a", it) }
+            SetRow(d.title, sizes[d.folder]?.let { "${mb(it)} MB" } ?: "", Modifier.focusRequester(rows.getOrPut(d.folder) { FocusRequester() }).entry(first, !choose && i == 0), RowHint.OPEN,
+                onOk = { menu = d.folder }) { SetSwitch(d.enabled, it) }
         }
     }
     SetStatus(tr("Free on this TV: %d MB", mb(free)))
-    ActionRow(tr("Add a dictionary"), tr("From your phone, with a QR code"), if (phone) tr("Hide the QR code") else tr("Show QR code"), Modifier.focusRequester(add).entry(first, japanese.isEmpty())) { phone = !phone }
+    ActionRow(tr("Add a dictionary"), tr("From your phone, with a QR code"), if (phone) tr("Hide the QR code") else tr("Show QR code"), Modifier.focusRequester(add).entry(first, !choose && japanese.isEmpty())) { phone = !phone }
     val shown = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     if (phone) Column(Modifier.padding(start = 16.dp).bringIntoViewRequester(shown)) { PhonePage(settings, SetupPart.KEYS) }
     androidx.compose.runtime.LaunchedEffect(phone) { if (phone) { kotlinx.coroutines.delay(100); shown.bringIntoView() } }
     val at = japanese.indexOfFirst { it.folder == menu }
-    if (menu != null && at >= 0) DictMenu(japanese[at].title, at, japanese.size, onClose = { returnTo = menu; menu = null },
+    if (menu != null && at >= 0) SourceMenu(japanese[at].title, japanese[at].enabled, at, japanese.size, onClose = { returnTo = menu; menu = null },
+        onToggle = { yomitan.setEnabled(japanese[at].folder, !japanese[at].enabled) },
         onMove = { by -> yomitan.move(japanese[at].folder, by) },
         onRemove = {
             val folder = japanese[at].folder
@@ -90,9 +105,10 @@ internal fun SetDictionaries(settings: Settings, first: FocusRequester? = null) 
 }
 
 @Composable
-private fun DictMenu(title: String, at: Int, count: Int, onClose: () -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit) {
+internal fun SourceMenu(title: String, enabled: Boolean, at: Int, count: Int, onClose: () -> Unit, onToggle: () -> Unit, onMove: (Int) -> Unit, onRemove: (() -> Unit)? = null) {
     var ask by remember { mutableStateOf(false) }
-    var last by remember { mutableStateOf("up") }
+    var last by remember { mutableStateOf("toggle") }
+    val toggle = remember { FocusRequester() }
     val up = remember { FocusRequester() }
     val down = remember { FocusRequester() }
     val remove = remember { FocusRequester() }
@@ -100,7 +116,8 @@ private fun DictMenu(title: String, at: Int, count: Int, onClose: () -> Unit, on
     androidx.compose.runtime.LaunchedEffect(at, ask) {
         val target = when {
             ask -> cancel
-            last == "remove" || count == 1 -> remove
+            last == "toggle" -> toggle
+            last == "remove" -> remove
             last == "down" -> if (at < count - 1) down else up
             else -> if (at > 0) up else down
         }
@@ -109,17 +126,17 @@ private fun DictMenu(title: String, at: Int, count: Int, onClose: () -> Unit, on
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.8f)).onBackKey(onBack = onClose)) {
             DialogBand {
-                Text(title, color = Colors.text, fontSize = 24.sp, fontFamily = lookFace(title), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                if (ask) {
+                if (ask && onRemove != null) {
                     Text(tr("Remove %s?", title), color = Colors.dim, fontSize = 16.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Button(onClick = onRemove) { Caps(tr("Yes, remove")) }
                         Button(onClick = { ask = false }, modifier = Modifier.focusRequester(cancel)) { Caps(tr("Cancel")) }
                     }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                } else {
+                    ToggleRow(title, tr("On / off"), enabled, Modifier.focusRequester(toggle), onToggle)
                     if (at > 0) Button(onClick = { last = "up"; onMove(-1) }, modifier = Modifier.focusRequester(up)) { Caps(tr("Move up")) }
                     if (at < count - 1) Button(onClick = { last = "down"; onMove(1) }, modifier = Modifier.focusRequester(down)) { Caps(tr("Move down")) }
-                    Button(onClick = { last = "remove"; ask = true }, modifier = Modifier.focusRequester(remove)) { Caps(tr("Remove")) }
+                    if (onRemove != null) Button(onClick = { last = "remove"; ask = true }, modifier = Modifier.focusRequester(remove)) { Caps(tr("Remove")) }
                 }
             }
         }

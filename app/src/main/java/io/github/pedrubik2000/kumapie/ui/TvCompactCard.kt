@@ -49,6 +49,7 @@ import io.github.pedrubik2000.kumapie.lang.JapaneseLookup
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Word
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.player.CardMove
@@ -103,18 +104,19 @@ internal fun cardState(word: Word, form: String): Pair<String, Color> {
     return (label + lookedUp(word).replace("  ·  ", " · ")) to color
 }
 
-private const val CLOSED_SHARE = 660f / 1920f
-private const val OPEN_SHARE = 900f / 1920f
+private const val CLOSED_SHARE = 660f / 900f
 private val EDGE = 48.dp
 private val TOP = 96.dp
 private val GAP = 8.dp
 private val FACE = 75.dp
 
-private fun Modifier.aboveWord(anchor: Rect, wide: Boolean) = layout { measurable, c ->
+private fun Modifier.aboveWord(anchor: Rect, wide: Boolean, settings: Settings) = layout { measurable, c ->
     val edge = EDGE.roundToPx()
-    val w = minOf((c.maxWidth * (if (wide) OPEN_SHARE else CLOSED_SHARE)).roundToInt(), c.maxWidth - 2 * edge)
+    val width = if (wide) settings.popupWidth else maxOf(240, (settings.popupWidth * CLOSED_SHARE).roundToInt())
+    val w = minOf(width.dp.roundToPx(), c.maxWidth - 2 * edge)
     val bottom = anchor.top - GAP.toPx()
-    val placeable = measurable.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = (bottom - TOP.toPx()).toInt().coerceAtLeast(0)))
+    val height = minOf(settings.popupHeight.dp.roundToPx(), (bottom - TOP.toPx()).toInt().coerceAtLeast(0))
+    val placeable = measurable.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = height))
     val x = (anchor.center.x - w / 2f).roundToInt().coerceIn(edge, c.maxWidth - edge - w)
     layout(c.maxWidth, c.maxHeight) { placeable.place(x, (bottom - placeable.height).roundToInt()) }
 }
@@ -122,9 +124,9 @@ private fun Modifier.aboveWord(anchor: Rect, wide: Boolean) = layout { measurabl
 private fun Modifier.bottomEdge(): Modifier = drawBehind { drawRect(Colors.accent, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
 
 @Composable
-internal fun CompactCard(anchor: Rect, ui: TvCardState, rating: TvRating, word: TvCardWord, message: String?, sections: List<DictSection>) {
+internal fun CompactCard(settings: Settings, anchor: Rect, ui: TvCardState, rating: TvRating, word: TvCardWord, message: String?, sections: List<DictSection>) {
     val wide = ui.open && !rating.open && message == null && sections.isNotEmpty()
-    Column(Modifier.aboveWord(anchor, wide).background(Color.Black).bottomEdge().padding(start = 17.dp, end = 17.dp, top = 14.dp, bottom = 14.dp)) {
+    Column(Modifier.aboveWord(anchor, wide, settings).background(Color.Black).bottomEdge().padding(start = 17.dp, end = 17.dp, top = 14.dp, bottom = 14.dp)) {
         if (word.face == null) CardHead(word)
         else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Image(word.face, null, Modifier.size(FACE), contentScale = ContentScale.Crop)

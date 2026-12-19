@@ -29,6 +29,8 @@ internal fun KnownWordsSection(library: Library, learning: Set<String>) {
         allowed = granted
     }
 
+    var fileVersion by remember { mutableStateOf(0) }
+    KnownWordFile(known) { fileVersion++ }
     CapsLabel(tr("Word colours from Anki"), Modifier, Colors.dim)
     when {
         app == null -> Text(tr("No kuma3 Anki or AnkiDroid on this device."), fontSize = 14.sp, color = Colors.dim)
@@ -40,11 +42,11 @@ internal fun KnownWordsSection(library: Library, learning: Set<String>) {
         }), fontSize = 14.sp, color = Colors.dim)
     }
 
-    library.languages.all.filter { it.lang.code in learning }.forEach { LanguageWordsSection(it, allowed, app) }
+    library.languages.all.filter { it.lang.code in learning }.forEach { LanguageWordsSection(it, allowed, app, fileVersion) }
 }
 
 @Composable
-private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.Language, allowed: Boolean, app: String?) {
+private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.Language, allowed: Boolean, app: String?, fileVersion: Int) {
     val known = language.known
     val model = language.model
     val scope = rememberCoroutineScope()
@@ -55,7 +57,7 @@ private fun LanguageWordsSection(language: io.github.pedrubik2000.kumapie.lang.L
     var busy by remember { mutableStateOf(false) }
 
     CapsLabel(tr("${language.lang.name} words"), Modifier.padding(top = 8.dp), Colors.dim)
-    val total = remember(status) { known.knownCount() }
+    val total = remember(status, fileVersion) { known.knownCount() }
     if (known.ready) Text(tr("%d words known (as on Home: cards, words marked known and imported lists).", total), fontSize = 15.sp)
     Text(tr("From your cards: %s", status), fontSize = 14.sp, color = Colors.dim)
     when {

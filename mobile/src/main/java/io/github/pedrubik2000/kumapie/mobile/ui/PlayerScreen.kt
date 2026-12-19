@@ -361,7 +361,7 @@ internal fun ScenePlayer(
     var reporting by remember { mutableStateOf(false) }
     if (options) {
         StyleAwareSheet(settings, { options = false }) {
-            if (settings.subtitleStyleOpen) SubtitleStyleList(ctl) else Options(ctl, seekStep, { seekStep = it; settings.seekStep = it }, if (onUpright == null) null else ({ options = false; onUpright() }), uprightNow,
+            if (settings.subtitleStyleOpen) SubtitleStyleList(ctl) else Options(ctl, player, seekStep, { seekStep = it; settings.seekStep = it }, if (onUpright == null) null else ({ options = false; onUpright() }), uprightNow,
                 onShift?.let { f -> { secs: Double -> options = false; ctl.report(); f(secs, ctl.position) } }
                     ?: if (shiftsHere) ({ secs: Double ->
                         io.github.pedrubik2000.kumapie.lang.AloneStream.shift(ctl, settings.prefs, secs); shiftedHere += secs

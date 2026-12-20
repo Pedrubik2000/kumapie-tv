@@ -27,11 +27,13 @@ internal fun KnownWordFile(known: KnownWords, onChanged: () -> Unit) {
     var count by remember { mutableStateOf(known.importedWords.size) }
     var busy by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     fun update(uri: Uri?) {
         busy = true
         error = ""
         sure = false
+        replacing = false
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -49,8 +51,13 @@ internal fun KnownWordFile(known: KnownWords, onChanged: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) update(uri)
     }
+    fun choose() = picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel"))
     OpenRow(tr("Known words list"), tr("A Jiten known-words export: .csv, or one word per line"), !busy) {
-        picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel"))
+        if (count > 0) replacing = true else choose()
+    }
+    if (replacing) OpenRow(tr("Replace the %d imported words on every synced device?", count), tr("Yes, choose a file"), !busy) {
+        replacing = false
+        choose()
     }
     if (count > 0 && !sure) OpenRow(tr("Remove the known words list"), tr("%d words imported as known.", count), !busy) { sure = true }
     if (sure) OpenRow(tr("Remove %d imported words on every synced device?", count), tr("Yes, remove"), !busy) { update(null) }

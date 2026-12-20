@@ -126,7 +126,7 @@ class SetupPage(private val settings: Settings, private val context: Context, pr
             <form method="post" enctype="multipart/form-data">
             <p>${tr("A Jiten known-words export: .csv, or one word per line")}</p>
             <input type="file" name="words" accept=".csv,.txt" required>
-            ${if (count == 0) "" else """<label><input type="checkbox" required> ${tr("Remove %d imported words on every synced device?", count)}</label>"""}
+            ${if (count == 0) "" else """<label><input type="checkbox" required> ${tr("Replace the %d imported words on every synced device?", count)}</label>"""}
             <button>${tr("Import")}</button>
             </form>"""
     }

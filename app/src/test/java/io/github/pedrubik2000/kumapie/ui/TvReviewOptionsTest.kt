@@ -40,10 +40,11 @@ class TvReviewOptionsTest {
         rule.runOnIdle {
             assertEquals("harmonic", settings.prefs.getString(SettingsSync.NEW_ORDER, null))
             assertEquals(1, settings.ankiKnownDays)
-            settings.setAnkiDecks(Lang.JAPANESE, listOf("Core", "Japanese"))
+            settings.setAnkiDecks(Lang.JAPANESE, listOf("Core, 2k", "Japanese"))
             settings.prefs.edit().putInt(SettingsSync.NEW_PER_DAY, 17).putInt(SettingsSync.MAX_PER_DAY, 234).apply()
         }
-        rule.onNodeWithText("Core, Japanese").assertExists()
+        rule.onNodeWithText("Core, 2k").assertExists()
+        rule.onNodeWithText("Japanese").assertExists()
         rule.onNodeWithText("17").assertExists()
         rule.onNodeWithText("234").assertExists()
     }

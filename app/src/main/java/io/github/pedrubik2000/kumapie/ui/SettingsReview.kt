@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import io.github.pedrubik2000.kumapie.data.AnkiSource
 import io.github.pedrubik2000.kumapie.data.Lang
@@ -71,14 +73,19 @@ internal fun AnkiKnownRows(settings: Settings) {
         settings.ankiKnownDays = choices[(choices.indexOf(days) + it).mod(choices.size)]
     }
     val lang = Lang.JAPANESE
-    val names = syncedValue(settings.prefs, "anki_decks_${lang.code}") { settings.ankiDecks(lang).joinToString(", ") }
-    var draft by remember(names) { mutableStateOf(names) }
-    TextRow(tr("Anki decks"), names, draft, { draft = it }, tr("Save")) {
-        val decks = draft.split(',').map(String::trim).filter(String::isNotEmpty)
-        if (draft != names && decks.isNotEmpty()) {
-            settings.setAnkiDecks(lang, decks)
-        }
-        draft = names
+    val decks = syncedValue(settings.prefs, "anki_decks_${lang.code}") { settings.ankiDecks(lang) }
+    val addRow = remember { FocusRequester() }
+    decks.forEach { deck ->
+        if (decks.size > 1) ConfirmRow(deck, tr("Anki decks"), tr("Remove"), tr("Remove this deck?"), tr("Yes, remove")) {
+            runCatching { addRow.requestFocus() }
+            settings.setAnkiDecks(lang, decks - deck)
+        } else SetRow(deck, tr("Anki decks")) {}
+    }
+    var draft by remember(decks) { mutableStateOf("") }
+    TextRow(tr("Add a deck"), tr("One deck name, as in Anki"), draft, { draft = it }, tr("Save"), Modifier.focusRequester(addRow)) {
+        val name = draft.trim()
+        if (name.isNotEmpty() && name !in decks) settings.setAnkiDecks(lang, decks + name)
+        draft = ""
     }
     SetNote(tr("Turn on Anki on a phone, tablet or PC: its known words arrive here when it syncs."))
 }

@@ -149,4 +149,9 @@ internal val esSettingsRows: Map<String, String> = mapOf(
     "← → on the keyboard" to "← → en el teclado",
     "No words found in that file." to "No hay palabras en ese archivo.",
     "%d s" to "%d s",
+    "Replace the %d imported words on every synced device?" to "¿Sustituir las %d palabras importadas en todos los dispositivos sincronizados?",
+    "Yes, choose a file" to "Sí, elegir un archivo",
+    "Add a deck" to "Añadir un mazo",
+    "One deck name, as in Anki" to "Un nombre de mazo, como en Anki",
+    "Remove this deck?" to "¿Quitar este mazo?",
 )

@@ -71,6 +71,7 @@ class TvOnboardingFitTest {
 
     @Test fun videoSourcesFits() {
         settings.anilistToken = "t"
+        settings.jimakuKey = "j"; settings.streamTorrents(true)
         at("sync", "watching", "lookup", "review", "shows")
         rule.onNodeWithText("Real-Debrid (paid) or torrents", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Continue ›").assertIsDisplayed()

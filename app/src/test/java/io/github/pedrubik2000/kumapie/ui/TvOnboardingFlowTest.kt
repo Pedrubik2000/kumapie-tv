@@ -216,9 +216,8 @@ class TvOnboardingFlowTest {
         settings.apply { jimakuKey = "j"; rdToken = ""; addons = emptyList(); torrents = false }
         open()
         rule.onNodeWithText("Later").assertDoesNotExist()
-        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
-        rule.waitForIdle()
-        rule.onNodeWithText("Add a Real-Debrid key or tick torrents from your phone first: without one, no video will play.").assertExists()
+        rule.onNodeWithText("Continue ›").assertDoesNotExist()
+        rule.onNodeWithText("Needed: Real-Debrid or torrents, and your Jimaku key.").assertExists()
         assertFalse(Onboarding.SOURCES in Onboarding.done(settings.prefs))
     }
 
@@ -226,9 +225,8 @@ class TvOnboardingFlowTest {
         atSources()
         settings.apply { jimakuKey = ""; streamTorrents(true) }
         open()
-        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
-        rule.waitForIdle()
-        rule.onNodeWithText("Add your Jimaku key from your phone first: without it, streams get no Japanese lines.").assertExists()
+        rule.onNodeWithText("Continue ›").assertDoesNotExist()
+        rule.onNodeWithText("Needed: Real-Debrid or torrents, and your Jimaku key.").assertExists()
         assertFalse(Onboarding.SOURCES in Onboarding.done(settings.prefs))
     }
 

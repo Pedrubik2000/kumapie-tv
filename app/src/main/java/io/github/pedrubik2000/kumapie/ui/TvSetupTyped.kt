@@ -17,11 +17,11 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun TypedAniList(settings: Settings, onSaved: () -> Unit) {
+internal fun TypedAniList(settings: Settings, modifier: Modifier = Modifier, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     var token by remember { mutableStateOf("") }
     var said by remember { mutableStateOf("") }
-    TextRow(tr("Or type your AniList token"), tr("With the remote, if your phone can't open the page"), token, { token = it }, tr("Log in")) {
+    TextRow(tr("Or type your AniList token"), tr("With the remote, if your phone can't open the page"), token, { token = it }, tr("Log in"), modifier) {
         val t = token.trim()
         if (t.isNotEmpty()) scope.launch {
             said = runCatching { settings.logInAniList(t) }.fold({ token = ""; onSaved(); "" }, { tr("That token didn't work. Check it and try again.") })
@@ -31,11 +31,11 @@ internal fun TypedAniList(settings: Settings, onSaved: () -> Unit) {
 }
 
 @Composable
-internal fun TypedSources(settings: Settings, onSaved: () -> Unit) {
+internal fun TypedSources(settings: Settings, modifier: Modifier = Modifier, onSaved: () -> Unit) {
     var rd by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(settings.rdToken) }
     var torrents by remember { mutableStateOf(settings.torrents) }
-    TextRow(tr("Real-Debrid token"), maskKey(saved).ifEmpty { tr("Or type it with the remote") }, rd, { rd = it }, tr("Save")) {
+    TextRow(tr("Real-Debrid token"), maskKey(saved).ifEmpty { tr("Or type it with the remote") }, rd, { rd = it }, tr("Save"), modifier) {
         if (rd.isNotBlank()) {
             settings.setSources(kitsu = settings.addons.isEmpty() || Addons.KITSU in settings.addons,
                 english = Addons.OPENSUBTITLES in settings.addons, rd = rd.trim())
@@ -45,7 +45,7 @@ internal fun TypedSources(settings: Settings, onSaved: () -> Unit) {
     ToggleRow(tr("Stream torrents without Real-Debrid"), tr("Your IP is visible: a VPN is wise"), torrents) {
         torrents = !torrents; settings.streamTorrents(torrents); onSaved()
     }
-    JimakuRows(settings)
+    JimakuRows(settings, onSaved)
 }
 
 @Composable

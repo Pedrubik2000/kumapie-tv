@@ -41,16 +41,16 @@ internal fun SourcesGroup(settings: Settings, first: FocusRequester) {
 }
 
 @Composable
-internal fun JimakuRows(settings: Settings) {
+internal fun JimakuRows(settings: Settings, onSaved: () -> Unit = {}) {
     var key by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(settings.jimakuKey) }
     val jimaku = remember { FocusRequester() }
     TextRow(tr("Jimaku key"), maskKey(saved).ifEmpty { tr("Not set: your free key from jimaku.cc") }, key, { key = it }, tr("Save"),
         Modifier.focusRequester(jimaku)) {
-        if (key.isNotBlank()) { settings.jimakuKey = key.trim(); saved = settings.jimakuKey; key = "" }
+        if (key.isNotBlank()) { settings.jimakuKey = key.trim(); saved = settings.jimakuKey; key = ""; onSaved() }
     }
     if (saved.isNotEmpty()) ConfirmRow(tr("Forget the Jimaku key"), tr("Jimaku subtitles stop"), tr("Remove key"), tr("Remove the Jimaku key?"), tr("Yes, remove")) {
-        settings.jimakuKey = ""; saved = ""
+        settings.jimakuKey = ""; saved = ""; onSaved()
         runCatching { jimaku.requestFocus() }
     }
 }

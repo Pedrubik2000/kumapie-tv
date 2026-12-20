@@ -112,7 +112,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, settings: Settings, host: Coro
                 }, primary = true)
                 if (canFresh && shown !is Phase.Done) {
                     Text(tr("or"), color = Glass.dim, fontSize = 14.sp)
-                    TextCaps(tr("This is my first device"), { fresh() })
+                    TextCaps(tr("First device"), { fresh() })
                 }
             } else if (canFresh && shown is Phase.Pick) Pill(tr("This is my first device"), { fresh() }, primary = true)
             else if (canFresh && shown !is Phase.Done) {

@@ -138,7 +138,9 @@ private fun ShowsStep(settings: Settings, nav: StepNav) {
     } else {
         Text(tr("No AniList account? Make a free one at anilist.co, then log in here."), color = Colors.accent, fontSize = 18.sp)
         PhonePage(settings, SetupPart.ANILIST, onSaved = { logged = settings.anilistToken.isNotBlank() }, heading = false)
-        TypedAniList(settings) { logged = settings.anilistToken.isNotBlank() }
+        val typed = remember { FocusRequester() }
+        TypedAniList(settings, Modifier.focusRequester(typed)) { logged = settings.anilistToken.isNotBlank() }
+        LaunchedEffect(Unit) { runCatching { typed.requestFocus() } }
         Text(tr("Waiting for your login…"), color = Colors.dim, fontSize = 16.sp)
     }
 }
@@ -152,21 +154,21 @@ private fun SourcesStep(settings: Settings, nav: StepNav) {
     val checking = tr("Checking with %s…", "Real-Debrid")
     TvStepHeader(nav.caption(Onboarding.SOURCES), Onboarding.label(Onboarding.SOURCES),
         tr("Real-Debrid (paid) or torrents on this device stream the files Torrentio finds; Jimaku brings the Japanese subtitles."))
-    PhonePage(settings, SetupPart.KEYS, onSaved = { said = "" }, heading = false)
-    TypedSources(settings) { said = "" }
-    Text(tr("Needed: Real-Debrid or torrents, and your Jimaku key."), color = Colors.dim, fontSize = 16.sp)
+    var met by remember { mutableStateOf(!Startup.rdMissing(settings) && settings.jimakuKey.isNotBlank()) }
+    val saved = { said = ""; met = !Startup.rdMissing(settings) && settings.jimakuKey.isNotBlank() }
+    PhonePage(settings, SetupPart.KEYS, onSaved = saved, heading = false)
+    val typed = remember { FocusRequester() }
+    TypedSources(settings, Modifier.focusRequester(typed), saved)
+    if (!met) LaunchedEffect(Unit) { runCatching { typed.requestFocus() } }
+    if (!met) Text(tr("Needed: Real-Debrid or torrents, and your Jimaku key."), color = Colors.dim, fontSize = 16.sp)
     if (said.isNotEmpty()) Text(said, color = Colors.accent, fontSize = 18.sp)
-    StepFoot(tr("Continue") + " ›", focus, {
-        when {
-            Startup.rdMissing(settings) -> said = tr("Add a Real-Debrid key or tick torrents from your phone first: without one, no video will play.")
-            settings.jimakuKey.isBlank() -> said = tr("Add your Jimaku key from your phone first: without it, streams get no Japanese lines.")
-            said != checking -> scope.launch {
-                said = checking
-                val g = Startup.rdCheck(settings, failed)
-                if (g == RdGate.UNREACHABLE) failed++
-                said = Startup.rdSay(g)
-                if (g.mayFinish) nav.advance(Onboarding.SOURCES)
-            }
+    if (met) StepFoot(tr("Continue") + " ›", focus, {
+        if (said != checking) scope.launch {
+            said = checking
+            val g = Startup.rdCheck(settings, failed)
+            if (g == RdGate.UNREACHABLE) failed++
+            said = Startup.rdSay(g)
+            if (g.mayFinish) nav.advance(Onboarding.SOURCES)
         }
     })
 }

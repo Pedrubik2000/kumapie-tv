@@ -46,4 +46,5 @@ internal val esOnbSetup: Map<String, String> = mapOf(
     "With the remote, if your phone can't open the page" to "Con el control remoto, si tu teléfono no puede abrir la página",
     "That token didn't work. Check it and try again." to "Ese token no funcionó. Revísalo e inténtalo de nuevo.",
     "Or type it with the remote" to "O escríbelo con el control remoto",
+    "First device" to "Primer dispositivo",
 )

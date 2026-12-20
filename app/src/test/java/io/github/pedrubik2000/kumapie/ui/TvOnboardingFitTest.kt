@@ -48,26 +48,39 @@ class TvOnboardingFitTest {
         rule.waitForIdle()
     }
 
-    @Test fun mainServerShowsItsTitleAndButtonsWithoutScrolling() {
-        at("language")
+    @Test fun syncShowsItsTitleAndButtonsWithoutScrolling() {
+        at()
         rule.onNodeWithText("Do you already use kumapie on another device?").assertIsDisplayed()
-        rule.onNodeWithText("No, this is my first").assertIsDisplayed()
+        rule.onNodeWithText("This is my first device").assertIsDisplayed()
         rule.onNodeWithText("Yes, pair with it").assertDoesNotExist()
     }
 
-    @Test fun aniListFitsWithFocusOnContinue() {
-        at("language", "main")
-        rule.onNodeWithText("Home, Library and Discover come from your AniList anime list.").assertIsDisplayed()
-        rule.onNodeWithText("Scan this with your phone's camera", substring = true).assertIsDisplayed()
+    @Test fun watchingFits() {
+        at("sync")
+        rule.onNodeWithText("Colour words in subtitles").assertIsDisplayed()
         rule.onNodeWithText("Continue ›").assertIsDisplayed()
+        rule.onNodeWithText("Later").assertIsDisplayed()
     }
 
-    @Test fun videosFits() {
-        at("language", "main", "anilist")
-        rule.onNodeWithText("Videos & subtitles").assertIsDisplayed()
+
+    @Test fun showsFitsWithTheAccountLineAndTheQrExplanation() {
+        at("sync", "watching", "lookup", "review")
+        rule.onNodeWithText("Home, Library and Discover come from your AniList anime list.").assertIsDisplayed()
+        rule.onNodeWithText("No AniList account? Make a free one at anilist.co, then log in here.").assertIsDisplayed()
+    }
+
+    @Test fun videoSourcesFits() {
+        settings.anilistToken = "t"
+        at("sync", "watching", "lookup", "review", "shows")
         rule.onNodeWithText("Real-Debrid (paid) or torrents", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Scan this with your phone's camera", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Continue ›").assertIsDisplayed()
-        rule.onNodeWithText("Skip").assertIsDisplayed()
+        rule.onNodeWithText("Later").assertDoesNotExist()
+    }
+
+    @Test fun onThisDeviceFits() {
+        at("sync", "watching", "lookup", "review", "shows", "sources")
+        rule.onNodeWithText("Accent colour").assertIsDisplayed()
+        rule.onNodeWithText("Start watching ›").assertIsDisplayed()
+        rule.onNodeWithText("Later").assertIsDisplayed()
     }
 }

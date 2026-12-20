@@ -93,7 +93,7 @@ internal fun SettingsScreen(settings: Settings, api: io.github.pedrubik2000.kuma
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var colouring by remember { mutableStateOf(false) }
     var fromColouring by remember { mutableStateOf(false) }
-    if (colouring) return TvWordColouring(settings, onboarding = false, onBack = {
+    if (colouring) return TvWordColouring(settings, onBack = {
         colouring = false
         fromColouring = true
     })

@@ -52,7 +52,6 @@ class TvOnboardingFlowTest {
     @Before fun fresh() {
         Onboarding.reset(settings.prefs)
         settings.prefs.edit().remove("onboarded").remove("sync_with").apply()
-        Onboarding.markDone(settings.prefs, Onboarding.LANGUAGE)
     }
 
     private class Fake(val hubs: List<Pair<String, String>>, val allowed: DeviceSync.Poll, val got: SetupBundle.Got, val onApply: () -> Unit) : Pairing {
@@ -120,26 +119,43 @@ class TvOnboardingFlowTest {
         press(Key.DirectionRight)
         assertEquals("Yes, pair with it", focused())
         press(Key.DirectionRight)
-        assertEquals("No, this is my first", focused())
+        assertEquals("This is my first device", focused())
         press(Key.DirectionLeft)
         assertEquals("Yes, pair with it", focused())
     }
 
-    @Test fun startFreshMarksMainDoneAndAsksTheNextStepsOnly() {
+    @Test fun startFreshMarksSyncDoneAndAsksWhichDeviceIsMain() {
         open()
-        rule.onNodeWithText("No, this is my first").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("This is my first device").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
-        assertTrue(Onboarding.MAIN in Onboarding.done(settings.prefs))
+        assertTrue(Onboarding.SYNC in Onboarding.done(settings.prefs))
         assertTrue(Onboarding.copied(settings.prefs).isEmpty())
-        rule.onNodeWithText("Home, Library and Discover come from your AniList anime list.").assertExists()
+        rule.onNodeWithText("Which device is the main one?").assertExists()
         rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
-        rule.onNodeWithText("Videos & subtitles").assertExists()
-        rule.onNodeWithText("Skip").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         rule.onNodeWithText("Colour words in subtitles").assertExists()
+        rule.onNodeWithText("Later").assertExists()
     }
 
-    @Test fun copiedStepsAreSkippedAndPairingCopiesThem() {
+    @Test fun watchingLaterKeepsTheColouringChoice() {
+        Onboarding.markDone(settings.prefs, Onboarding.SYNC)
+        settings.plainWords = false
+        var went: String? = null
+        StepNav(settings, { Onboarding.WATCHING }, { went = it }, {}).advance(Onboarding.WATCHING)
+        assertEquals(Onboarding.LOOKUP, went)
+        assertFalse(settings.plainWords)
+    }
+
+    @Test fun lookupNeedsBothDownloadsStartedAndHasNoLater() {
+        assertFalse(lookupReady(false, false, false, false, true, true))
+        assertFalse(lookupReady(false, true, false, false, false, false))
+        assertTrue(lookupReady(false, true, false, false, true, false))
+        assertTrue(lookupReady(false, false, true, false, false, true))
+        assertTrue(lookupReady(false, false, false, true, true, false))
+        assertTrue(lookupReady(true, false, false, false, false, false))
+    }
+
+    @Test fun pairingCopiesThenAsksTheMainDeviceAndEveryStepIsStillVisited() {
         val parts = mapOf("anilist" to JSONObject().put("anilist_token", "t"), "keys" to JSONObject().put("jimaku_key", "j").put("rd_token", "r").put("addons", org.json.JSONArray(listOf("a"))))
         val got = SetupBundle.Got.Ok(parts, mapOf("anilist" to "Pedrubik", "keys" to "Jimaku, Real-Debrid"))
         open(api(allowed = DeviceSync.Poll.ALLOWED, fetch = got, apply = { settings.prefs.edit().putStringSet(Onboarding.COPIED, setOf("anilist", "keys")).commit() }))
@@ -147,7 +163,10 @@ class TvOnboardingFlowTest {
         rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Continue ›")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
-        assertEquals(setOf(Onboarding.ANILIST, Onboarding.VIDEOS), Onboarding.copied(settings.prefs))
+        assertEquals(setOf(Onboarding.SHOWS, Onboarding.SOURCES), Onboarding.copied(settings.prefs))
+        rule.onNodeWithText("Which device is the main one?").assertExists()
+        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
         rule.onNodeWithText("Colour words in subtitles").assertExists()
     }
 
@@ -158,58 +177,96 @@ class TvOnboardingFlowTest {
         rule.onNodeWithText("Yes, pair with it").assertExists()
     }
 
-    @Test fun resumesAtTheFirstStepNeitherDoneNorCopied() {
-        Onboarding.markDone(settings.prefs, Onboarding.MAIN)
-        Onboarding.markCopied(settings.prefs, listOf(Onboarding.ANILIST, Onboarding.VIDEOS))
+    @Test fun resumesAtTheFirstStepNotDoneEvenWhenCopied() {
+        Onboarding.markDone(settings.prefs, Onboarding.SYNC)
+        Onboarding.markCopied(settings.prefs, listOf(Onboarding.SHOWS, Onboarding.SOURCES))
         open()
         rule.onNodeWithText("Colour words in subtitles").assertExists()
         assertFalse(Startup.onboarded(settings.prefs.all))
     }
 
-    @Test fun noJimakuKeyNoContinuePastTheVideosStep() {
-        Onboarding.markDone(settings.prefs, Onboarding.MAIN)
-        Onboarding.markCopied(settings.prefs, listOf(Onboarding.ANILIST))
-        settings.jimakuKey = ""
+    private fun atShows(token: String) {
+        Onboarding.STEPS.takeWhile { it != Onboarding.SHOWS }.forEach { Onboarding.markDone(settings.prefs, it) }
+        settings.anilistToken = token
+    }
+
+    @Test fun aniListIsReallyForcedAndSaysHowToMakeAnAccount() {
+        atShows("")
+        open()
+        rule.onNodeWithText("No AniList account? Make a free one at anilist.co, then log in here.").assertExists()
+        rule.onNodeWithText("Continue ›").assertDoesNotExist()
+        rule.onNodeWithText("Later").assertDoesNotExist()
+    }
+
+    @Test fun aCopiedAniListLoginLetsTheStepContinue() {
+        atShows("t")
+        open()
+        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithText("Real-Debrid (paid) or torrents", substring = true).assertExists()
+    }
+
+    private fun atSources() {
+        Onboarding.STEPS.takeWhile { it != Onboarding.SOURCES }.forEach { Onboarding.markDone(settings.prefs, it) }
+        settings.anilistToken = "t"
+    }
+
+    @Test fun noVideoSourceNoWayPastTheSourcesStep() {
+        atSources()
+        settings.apply { jimakuKey = "j"; rdToken = ""; addons = emptyList(); torrents = false }
+        open()
+        rule.onNodeWithText("Later").assertDoesNotExist()
+        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithText("Add a Real-Debrid key or tick torrents from your phone first: without one, no video will play.").assertExists()
+        assertFalse(Onboarding.SOURCES in Onboarding.done(settings.prefs))
+    }
+
+    @Test fun streamingWithoutAJimakuKeyIsStopped() {
+        atSources()
+        settings.apply { jimakuKey = ""; streamTorrents(true) }
         open()
         rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         rule.onNodeWithText("Add your Jimaku key from your phone first: without it, streams get no Japanese lines.").assertExists()
-        rule.onNodeWithText("Videos & subtitles").assertExists()
+        assertFalse(Onboarding.SOURCES in Onboarding.done(settings.prefs))
     }
 
-    @Test fun noRealDebridKeyNoContinuePastTheVideosStep() {
-        Onboarding.markDone(settings.prefs, Onboarding.MAIN)
-        Onboarding.markCopied(settings.prefs, listOf(Onboarding.ANILIST))
-        settings.apply { jimakuKey = "j"; rdToken = ""; addons = emptyList() }
-        open()
-        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Real-Debrid key missing", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("Videos & subtitles").assertExists()
-    }
-
-    @Test fun backAfterTheRealDebridRefusalGoesToThePreviousStepAndDoesNotQuit() {
-        Onboarding.markDone(settings.prefs, Onboarding.MAIN)
-        Onboarding.markDone(settings.prefs, Onboarding.ANILIST)
-        settings.apply { jimakuKey = "j"; rdToken = ""; addons = emptyList() }
+    @Test fun backFromTheSourcesGoesToThePreviousStepAndDoesNotQuit() {
+        atSources()
         lateinit var activity: androidx.activity.ComponentActivity
         rule.setContent {
             activity = androidx.compose.ui.platform.LocalContext.current as androidx.activity.ComponentActivity
             TvOnboarding(settings, api(), {})
         }
-        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Real-Debrid key missing", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         press(Key.Back)
-        rule.onNodeWithText("Home, Library and Discover come from your AniList anime list.").assertExists()
+        rule.onNodeWithText("Logged in to AniList", substring = true).assertExists()
         assertFalse(activity.isFinishing)
     }
 
-    @Test fun startWatchingEndsTheOnboarding() {
-        Onboarding.markDone(settings.prefs, Onboarding.MAIN)
-        Onboarding.markCopied(settings.prefs, listOf(Onboarding.ANILIST, Onboarding.VIDEOS, Onboarding.COLOURING))
+    @Test fun startWatchingEndsTheOnboardingOnlyWhenEveryStepIsDone() {
+        Onboarding.STEPS.filter { it != Onboarding.DEVICE }.forEach { Onboarding.markDone(settings.prefs, it) }
         var done = 0
-        StepNav(settings, { Onboarding.DOWNLOADS }, {}, { done++ }).advance(Onboarding.DOWNLOADS)
+        StepNav(settings, { Onboarding.DEVICE }, {}, { done++ }).advance(Onboarding.DEVICE)
         assertEquals(1, done)
         assertTrue(Startup.onboarded(settings.prefs.all))
         assertTrue(Onboarding.done(settings.prefs).isEmpty())
+    }
+
+    @Test fun theLastStepDoesNotFinishWhileAForcedStepIsUndone() {
+        Onboarding.markDone(settings.prefs, Onboarding.SYNC)
+        Onboarding.markCopied(settings.prefs, listOf(Onboarding.DEVICE))
+        var done = 0
+        var went: String? = null
+        StepNav(settings, { Onboarding.DEVICE }, { went = it }, { done++ }).advance(Onboarding.DEVICE)
+        assertEquals(0, done)
+        assertEquals(Onboarding.WATCHING, went)
+        assertFalse(Startup.onboarded(settings.prefs.all))
+    }
+
+    @Test fun theSideListHasTheSevenStepsWithSettingsNames() {
+        Onboarding.markDone(settings.prefs, Onboarding.SYNC)
+        val items = StepNav(settings, { Onboarding.WATCHING }, {}, {}).items(Onboarding.WATCHING)
+        assertEquals(listOf("Sync", "Watching", "Looking up words", "Review", "Shows", "Video sources", "On this device"), items.map { it.label })
     }
 }

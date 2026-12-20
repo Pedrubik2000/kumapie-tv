@@ -56,7 +56,7 @@ private fun available(phase: Phase, part: String): Boolean = when (val p = phase
 }
 
 @Composable
-internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pairing, steps: Int, onAdvance: () -> Unit) {
+internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pairing, caption: String, onAdvance: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val flow = remember { MainDeviceFlow(prefs, pairing) }
     val phase by flow.phase.collectAsState()
@@ -90,10 +90,8 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
         val p = phase as? Phase.Pick
         if (p != null && !inside) runCatching { (if (p.hubs.isNotEmpty()) card else field).requestFocus() }
     }
-    val found = (phase as? Phase.Pick)?.let { it.hubs.isNotEmpty() } ?: (phase is Phase.Ready || phase is Phase.Waiting)
-    val saves = if (!found) 0 else ROWS.take(3).count { available(phase, it) }
     Column(Modifier.fillMaxWidth().onFocusChanged { inside = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TvStepHeader(tr("Step %1\$d of %2\$d", 1, steps) + " · " + if (saves > 0) tr("Optional · saves %d steps", saves) else tr("Optional"),tr("Do you already use kumapie on another device?"),
+        TvStepHeader(caption, tr("Do you already use kumapie on another device?"),
             tr("A kumapie on the home Wi-Fi already has your AniList, keys and known words."))
         MainHubs(phase, picked.takeIf { address.isBlank() }, card) { picked = it; address = ""; note = "" }
         MainStatus(phase)
@@ -106,14 +104,14 @@ internal fun TvMainDevice(prefs: android.content.SharedPreferences, pairing: Pai
             val ready = phase as? Phase.Ready
             val looking = phase is Phase.Looking
             val nothing = ready == null && phase is Phase.Pick && !deviceChosen && address.isBlank()
-            TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("No, this is my first") else if (address.isNotBlank()) tr("Connect") else tr("Yes, pair with it"), Modifier.focusRequester(pairButton)) {
+            TvContinue(if (ready != null) tr("Continue") + " ›" else if (looking) tr("Searching…") else if (nothing) tr("This is my first device") else if (address.isNotBlank()) tr("Connect") else tr("Yes, pair with it"), Modifier.focusRequester(pairButton)) {
                 if (looking) Unit
                 else if (nothing) { job?.cancel(); flow.fresh(); onAdvance() }
                 else if (ready != null) { flow.finish(ready.hub, ready.got, ROWS.filter { available(phase, it) }.toSet()); OnboardingDicts.start(context); onAdvance() } else pair()
             }
             if (!nothing) {
                 Text(tr("or") + " ", color = Colors.dim, fontSize = 16.sp)
-                TvLink(tr("No, this is my first")) { job?.cancel(); flow.fresh(); onAdvance() }
+                TvLink(tr("This is my first device")) { job?.cancel(); flow.fresh(); onAdvance() }
             }
         }
     }

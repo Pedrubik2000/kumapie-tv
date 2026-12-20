@@ -20,4 +20,7 @@ internal val esLibrary: Map<String, String> = mapOf(
     "Copying %s" to "Copiando %s",
     "Not enough space" to "No hay espacio suficiente",
     "Couldn't copy %s" to "No se pudo copiar %s",
+    "Can't read this folder. Choose it again." to "No se puede leer esta carpeta. Elígela otra vez.",
+    "No videos found" to "No se encontraron videos",
+    "Check the addon address." to "Revisa la dirección del addon.",
 )

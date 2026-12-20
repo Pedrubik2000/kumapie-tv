@@ -254,7 +254,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
                  mines: List<Mine>, onMine: (io.github.pedrubik2000.kumapie.data.Found) -> Unit, top: @Composable () -> Unit = {}, phoneTop: @Composable () -> Unit = {}, header: @Composable () -> Unit) {
     val going = ContinueHidden.row(shows, streams, hidden, mines)
     val split = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
-    val shelves = @Composable { inset: Dp, width: Dp -> AniListRows(mines, inset, width, onMine) }
+    val shelves = @Composable { inset: Dp, width: Dp -> AniListRows(library.settings.prefs, mines, inset, width, onMine) }
     val resume = @Composable {
         val (s, e) = going[0]
         ResumeCard(phonePicture(s, s.poster), s, e, { onHold(ContinuePick(s, e)) }) { onPlay(s, e) }
@@ -342,14 +342,9 @@ private fun Hero(library: Library, s: Show, e: Episode, onShow: () -> Unit, onPl
 }
 
 @Composable
-private fun AniListRows(mines: List<Mine>, inset: Dp, width: Dp, onOpen: (io.github.pedrubik2000.kumapie.data.Found) -> Unit) {
-    val rows = remember(mines) { listOf(tr("Watching on AniList") to mines.filter { it.watching }, tr("Planning on AniList") to planningOrder(mines)).filter { it.second.isNotEmpty() } }
-    rows.forEach { (label, list) ->
-        CapsLabel(label, Modifier.padding(start = inset, end = 16.dp, top = 28.dp, bottom = 12.dp), Colors.text)
-        LazyRow(contentPadding = PaddingValues(start = inset, end = 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(list, key = { it.anilistId }) { m ->
-                Poster(m.cover, m.shown(), if (m.watching) m.episodes?.let { tr("Ep %1\$d / %2\$d", m.progress, it) } ?: tr("Ep %d", m.progress) else "", width, named = false) { onOpen(m.found()) }
-            }
-        }
-    }
+private fun AniListRows(prefs: android.content.SharedPreferences, mines: List<Mine>, inset: Dp, width: Dp, onOpen: (io.github.pedrubik2000.kumapie.data.Found) -> Unit) {
+    val watching = remember(mines) { mines.filter { it.watching } }
+    val planning = remember(mines) { planningOrder(mines) }
+    if (watching.isNotEmpty()) SortedAniListRow(prefs, true, watching, inset, width, onOpen)
+    if (planning.isNotEmpty()) SortedAniListRow(prefs, false, planning, inset, width, onOpen)
 }

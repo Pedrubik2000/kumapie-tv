@@ -78,7 +78,20 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
     val sticky = vlcEnglish && ctl.showEnglish
     LaunchedEffect(focused, sticky) { if (player.showSubs != sticky) player.showSubs = sticky }
     var started by remember { mutableStateOf(false) }
-    LaunchedEffect(started) { if (started && vlcEnglish) EmbeddedEnglish.follow(episode.video, ctl) { vlcEnglish = false } }
+    LaunchedEffect(started) {
+        if (!started || !vlcEnglish) return@LaunchedEffect
+        val embedded = launch { EmbeddedEnglish.follow(episode.video, ctl) { vlcEnglish = false } }
+        val lines = runCatching {
+            backend.translations(player.duration) {
+                ctl.scenes.flatMap { it.cues }.filterNot { it.text.startsWith("♪") || it.text.isBlank() }.map { it.start }
+            }
+        }.getOrNull().orEmpty()
+        if (lines.isNotEmpty()) {
+            embedded.cancel()
+            vlcEnglish = false
+            ctl.rejoin(io.github.pedrubik2000.kumapie.data.Jimaku.withEnglish(ctl.scenes, lines), emptySet())
+        }
+    }
     var menu by remember { mutableStateOf(false) }
     var typing by remember { mutableStateOf(false) }
     val picker = remember { WordPicker(ctl, backend, scope).apply { looked = { w -> val e = loggedWord(ctl, line, w); scope.launch(Dispatchers.IO) { runCatching { wordLog().look(e) } } } } }

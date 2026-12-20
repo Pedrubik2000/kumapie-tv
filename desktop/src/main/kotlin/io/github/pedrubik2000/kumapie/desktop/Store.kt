@@ -90,6 +90,13 @@ class StreamBackend(private val addons: Addons, private val prefs: SharedPrefere
     private val type = query["type"] ?: "series"
     @Volatile private var lengthMs = 0L
 
+    suspend fun translations(durationMs: Long, spoken: () -> List<Double>): List<io.github.pedrubik2000.kumapie.data.Jimaku.Line> {
+        val files = withContext(Dispatchers.IO) { addons.englishFiles(type, id) }
+        if (files.isEmpty()) return emptyList()
+        val starts = spoken()
+        return withContext(Dispatchers.Default) { Addons.fitEnglish(files, starts, durationMs / 1000.0) }
+    }
+
     fun opened(ok: Boolean, durationMs: Long) {
         lengthMs = durationMs
         if (ok && !notAnEpisode(durationMs) && !io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) prefs.rememberFile(query) else prefs.forgetFile(id)

@@ -59,6 +59,7 @@ fun shot(args: Array<String>) = runBlocking {
         "setup-pair" to { SetupScreen(settings, 0, stage0 = 1) },
         "setup-main" to { SetupScreen(settings, 0, stage0 = 2, from0 = "Living room tablet") },
         "setup-copied" to { SetupScreen(settings, 2, from0 = "Living room tablet") },
+        "settings-addons" to @Composable { SettingsScreen("sources", "addons") },
         *SECTIONS.map { (key, _) -> "settings-$key" to @Composable { SettingsScreen(key) } }.toTypedArray(),
     ).map { (name, page) -> Triple(name, 160) @Composable { Box(Modifier.fillMaxSize().background(Color.Black)) { page() } } }
     for ((name, frames, page) in pages.filter { if (args.size < 2) it.first != "player" else it.first in args.drop(1) }) {

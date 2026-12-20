@@ -55,10 +55,10 @@ internal val SECTIONS get() = listOf(
 )
 
 @Composable
-fun SettingsScreen(start: String = SECTIONS.first().first) {
+fun SettingsScreen(start: String = SECTIONS.first().first, startPage: String? = null) {
     val settings = remember { Settings(android.content.Context()) }
     var open by remember { mutableStateOf(start) }
-    var page by remember { mutableStateOf<String?>(null) }
+    var page by remember { mutableStateOf(startPage) }
     Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 36.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
         Column(Modifier.width(240.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             Caps(tr("Settings"), Modifier.padding(bottom = 18.dp), color = Look.accent, size = 15.sp)
@@ -72,6 +72,7 @@ fun SettingsScreen(start: String = SECTIONS.first().first) {
             Column(Modifier.weight(1f, fill = false).widthIn(max = 760.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 when (page) {
                     "dicts" -> DictionariesPage { page = null }
+                    "addons" -> AddonsPage(settings) { page = null }
                     else -> {
                         Line(SECTIONS.first { it.first == open }.second, Look.body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold), Modifier.padding(bottom = 6.dp))
                         SectionContent(settings, open) { page = it }
@@ -152,7 +153,9 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
             RdRows(settings)
             var torrents by remember { mutableStateOf(settings.torrents) }
             Choice(tr("Torrents"), tr("Stream torrents without Real-Debrid"), if (torrents) tr("On") else tr("Off")) { torrents = !torrents; settings.streamTorrents(torrents) }
+            Choice(tr("Stremio addons"), tr("Titles (Kitsu), links (a torrent addon with your debrid key) or subtitles (OpenSubtitles v3)."), tr("Open")) { openPage("addons") }
             Part(tr("Subtitle sources"))
+            OpenSubtitlesRow(settings)
             JimakuRows(settings)
             Part(tr("Files"))
             FolderRow(settings)

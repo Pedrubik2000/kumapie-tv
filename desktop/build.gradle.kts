@@ -28,7 +28,6 @@ kotlin {
         kotlin.exclude("io/github/pedrubik2000/kumapie/ui/LogoTitle.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/ui/PicturePick.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/data/Playable.kt")
-        kotlin.exclude("io/github/pedrubik2000/kumapie/data/Onboarding.kt")
         kotlin.exclude("io/github/pedrubik2000/kumapie/data/Startup.kt")
     }
 }

@@ -35,19 +35,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.data.Onboarding
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.ShareClient
 import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.launch
-
-internal fun copiedSteps(get: (String) -> String?): Set<String> {
-    val has = { k: String -> !get(k).isNullOrBlank() }
-    return buildSet {
-        if (has("anilist_token")) add("AniList")
-        if (has("rd_token") || has("addons") || get(Settings.TORRENTS) == "true") add("Videos")
-        if (has("jimaku_key")) add("Subtitles")
-    }
-}
 
 object Setup {
     const val DONE = "desktop_setup_done"
@@ -66,8 +58,28 @@ object Setup {
     fun finish(s: Settings) { s.prefs.edit().putBoolean(DONE, true).apply(); open = false }
 }
 
-private val STEPS = listOf("Devices", "AniList", "Videos", "Subtitles", "Downloads")
+private val STEPS = Onboarding.STEPS
 private val ALL_SET = STEPS.size
+
+private fun titleOf(key: String, stage: Int) = when (key) {
+    Onboarding.SYNC -> listOf(tr("Do you already use kumapie on another device?"), tr("Pair with your other device"), tr("Which device is the main one?"))[stage]
+    Onboarding.WATCHING -> tr("Colour the words you know")
+    Onboarding.LOOKUP -> tr("Get the dictionaries")
+    Onboarding.REVIEW -> tr("Which words do you already know?")
+    Onboarding.SHOWS -> tr("Log in to AniList")
+    Onboarding.SOURCES -> tr("Where do your videos come from?")
+    else -> tr("Where do your episodes go?")
+}
+
+private fun subOf(key: String, stage: Int) = when (key) {
+    Onboarding.SYNC -> listOf(tr("Pair this PC to copy your settings, cards and dictionaries."), tr("Open kumapie on the other device, then find it here."), tr("The main device is the one the others sync through."))[stage]
+    Onboarding.WATCHING -> tr("Subtitles colour each word by how well you know it.")
+    Onboarding.LOOKUP -> tr("Tapping a word needs the dictionaries and the word splitter. You can't go on without them.")
+    Onboarding.REVIEW -> tr("Words you know stay uncoloured. Set this up now or later.")
+    Onboarding.SHOWS -> tr("Your progress and scores are saved to your list. You can't go on without logging in.")
+    Onboarding.SOURCES -> tr("Pick at least one. kumapie plays the first one that has the episode.")
+    else -> tr("Episodes copied from your other devices stay on this PC.")
+}
 
 @Composable
 internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.Device? = null, stage0: Int = 0, from0: String? = null, onDone: () -> Unit = { Setup.finish(settings) }) {
@@ -85,46 +97,51 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
     var folder by remember { mutableStateOf(LocalFiles.folder(settings)) }
     var jimaku by remember { mutableStateOf(settings.jimakuKey.isNotEmpty()) }
     var colours by remember { mutableStateOf(!settings.plainWords) }
-    val copied = from?.let { copiedSteps { settings.prefs.all[it]?.toString() } }.orEmpty()
-    val skipped = copied - "Videos"
-    fun go(d: Int) { do step += d while (step in 1 until ALL_SET && STEPS[step] in skipped) }
-    val title = listOf(listOf(tr("Do you already use kumapie on another device?"), tr("Pair with your other device"), tr("Which device is the main one?"))[stage], tr("Log in to AniList"), tr("Where do your videos come from?"), tr("Get Japanese subtitles"), tr("Where do your episodes go?"), tr("You're ready to watch."))[step]
-    val sub = listOf(listOf(tr("Pair this PC to copy your settings, cards and dictionaries."), tr("Open kumapie on the other device, then find it here."), tr("The main device is the one the others sync through."))[stage], tr("Your progress and scores are saved to your list. You can skip this and log in later."),
-        tr("Tick any of them. kumapie plays the first one that has the episode."),
-        tr("kumapie finds the Japanese lines on Jimaku. It needs your free key."),
-        tr("Episodes copied from your other devices stay on this PC."), tr("Change any of this later in Settings."))[step]
+    val copied = if (from != null) Onboarding.copied(settings.prefs) else emptySet()
+    val (dictionaries, splitter) = lookupFacts()
+    val facts = SetupFacts(dictionaries, splitter, anilist, rd, torrents, folder != null, jimaku)
+    val key = if (step < ALL_SET) STEPS[step] else ""
+    fun go(d: Int) { step += d }
+    val title = if (step == ALL_SET) tr("You're ready to watch.") else titleOf(key, stage)
+    val sub = if (step == ALL_SET) tr("Change any of this later in Settings.") else subOf(key, stage)
     Column(Modifier.fillMaxSize().padding(horizontal = 150.dp).padding(top = 70.dp, bottom = 110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             STEPS.indices.forEach { i ->
                 Box(Modifier.weight(1f).height(3.dp).background(if (step > i || step == ALL_SET) Look.ink else if (step == i) Look.accent else block(12)))
             }
         }
-        Caps(if (step == ALL_SET) tr("All set") else tr("Step %d of %d · %s", step + 1, STEPS.size, tr(STEPS[step])), Modifier.padding(top = 14.dp), Look.accent)
+        Caps(if (step == ALL_SET) tr("All set") else tr("Step %d of %d · %s", step + 1, STEPS.size, Onboarding.label(key)), Modifier.padding(top = 14.dp), Look.accent)
         Line(title, Look.mincho(44.sp), Modifier.padding(top = 22.dp))
         Line(sub, Look.body.copy(color = Look.muted, fontSize = 18.sp), Modifier.padding(top = 10.dp))
-        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.TopCenter) {
-            when (step) {
-                0 -> DevicesStep(stage, { stage = it }, from, { from = it; colours = !settings.plainWords; anilist = settings.anilistToken.isNotEmpty(); rd = RdAccount.state(settings) != RdAccount.State.OUT; torrents = settings.torrents; jimaku = settings.jimakuKey.isNotEmpty() }) { go(1) }
-                1 -> Column(Modifier.widthIn(max = 760.dp)) { AniListRows(settings) { anilist = settings.anilistToken.isNotEmpty() } }
-                2 -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if ("Videos" in copied) Line(tr("Real-Debrid, torrents and add-ons copied from %s. The folder is per device.", from), Look.body.copy(color = Look.muted, fontSize = 16.sp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if ("Videos" !in copied) { RdTile(settings, rd, rdShowing) { rd = it }; TorrentTile(settings, torrents) { torrents = it } }
-                        FolderTile(settings, folder) { folder = it }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 36.dp), contentAlignment = Alignment.TopCenter) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (key in copied && key != Onboarding.SYNC) Line(tr("Copied from %s.", from), Look.body.copy(color = Look.muted, fontSize = 16.sp))
+                when (key) {
+                    Onboarding.SYNC -> DevicesStep(stage, { stage = it }, from, { from = it; colours = !settings.plainWords; anilist = settings.anilistToken.isNotEmpty(); rd = RdAccount.state(settings) != RdAccount.State.OUT; torrents = settings.torrents; jimaku = settings.jimakuKey.isNotEmpty() }) { go(1) }
+                    Onboarding.WATCHING -> WatchingStep(settings)
+                    Onboarding.LOOKUP -> LookupStep()
+                    Onboarding.REVIEW -> ReviewStep(settings)
+                    Onboarding.SHOWS -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        AniListRows(settings) { anilist = settings.anilistToken.isNotEmpty() }
+                        if (!anilist) Line(tr("No AniList account? Make a free one at anilist.co, then log in here."), Look.body.copy(color = Look.muted, fontSize = 16.sp), Modifier.padding(top = 10.dp))
                     }
-                }
-                3 -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() }
-                    Choice(tr("Colour words in subtitles"), tr("Off: plain subtitles"), if (colours) tr("On") else tr("Off")) { colours = !colours; settings.plainWords = !colours }
-                }
-                4 -> DownloadsRows(settings)
-                else -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Choice("AniList", if (anilist) tr("Progress and scores go to your list") else tr("Log in later in Settings"), if ("AniList" in copied) tr("Copied from %s", from) else if (anilist) tr("Logged in as %s", settings.anilist) else tr("Skipped"), null)
-                    Choice(tr("Videos"), tr("Plays the first source that has the episode"),
-                        listOfNotNull("Real-Debrid".takeIf { rd }, tr("Torrents").takeIf { torrents }, tr("My folder").takeIf { folder != null }).joinToString(" · ").ifEmpty { tr("None yet") }.let { if ("Videos" in copied) tr("%1\$s · copied from %2\$s", it, from) else it }, null)
-                    Choice(tr("Japanese subtitles"), if (jimaku) tr("Lines you tap to look up words") else tr("Add your Jimaku key later in Settings"), if ("Subtitles" in copied) tr("Copied from %s", from) else if (jimaku) "Jimaku" else tr("Skipped"), null)
-                    Choice(tr("Word colours"), if (colours) tr("Colours by what you know") else tr("Plain subtitles"), if (colours) tr("On") else tr("Off"), null)
-                    Choice(tr("Downloads"), tr("Saved episodes and the torrent cache"), tr("Automatic"), null)
+                    Onboarding.SOURCES -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RdTile(settings, rd, rdShowing) { rd = it }
+                            TorrentTile(settings, torrents) { torrents = it }
+                            FolderTile(settings, folder) { folder = it }
+                        }
+                        if (facts.streaming) Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) { JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() } }
+                    }
+                    Onboarding.DEVICE -> DeviceStep()
+                    else -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Choice("AniList", if (anilist) tr("Progress and scores go to your list") else tr("Not logged in"), if (Onboarding.SHOWS in copied) tr("Copied from %s", from) else if (anilist) tr("Logged in as %s", settings.anilist) else tr("Not logged in"), null)
+                        Choice(tr("Videos"), tr("Plays the first source that has the episode"),
+                            listOfNotNull("Real-Debrid".takeIf { rd }, tr("Torrents").takeIf { torrents }, tr("My folder").takeIf { folder != null }).joinToString(" · ").ifEmpty { tr("None yet") }.let { if (Onboarding.SOURCES in copied) tr("%1\$s · copied from %2\$s", it, from) else it }, null)
+                        Choice(tr("Japanese subtitles"), if (jimaku) tr("Lines you tap to look up words") else tr("Add your Jimaku key later in Settings"), if (jimaku) "Jimaku" else tr("Not needed"), null)
+                        Choice(tr("Word colours"), if (colours) tr("Colours by what you know") else tr("Plain subtitles"), if (colours) tr("On") else tr("Off"), null)
+                        Choice(tr("Downloads"), tr("Saved episodes and the torrent cache"), tr("Automatic"), null)
+                    }
                 }
             }
         }
@@ -133,20 +150,18 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
             if (step > 0 && step < ALL_SET) Line(tr("BACK"), Look.caps(14.sp, Look.ink, true), Modifier.clicks { go(-1) }.padding(vertical = 10.dp))
             if (step == ALL_SET) Button(tr("Start watching"), primary = true, modifier = Modifier.padding(vertical = 4.dp), onClick = onDone)
             else if (step > 0) {
-                if ((step == 1 && !anilist) || (step == 3 && !jimaku)) Button(tr("Skip for now")) { go(1) }
-                else Button(tr("Continue"), primary = true, modifier = Modifier.padding(vertical = 4.dp)) { go(1) }
+                if (key !in Onboarding.FORCED) Button(tr("Later")) { go(1) }
+                if (canContinue(key, facts)) Button(tr("Continue"), primary = true, modifier = Modifier.padding(vertical = 4.dp)) { go(1) }
             }
         }
-        if (step > 0 && DictsCopy.line.isNotEmpty()) Line(DictsCopy.line, Look.mono, Modifier.padding(top = 12.dp))
-        if (step == 3 && !jimaku) Line(tr("Without a key, streamed episodes have no Japanese lines to tap."), Look.mono, Modifier.padding(top = 12.dp))
-        else if (step == 2 && !rd && !torrents && folder == null) Line(tr("Nothing ticked: add a source in Settings before you can play."), Look.mono, Modifier.padding(top = 12.dp))
-        else if (step == 2) Line(tr("Change this later in Settings › Real-Debrid, My folder and Watching."), Look.mono, Modifier.padding(top = 12.dp))
+        if (step > 0 && step < ALL_SET && !canContinue(key, facts)) Line(missing(key, facts), Look.mono, Modifier.padding(top = 12.dp))
+        else if (step > 0 && DictsCopy.line.isNotEmpty()) Line(DictsCopy.line, Look.mono, Modifier.padding(top = 12.dp))
     }
 }
 
 @Composable
 internal fun RowScope.Tile(title: String, on: Boolean, tag: String? = null, text: String, foot: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.weight(1f).height(330.dp).background(block(6)).drawBehind { if (on) drawRect(Look.accent, size = Size(size.width, 3.dp.toPx())) }.padding(26.dp),
+    Column(Modifier.weight(1f).height(236.dp).background(block(6)).drawBehind { if (on) drawRect(Look.accent, size = Size(size.width, 3.dp.toPx())) }.padding(26.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Line(title, Look.body.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold), Modifier.weight(1f))
@@ -162,7 +177,7 @@ internal fun RowScope.Tile(title: String, on: Boolean, tag: String? = null, text
 
 @Composable
 private fun RowScope.RdTile(settings: Settings, on: Boolean, showing: RdAuth.Device?, changed: (Boolean) -> Unit) =
-    Tile("Real-Debrid", on, "optional", tr("Paid account. Streams any episode Torrentio finds straight away, nothing shared from this PC.")) {
+    Tile("Real-Debrid", on, null, tr("Paid account. Streams any episode Torrentio finds straight away, nothing shared from this PC.")) {
         RdRows(settings, tile = true, showing = showing) { changed(it != RdAccount.State.OUT) }
         if (!on && showing == null) Line(tr("Shows a code to type on real-debrid.com"), Look.mono)
     }
@@ -197,16 +212,5 @@ internal fun SavedFolderRow() {
             said = MOVING
             said = runCatching { PcShare.useFolder(picked) }.getOrElse { tr("Couldn't move the episodes: %s", it.message) }
         }
-    }
-}
-
-@Composable
-private fun DownloadsRows(settings: Settings) {
-    val store = PcShare.store
-    Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        SavedFolderRow()
-        Choice(tr("Free space"), tr("Copies wait when less than %d GB is free", ShareClient.MIN_FREE shr 30), "${remember(PcShare.root) { store.freeBytes() } shr 30} GB", null)
-        Choice(tr("Torrent cache"), tr("Streamed torrents use a temporary cache that kumapie clears when it starts"), tr("Automatic"), null)
-        DeleteWatchedRow(settings)
     }
 }

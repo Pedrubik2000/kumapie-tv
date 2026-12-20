@@ -174,7 +174,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
     fun play(e: JSONObject?) {
         val source = SharePeer.source(context)
         val base = e?.let { source.query(title, it.getString("id"), "${title.name} ${it.optInt("number")}") }
-        val q = when (e?.let(::from)) {
+        val q = library.videos.query(e?.getString("id") ?: title.id) ?: when (e?.let(::from)) {
             SharePick.From.HERE -> source.saved(base!!)
             SharePick.From.PEER -> source.onPeer(base!!)
             else -> null

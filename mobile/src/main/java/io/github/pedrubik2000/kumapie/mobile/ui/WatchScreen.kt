@@ -75,7 +75,13 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
     var last by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     var media by remember { mutableStateOf<Int?>(null) }
+    val folderVideo = query["url"]?.startsWith("content:") == true
     LaunchedEffect(query["id"]) {
+        if (folderVideo) {
+            val id = io.github.pedrubik2000.kumapie.data.Addons.titleOf(query.getValue("id"))
+            val found = library.videos.matches.values.firstOrNull { it.id == id } ?: return@LaunchedEffect
+            runCatching { if (library.discovery.saved().none { it.id == id }) library.discovery.save(found, true) }
+        }
         last = (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.isLast(query["type"] ?: "series", query["id"].orEmpty()) == true
         if (last) (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.lastOfSeries(query["id"].orEmpty())
         media = io.github.pedrubik2000.kumapie.data.mediaOfTitle(io.github.pedrubik2000.kumapie.data.AniListSync.titleOf(query["id"].orEmpty()).orEmpty(), library.settings.prefs)
@@ -110,13 +116,22 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         val ended = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) loaded = true
-                if (state == Player.STATE_READY && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) library.settings.prefs.rememberFile(query)
+                if (state == Player.STATE_READY && !folderVideo && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) library.settings.prefs.rememberFile(query)
                 if (state != Player.STATE_ENDED) return
                 io.github.pedrubik2000.kumapie.lang.SavedEpisodes.of(context.applicationContext).sweep(library.settings.prefs, query["id"])
                 if (last) { s?.leave(); (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.finished(query["id"].orEmpty(), query["type"] ?: "series"); finished = true; return }
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
                 if (alone == null) return
                 val addons = library.discovery as? io.github.pedrubik2000.kumapie.data.Addons ?: return
+                val id = query["id"].orEmpty()
+                val type = query["type"] ?: "series"
+                val next = library.videos.following(id)?.let { nextQuery(query, listOf(org.json.JSONObject(it))) }
+                if (next != null) {
+                    addons.done(id, type)
+                    onNext(next)
+                    return
+                }
+                if (id.startsWith("folder-")) { onBack(); return }
                 scope.launch {
                     runCatching { addons.next(query, player.duration) { step = tr("Next: episode %1\$d…", it) } }.onSuccess { it?.let(onNext) }.onFailure { error = it.message ?: it.toString() }
                 }
@@ -134,7 +149,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
                 }
                 error = said
                 videoFailed = true
-                if (!ready && s?.keepsPlace == true) library.settings.prefs.forgetFile(query["id"].orEmpty())
+                if (!ready && !folderVideo && s?.keepsPlace == true) library.settings.prefs.forgetFile(query["id"].orEmpty())
             }
         }
         player.addListener(ended)

@@ -89,7 +89,8 @@ internal fun rememberLists(settings: Settings): State<List<Mine>?> {
 }
 
 @Composable
-fun LibraryScreen(library: io.github.pedrubik2000.kumapie.mobile.offline.Library, onOpen: (Found) -> Unit, onLogin: () -> Unit, onBack: () -> Unit) {
+fun LibraryScreen(library: io.github.pedrubik2000.kumapie.mobile.offline.Library, onOpen: (Found) -> Unit, onWatch: (Map<String, String>) -> Unit,
+                  onLogin: () -> Unit, onBack: () -> Unit) {
     val settings = library.settings
     BackHandler(onBack = onBack)
     val lists by rememberLists(settings)
@@ -102,6 +103,14 @@ fun LibraryScreen(library: io.github.pedrubik2000.kumapie.mobile.offline.Library
         Row(Modifier.fillMaxWidth().padding(start = edge, end = edge, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Library").uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 22.sp, letterSpacing = 0.14.em, modifier = Modifier.weight(1f))
             if (!all.isNullOrEmpty()) Text(updated(LibraryMemory.at), color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 12.sp)
+        }
+        if (library.videos.tree != null) {
+            var folder by remember { mutableStateOf(library.videos.showFolder ?: settings.anilistToken.isEmpty()) }
+            FolderTabs(folder, edge) { folder = it; library.videos.showFolder = it }
+            if (folder) {
+                FolderTitles(library.videos, edge, onOpen, onWatch)
+                return@Column
+            }
         }
         when {
             all == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(edge))

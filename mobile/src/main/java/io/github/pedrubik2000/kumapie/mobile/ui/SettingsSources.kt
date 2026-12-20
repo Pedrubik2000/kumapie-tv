@@ -57,6 +57,7 @@ internal fun VideoSourcesSection(library: Library, learning: Set<String>) {
     }
     if ("ja" in learning) KeyField(jimaku, { jimaku = it; settings.jimakuKey = it }, tr("Jimaku API key (jimaku.cc > Account), Japanese subtitles"), KeyService.JIMAKU)
     Part("Files")
+    FolderRow(library.videos)
     BlockSwitch(tr("Delete watched episodes a day after"), { settings.prefs.getBoolean(DeleteWatched.KEY, true) }) {
         settings.prefs.edit().putBoolean(DeleteWatched.KEY, it).apply() }
 }

@@ -169,6 +169,7 @@ fun App(library: Library) {
                 .onSuccess { it.forEach { l -> android.util.Log.i("kumapie", "ja dictionary: $l") } }
     }
     LaunchedEffect(Unit) { library.syncProgress() }
+    LaunchedEffect(library.videos.revision) { library.videos.refresh(library.discovery) }
     LaunchedEffect(wanted, toAnki) {
         (context as? android.app.Activity)?.let(HachidoriMode::route)
         library.refreshWordColours()
@@ -214,7 +215,8 @@ fun App(library: Library) {
                             android.widget.Toast.makeText(context, tr("Looking for a file…"), android.widget.Toast.LENGTH_SHORT).show()
                             scope.launch {
                                 val source = io.github.pedrubik2000.kumapie.lang.SharePeer.source(context, library.discovery)
-                                val q = source.find(r.found, source.query(r.found, e.id, io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title")))
+                                val base = source.query(r.found, e.id, io.github.pedrubik2000.kumapie.data.streamQuery(s, e).getValue("title"))
+                                val q = library.videos.query(e.id) ?: source.find(r.found, base)
                                 looking = false
                                 stack += q?.let { Screen.Watch(it) } ?: Screen.Discover(r.found)
                             }
@@ -243,7 +245,8 @@ fun App(library: Library) {
             is Screen.Settings -> SettingsScreen(library,
                 onUpdate = { update = it }, section = screen.section)
             Screen.Stats -> StatsScreen(library)
-            Screen.Library -> LibraryScreen(library, onOpen = { stack += Screen.Discover(it) }, onLogin = { stack += Screen.Settings("shows") }, onBack = { stack.removeAt(stack.lastIndex) })
+            Screen.Library -> LibraryScreen(library, onOpen = { stack += Screen.Discover(it) }, onWatch = { stack += Screen.Watch(it) },
+                onLogin = { stack += Screen.Settings("shows") }, onBack = { stack.removeAt(stack.lastIndex) })
             Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) })
         }
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last().let { it == Screen.Home || it is Screen.Discover })

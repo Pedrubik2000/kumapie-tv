@@ -37,6 +37,7 @@ class Library(context: Context, val settings: Settings) {
     val miner: Miner get() = kit.miner
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val local = LocalEpisodes(context)
+    internal val videos = io.github.pedrubik2000.kumapie.mobile.local.VideoFolder(appContext.contentResolver, settings)
     val progress = Progress.of(context).also { p ->
         if (!settings.prefs.getBoolean("progress_migrated", false)) {
             settings.prefs.all.filterKeys { it.startsWith("resume_") }.forEach { (k, v) -> p.record(k.removePrefix("resume_"), (v as Float).toDouble(), 0.0) }

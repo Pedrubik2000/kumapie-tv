@@ -314,14 +314,9 @@ class TvOnboardingFlowTest {
     }
 
     @Test fun theSyncStepListsWhatWasCopiedAfterAPairing() {
-        Onboarding.markDone(settings.prefs, Onboarding.SYNC)
-        Onboarding.markCopied(settings.prefs, listOf(Onboarding.SHOWS, Onboarding.SOURCES))
-        settings.prefs.edit().putString(Onboarding.HUB, "Tab S7+").apply()
-        settings.anilist = "Pedrubik"; settings.anilistToken = "t"
+        io.github.pedrubik2000.kumapie.lang.CopiedList.save(settings.prefs, mapOf("anilist" to "Pedrubik", "keys" to "Jimaku, addons", "colouring" to "Jiten"), setOf("anilist", "keys", "colouring"))
         val lines = StepNav(settings, { Onboarding.SYNC }, {}, {}).copiedLines()
-        assertEquals("Shows · Pedrubik", lines[0])
-        assertEquals(2, lines.size)
-        assertTrue(lines[1].startsWith("Video sources"))
+        assertEquals(listOf("AniList: Pedrubik", "Keys: Jimaku, addons", "Word colouring: Jiten"), lines)
     }
 
     @Test fun theLastStepDoesNotFinishWhileAForcedStepIsUndone() {

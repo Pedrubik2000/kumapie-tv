@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import io.github.pedrubik2000.kumapie.lang.CopiedList
 import io.github.pedrubik2000.kumapie.data.RdAuth
 import io.github.pedrubik2000.kumapie.data.RdAccount
 

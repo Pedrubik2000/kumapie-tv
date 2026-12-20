@@ -80,7 +80,7 @@ internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Un
         Box(Modifier.weight(1f).fillMaxHeight()) {
             key(step, ready) {
                 TvStepPage(Modifier.fillMaxSize()) {
-                    if (ready) ReadyStep(settings, onStart = { Startup.onboard(prefs); onDone() }, onSettings = { Startup.onboard(prefs); onSettings() })
+                    if (ready) ReadyStep(settings, onStart = { io.github.pedrubik2000.kumapie.lang.CopiedList.clear(prefs); Startup.onboard(prefs); onDone() }, onSettings = { io.github.pedrubik2000.kumapie.lang.CopiedList.clear(prefs); Startup.onboard(prefs); onSettings() })
                     else StepBody(settings, pairing, nav, step, again) { lang = it }
                 }
             }
@@ -117,11 +117,7 @@ internal class StepNav(val settings: Settings, val step: () -> String, val set: 
         put(Onboarding.DEVICE, tr(accentPreset(settings.accent).name))
     }
 
-    fun copiedLines(): List<String> {
-        val detail = detail()
-        return Onboarding.list(emptySet(), Onboarding.copied(prefs), true).filter { it.state == Onboarding.State.COPIED && it.step != Onboarding.SYNC }
-            .map { it.label + (detail[it.step]?.let { d -> " · $d" } ?: "") }
-    }
+    fun copiedLines(): List<String> = io.github.pedrubik2000.kumapie.lang.CopiedList.lines(prefs)
 
     fun copiedFrom(): String = prefs.getString(Onboarding.HUB, "").orEmpty()
 

@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import io.github.pedrubik2000.kumapie.lang.CopiedList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,7 +104,6 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, settings: Settings, host: Coro
                             host.launch {
                                 withContext(Dispatchers.IO) {
                                     val rows = MainDeviceFlow.ROWS.filter { available(it, got) }.toSet()
-                                    (got as? Got.Ok)?.let { CopiedList.save(settings.prefs, it.summary, rows) }
                                     flow.finish(hub, got, rows)
                                 }
                                 OnboardingDicts.start(context)

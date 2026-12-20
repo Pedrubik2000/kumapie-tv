@@ -137,6 +137,7 @@ class MainDeviceFlow(private val prefs: SharedPreferences, private val pairing: 
         if (state.value !is Phase.Ready) return
         val ok = got as? SetupBundle.Got.Ok ?: SetupBundle.Got.Ok(emptyMap(), emptyMap())
         pairing.apply(ok, ticked)
+        CopiedList.save(prefs, ok.summary, ticked)
         val steps = Onboarding.stepsOf(Onboarding.copied(prefs))
         prefs.edit().putStringSet(Onboarding.COPIED, steps).putString(HUB, hub.name).commit()
         Onboarding.markDone(prefs, Onboarding.SYNC)

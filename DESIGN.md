@@ -173,6 +173,11 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   about 5 dp under the label, 28 dp above it). Focused: 14 % block, accent label, accent caret.
 - **Segments and chips.** 10 % blocks side by side with a 3 dp gap; selected = accent fill, black text.
   TV genre chips: included = 22 % + accent check, excluded = 5 % struck through, focused = accent.
+- **Sort words** (Home rows Watching and Planning on AniList, all devices). One line of caps words (Oswald) between a
+  row's heading and its posters, no blocks, no accent: the chosen word in the text colour, the others muted. Phone:
+  the line slides sideways. TV: the line is one focus stop above the row; Left / Right moves between words, OK
+  chooses; a focused word gets the usual accent fill. The mono line under each poster follows the sort (★ 88, the
+  year, "3 left", "12 ep", else "Ep 23 / 49").
 - **Switch.** Square. Off: 16 % track, muted knob left. On: full light track, black knob right. The word ON / OFF
   in mono beside it. Never accent.
 - **Checkbox / radio.** 16 % square / circle; ticked or selected = full light with a black check / dot.

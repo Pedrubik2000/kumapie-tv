@@ -17,7 +17,7 @@ object Tr {
     }
 
     private val es: Map<String, String> by lazy {
-        esCore + esHome + esPlayer + esSettings + esAdd + esOther + esTv + esNav + esColour + esOnboarding +
+        esCore + esHome + esPlayer + esSettings + esAdd + esOther + esTv + esNav + esHomeSort + esColour + esOnboarding +
             esOnbPhone + esOnbTv + esOnbSetup + esDesktop + esAllow + esCrash + esTorrent + esSettingsRows + esLibrary + esWords + esFinish
     }
 

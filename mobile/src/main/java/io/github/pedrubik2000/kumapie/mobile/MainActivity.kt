@@ -10,6 +10,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import io.github.pedrubik2000.kumapie.i18n.tr
+import io.github.pedrubik2000.kumapie.mobile.ui.PhoneTabBar
 import io.github.pedrubik2000.kumapie.mobile.ui.TabletRail
 import io.github.pedrubik2000.kumapie.mobile.ui.destinations
 import io.github.pedrubik2000.kumapie.mobile.ui.refreshWordColours
@@ -189,7 +194,10 @@ fun App(library: Library) {
         else -> "-"
     }
 
-    Row(Modifier.fillMaxSize().background(io.github.pedrubik2000.kumapie.ui.Colors.background)) {
+    var moreOpen by remember { mutableStateOf(false) }
+    val phoneTab = gate == io.github.pedrubik2000.kumapie.data.Gate.APP && !wide() && tab != "-" && tab != ""
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(io.github.pedrubik2000.kumapie.ui.Colors.background)) {
+    Row(Modifier.weight(1f).fillMaxWidth().then(if (phoneTab) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
     io.github.pedrubik2000.kumapie.mobile.ui.AllowPrompt(hold = stack.last().let { it is Screen.Player || it is Screen.Watch}, onSettings = { stack += Screen.Settings("sync") })
     io.github.pedrubik2000.kumapie.mobile.ui.CrashPrompt(show = gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last() == Screen.Home)
     if (wide() && tab != "-") Box(Modifier.fillMaxHeight().width(80.dp), contentAlignment = Alignment.CenterStart) {
@@ -254,4 +262,7 @@ fun App(library: Library) {
         update?.let { UpdateDialog(it, onClose = { update = null }) }
     }
     }
+    if (phoneTab) PhoneTabBar(main, tab.orEmpty(), extra.any { it.label == tab }, { top(null) }) { moreOpen = true }
+    }
+    if (moreOpen) io.github.pedrubik2000.kumapie.mobile.ui.MoreSheet(extra) { moreOpen = false }
 }

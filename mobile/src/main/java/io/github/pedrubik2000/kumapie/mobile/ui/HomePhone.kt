@@ -144,11 +144,11 @@ internal fun PhoneGoing(items: List<Triple<Any?, Show, Episode>>, total: Int, on
 }
 
 @Composable
-internal fun PhoneTabBar(main: List<Dest>, onMore: () -> Unit) {
+internal fun PhoneTabBar(main: List<Dest>, selected: String = "", more: Boolean = false, onHome: () -> Unit = {}, onMore: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().selectableGroup()) {
-        PhoneTab(Icons.Default.Home, tr("Home"), true, 0) {}
-        main.forEach { d -> PhoneTab(d.icon, d.label, false, d.badge, d.go) }
-        PhoneTab(Icons.Default.MoreHoriz, tr("More"), false, 0, onMore)
+        PhoneTab(Icons.Default.Home, tr("Home"), selected == "" && !more, 0, onHome)
+        main.forEach { d -> PhoneTab(d.icon, d.label, selected == d.label, d.badge, d.go) }
+        PhoneTab(Icons.Default.MoreHoriz, tr("More"), more, 0, onMore)
     }
 }
 

@@ -80,7 +80,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         if (folderVideo) {
             val id = io.github.pedrubik2000.kumapie.data.Addons.titleOf(query.getValue("id"))
             val found = library.videos.matches.values.firstOrNull { it.id == id } ?: return@LaunchedEffect
-            runCatching { if (library.discovery.saved().none { it.id == id }) library.discovery.save(found, true) }
+            runCatching { if (library.discovery.saved().none { it.id == id }) { library.discovery.save(found, true); library.videos.saved(id) } }
         }
         last = (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.isLast(query["type"] ?: "series", query["id"].orEmpty()) == true
         if (last) (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.lastOfSeries(query["id"].orEmpty())

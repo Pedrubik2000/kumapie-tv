@@ -25,6 +25,7 @@ private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 private const val FOLDER = "local_folder"
 private const val MATCHES = "local_match"
 private const val MISSES = "local_miss"
+private const val ADDED = "local_saved"
 private const val RETRY_MS = 7 * 24 * 3_600_000L
 
 internal class VideoFolder(private val resolver: ContentResolver, private val settings: Settings) {
@@ -60,7 +61,10 @@ internal class VideoFolder(private val resolver: ContentResolver, private val se
 
     fun rescan() { revision++ }
 
+    private var discovery: Discovery? = null
+
     suspend fun refresh(discovery: Discovery) {
+        this.discovery = discovery
         val root = tree ?: return
         scanning = true
         failed = false
@@ -107,6 +111,17 @@ internal class VideoFolder(private val resolver: ContentResolver, private val se
         val entry = JSONObject().put("id", f.id).put("type", f.type).put("name", f.name).put("poster", f.poster)
             .put("year", f.year).put("background", f.background).put("name_ja", f.nameJa)
         prefs.edit().putString(MATCHES, json(MATCHES).put(key, entry).toString()).apply()
+    }
+
+    fun saved(id: String) = prefs.edit().putStringSet(ADDED, prefs.getStringSet(ADDED, emptySet()).orEmpty() + id).apply()
+
+    suspend fun fix(key: String, f: Found) {
+        val old = matches[key]
+        match(key, f)
+        val added = prefs.getStringSet(ADDED, emptySet()).orEmpty()
+        if (old == null || old.id !in added || matches.values.any { it.id == old.id }) return
+        runCatching { discovery?.save(old, false) }
+        prefs.edit().putStringSet(ADDED, added - old.id).apply()
     }
 
     fun query(id: String) = groups.firstNotNullOfOrNull { it.resolve(id, matches[it.key]) }

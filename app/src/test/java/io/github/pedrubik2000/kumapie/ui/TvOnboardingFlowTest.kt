@@ -203,7 +203,7 @@ class TvOnboardingFlowTest {
         open()
         rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
-        rule.onNodeWithText("Real-Debrid (paid) or torrents", substring = true).assertExists()
+        rule.onNodeWithText("Real-Debrid (paid), torrents", substring = true).assertExists()
     }
 
     private fun atSources() {
@@ -217,7 +217,7 @@ class TvOnboardingFlowTest {
         open()
         rule.onNodeWithText("Later").assertDoesNotExist()
         rule.onNodeWithText("Continue ›").assertDoesNotExist()
-        rule.onNodeWithText("Needed: Real-Debrid or torrents, and your Jimaku key.").assertExists()
+        rule.onNodeWithText("Needed: Real-Debrid, torrents or My folder, and your Jimaku key when you stream.").assertExists()
         assertFalse(Onboarding.SOURCES in Onboarding.done(settings.prefs))
     }
 
@@ -226,7 +226,7 @@ class TvOnboardingFlowTest {
         settings.apply { jimakuKey = ""; streamTorrents(true) }
         open()
         rule.onNodeWithText("Continue ›").assertDoesNotExist()
-        rule.onNodeWithText("Needed: Real-Debrid or torrents, and your Jimaku key.").assertExists()
+        rule.onNodeWithText("Needed: Real-Debrid, torrents or My folder, and your Jimaku key when you stream.").assertExists()
         assertFalse(Onboarding.SOURCES in Onboarding.done(settings.prefs))
     }
 
@@ -242,13 +242,86 @@ class TvOnboardingFlowTest {
         assertFalse(activity.isFinishing)
     }
 
-    @Test fun startWatchingEndsTheOnboardingOnlyWhenEveryStepIsDone() {
+    @Test fun theLastStepOpensTheReadyPageAndStartWatchingEndsTheOnboarding() {
         Onboarding.STEPS.filter { it != Onboarding.DEVICE }.forEach { Onboarding.markDone(settings.prefs, it) }
         var done = 0
-        StepNav(settings, { Onboarding.DEVICE }, {}, { done++ }).advance(Onboarding.DEVICE)
+        open { done++ }
+        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithText("Ready").assertExists()
+        assertFalse(Startup.onboarded(settings.prefs.all))
+        assertEquals(0, done)
+        rule.onNodeWithText("Start watching ›").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
         assertEquals(1, done)
         assertTrue(Startup.onboarded(settings.prefs.all))
         assertTrue(Onboarding.done(settings.prefs).isEmpty())
+    }
+
+    @Test fun theReadyPageSaysWhatIsMissingAndBackLeavesIt() {
+        Onboarding.STEPS.filter { it != Onboarding.DEVICE }.forEach { Onboarding.markDone(settings.prefs, it) }
+        settings.apply { anilistToken = ""; jimakuKey = ""; rdToken = ""; addons = emptyList(); torrents = false }
+        var opened = 0
+        rule.setContent { TvOnboarding(settings, api(), {}, false, { opened++ }) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithText("· AniList: Not logged in. Open Settings").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        assertEquals(1, opened)
+        assertTrue(Startup.onboarded(settings.prefs.all))
+    }
+
+    @Test fun runSetupAgainStartsAtSyncKeepsThePairingAndNeverMarksAnythingUnset() {
+        Onboarding.STEPS.forEach { Onboarding.markDone(settings.prefs, it) }
+        settings.prefs.edit().putBoolean("onboarded", true).apply()
+        val pairing = api()
+        rule.setContent { TvOnboarding(settings, pairing, {}, true) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Which device is the main one?").assertExists()
+        rule.onNodeWithText("Continue ›").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithText("Colour words in subtitles").assertExists()
+        assertTrue(Startup.onboarded(settings.prefs.all))
+    }
+
+    @Test fun myFolderAloneIsASourceAndNeedsNoJimakuKeyButStreamingDoes() {
+        assertTrue(sourcesMet(rd = false, torrents = false, folder = true, jimaku = false))
+        assertTrue(sourcesMet(rd = true, torrents = false, folder = false, jimaku = true))
+        assertTrue(sourcesMet(rd = false, torrents = true, folder = true, jimaku = true))
+        assertFalse(sourcesMet(rd = true, torrents = false, folder = true, jimaku = false))
+        assertFalse(sourcesMet(rd = false, torrents = true, folder = false, jimaku = false))
+        assertFalse(sourcesMet(rd = false, torrents = false, folder = false, jimaku = true))
+    }
+
+    @Test fun aChosenFolderLetsTheSourcesStepContinueWithoutAJimakuKey() {
+        atSources()
+        settings.apply { jimakuKey = ""; rdToken = ""; addons = emptyList(); torrents = false }
+        settings.prefs.edit().putString(LOCAL_FOLDER, "external_primary/Movies").apply()
+        open()
+        rule.onNodeWithText("Continue ›").assertExists()
+        rule.onNodeWithText("Later").assertDoesNotExist()
+    }
+
+    @Test fun readyLinesListSevenThingsAndMarkTheMissingOnes() {
+        val set = readyLines(ReadyFacts("Tab S7+", true, true, true, "Pedrubik", listOf("Real-Debrid", "My folder"), true))
+        assertEquals(listOf("Sync", "Word colouring", "Dictionaries", "Known words", "AniList", "Video sources", "Jimaku key"), set.map { it.label })
+        assertTrue(set.all { it.ok })
+        assertEquals("Real-Debrid, My folder", set[5].value)
+        val bare = readyLines(ReadyFacts(null, false, false, false, null, emptyList(), false))
+        assertEquals(listOf("Sync"), bare.filter { it.ok }.map { it.label })
+        assertEquals(6, bare.count { !it.ok })
+    }
+
+    @Test fun theSyncStepListsWhatWasCopiedAfterAPairing() {
+        Onboarding.markDone(settings.prefs, Onboarding.SYNC)
+        Onboarding.markCopied(settings.prefs, listOf(Onboarding.SHOWS, Onboarding.SOURCES))
+        settings.prefs.edit().putString(Onboarding.HUB, "Tab S7+").apply()
+        settings.anilist = "Pedrubik"; settings.anilistToken = "t"
+        val lines = StepNav(settings, { Onboarding.SYNC }, {}, {}).copiedLines()
+        assertEquals("Shows · Pedrubik", lines[0])
+        assertEquals(2, lines.size)
+        assertTrue(lines[1].startsWith("Video sources"))
     }
 
     @Test fun theLastStepDoesNotFinishWhileAForcedStepIsUndone() {

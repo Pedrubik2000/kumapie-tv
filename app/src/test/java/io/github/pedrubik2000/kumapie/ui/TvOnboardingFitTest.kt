@@ -44,7 +44,7 @@ class TvOnboardingFitTest {
 
     private fun at(vararg done: String) {
         done.forEach { Onboarding.markDone(settings.prefs, it) }
-        rule.setContent { TvOnboarding(settings, Nobody()) {} }
+        rule.setContent { TvOnboarding(settings, Nobody(), {}) }
         rule.waitForIdle()
     }
 
@@ -73,7 +73,7 @@ class TvOnboardingFitTest {
         settings.anilistToken = "t"
         settings.jimakuKey = "j"; settings.streamTorrents(true)
         at("sync", "watching", "lookup", "review", "shows")
-        rule.onNodeWithText("Real-Debrid (paid) or torrents", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Real-Debrid (paid), torrents", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Continue ›").assertIsDisplayed()
         rule.onNodeWithText("Later").assertDoesNotExist()
     }
@@ -81,7 +81,7 @@ class TvOnboardingFitTest {
     @Test fun onThisDeviceFits() {
         at("sync", "watching", "lookup", "review", "shows", "sources")
         rule.onNodeWithText("Accent colour").assertIsDisplayed()
-        rule.onNodeWithText("Start watching ›").assertIsDisplayed()
+        rule.onNodeWithText("Continue ›").assertIsDisplayed()
         rule.onNodeWithText("Later").assertIsDisplayed()
     }
 }

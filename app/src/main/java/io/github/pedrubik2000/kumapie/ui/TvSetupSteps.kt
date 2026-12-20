@@ -40,9 +40,9 @@ import kotlinx.coroutines.launch
 private const val LOW_SPACE_MB = 500L
 
 @Composable
-internal fun StepBody(settings: Settings, pairing: Pairing, nav: StepNav, step: String, onLang: (String) -> Unit) {
+internal fun StepBody(settings: Settings, pairing: Pairing, nav: StepNav, step: String, again: Boolean, onLang: (String) -> Unit) {
     when (step) {
-        Onboarding.SYNC -> SyncStep(settings, pairing, nav, onLang)
+        Onboarding.SYNC -> SyncStep(settings, pairing, nav, again, onLang)
         Onboarding.WATCHING -> WatchingStep(settings, nav)
         Onboarding.LOOKUP -> LookupStep(settings, nav)
         Onboarding.REVIEW -> ReviewStep(settings, nav)
@@ -65,9 +65,9 @@ internal fun StepFoot(label: String, focus: FocusRequester, onContinue: () -> Un
 }
 
 @Composable
-private fun SyncStep(settings: Settings, pairing: Pairing, nav: StepNav, onLang: (String) -> Unit) {
-    var asked by remember { mutableStateOf(Onboarding.SYNC in Onboarding.done(settings.prefs)) }
-    if (asked) TvMainRole(settings, nav.caption(Onboarding.SYNC)) { nav.advance(Onboarding.SYNC) }
+private fun SyncStep(settings: Settings, pairing: Pairing, nav: StepNav, again: Boolean, onLang: (String) -> Unit) {
+    var asked by remember { mutableStateOf(again || Onboarding.SYNC in Onboarding.done(settings.prefs)) }
+    if (asked) TvMainRole(settings, nav.caption(Onboarding.SYNC), nav.copiedFrom(), nav.copiedLines()) { nav.advance(Onboarding.SYNC) }
     else TvMainDevice(settings.prefs, pairing, nav.caption(Onboarding.SYNC)) { asked = true; onLang(settings.menuLanguage) }
 }
 
@@ -124,6 +124,7 @@ private fun ReviewStep(settings: Settings, nav: StepNav) {
     val language = remember { tvLanguages(context, settings).japanese }
     TvStepHeader(nav.caption(Onboarding.REVIEW), Onboarding.label(Onboarding.REVIEW), tr("Words you already know: they stay uncoloured and out of your reviews."))
     TvColourRight(settings, language)
+    Box(Modifier.width(640.dp)) { CardsToRows(settings) }
     StepFoot(tr("Continue") + " ›", focus, { nav.advance(Onboarding.REVIEW) }, { nav.advance(Onboarding.REVIEW) })
 }
 
@@ -146,35 +147,6 @@ private fun ShowsStep(settings: Settings, nav: StepNav) {
 }
 
 @Composable
-private fun SourcesStep(settings: Settings, nav: StepNav) {
-    val scope = rememberCoroutineScope()
-    val focus = remember { FocusRequester() }
-    var said by remember { mutableStateOf("") }
-    var failed by remember { mutableIntStateOf(0) }
-    val checking = tr("Checking with %s…", "Real-Debrid")
-    TvStepHeader(nav.caption(Onboarding.SOURCES), Onboarding.label(Onboarding.SOURCES),
-        tr("Real-Debrid (paid) or torrents on this device stream the files Torrentio finds; Jimaku brings the Japanese subtitles."))
-    var met by remember { mutableStateOf(!Startup.rdMissing(settings) && settings.jimakuKey.isNotBlank()) }
-    val saved = { said = ""; met = !Startup.rdMissing(settings) && settings.jimakuKey.isNotBlank() }
-    PhonePage(settings, SetupPart.KEYS, onSaved = saved, heading = false)
-    val typed = remember { FocusRequester() }
-    TypedSources(settings, Modifier.focusRequester(typed), saved)
-    if (!met) LaunchedEffect(Unit) { runCatching { typed.requestFocus() } }
-    if (!met) Text(tr("Needed: Real-Debrid or torrents, and your Jimaku key."), color = Colors.dim, fontSize = 16.sp)
-    if (said.isNotEmpty()) Text(said, color = Colors.accent, fontSize = 18.sp)
-    if (met) StepFoot(tr("Continue") + " ›", focus, {
-        if (said != checking) scope.launch {
-            said = checking
-            val g = Startup.rdCheck(settings, failed)
-            if (g == RdGate.UNREACHABLE) failed++
-            said = Startup.rdSay(g)
-            if (g.mayFinish && Startup.jimakuRejected(settings)) said = Startup.jimakuSay()
-            else if (g.mayFinish) nav.advance(Onboarding.SOURCES)
-        }
-    })
-}
-
-@Composable
 private fun DeviceStep(settings: Settings, nav: StepNav, onLang: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     val accent = remember { FocusRequester() }
@@ -182,6 +154,6 @@ private fun DeviceStep(settings: Settings, nav: StepNav, onLang: (String) -> Uni
     TvStepHeader(nav.caption(Onboarding.DEVICE), Onboarding.label(Onboarding.DEVICE))
     MenuLanguageStep(settings, onLang)
     Box(Modifier.width(640.dp).onFocusChanged { if (it.hasFocus) Hints.focus(accentHint, HintKind.VALUE) else Hints.blur(accentHint) }) { AccentRow(settings, Modifier.focusRequester(accent)) }
-    StepFoot(tr("Start watching") + " ›", focus, { nav.advance(Onboarding.DEVICE) }, { nav.advance(Onboarding.DEVICE) }, autofocus = false)
+    StepFoot(tr("Continue") + " ›", focus, { nav.advance(Onboarding.DEVICE) }, { nav.advance(Onboarding.DEVICE) }, autofocus = false)
     LaunchedEffect(Unit) { runCatching { accent.requestFocus() } }
 }

@@ -35,7 +35,8 @@ internal fun TypedSources(settings: Settings, modifier: Modifier = Modifier, onS
     var rd by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(settings.rdToken) }
     var torrents by remember { mutableStateOf(settings.torrents) }
-    TextRow(tr("Real-Debrid token"), maskKey(saved).ifEmpty { tr("Or type it with the remote") }, rd, { rd = it }, tr("Save"), modifier) {
+    RdLoginRow(settings, modifier, onSaved = { saved = settings.rdToken; onSaved() })
+    TextRow(tr("Real-Debrid token"), maskKey(saved).ifEmpty { tr("Or type it with the remote") }, rd, { rd = it }, tr("Save")) {
         if (rd.isNotBlank()) {
             settings.setSources(kitsu = settings.addons.isEmpty() || Addons.KITSU in settings.addons,
                 english = Addons.OPENSUBTITLES in settings.addons, rd = rd.trim())
@@ -45,6 +46,8 @@ internal fun TypedSources(settings: Settings, modifier: Modifier = Modifier, onS
     ToggleRow(tr("Stream torrents without Real-Debrid"), tr("Your IP is visible: a VPN is wise"), torrents) {
         torrents = !torrents; settings.streamTorrents(torrents); onSaved()
     }
+    SetNote(tr("My folder: Android asks once to read your videos, only for the folder you choose."))
+    VideoFolderRow(settings, onSaved)
     JimakuRows(settings, onSaved)
 }
 

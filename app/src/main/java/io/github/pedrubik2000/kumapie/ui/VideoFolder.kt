@@ -38,7 +38,7 @@ private fun folderLabel(path: String): String =
     if (path.substringBefore('/') == "external_primary") tr("On this device") + path.removePrefix("external_primary") else path
 
 @Composable
-internal fun VideoFolderRow(settings: Settings) {
+internal fun VideoFolderRow(settings: Settings, onChange: () -> Unit = {}) {
     var folder by remember { mutableStateOf(videoFolder(settings)) }
     var open by remember { mutableStateOf(false) }
     SetRow(tr("My folder"), folder?.let(::folderLabel) ?: tr("Videos here and in its subfolders show up in your Library"), hint = RowHint.OPEN, onOk = { open = true }) {
@@ -48,6 +48,7 @@ internal fun VideoFolderRow(settings: Settings) {
         settings.prefs.edit().putString(LOCAL_FOLDER, it).apply()
         folder = it
         open = false
+        onChange()
     }) { open = false }
 }
 

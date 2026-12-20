@@ -55,6 +55,7 @@ import io.github.pedrubik2000.kumapie.data.ContinueHidden
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Found
+import io.github.pedrubik2000.kumapie.data.HomeSort
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.levelLine
 import io.github.pedrubik2000.kumapie.data.shortTitle
@@ -228,15 +229,17 @@ private fun SoonDivider(card: @Composable () -> Unit) = Box {
         modifier = Modifier.align(Alignment.TopStart).offset(y = (-16).dp))
 }
 
-private fun LazyListScope.minesRow(c: ClassicRowCtx, key: String, label: String, row: Int, mines: List<io.github.pedrubik2000.kumapie.data.Mine>, watching: Boolean) = item(key = key) {
+private fun LazyListScope.minesRow(c: ClassicRowCtx, key: String, label: String, row: Int, source: List<io.github.pedrubik2000.kumapie.data.Mine>, watching: Boolean) = item(key = key) {
     val dim = remember { RowDim() }
     WithTvScroll { Column {
         RowHead(label, rowNav(c.d.names, row), c.focus, row == 0)
-        LazyRow(state = remember(mines) { LazyListState().also { c.focus.rows[row] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
-            itemsIndexed(mines, key = { _, m -> m.anilistId }) { i, m ->
-                val progress = m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }
-                Poster(m.cover, m.shown(), if (watching) m.progressLine() else "", progress, c.card(row, i, m.anilistId) { ListTarget(m) },
-                    dim = dim) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
+        SortedPosters(source, watching, c.focus, row, c.scrollTo) { mines, sort, state ->
+            LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
+                itemsIndexed(mines, key = { _, m -> m.anilistId }) { i, m ->
+                    val progress = m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }
+                    Poster(m.cover, m.shown(), HomeSort.line(m, sort) ?: if (watching) m.progressLine() else "", progress, c.card(row, i, m.anilistId) { ListTarget(m) },
+                        dim = dim) { c.focus.leaving(row, i, m.anilistId); c.onDiscovered(m.found()) }
+                }
             }
         }
     } }

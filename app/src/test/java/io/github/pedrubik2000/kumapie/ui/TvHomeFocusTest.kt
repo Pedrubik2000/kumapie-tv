@@ -139,7 +139,7 @@ class TvHomeFocusTest : TvHomeFixture() {
         openReturning()
         press(DOWN)
         waitForCard("Frieren")
-        openAndComeBack(DOWN, card = "Frieren")
+        openAndComeBack(DOWN, DOWN, card = "Frieren")
     }
 
     @Test fun backFromTheHeroResumeButtonStillFocusesResume() {
@@ -202,7 +202,7 @@ class TvHomeFocusTest : TvHomeFixture() {
         openReturning()
         press(DOWN)
         waitForCard("Frieren")
-        press(DOWN)
+        press(DOWN, DOWN)
         assertEquals("Frieren", focused())
         repeat(6) { if (focused() !in RAIL_LABELS) press(Key.DirectionLeft.keyCode) }
         assert(focused() in RAIL_LABELS) { "${focused()}" }
@@ -233,7 +233,7 @@ class TvHomeFocusTest : TvHomeFixture() {
         openSwappableHome()
         press(DOWN)
         waitForCard("Frieren")
-        press(DOWN)
+        press(DOWN, DOWN)
         assertEquals("Frieren", focused())
         press(Key.DirectionLeft.keyCode)
         assert(focused() in RAIL_LABELS) { "${focused()}" }
@@ -275,7 +275,7 @@ class TvHomeFocusTest : TvHomeFixture() {
         openSwappableHome()
         press(DOWN)
         waitForCard("Frieren")
-        press(DOWN, DOWN)
+        press(DOWN, DOWN, DOWN, DOWN)
         val planned = focused()
         assertEquals("Dandadan", planned)
         press(Key.DirectionLeft.keyCode)

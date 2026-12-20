@@ -42,6 +42,21 @@ class TvHomeWideTest : TvHomeFixture() {
         assertEquals(scrolled, settledLeft(), 2f)
     }
 
+    @Test fun chooseFewestToCatchUpThenEnterTheSortedRow() {
+        logIn(mine("1", "Kappa", "CURRENT", 1, 12), mine("2", "Lambda", "CURRENT", 10, 12))
+        openReturning()
+        press(DOWN)
+        waitForCard("Kappa")
+        press(DOWN)
+        assertEquals("MOST RECENT", focused())
+        press(RIGHT, OK)
+        assertEquals("FEWEST TO CATCH UP", focused())
+        openAndComeBack(DOWN, card = "Lambda")
+        rule.onNodeWithText("2 left").assertExists()
+        press(UP)
+        assertEquals("FEWEST TO CATCH UP", focused())
+    }
+
     @Test fun downAfterTwoRightsLandsOnTheCardStraightBelow() {
         showsBody = """{"shows":[${listOf("Alpha", "Beta", "Delta", "Epsilon", "Gamma").mapIndexed { i, n -> show("s$i", n, "anime", episode("e$i", 300.0, 500L - i)) }.joinToString(",")}]}"""
         logIn(mine("1", "Kappa", "CURRENT", progress = 0, episodes = 12), mine("2", "Lambda", "CURRENT", progress = 0, episodes = 12),
@@ -49,7 +64,7 @@ class TvHomeWideTest : TvHomeFixture() {
         openReturning()
         press(DOWN, RIGHT, RIGHT)
         val above = rule.onAllNodes(isFocused()).fetchSemanticsNodes().first().boundsInRoot
-        press(DOWN)
+        press(DOWN, DOWN)
         val below = rule.onAllNodes(isFocused()).fetchSemanticsNodes().first().boundsInRoot
         assertEquals("Kappa", focused())
         assertEquals(above.left, below.left, 2f)
@@ -129,12 +144,12 @@ class TvHomeWideTest : TvHomeFixture() {
         openHome()
         press(DOWN)
         waitForCard("Frieren")
-        press(DOWN)
+        press(DOWN, DOWN)
         assertEquals("Frieren", focused())
         assertEquals(1, rule.onAllNodesWithText("WATCHING ON ANILIST").fetchSemanticsNodes().size)
         rule.onNodeWithText("28 episodes", substring = true).assertExists()
         rule.onNodeWithText("▶  RESUME").assertDoesNotExist()
-        press(DOWN)
+        press(DOWN, DOWN)
         assertEquals("Dandadan", focused())
         assertEquals(1, rule.onAllNodesWithText("PLANNING ON ANILIST").fetchSemanticsNodes().size)
     }
@@ -144,7 +159,7 @@ class TvHomeWideTest : TvHomeFixture() {
         openHome(queueWith("1" to TitleDifficulty(2.7, 9, null, null)))
         press(DOWN)
         waitForCard("Frieren")
-        press(DOWN)
+        press(DOWN, DOWN)
         assertEquals("Frieren", focused())
         val tags = rule.onAllNodes(SemanticsMatcher("a percent tag") { n ->
             n.config.getOrNull(SemanticsProperties.Text)?.any { Regex("""\d+%""").matches(it.text) } == true
@@ -158,11 +173,11 @@ class TvHomeWideTest : TvHomeFixture() {
         openHome()
         press(DOWN)
         waitForCard("Frieren")
-        press(DOWN)
+        press(DOWN, DOWN)
         rule.waitForIdle()
         val heroBottom = rule.density.run { rowsTop(false).toPx() }
         rule.onAllNodesWithText("WATCHING ON ANILIST").fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot.let { assert(it.top >= heroBottom) { "heading at ${it.top}" } }
-        press(DOWN)
+        press(DOWN, DOWN)
         rule.waitForIdle()
         rule.onAllNodesWithText("PLANNING ON ANILIST").fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot.let { assert(it.top >= heroBottom) { "heading at ${it.top}" } }
     }

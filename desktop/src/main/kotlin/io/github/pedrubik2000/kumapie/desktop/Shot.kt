@@ -60,6 +60,7 @@ fun shot(args: Array<String>) = runBlocking {
         "setup-pair" to { SetupScreen(settings, 0, stage0 = 1) },
         "setup-main" to { SetupScreen(settings, 0, stage0 = 2, from0 = "Living room tablet") },
         "setup-copied" to { remember { Onboarding.markCopied(settings.prefs, setOf(Onboarding.WATCHING, Onboarding.REVIEW, Onboarding.SHOWS, Onboarding.SOURCES)) }; SetupScreen(settings, 5, from0 = "Living room tablet") },
+        "setup-main-copied" to { remember { Onboarding.markCopied(settings.prefs, setOf(Onboarding.WATCHING, Onboarding.REVIEW, Onboarding.SHOWS, Onboarding.SOURCES)) }; SetupScreen(settings, 0, stage0 = 2, from0 = "Living room tablet") },
         "setup-all-set" to { SetupScreen(settings, 7) },
         "settings-addons" to @Composable { SettingsScreen("sources", "addons") },
         *SECTIONS.map { (key, _) -> "settings-$key" to @Composable { SettingsScreen(key) } }.toTypedArray(),

@@ -209,6 +209,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     var screen by remember { mutableStateOf(first) }
     var hidden by remember { mutableStateOf(ContinueHidden.read(settings.prefs, "")) }
     LaunchedEffect(Setup.open, settings.anilist) { if (!Setup.open) anilistLists(settings) { mines = it } }
+    LaunchedEffect(Setup.goto) { if (Setup.goto != null) screen = Screen.Tabbed(Tab.SETTINGS) }
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
     LaunchedEffect(Unit) { PcUpdate.check(settings.prefs) }
     val playing = screen is Screen.Stream
@@ -247,7 +248,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                         Tab.DISCOVER -> DiscoverScreen(addons, settings, mines) { open(it, Tab.DISCOVER) }
                         Tab.REVIEW -> ReviewScreen()
                         Tab.STATS -> StatsScreen()
-                        Tab.SETTINGS -> SettingsScreen()
+                        Tab.SETTINGS -> SettingsScreen(remember { Setup.goto.also { Setup.goto = null } } ?: SECTIONS.first().first)
                     }
                     is Screen.StreamTitle -> StreamTitlePage(addons, settings, s.title, onBack = { screen = Screen.Tabbed(s.from) }) { screen = Screen.Stream(it, s) }
                     else -> Unit

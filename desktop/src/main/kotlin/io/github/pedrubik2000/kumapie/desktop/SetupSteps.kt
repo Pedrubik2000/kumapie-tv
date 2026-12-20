@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -99,12 +101,10 @@ internal fun WatchingStep(settings: Settings) {
 
 @Composable
 internal fun ReviewStep(settings: Settings) {
-    val imported = KnownSources.imported.size
-    Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Choice(tr("Jiten"), tr("Words you marked as known on Jiten"), if (settings.prefs.contains(KnownSources.JITEN_KEY)) tr("Chosen") else tr("Not set"), null)
-        Choice(tr("Known words list"), tr("A file of words you know"), if (imported > 0) tr("%d words", imported) else tr("None"), null)
-        Choice(tr("Count words from Anki"), tr("Reads decks from Anki on this PC"), if (settings.prefs.getBoolean(KnownSources.ANKI_ON, false)) tr("On") else tr("Off"), null)
-        Line(tr("Change these in Settings › Review."), Look.mono, Modifier.padding(start = 20.dp, top = 8.dp))
+    Column(Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        CardsToRows()
+        JitenRows(settings)
+        KnownWordsRows(settings)
     }
 }
 

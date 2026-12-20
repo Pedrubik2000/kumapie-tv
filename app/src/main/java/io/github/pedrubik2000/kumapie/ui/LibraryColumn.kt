@@ -49,7 +49,7 @@ internal fun picksLabel(p: ChipPicks): String = if (!p.any) tr("Any") else listO
 @Composable
 internal fun LibraryColumn(all: List<Mine>, list: LibraryList, filters: LibraryFilters, entry: FocusRequester, toGrid: FocusRequester?,
                            toRail: () -> FocusRequester, onList: (LibraryList) -> Unit, onFilters: (LibraryFilters) -> Unit, picker: PickerLinks, modifier: Modifier,
-                           onLogin: (() -> Unit)? = null) {
+                           onLogin: (() -> Unit)? = null, onFolder: (() -> Unit)? = null) {
     val counts = remember(all) { LibraryList.entries.associateWith { it.of(all).size } }
     val sides = Modifier.fillMaxWidth().focusProperties { toGrid?.let { right = it }; left = toRail() }
     var text by remember { mutableStateOf(filters.query) }
@@ -57,8 +57,10 @@ internal fun LibraryColumn(all: List<Mine>, list: LibraryList, filters: LibraryF
         TvTextField(text, { text = it }, onDone = { onFilters(filters.copy(query = text.trim())) },
             sides.onFocusChanged { if (!it.isFocused && text.trim() != filters.query) onFilters(filters.copy(query = text.trim())) }, placeholder = tr("Search my %d titles", all.size))
         if (onLogin != null) Section(tr("In kumapie"))
+        val folderFirst = onFolder != null && all.isEmpty()
+        if (onFolder != null) ListRow(tr("My folder"), null, false, onFolder, if (folderFirst) sides.focusRequester(entry) else sides, false)
         (if (onLogin == null) LibraryList.entries else LOCAL_LISTS).forEach { l ->
-            ListRow(l.label(), counts.getValue(l), l == list, { onList(l) }, sides.then(if (l == list) Modifier.focusRequester(entry) else Modifier), toGrid != null)
+            ListRow(l.label(), counts.getValue(l), l == list, { onList(l) }, if (l == list && !folderFirst) sides.focusRequester(entry) else sides, toGrid != null)
         }
         Section(tr("Filters").uppercase())
         FilterRow(tr("Sort"), filters.sort.label(), sides, { by -> onFilters(filters.copy(sort = filters.sort.step(by))) })

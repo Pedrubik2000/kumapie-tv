@@ -168,7 +168,8 @@ private fun SourcesStep(settings: Settings, nav: StepNav) {
             val g = Startup.rdCheck(settings, failed)
             if (g == RdGate.UNREACHABLE) failed++
             said = Startup.rdSay(g)
-            if (g.mayFinish) nav.advance(Onboarding.SOURCES)
+            if (g.mayFinish && Startup.jimakuRejected(settings)) said = Startup.jimakuSay()
+            else if (g.mayFinish) nav.advance(Onboarding.SOURCES)
         }
     })
 }

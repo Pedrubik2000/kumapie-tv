@@ -101,7 +101,16 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
     val (dictionaries, splitter) = lookupFacts()
     val facts = SetupFacts(dictionaries, splitter, anilist, rd, torrents, folder != null, jimaku)
     val key = if (step < ALL_SET) STEPS[step] else ""
-    fun go(d: Int) { step += d }
+    var said by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun go(d: Int) { step += d; said = "" }
+    fun next() {
+        if (key != Onboarding.SOURCES || !facts.streaming) return go(1)
+        scope.launch {
+            said = tr("Checking with %s…", "Jimaku")
+            if (jimakuRefuses(settings.jimakuKey)) said = tr("%1\$s didn't accept this key. Copy it again from %2\$s.", "Jimaku", "jimaku.cc > Account") else go(1)
+        }
+    }
     val title = if (step == ALL_SET) tr("You're ready to watch.") else titleOf(key, stage)
     val sub = if (step == ALL_SET) tr("Change any of this later in Settings.") else subOf(key, stage)
     Column(Modifier.fillMaxSize().padding(horizontal = 150.dp).padding(top = 70.dp, bottom = 110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -151,10 +160,11 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
             if (step == ALL_SET) Button(tr("Start watching"), primary = true, modifier = Modifier.padding(vertical = 4.dp), onClick = onDone)
             else if (step > 0) {
                 if (key !in Onboarding.FORCED) Button(tr("Later")) { go(1) }
-                if (canContinue(key, facts)) Button(tr("Continue"), primary = true, modifier = Modifier.padding(vertical = 4.dp)) { go(1) }
+                if (canContinue(key, facts)) Button(tr("Continue"), primary = true, modifier = Modifier.padding(vertical = 4.dp)) { next() }
             }
         }
         if (step > 0 && step < ALL_SET && !canContinue(key, facts)) Line(missing(key, facts), Look.mono, Modifier.padding(top = 12.dp))
+        else if (said.isNotEmpty()) Line(said, Look.mono, Modifier.padding(top = 12.dp))
         else if (step > 0 && DictsCopy.line.isNotEmpty()) Line(DictsCopy.line, Look.mono, Modifier.padding(top = 12.dp))
     }
 }

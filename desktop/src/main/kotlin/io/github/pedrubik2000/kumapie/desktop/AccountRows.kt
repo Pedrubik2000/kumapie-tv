@@ -118,7 +118,7 @@ internal fun JimakuRows(settings: Settings, primary: Boolean = true, onChange: (
 
 private const val JIMAKU_ACCOUNT = "https://jimaku.cc/account"
 
-private suspend fun jimakuRefuses(key: String): Boolean = withContext(Dispatchers.IO) {
+internal suspend fun jimakuRefuses(key: String): Boolean = withContext(Dispatchers.IO) {
     runCatching {
         val c = URI("https://jimaku.cc/api/entries/search?query=a").toURL().openConnection() as HttpURLConnection
         c.setRequestProperty("Authorization", key)

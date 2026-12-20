@@ -73,7 +73,8 @@ internal fun SourcesPage(settings: Settings, caption: String, onContinue: () -> 
             val g = Startup.rdCheck(settings, failed)
             if (g == RdGate.UNREACHABLE) failed++
             said = Startup.rdSay(g)
-            if (g.mayFinish) onContinue()
+            if (g.mayFinish && streaming && Startup.jimakuRejected(settings)) said = Startup.jimakuSay()
+            else if (g.mayFinish) onContinue()
         }
     }, null, enabled = need.isEmpty())
 }

@@ -1,6 +1,9 @@
 package io.github.pedrubik2000.kumapie.lang
 
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.data.Gate
+import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.RdGate
 import io.github.pedrubik2000.kumapie.data.Startup
 import io.github.pedrubik2000.kumapie.update.Updater
@@ -58,5 +61,16 @@ class StartupTest {
         assertEquals(release, Startup.update(debug = false) { asked++; release })
         assertEquals(1, asked)
         assertNull(Startup.update(debug = false) { error("offline") })
+    }
+
+    @Test fun aKeyJimakuRefusesStopsTheSetupButNoAnswerLetsItThrough() = runBlocking {
+        fun settings(key: String) = Settings(object : ContextWrapper(null) {
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = SetupBundleTest.Prefs(mapOf("jimaku_key" to key))
+        })
+        assertTrue(Startup.jimakuRejected(settings("k")) { "rejected" })
+        assertFalse(Startup.jimakuRejected(settings("k")) { "offline" })
+        assertFalse(Startup.jimakuRejected(settings("k")) { "http 500" })
+        assertFalse(Startup.jimakuRejected(settings("k")) { "ok" })
+        assertFalse(Startup.jimakuRejected(settings("")) { "rejected" })
     }
 }

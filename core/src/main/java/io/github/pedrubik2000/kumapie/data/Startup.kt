@@ -45,6 +45,11 @@ object Startup {
         return rdGate(false, key, check(key), failed)
     }
 
+    suspend fun jimakuRejected(settings: Settings, check: suspend (String) -> String = { checkKey(KeyService.JIMAKU, it) }): Boolean =
+        !proof(settings.addons) && settings.jimakuKey.isNotBlank() && check(settings.jimakuKey) == "rejected"
+
+    fun jimakuSay(): String = tr("%1\$s didn't accept this key. Copy it again from %2\$s.", KeyService.JIMAKU.label, KeyService.JIMAKU.where)
+
     fun rdSay(g: RdGate): String = when (g) {
         RdGate.MISSING -> tr("Real-Debrid key missing: no video will play. Get yours at real-debrid.com/apitoken.")
         RdGate.REJECTED -> tr("%1\$s didn't accept this key. Copy it again from %2\$s.", KeyService.REAL_DEBRID.label, KeyService.REAL_DEBRID.where)

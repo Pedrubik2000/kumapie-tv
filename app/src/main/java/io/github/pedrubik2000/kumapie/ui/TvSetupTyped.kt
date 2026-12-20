@@ -35,7 +35,7 @@ internal fun TypedSources(settings: Settings, modifier: Modifier = Modifier, onS
     var rd by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(settings.rdToken) }
     var torrents by remember { mutableStateOf(settings.torrents) }
-    RdLoginRow(settings, modifier, onSaved = { saved = settings.rdToken; onSaved() })
+    RdLoginRow(settings, saved, modifier, onSaved = { saved = settings.rdToken; onSaved() })
     TextRow(tr("Real-Debrid token"), maskKey(saved).ifEmpty { tr("Or type it with the remote") }, rd, { rd = it }, tr("Save")) {
         if (rd.isNotBlank()) {
             settings.setSources(kitsu = settings.addons.isEmpty() || Addons.KITSU in settings.addons,

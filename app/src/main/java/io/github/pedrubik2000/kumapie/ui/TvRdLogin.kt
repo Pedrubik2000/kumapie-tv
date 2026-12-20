@@ -28,12 +28,12 @@ import java.net.URL
 import java.net.URLEncoder
 
 @Composable
-internal fun RdLoginRow(settings: Settings, modifier: Modifier = Modifier, onSaved: () -> Unit) {
+internal fun RdLoginRow(settings: Settings, token: String, modifier: Modifier = Modifier, onSaved: () -> Unit) {
     val scope = rememberCoroutineScope()
     var device by remember { mutableStateOf<RdAuth.Device?>(null) }
     var said by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
-    var logged by remember { mutableStateOf((RdAccount.state(settings) == RdAccount.State.OURS)) }
+    var logged by remember(token) { mutableStateOf(RdAccount.state(settings) == RdAccount.State.OURS) }
     if (logged) return SetRow("Real-Debrid", tr("Logged in: videos come from Real-Debrid"), modifier) { SetPill(tr("Logged in"), it) }
     ActionRow(tr("Log in with Real-Debrid"), tr("Shows a code to type at real-debrid.com/device, on your phone or computer"),
         if (device != null) tr("Waiting…") else tr("Log in"), modifier) {

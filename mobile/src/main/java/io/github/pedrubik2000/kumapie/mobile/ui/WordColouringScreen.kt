@@ -119,7 +119,7 @@ internal fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, 
 }
 
 @Composable
-internal fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Settings, title: String = tr("This device")) {
+internal fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Settings, title: String = tr("This device"), alone: Boolean = false) {
     val context = LocalContext.current
     ColourCaption(title, Modifier.padding(top = 8.dp))
     var answers by remember { mutableStateOf(ColourDevice.answers(settings)) }
@@ -131,6 +131,7 @@ internal fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Sett
         if (android.os.Build.VERSION.SDK_INT < 37 || context.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED) go()
         else { then = go; lan.launch(p) }
     }
+    androidx.compose.runtime.LaunchedEffect(alone) { if (alone && !answers) serve() }
     var confirmStop by remember { mutableStateOf(false) }
     ColourRadioCard(!answers, tr("Sync with a main server"), tr("Known words and new cards come from the main kumapie on the home Wi-Fi")) {
         if (answers) confirmStop = true

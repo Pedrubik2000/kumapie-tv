@@ -54,7 +54,7 @@ internal fun SourcesPage(library: Library, caption: String, onContinue: () -> Un
         SourcesRule.Need.NONE -> ""
     }
     PageHead(caption, tr("Video sources"), tr("Real-Debrid (paid) or torrents on this device stream the files Torrentio finds; My folder plays the videos you already have; Jimaku brings the Japanese subtitles."))
-    RdCodeLogin(settings) { rd = it }
+    RdCodeLogin(settings, rd) { rd = it }
     TextCaps(tr("Open real-debrid.com"), { open("https://real-debrid.com/apitoken") })
     KeyField(rd, { rd = it; settings.rdToken = it }, tr("Real-Debrid token"), KeyService.REAL_DEBRID)
     Row(Modifier.fillMaxWidth().background(block(6)).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

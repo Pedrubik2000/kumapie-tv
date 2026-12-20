@@ -17,6 +17,6 @@ internal fun TvMainRole(settings: Settings, caption: String, from: String, copie
         else -> tr("This is my first device")
     }
     TvStepHeader(caption, tr("Which device is the main one?"), said)
-    TvDevicePick(settings)
+    TvDevicePick(settings, alone = peer == null)
     StepFoot(tr("Continue") + " ›", focus, onContinue)
 }

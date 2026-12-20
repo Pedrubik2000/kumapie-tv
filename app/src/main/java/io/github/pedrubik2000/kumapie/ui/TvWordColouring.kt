@@ -126,7 +126,7 @@ internal fun TvColourCard(colours: Boolean, focus: FocusRequester, onColours: (B
 }
 
 @Composable
-internal fun TvDevicePick(settings: Settings) {
+internal fun TvDevicePick(settings: Settings, alone: Boolean = false) {
     val context = LocalContext.current
     var answers by remember { mutableStateOf(ColourDevice.answers(settings)) }
     var confirmStop by remember { mutableStateOf(false) }
@@ -134,6 +134,7 @@ internal fun TvDevicePick(settings: Settings) {
     val serverFocus = remember { FocusRequester() }
     var refocus by remember { mutableIntStateOf(0) }
     var toSync by remember { mutableStateOf(false) }
+    LaunchedEffect(alone) { if (alone && !answers) { answers = true; ColourDevice.setAnswers(context, settings, true) } }
     LaunchedEffect(refocus) { if (refocus > 0) runCatching { (if (toSync) syncFocus else serverFocus).requestFocus() } }
     TvCaption(tr("This device"), Modifier.padding(top = 6.dp))
     TvRadioCard(!answers, tr("Sync with a main server"), tr("Known words and new cards come from the main kumapie on the home Wi-Fi"), Modifier.focusRequester(syncFocus)) {

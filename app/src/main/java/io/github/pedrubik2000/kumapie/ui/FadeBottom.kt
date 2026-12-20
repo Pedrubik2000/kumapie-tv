@@ -19,3 +19,11 @@ internal fun Modifier.fadeBottom(height: Dp, scroll: ScrollState): Modifier = gr
     drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
         topLeft = Offset(0f, size.height - h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
 }
+
+internal fun Modifier.fadeTopScrolled(height: Dp, scroll: ScrollState): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    if (!scroll.canScrollBackward) return@drawWithContent
+    val h = height.toPx()
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h),
+        topLeft = Offset.Zero, size = Size(size.width, h), blendMode = BlendMode.DstIn)
+}

@@ -27,7 +27,7 @@ internal fun TvStepPage(modifier: Modifier, content: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     Column(modifier) {
         StepHeaderHost(header)
-        Column(Modifier.weight(1f).padding(bottom = rememberHintRoom() + 8.dp).fadeBottom(28.dp, scroll).verticalScroll(scroll).padding(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 32.dp),
+        Column(Modifier.weight(1f).padding(top = 8.dp, bottom = rememberHintRoom() + 8.dp).fadeTopScrolled(40.dp, scroll).fadeBottom(28.dp, scroll).verticalScroll(scroll).padding(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             CompositionLocalProvider(LocalStepHeader provides header) { content() }
         }

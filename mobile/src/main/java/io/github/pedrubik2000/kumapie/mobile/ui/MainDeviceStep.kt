@@ -83,7 +83,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, settings: Settings, host: Coro
                 scope.launch { flow.look() }
             }
             is Phase.Waiting -> WaitingHub(shown)
-            is Phase.Done -> { DoneCard(shown, settings.prefs); ColourDevicePick(settings, tr("Which device is the main one?")) }
+            is Phase.Done -> { DoneCard(shown, settings.prefs); ColourDevicePick(settings, tr("Which device is the main one?"), alone = io.github.pedrubik2000.kumapie.lang.ColourDevice.peerName(settings) == null) }
             is Phase.Ready -> Unit
         }
         val target = if (typing) typed.trim().takeIf { it.isNotEmpty() }?.let { Hub("", it) } else (shown as? Phase.Pick)?.hubs?.firstOrNull { it.address == (picked ?: shown.auto) }

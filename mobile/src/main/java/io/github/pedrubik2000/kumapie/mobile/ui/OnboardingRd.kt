@@ -27,13 +27,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun RdCodeLogin(settings: Settings, onToken: (String) -> Unit) {
+internal fun RdCodeLogin(settings: Settings, token: String, onToken: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var device by remember { mutableStateOf<RdAuth.Device?>(null) }
     var said by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
-    var done by remember { mutableStateOf((RdAccount.state(settings) == RdAccount.State.OURS)) }
+    var done by remember(token) { mutableStateOf(RdAccount.state(settings) == RdAccount.State.OURS) }
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     val d = device
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

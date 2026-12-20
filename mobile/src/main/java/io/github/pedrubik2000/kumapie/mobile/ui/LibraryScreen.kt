@@ -192,10 +192,18 @@ private fun Filters(inList: List<Mine>, f: LibraryFilters, onFilters: (LibraryFi
     }, keepOpen = true)
     Chip(tr("Year"), f.year.takeIf { it != YearBand.ANY }?.label(), YearBand.entries.map { it.label() to { onFilters(f.copy(year = it)) } })
     Chip(tr("Airing"), f.airing.takeIf { it != AiringBand.ANY }?.label(), AiringBand.entries.map { it.label() to { onFilters(f.copy(airing = it)) } })
-    Chip(tr("Difficulty"), f.limit.takeIf { it > 0 }?.let(::limitLabel), (0..LIMIT_MAX).map { limitLabel(it) to { onFilters(f.copy(limit = it)) } })
+    DifficultyChip(f.limit) { onFilters(f.copy(limit = it)) }
+    Chip(tr("Show only"), tr("In progress").takeIf { f.inProgress }, listOf(
+        tr("All") to { onFilters(f.copy(inProgress = false)) },
+        tr("In progress") to { onFilters(f.copy(inProgress = true)) },
+    ))
     if (f.active) Text(tr("Clear").uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = 0.08.em,
         modifier = Modifier.clickable { onFilters(LibraryFilters(sort = f.sort)) }.padding(horizontal = 14.dp, vertical = 12.dp))
 }
+
+@Composable
+internal fun DifficultyChip(limit: Int, onLimit: (Int) -> Unit) =
+    Chip(tr("Difficulty"), limit.takeIf { it > 0 }?.let(::limitLabel), (0..LIMIT_MAX).map { limitLabel(it) to { onLimit(it) } })
 
 @Composable
 private fun Chip(name: String, value: String?, options: List<Pair<String, () -> Unit>>, keepOpen: Boolean = false) {

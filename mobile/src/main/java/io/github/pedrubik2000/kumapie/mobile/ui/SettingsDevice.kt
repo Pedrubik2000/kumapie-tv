@@ -32,6 +32,7 @@ const val ISSUES = "https://github.com/Pedrubik2000/kumapie-tv/issues"
 internal fun DeviceSection(library: Library, onUpdate: (Updater.Release) -> Unit) {
     Part("Language and look")
     MenuLanguage(library.settings)
+    AccentPicker(library.settings)
     val cardsTo = rememberCardsTo(library)
     if (!cardsTo) { Part("Storage"); CardStorageSection(library) }
     Part("Phone and tablet")

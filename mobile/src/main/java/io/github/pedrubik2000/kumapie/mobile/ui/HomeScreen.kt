@@ -256,7 +256,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
     val shelves = @Composable { inset: Dp, width: Dp -> AniListRows(mines, inset, width, onMine) }
     val resume = @Composable {
         val (s, e) = going[0]
-        ResumeCard(s.poster, s, e, { onHold(ContinuePick(s, e)) }) { onPlay(s, e) }
+        ResumeCard(phonePicture(s, s.poster), s, e, { onHold(ContinuePick(s, e)) }) { onPlay(s, e) }
     }
 
     if (wide) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
@@ -282,15 +282,20 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.width(cardWidth)) { resume() }
-            going.drop(1).forEach { (s, e) -> Tile(s.poster, s, e, Modifier.fillMaxWidth().padding(horizontal = 16.dp), { onHold(ContinuePick(s, e)) }) { onPlay(s, e) } }
+            going.drop(1).forEach { (s, e) -> Tile(phonePicture(s, s.poster), s, e, Modifier.fillMaxWidth().padding(horizontal = 16.dp), { onHold(ContinuePick(s, e)) }) { onPlay(s, e) } }
         }
         }
         Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState())) { shelves(16.dp, posterWidth(true)) }
     } } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (going.isNotEmpty()) item(key = "resume") { going[0].let { (s, e) -> PhoneHero(art(library, s, e), s, e, { onShow(s) }, { onPlay(s, e) }, { onHold(ContinuePick(s, e)) }, phoneTop, header) } }
+        if (going.isNotEmpty()) item(key = "resume") {
+            val (s, e) = going.first()
+            val automatic = art(library, s, e)
+            PhoneHero(phonePicture(s, automatic), s, e, { onShow(s) }, { onPlay(s, e) },
+                { onHold(ContinuePick(s, e, automatic = automatic)) }, phoneTop, header)
+        }
         else item(key = "card") { Box(Modifier.padding(start = 18.dp, top = 12.dp)) { header() } }
         if (going.size > 1) item(key = "going") {
-            PhoneGoing(going.drop(1).map { (s, e) -> Triple(s.poster, s, e) }, going.size, onPlay) { s, e -> onHold(ContinuePick(s, e)) }
+            PhoneGoing(going.drop(1).map { (s, e) -> Triple(phonePicture(s, s.poster), s, e) }, going.size, onPlay) { s, e -> onHold(ContinuePick(s, e)) }
         }
         item(key = "shelves") { shelves(16.dp, posterWidth(false)) }
     }

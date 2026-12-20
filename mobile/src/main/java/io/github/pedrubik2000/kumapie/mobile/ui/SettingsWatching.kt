@@ -61,7 +61,7 @@ internal fun ChargingSwitch() {
 
 @Composable
 internal fun BlockSwitch(text: String, read: () -> Boolean, write: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().background(block(6)).padding(start = 12.dp)) { SwitchRow(text, read, write) }
+    Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp)) { SwitchRow(text, read, write) }
 
 @Composable
 internal fun StepRow(label: String, options: List<String>, index: () -> Int, shown: (() -> String)? = null, pick: (Int) -> Unit) {

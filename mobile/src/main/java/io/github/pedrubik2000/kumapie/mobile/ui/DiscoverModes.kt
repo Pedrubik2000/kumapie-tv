@@ -101,11 +101,9 @@ internal fun DiscoverFrame(mode: DiscoverMode, onMode: (DiscoverMode) -> Unit, o
     if (wide()) Column(Modifier.fillMaxSize().background(Colors.background)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Discover").uppercase(), color = Colors.text, fontFamily = LookFonts.caps, fontWeight = FontWeight.Medium, fontSize = 22.sp, letterSpacing = 0.14.em, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (browsing) search(Modifier.width(240.dp))
-                DiscoverSegments(mode, onMode, Modifier.width(300.dp))
-            }
+            DiscoverSegments(mode, onMode, Modifier.width(300.dp))
         }
+        if (browsing) search(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp))
         body(Modifier.weight(1f).fillMaxWidth())
     } else Scaffold(containerColor = Colors.background, topBar = { DiscoverHeader(onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {

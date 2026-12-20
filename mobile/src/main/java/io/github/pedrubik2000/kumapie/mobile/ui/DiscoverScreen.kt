@@ -88,17 +88,34 @@ fun DiscoverScreen(library: Library, onWatch: (Map<String, String>) -> Unit, onB
     BackHandler { if (mode == DiscoverMode.BROWSE && searched.isNotEmpty()) { searched = ""; query = "" } else onBack() }
     val switch = { to: DiscoverMode -> pick.modeChanged(mode, to); if (to != DiscoverMode.BROWSE) { searched = ""; query = "" }; mode = to; library.settings.saveDiscoverMode(to) }
     val wide = wide()
-    val search = @Composable { m: Modifier -> DiscoverSearch(query, { query = it }, { searched = query.trim() }, m) }
+    var limit by remember { mutableStateOf(library.settings.browseLimit) }
+    val search = @Composable { m: Modifier ->
+        val changeLimit = { value: Int -> limit = value; library.settings.browseLimit = value }
+        val field = @Composable { modifier: Modifier -> DiscoverSearch(query, { query = it }, { searched = query.trim() }, modifier) }
+        if (wide) Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            field(Modifier.weight(1f))
+            DifficultyChip(limit, changeLimit)
+        } else Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            field(Modifier.fillMaxWidth())
+            DifficultyChip(limit, changeLimit)
+        }
+    }
     val body = @Composable { m: Modifier ->
         Box(m) {
-            val list = found
-            val board = rows
+            val searching = searched.isNotEmpty()
+            val results = found.takeIf { searching }
+            val shelves = rows.takeUnless { searching }
+            val accepts = if (limit == 0) null else browseFilter(limit, results ?: shelves.orEmpty().flatMap { it.second })
+            val list = if (accepts == null) results else results?.filter(accepts)
+            val board = if (accepts == null) shelves else shelves?.mapNotNull { (name, items) ->
+                items.filter(accepts).takeIf { it.isNotEmpty() }?.let { name to it }
+            }
             val top = if (wide) 16.dp else 12.dp
             when {
                 error != null -> Box(Modifier.padding(top = top)) { Message(error!!) }
                 searched.isNotEmpty() && list == null || searched.isEmpty() && board == null ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Colors.accent) }
-                searched.isNotEmpty() && list!!.isEmpty() -> NothingFound(tr("Nothing found"), Modifier.padding(top = top))
+                list?.isEmpty() == true || board?.isEmpty() == true -> NothingFound(tr("Nothing found"), Modifier.padding(top = top))
                 searched.isNotEmpty() -> LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(list!!.distinctBy { it.id }, key = { it.id }) { f -> PosterCard(f, Modifier.fillMaxWidth()) { open = f } }

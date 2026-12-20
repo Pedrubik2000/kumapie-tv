@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import io.github.pedrubik2000.kumapie.data.Backdrops
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Show
@@ -57,9 +60,28 @@ internal fun heroArt(library: Library, s: Show, e: Episode): Any? {
 }
 
 @Composable
+internal fun phonePicture(show: Show, fallback: Any?): Any? {
+    val context = LocalContext.current
+    return remember(show.id, PicturePreview.version) { Backdrops.chosen(context, show.id) } ?: fallback
+}
+
+@Composable
 internal fun PictureBand(p: ContinuePick, library: Library, onDone: () -> Unit) {
     val context = LocalContext.current
     val pick = rememberPicturePick(p.show, p.episode, library.discovery)
+    if (!wide()) return AccentSheet(onDone) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            CapsLabel(tr("Change picture"))
+            Text(p.show.shown, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AsyncImage(if (pick.at == 0) p.automatic else pick.current?.url, null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(144.dp))
+            Flipper(pick)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                LookButton(onDone) { CapsText(tr("Cancel")) }
+                LookButton({ pick.save(context); onDone() }, enabled = pick.current != null, primary = true) { CapsText(tr("Use this")) }
+            }
+        }
+    }
     BackHandler(onBack = onDone)
     Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) {}) {
         Column(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding()) {

@@ -5,7 +5,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -145,14 +147,19 @@ internal fun PopupSize(settings: Settings) {
         local(v)
         scope.launch(Dispatchers.IO) { HdSync.setPopupOption(option, v) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Max width"), fontSize = 14.sp)
-        LookTextField(w, { v -> w = v.filter(Char::isDigit).take(4); save(w, WIDE, "popupWidthPx") { settings.popupWidth = it } },
-            singleLine = true, isError = w.toIntOrNull() !in WIDE, modifier = Modifier.width(80.dp))
-        Text(tr("height"), fontSize = 14.sp)
-        LookTextField(h, { v -> h = v.filter(Char::isDigit).take(4); save(h, TALL, "popupHeightPx") { settings.popupHeight = it } },
-            singleLine = true, isError = h.toIntOrNull() !in TALL, modifier = Modifier.width(80.dp))
-        Text("dp", fontSize = 14.sp)
+    FlowRow(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Max width"), fontSize = 14.sp)
+            LookTextField(w, { v -> w = v.filter(Char::isDigit).take(4); save(w, WIDE, "popupWidthPx") { settings.popupWidth = it } },
+                singleLine = true, isError = w.toIntOrNull() !in WIDE, modifier = Modifier.width(80.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("height"), fontSize = 14.sp)
+            LookTextField(h, { v -> h = v.filter(Char::isDigit).take(4); save(h, TALL, "popupHeightPx") { settings.popupHeight = it } },
+                singleLine = true, isError = h.toIntOrNull() !in TALL, modifier = Modifier.width(80.dp))
+            Text("dp", fontSize = 14.sp)
+        }
     }
     if (w.toIntOrNull() !in WIDE || h.toIntOrNull() !in TALL)
         Text(tr("Width 280 to 1200, height 200 to 900; until then the popup keeps its last size."), fontSize = 13.sp, color = Colors.unknown)

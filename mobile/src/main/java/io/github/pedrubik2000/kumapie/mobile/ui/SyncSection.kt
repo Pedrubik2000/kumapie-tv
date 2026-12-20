@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
@@ -84,13 +86,13 @@ internal fun SyncSection(settings: Settings) {
         settings.prefs.edit().putBoolean(DeviceSync.BACKGROUND, on).apply()
         if (on) SyncService.start(context) else SyncService.stop(context)
     }
-    Row(Modifier.fillMaxWidth().toggleable(answers, role = androidx.compose.ui.semantics.Role.Switch) { answer(it) }, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(answers, role = androidx.compose.ui.semantics.Role.Switch) { answer(it) }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("This device answers the others"), Modifier.weight(1f))
         LookSwitch(answers, null)
     }
     if (answers) {
         Text(tr("Its address: %1\$s:%2\$d", localAddress() ?: "?", DeviceSync.PORT), color = Colors.dim, fontSize = 14.sp)
-        Row(Modifier.fillMaxWidth().toggleable(background, role = androidx.compose.ui.semantics.Role.Switch) { keep(it) }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().toggleable(background, role = androidx.compose.ui.semantics.Role.Switch) { keep(it) }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Also while kumapie is closed (a notification; Wi-Fi only)"), Modifier.weight(1f))
             LookSwitch(background, null)
         }

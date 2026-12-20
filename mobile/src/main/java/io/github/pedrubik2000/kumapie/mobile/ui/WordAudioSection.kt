@@ -43,7 +43,7 @@ internal fun VoiceSection() {
     val sources = AudioSources.rows(order)
     Text(tr("Tried from the top. Long press the speaker to hear every recording."), fontSize = 12.sp, color = Colors.dim)
     sources.forEachIndexed { i, (id, on) ->
-        Row(Modifier.background(block(if (i % 2 == 0) 6 else 3)).padding(start = 12.dp),
+        Row(Modifier.background(block(if (i % 2 == 0) 6 else 3)).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(tr(AUDIO_SOURCE_NAMES.getValue(id)), fontSize = 15.sp, color = Colors.text, modifier = Modifier.weight(1f))
             IconButton(enabled = i > 0, onClick = { save(AudioSources.move(order, id, -1)) }) { Icon(Icons.Default.KeyboardArrowUp, tr("Up")) }

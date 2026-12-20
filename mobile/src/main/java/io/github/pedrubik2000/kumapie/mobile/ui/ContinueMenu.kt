@@ -56,7 +56,7 @@ import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.delay
 
-internal class ContinuePick(val show: Show, val episode: Episode, val anchor: Rect = Rect.Zero)
+internal class ContinuePick(val show: Show, val episode: Episode, val anchor: Rect = Rect.Zero, val automatic: Any? = show.poster)
 
 private const val REMOVED_MS = 5_000L
 
@@ -80,6 +80,7 @@ private class Above(val a: Rect, val minX: Int) : PopupPositionProvider {
 internal fun ContinueMenu(p: ContinuePick, wide: Boolean, onOpen: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit, onPicture: () -> Unit = {}, onSeries: (() -> Unit)? = null) {
     val sub = p.episode.number?.let { tr("Episode %d", it) } ?: p.episode.title
     if (!wide) return PhoneMoreSheet(listOfNotNull(Dest(Icons.Default.Info, tr("Open title page"), onOpen), Dest(Icons.Default.Delete, tr("Remove from Continue watching"), onRemove),
+        Dest(Icons.Default.Edit, tr("Change picture"), onPicture),
         onSeries?.let { Dest(Icons.Default.Download, tr("Download series"), it) }),
         onClose, p.show.shown + " · " + sub)
     val origin = remember { arrayOf(Offset.Zero) }

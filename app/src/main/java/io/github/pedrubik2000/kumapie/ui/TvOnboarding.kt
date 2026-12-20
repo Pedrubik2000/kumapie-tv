@@ -60,28 +60,37 @@ import io.github.pedrubik2000.kumapie.lang.LivePairing
 import io.github.pedrubik2000.kumapie.lang.Pairing
 
 @Composable
-fun TvOnboarding(settings: Settings, onDone: () -> Unit) = TvOnboarding(settings, LivePairing(LocalContext.current.applicationContext), onDone)
+fun TvOnboarding(settings: Settings, again: Boolean = false, onSettings: () -> Unit = {}, onDone: () -> Unit) =
+    TvOnboarding(settings, LivePairing(LocalContext.current.applicationContext), onDone, again, onSettings)
 
 @Composable
-internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Unit) {
+internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Unit, again: Boolean = false, onSettings: () -> Unit = {}) {
     val prefs = settings.prefs
     var changed by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf(Onboarding.next(Onboarding.done(prefs), true) ?: Onboarding.DEVICE) }
+    remember { if (again) prefs.edit().putStringSet(Onboarding.DONE, Onboarding.STEPS.toSet()).apply() }
+    var step by remember { mutableStateOf(if (again) Onboarding.SYNC else Onboarding.next(Onboarding.done(prefs), true) ?: Onboarding.DEVICE) }
+    var ready by remember { mutableStateOf(false) }
     var lang by remember { mutableStateOf(settings.menuLanguage) }
     remember(lang) { Tr.use(lang) }
-    val nav = remember { StepNav(settings, { step }, { step = it; changed++ }, onDone) }
+    val nav = remember { StepNav(settings, { step }, { step = it; changed++ }, { ready = true; changed++ }, again) }
     val first = Onboarding.STEPS.first()
-    Row(Modifier.fillMaxSize().onBackKey(enabled = step != first) { nav.back() }) {
-        SetupList(nav.items(step, changed), step) { step = it }
+    val back = { if (ready) ready = false else nav.back() }
+    Row(Modifier.fillMaxSize().onBackKey(enabled = step != first || ready) { back() }) {
+        SetupList(nav.items(if (ready) "" else step, changed), if (ready) "" else step) { step = it; ready = false }
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            key(step) { TvStepPage(Modifier.fillMaxSize()) { StepBody(settings, pairing, nav, step) { lang = it } } }
+            key(step, ready) {
+                TvStepPage(Modifier.fillMaxSize()) {
+                    if (ready) ReadyStep(settings, onStart = { Startup.onboard(prefs); onDone() }, onSettings = { Startup.onboard(prefs); onSettings() })
+                    else StepBody(settings, pairing, nav, step, again) { lang = it }
+                }
+            }
             HintBar()
         }
     }
-    BackHandler(enabled = step != first) { nav.back() }
+    BackHandler(enabled = step != first || ready) { back() }
 }
 
-internal class StepNav(val settings: Settings, val step: () -> String, val set: (String) -> Unit, val finish: () -> Unit) {
+internal class StepNav(val settings: Settings, val step: () -> String, val set: (String) -> Unit, val finish: () -> Unit, val again: Boolean = false) {
     private val prefs get() = settings.prefs
     val total = Onboarding.counted(true).size
 
@@ -92,8 +101,9 @@ internal class StepNav(val settings: Settings, val step: () -> String, val set: 
     fun advance(from: String) {
         Onboarding.markDone(prefs, from)
         val done = Onboarding.done(prefs)
-        val next = Onboarding.STEPS.dropWhile { it != from }.drop(1).firstOrNull { it !in done } ?: Onboarding.next(done, true)
-        if (next == null) { Startup.onboard(prefs); finish() } else set(next)
+        val after = Onboarding.STEPS.dropWhile { it != from }.drop(1)
+        val next = if (again) after.firstOrNull() else after.firstOrNull { it !in done } ?: Onboarding.next(done, true)
+        if (next == null) finish() else set(next)
     }
 
     fun back() { Onboarding.STEPS.let { s -> s.getOrNull(s.indexOf(step()) - 1)?.let(set) } }
@@ -106,6 +116,14 @@ internal class StepNav(val settings: Settings, val step: () -> String, val set: 
             .takeIf { it.isNotEmpty() }?.let { put(Onboarding.SOURCES, it.joinToString(", ")) }
         put(Onboarding.DEVICE, tr(accentPreset(settings.accent).name))
     }
+
+    fun copiedLines(): List<String> {
+        val detail = detail()
+        return Onboarding.list(emptySet(), Onboarding.copied(prefs), true).filter { it.state == Onboarding.State.COPIED && it.step != Onboarding.SYNC }
+            .map { it.label + (detail[it.step]?.let { d -> " · $d" } ?: "") }
+    }
+
+    fun copiedFrom(): String = prefs.getString(Onboarding.HUB, "").orEmpty()
 
     @Suppress("UNUSED_PARAMETER")
     fun items(current: String, changed: Int = 0) = Onboarding.list(Onboarding.done(prefs), Onboarding.copied(prefs), true, detail(), current, hub = prefs.getString(Onboarding.HUB, "").orEmpty())

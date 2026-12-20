@@ -137,6 +137,7 @@ internal fun DeviceSection(settings: Settings, first: FocusRequester, buttons: F
     ToggleRow(tr("Help screen and key hints"), tr("Shown on every screen"), help.value) { help.value = !help.value; settings.showHelp = help.value }
     Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CheckSetupRow(settings)
+        ActionRow(tr("Run setup again"), tr("Walk through the setup steps with your values. Nothing is unpaired or deleted"), tr("Run")) { SetupAgain.pending = true }
         UpdateRow(Modifier, onUpdate)
     }
     ExportRows()

@@ -5,10 +5,6 @@ import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.ui.LIMIT_MAX
 
-internal var Settings.browseLimit: Int
-    get() = prefs.getInt("discover_limit", 0).coerceIn(0, LIMIT_MAX)
-    set(v) = prefs.edit().putInt("discover_limit", v).apply()
-
 internal fun Found.browseKitsu(): String? = id.takeIf { it.startsWith("kitsu:") }?.removePrefix("kitsu:")?.takeIf { it.isNotEmpty() }
 
 internal fun Found.withinLimit(limit: Int, band: (String) -> Int?): Boolean =

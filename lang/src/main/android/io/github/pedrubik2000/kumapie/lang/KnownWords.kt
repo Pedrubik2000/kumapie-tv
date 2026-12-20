@@ -52,10 +52,9 @@ class KnownWords(val context: Context, private val settings: Settings, private v
                   val defMorphs: Map<Long, List<String>> = emptyMap())
     @Volatile var lastReading: Reading? = null
         private set
-    @Volatile private var marked: Set<String> = runCatching { markedFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }.toSet() }
-        .getOrDefault(emptySet())
+    private fun readMarked(): Set<String> = runCatching { markedFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
+    @Volatile private var marked: Set<String> = readMarked()
     private val imported: Set<String> get() = lists.words
-
     private var listsRead = markedFile.lastModified() to importedSources.stamp()
 
     fun reloadLists() {
@@ -63,8 +62,9 @@ class KnownWords(val context: Context, private val settings: Settings, private v
         val now = markedFile.lastModified() to importedSources.stamp()
         if (now == listsRead) return
         listsRead = now
-        marked = runCatching { markedFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
+        marked = readMarked()
         lists.reload()
+        if (!lock.isLocked) _status.value = describe()
     }
 
     val importedWords: Set<String> get() = imported

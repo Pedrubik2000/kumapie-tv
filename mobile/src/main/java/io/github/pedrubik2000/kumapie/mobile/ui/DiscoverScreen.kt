@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import io.github.pedrubik2000.kumapie.ui.browseLimit
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size

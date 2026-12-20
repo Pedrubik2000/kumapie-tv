@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import io.github.pedrubik2000.kumapie.ui.browseLimit
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText

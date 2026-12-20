@@ -57,6 +57,3 @@ internal fun Difficulty(limit: Int, pick: (Int) -> Unit) {
         (0..LIMIT_MAX).map { limitLabel(it) to { pick(it) } })
 }
 
-internal var Settings.browseLimit: Int
-    get() = prefs.getInt("discover_limit", 0).coerceIn(0, LIMIT_MAX)
-    set(v) = prefs.edit().putInt("discover_limit", v).apply()

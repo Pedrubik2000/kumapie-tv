@@ -85,10 +85,6 @@ internal fun browseLine(f: BrowseFilters, total: Int, v: BrowseView, expired: Bo
 internal fun BrowseFilters.eyebrow(): String =
     (tr("Browse") + " · " + (if (query.isNotBlank()) tr("Search") + ": " + query.trim() else tr("All anime"))).uppercase()
 
-internal var Settings.browseLimit: Int
-    get() = prefs.getInt("discover_limit", 0).coerceIn(0, LIMIT_MAX)
-    set(v) = prefs.edit().putInt("discover_limit", v).apply()
-
 internal fun browseActive(f: BrowseFilters): List<String> = listOfNotNull(
     tr("Search").takeIf { f.query.isNotBlank() }, tr("Genres").takeIf { f.genres.any }, tr("Tags").takeIf { f.tags.any }, tr("Format").takeIf { f.format != FormatBand.ANY },
     tr("Year").takeIf { f.year != YearBand.ANY }, tr("Airing").takeIf { f.airing != AiringBand.ANY }, tr("Episodes").takeIf { f.episodes != EpisodeBand.ANY },

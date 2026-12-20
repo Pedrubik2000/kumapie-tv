@@ -1,5 +1,6 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.ui.browseLimit
 import android.content.Context
 import com.sun.net.httpserver.HttpServer
 import io.github.pedrubik2000.kumapie.data.Backdrops

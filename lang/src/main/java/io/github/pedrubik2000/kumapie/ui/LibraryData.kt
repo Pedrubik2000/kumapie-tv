@@ -164,6 +164,10 @@ var Settings.library: LibraryFilters
         sort = LibrarySort.entries.getOrElse(prefs.getInt("library_sort", 0)) { LibrarySort.MINE })
     set(v) = prefs.edit().putBoolean("library_in_progress", v.inProgress).putInt("library_limit", v.limit).putInt("library_sort", v.sort.ordinal).apply()
 
+var Settings.browseLimit: Int
+    get() = prefs.getInt("discover_limit", 0).coerceIn(0, LIMIT_MAX)
+    set(v) = prefs.edit().putInt("discover_limit", v).apply()
+
 fun limitLabel(limit: Int): String = if (limit <= 0) tr("Any") else TitleDifficulty.labelOf(limit - 1)
 
 fun libraryView(all: List<Mine>, list: LibraryList, f: LibraryFilters, level: (String) -> TitleDifficulty?): LibraryView {

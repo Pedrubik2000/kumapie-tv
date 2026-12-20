@@ -22,6 +22,10 @@ class ColourJiten(private val known: KnownWords, private val scope: CoroutineSco
         private set
     var imported by mutableIntStateOf(known.importedCount())
         private set
+
+    init {
+        scope.launch { known.status.collect { if (!busy) imported = withContext(Dispatchers.Default) { known.importedCount() } } }
+    }
     var problem by mutableStateOf("")
         private set
     var confirming by mutableStateOf(false)

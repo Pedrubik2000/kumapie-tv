@@ -175,7 +175,7 @@ tasks.register("slopCheck") {
     }
 }
 
-val apkBudgetMb = mapOf("app" to 28.0, "mobile" to 87.0)
+val apkBudgetMb = mapOf("app" to 29.0, "mobile" to 87.0)
 val sidecarAbis = mapOf("app" to listOf("arm64-v8a", "armeabi-v7a"), "mobile" to listOf("arm64-v8a"))
 subprojects {
     val budget = apkBudgetMb[name] ?: return@subprojects

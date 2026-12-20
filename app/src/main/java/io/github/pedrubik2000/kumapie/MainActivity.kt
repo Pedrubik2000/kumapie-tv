@@ -165,7 +165,7 @@ private fun AloneScreens(settings: Settings, stack: androidx.compose.runtime.sna
     val homeMemory = remember { io.github.pedrubik2000.kumapie.ui.HomeMemory() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val aloneApi = remember(settings.addons) { io.github.pedrubik2000.kumapie.data.Addons(settings.addons, settings.prefs) }
-    LaunchedEffect(Unit) { io.github.pedrubik2000.kumapie.ui.moveAloneLang(settings); Tr.use(settings.menuLanguage) }
+    LaunchedEffect(Unit) { Tr.use(settings.menuLanguage) }
     StackEntry(stack.last()) { when (stack.last()) {
         Screen.Settings -> SettingsScreen(settings, aloneApi, stack.railNav(), onButtons = { stack.add(Screen.Buttons) },
             onUpdate = onUpdate)

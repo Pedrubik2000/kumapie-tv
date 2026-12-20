@@ -42,9 +42,9 @@ class TvWordColouringTest {
         rule.waitForIdle()
     }
 
-    private fun open(settings: Settings, onboarding: Boolean = false, onBack: () -> Unit = {}) {
+    private fun open(settings: Settings, onBack: () -> Unit = {}) {
         val language = TvMining.languages(RuntimeEnvironment.getApplication(), settings).japanese
-        rule.setContent { TvWordColouring(settings, language, onboarding, onBack, 4, 5, {}, {}) }
+        rule.setContent { TvWordColouring(settings, language, onBack) }
         rule.waitForIdle()
     }
 
@@ -119,18 +119,5 @@ class TvWordColouringTest {
         rule.onNodeWithText("Anki on your other devices").requestFocus()
         press(Key.DirectionCenter)
         rule.onNodeWithText("Turn on Anki on a phone, tablet or PC: its known words arrive here when it syncs.").assertExists()
-    }
-
-    @Test fun backLeavesAndInOnboardingNotNowMakesTheSubtitlesPlain() {
-        var backs = 0
-        val settings = Settings(RuntimeEnvironment.getApplication()).apply { plainWords = false }
-        open(settings, onboarding = true) { backs++ }
-        rule.onNodeWithText("Step 4 of 5 · Optional".uppercase()).assertExists()
-        rule.onNodeWithText("Not now").requestFocus()
-        press(Key.DirectionCenter)
-        assertEquals(true, settings.plainWords)
-        rule.onNodeWithText("‹ Back").requestFocus()
-        press(Key.DirectionCenter)
-        assertEquals(1, backs)
     }
 }

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,24 +20,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -56,7 +51,6 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.Onboarding
-import io.github.pedrubik2000.kumapie.data.RdGate
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Startup
 import io.github.pedrubik2000.kumapie.i18n.Tr
@@ -64,9 +58,6 @@ import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.DeviceSync
 import io.github.pedrubik2000.kumapie.lang.LivePairing
 import io.github.pedrubik2000.kumapie.lang.Pairing
-import kotlinx.coroutines.launch
-
-const val ALONE_LANG = "alone_lang"
 
 @Composable
 fun TvOnboarding(settings: Settings, onDone: () -> Unit) = TvOnboarding(settings, LivePairing(LocalContext.current.applicationContext), onDone)
@@ -75,7 +66,7 @@ fun TvOnboarding(settings: Settings, onDone: () -> Unit) = TvOnboarding(settings
 internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Unit) {
     val prefs = settings.prefs
     var changed by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf(Onboarding.next(Onboarding.done(prefs), Onboarding.copied(prefs), true) ?: Onboarding.DOWNLOADS) }
+    var step by remember { mutableStateOf(Onboarding.next(Onboarding.done(prefs), true) ?: Onboarding.DEVICE) }
     var lang by remember { mutableStateOf(settings.menuLanguage) }
     remember(lang) { Tr.use(lang) }
     val nav = remember { StepNav(settings, { step }, { step = it; changed++ }, onDone) }
@@ -83,12 +74,8 @@ internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Un
     Row(Modifier.fillMaxSize().onBackKey(enabled = step != first) { nav.back() }) {
         SetupList(nav.items(step, changed), step) { step = it }
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            key(step) {
-                if (step == Onboarding.COLOURING && step !in nav.viewOnly()) {
-                    TvWordColouring(settings, true, nav::back, nav.number(step), nav.total, { nav.advance(step) }, { nav.advance(step) })
-                } else TvStepPage(Modifier.fillMaxSize()) { StepBody(settings, pairing, nav, step, lang) { lang = it } }
-            }
-            if (step != Onboarding.COLOURING || step in nav.viewOnly()) HintBar()
+            key(step) { TvStepPage(Modifier.fillMaxSize()) { StepBody(settings, pairing, nav, step) { lang = it } } }
+            HintBar()
         }
     }
     BackHandler(enabled = step != first) { nav.back() }
@@ -100,20 +87,24 @@ internal class StepNav(val settings: Settings, val step: () -> String, val set: 
 
     fun number(s: String) = Onboarding.counted(true).indexOf(s) + 1
 
+    fun caption(s: String) = tr("Step %1\$d of %2\$d", number(s), total) + " · " + if (s in Onboarding.FORCED) tr("Needed") else tr("Optional")
+
     fun advance(from: String) {
         Onboarding.markDone(prefs, from)
-        val next = Onboarding.next(Onboarding.done(prefs), Onboarding.copied(prefs), true)
-        if (next == null || from == Onboarding.DOWNLOADS) { Startup.onboard(prefs); finish() } else set(next)
+        val done = Onboarding.done(prefs)
+        val next = Onboarding.STEPS.dropWhile { it != from }.drop(1).firstOrNull { it !in done } ?: Onboarding.next(done, true)
+        if (next == null) { Startup.onboard(prefs); finish() } else set(next)
     }
 
-    fun back() { (Onboarding.STEPS - Onboarding.POPUP).let { s -> s.getOrNull(s.indexOf(step()) - 1)?.let(set) } }
-
-    fun viewOnly(): Set<String> = Onboarding.copied(prefs) + (if (Onboarding.MAIN in Onboarding.done(prefs)) setOf(Onboarding.MAIN) else emptySet())
+    fun back() { Onboarding.STEPS.let { s -> s.getOrNull(s.indexOf(step()) - 1)?.let(set) } }
 
     private fun detail(): Map<String, String> = buildMap {
-        DeviceSync.with(settings)?.let { put(Onboarding.MAIN, it.name) }
-        if (settings.anilist.isNotBlank()) put(Onboarding.ANILIST, settings.anilist)
-        put(Onboarding.LANGUAGE, when (settings.menuLanguage) { "en" -> "English"; "es" -> "Español"; else -> tr("The TV's language") })
+        DeviceSync.with(settings)?.let { put(Onboarding.SYNC, tr("Paired with %s", it.name)) }
+        put(Onboarding.WATCHING, if (settings.plainWords) tr("Plain subtitles") else tr("Colours on"))
+        if (settings.anilist.isNotBlank()) put(Onboarding.SHOWS, settings.anilist)
+        listOfNotNull("Real-Debrid".takeIf { Startup.rdKey(settings.rdToken, settings.addons).isNotEmpty() }, tr("Torrents").takeIf { settings.torrents })
+            .takeIf { it.isNotEmpty() }?.let { put(Onboarding.SOURCES, it.joinToString(", ")) }
+        put(Onboarding.DEVICE, tr(accentPreset(settings.accent).name))
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -162,107 +153,6 @@ internal fun TvLink(text: String, modifier: Modifier = Modifier, onClick: () -> 
 }
 
 @Composable
-private fun StepBody(settings: Settings, pairing: Pairing, nav: StepNav, step: String, lang: String, onLang: (String) -> Unit) {
-    val copied = Onboarding.copied(settings.prefs)
-    when {
-        step == Onboarding.LANGUAGE -> LanguageStep(settings, lang, onLang) { nav.advance(step) }
-        step in nav.viewOnly() -> DoneStep(settings, nav, step, step in copied)
-        step == Onboarding.MAIN -> TvMainDevice(settings.prefs, pairing, nav.total) { nav.advance(step); onLang(settings.menuLanguage) }
-        step == Onboarding.ANILIST -> AniListStep(settings, nav) { nav.advance(step) }
-        step == Onboarding.VIDEOS -> VideosStep(settings, nav) { nav.advance(step) }
-        else -> DownloadsStep(settings, nav) { nav.advance(step) }
-    }
-}
-
-private fun caption(nav: StepNav, step: String, needed: Boolean = true) =
-    tr("Step %1\$d of %2\$d", nav.number(step), nav.total) + " · " + if (needed) tr("Needed") else tr("Optional")
-
-@Composable
-private fun LanguageStep(settings: Settings, lang: String, onLang: (String) -> Unit, onContinue: () -> Unit) {
-    val first = remember { FocusRequester() }
-    TvStepHeader(null, tr("Languages"))
-    val menus = listOf("" to tr("The TV's language"), "en" to "English", "es" to "Español")
-    StepRow(tr("Menu language"), (menus.firstOrNull { it.first == lang } ?: menus[0]).second, Modifier.width(640.dp).focusRequester(first), onStep = { by ->
-        val code = menus[(menus.indexOfFirst { it.first == lang }.coerceAtLeast(0) + by).mod(menus.size)].first
-        onLang(code)
-        settings.menuLanguage = code
-        if (code.isNotEmpty()) settings.speaks = code
-    }, onLeave = {}, valueMax = 240.dp, wrap = true)
-    val accentHint = remember { Any() }
-    key(lang) {
-        Box(Modifier.width(640.dp).onFocusChanged { if (it.hasFocus) Hints.focus(accentHint, HintKind.VALUE) else Hints.blur(accentHint) }) { AccentRow(settings) }
-    }
-    TvContinue(tr("Continue") + " ›", onClick = onContinue)
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-}
-
-@Composable
-private fun DoneStep(settings: Settings, nav: StepNav, step: String, copied: Boolean) {
-    val peer = DeviceSync.with(settings)?.name.orEmpty()
-    val item = nav.items(step).first { it.step == step }
-    val focus = remember { FocusRequester() }
-    val what = settings.anilist.takeIf { step == Onboarding.ANILIST && it.isNotBlank() } ?: item.label
-    TvStepHeader(if (step == Onboarding.MAIN) null else caption(nav, step, item.state != Onboarding.State.OPTIONAL), item.label)
-    Column(Modifier.fillMaxWidth().background(block(6)).padding(20.dp)) {
-        Text(if (copied) tr("%s · copied from %s", what, peer) else if (peer.isNotEmpty()) tr("Paired with %s", peer) else tr("this is my first device"),
-            color = Colors.text, fontSize = 20.sp)
-    }
-    TvContinue(tr("Continue") + " ›", Modifier.focusRequester(focus)) { nav.advance(step) }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-}
-
-@Composable
-private fun AniListStep(settings: Settings, nav: StepNav, onContinue: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    TvStepHeader(caption(nav, Onboarding.ANILIST), tr("AniList"), tr("Home, Library and Discover come from your AniList anime list."))
-    PhonePage(settings, SetupPart.ANILIST, heading = false)
-    TvContinue(tr("Continue") + " ›", Modifier.focusRequester(focus), onContinue)
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-}
-
-@Composable
-private fun VideosStep(settings: Settings, nav: StepNav, onContinue: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val focus = remember { FocusRequester() }
-    var needKey by remember { mutableStateOf(false) }
-    var said by remember { mutableStateOf("") }
-    var failed by remember { mutableIntStateOf(0) }
-    val checking = tr("Checking with %s…", "Real-Debrid")
-    TvStepHeader(caption(nav, Onboarding.VIDEOS), tr("Videos & subtitles"), tr("Real-Debrid (paid) or torrents on this device stream the files Torrentio finds; Jimaku brings the Japanese subtitles."))
-    PhonePage(settings, SetupPart.KEYS, onSaved = { if (settings.jimakuKey.isNotBlank()) needKey = false }, heading = false)
-    if (needKey) Text(tr("Add your Jimaku key from your phone first: without it, streams get no Japanese lines."), color = Colors.accent, fontSize = 18.sp)
-    if (said.isNotEmpty()) Text(said, color = Colors.accent, fontSize = 18.sp)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        TvContinue(tr("Continue") + " ›", Modifier.focusRequester(focus)) {
-            if (settings.jimakuKey.isBlank()) needKey = true
-            else if (said != checking) scope.launch {
-                said = checking
-                val g = Startup.rdCheck(settings, failed)
-                if (g == RdGate.UNREACHABLE) failed++
-                said = Startup.rdSay(g)
-                if (g.mayFinish) onContinue()
-            }
-        }
-        Text(tr("or") + " ", color = Colors.dim, fontSize = 16.sp)
-        TvLink(tr("Skip"), onClick = onContinue)
-        Text(": " + tr("nothing plays until both keys are in"), color = Colors.dim, fontSize = 16.sp)
-    }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-}
-
-@Composable
-private fun DownloadsStep(settings: Settings, nav: StepNav, onFinish: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    TvStepHeader(tr("Step %1\$d of %2\$d", nav.number(Onboarding.DOWNLOADS), nav.total) + " · " + tr("Automatic"), tr("Downloads"),
-        tr("Dictionaries for lookups and the word splitter. They finish in the background."))
-    TvDownloads(settings)
-    FrequencyStyleRow(settings)
-    Text(tr("You can start watching while they finish. Wi-Fi only."), color = Colors.dim, fontSize = 16.sp)
-    TvContinue(tr("Start watching") + " ›", Modifier.focusRequester(focus), onFinish)
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-}
-
-@Composable
 internal fun PhonePage(settings: Settings, part: SetupPart = SetupPart.ALL, onSaved: () -> Unit = {}, heading: Boolean = true) {
     var saved by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -303,24 +193,6 @@ internal fun PhonePage(settings: Settings, part: SetupPart = SetupPart.ALL, onSa
 }
 
 @Composable
-private fun TvDownloads(settings: Settings) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { startJapaneseDictionaries(context, settings) }
-    val model = remember { io.github.pedrubik2000.kumapie.lang.JapaneseModel(context.applicationContext) }
-    LaunchedEffect(Unit) { if (!model.isReady) model.download() }
-    val modelState by remember { model.state() }.collectAsState(initial = null)
-    var dicts by remember { mutableStateOf("") }
-    var free by remember { mutableLongStateOf(0L) }
-    val yomitan = remember { io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(context.applicationContext) }
-    LaunchedEffect(Unit) { while (true) { dicts = dictionariesState(context, settings); free = yomitan.base.usableSpace; kotlinx.coroutines.delay(1000) } }
-    Text(tr("Dictionaries: %s", dicts), color = Colors.text, fontSize = 18.sp)
-    val taking by io.github.pedrubik2000.kumapie.lang.OnboardingDicts.state.collectAsState()
-    taking?.let { Text(tvDictLine(it), color = Colors.text, fontSize = 18.sp) }
-    Text(tr("Word splitter: %s", modelState ?: if (model.isReady) tr("✓ ready") else tr("Starting…")), color = Colors.text, fontSize = 18.sp)
-    Text(tr("Free on this TV: %d MB", io.github.pedrubik2000.kumapie.lang.Recommended.mb(free)), color = Colors.text, fontSize = 18.sp)
-}
-
-@Composable
 fun RdMissingLine(settings: Settings, onSettings: () -> Unit) {
     if (!io.github.pedrubik2000.kumapie.data.Startup.rdMissing(settings)) return
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -350,8 +222,3 @@ internal fun qr(text: String, size: Int): Bitmap {
     return Bitmap.createBitmap(px, size, size, Bitmap.Config.RGB_565)
 }
 
-fun moveAloneLang(settings: Settings) {
-    val old = settings.prefs.getString(ALONE_LANG, null) ?: return
-    if (settings.menuLanguage.isEmpty()) settings.menuLanguage = old
-    settings.prefs.edit().remove(ALONE_LANG).apply()
-}

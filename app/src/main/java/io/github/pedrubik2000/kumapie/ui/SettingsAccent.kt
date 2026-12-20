@@ -24,9 +24,9 @@ import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 
 @Composable
-internal fun AccentRow(settings: Settings) {
+internal fun AccentRow(settings: Settings, modifier: Modifier = Modifier) {
     var key by remember { mutableStateOf(accentPreset(settings.accent).key) }
-    SetRow(tr("Accent colour"), tr("Focus, tabs, progress"), hint = RowHint.STEP, keepBlock = true, onStep = { by ->
+    SetRow(tr("Accent colour"), tr("Focus, tabs, progress"), modifier, hint = RowHint.STEP, keepBlock = true, onStep = { by ->
         val at = AccentPresets.indexOfFirst { it.key == key }
         val next = AccentPresets[(at + by).mod(AccentPresets.size)]
         key = next.key

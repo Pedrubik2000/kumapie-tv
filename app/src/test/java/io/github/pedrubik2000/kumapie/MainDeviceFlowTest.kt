@@ -74,16 +74,14 @@ class MainDeviceFlowTest {
         }
     }
 
-    @Test fun freshPathMarksMainAndAsksTheRest() {
-        Onboarding.markDone(prefs, "language")
+    @Test fun freshPathMarksSyncAndAsksTheRest() {
         val pairing = FakePairing(emptyList())
         MainDeviceFlow(prefs, pairing).fresh()
         assertEquals(1, pairing.forgot)
-        assertEquals("anilist", Onboarding.next(Onboarding.done(prefs), Onboarding.copied(prefs), true))
+        assertEquals("watching", Onboarding.next(Onboarding.done(prefs), true))
     }
 
-    @Test fun copiedPathSkipsTheCopiedSteps() = runBlocking {
-        Onboarding.markDone(prefs, "language")
+    @Test fun copiedPathStillVisitsEveryStep() = runBlocking {
         val pairing = FakePairing(listOf(Poll.WAITING, Poll.WAITING, Poll.ALLOWED), bundle)
         val flow = MainDeviceFlow(prefs, pairing) {}
         flow.pair(hub)
@@ -92,19 +90,19 @@ class MainDeviceFlowTest {
         prefs.edit().putStringSet(Onboarding.COPIED, setOf("anilist", "keys", "colouring")).commit()
         flow.finish(ready.hub, ready.got, setOf("anilist", "keys", "colouring", "sync"))
         assertEquals(setOf("anilist", "keys", "colouring", "sync"), pairing.applied)
-        assertEquals(setOf("anilist", "videos", "colouring"), Onboarding.copied(prefs))
-        assertEquals("downloads", Onboarding.next(Onboarding.done(prefs), Onboarding.copied(prefs), true))
+        assertEquals(setOf("shows", "sources", "watching", "review"), Onboarding.copied(prefs))
+        assertEquals("watching", Onboarding.next(Onboarding.done(prefs), true))
         assertEquals("Tab S7+", MainDeviceFlow.hub(prefs))
     }
 
-    @Test fun incompleteKeysLeaveTheVideosStep() = runBlocking {
+    @Test fun copiedKeysFillTheVideoSourcesStep() = runBlocking {
         val half = Got.Ok(mapOf("keys" to JSONObject().put("rd_token", "x")), mapOf("keys" to "Real-Debrid"))
         val pairing = FakePairing(listOf(Poll.ALLOWED), half)
         val flow = MainDeviceFlow(prefs, pairing) {}
         flow.pair(hub)
         prefs.edit().putStringSet(Onboarding.COPIED, setOf("keys")).commit()
         flow.finish(hub, half, setOf("keys"))
-        assertEquals(emptySet<String>(), Onboarding.copied(prefs))
+        assertEquals(setOf("sources"), Onboarding.copied(prefs))
     }
 
     @Test fun conflictGoesBackToPickWithItsLine() = runBlocking {
@@ -127,7 +125,7 @@ class MainDeviceFlowTest {
         assertEquals(Got.Old, ready.got)
         flow.finish(ready.hub, ready.got, setOf("sync"))
         assertEquals(setOf("sync"), old.applied)
-        assertTrue("main" in Onboarding.done(prefs))
+        assertTrue("sync" in Onboarding.done(prefs))
     }
 
     @Test fun startKeepsAReadyFlow() = runBlocking {
@@ -198,7 +196,7 @@ class MainDeviceFlowTest {
     }
 
     @Test fun startWhenMainIsDoneShowsTheSummary() = runBlocking {
-        Onboarding.markDone(prefs, "main")
+        Onboarding.markDone(prefs, "sync")
         prefs.edit().putString(MainDeviceFlow.HUB, "Tab S7+").commit()
         val flow = MainDeviceFlow(prefs, FakePairing(listOf(Poll.WAITING)))
         flow.start()

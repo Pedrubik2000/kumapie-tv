@@ -50,16 +50,14 @@ import io.github.pedrubik2000.kumapie.lang.ColourDevice
 import io.github.pedrubik2000.kumapie.lang.Language
 
 @Composable
-fun TvWordColouring(settings: Settings, onboarding: Boolean, onBack: () -> Unit, step: Int = 0, steps: Int = 0,
-                    onContinue: () -> Unit = {}, onSkip: () -> Unit = {}) {
+fun TvWordColouring(settings: Settings, onBack: () -> Unit) {
     val context = LocalContext.current
     val language = remember { tvLanguages(context, settings).japanese }
-    TvWordColouring(settings, language, onboarding, onBack, step, steps, onContinue, onSkip)
+    TvWordColouring(settings, language, onBack)
 }
 
 @Composable
-internal fun TvWordColouring(settings: Settings, language: Language, onboarding: Boolean, onBack: () -> Unit, step: Int, steps: Int,
-                             onContinue: () -> Unit, onSkip: () -> Unit) {
+internal fun TvWordColouring(settings: Settings, language: Language, onBack: () -> Unit) {
     var colours by remember { mutableStateOf(!settings.plainWords) }
     val first = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -71,7 +69,7 @@ internal fun TvWordColouring(settings: Settings, language: Language, onboarding:
             verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(1f).focusGroup(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    TvColourHeader(onboarding, step, steps)
+                    TvColourHeader()
                     TvColourCard(colours, first) {
                         colours = it
                         settings.plainWords = !it
@@ -88,30 +86,23 @@ internal fun TvWordColouring(settings: Settings, language: Language, onboarding:
                     if (colours) TvColourRight(settings, language) else TvPlainNote()
                 }
             }
-            if (onboarding) TvColourBottom(onBack, onContinue) {
-                settings.plainWords = true
-                onSkip()
-            }
         }
         HintBar()
     }
 }
 
 @Composable
-private fun TvColourHeader(onboarding: Boolean, step: Int, steps: Int) {
+private fun TvColourHeader() {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.FormatColorText, null, tint = Colors.accent, modifier = Modifier.size(28.dp))
-        Column {
-            if (onboarding) TvCaption(tr("Step %1\$d of %2\$d · Optional", step, steps))
-            Text(tr("Word colouring"), color = Colors.text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui)
-        }
+        Text(tr("Word colouring"), color = Colors.text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui)
     }
     Text(tr("Colour words in the subtitles by what you know, so new words stand out while you watch."), color = Colors.dim, fontSize = 16.sp)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TvColourCard(colours: Boolean, focus: FocusRequester, onColours: (Boolean) -> Unit) {
+internal fun TvColourCard(colours: Boolean, focus: FocusRequester, onColours: (Boolean) -> Unit) {
     var onSwitch by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(block(6)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().background(if (onSwitch) Arcade.accent else Color.Transparent).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -135,7 +126,7 @@ private fun TvColourCard(colours: Boolean, focus: FocusRequester, onColours: (Bo
 }
 
 @Composable
-private fun TvDevicePick(settings: Settings) {
+internal fun TvDevicePick(settings: Settings) {
     val context = LocalContext.current
     var answers by remember { mutableStateOf(ColourDevice.answers(settings)) }
     var confirmStop by remember { mutableStateOf(false) }
@@ -174,7 +165,7 @@ private fun TvDevicePick(settings: Settings) {
 }
 
 @Composable
-private fun TvColourRight(settings: Settings, language: Language) {
+internal fun TvColourRight(settings: Settings, language: Language) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         TvCaption(tr("Known words come from"), Modifier.weight(1f))
         Text(tr("Tick one or more"), color = Colors.dim, fontSize = 14.sp)
@@ -189,16 +180,5 @@ private fun TvPlainNote() {
         Text(tr("Plain subtitles"), color = Colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = LookFonts.ui)
         Text(tr("No sources to pick, nothing to import. Lookups, mining and reviews still work."), color = Colors.dim, fontSize = 14.sp)
         Text(tr("Turn it on any time in Settings › Word colouring."), color = Colors.dim, fontSize = 14.sp)
-    }
-}
-
-@Composable
-private fun TvColourBottom(onBack: () -> Unit, onContinue: () -> Unit, onSkip: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = onBack, modifier = Modifier.hint(HintKind.CHOOSE)) { Text("‹ " + tr("Back")) }
-        Button(onClick = onContinue, modifier = Modifier.hint(HintKind.CHOOSE)) { Text(tr("Continue") + " ›") }
-        Text(tr("or") + " ", color = Colors.dim, fontSize = 14.sp)
-        Button(onClick = onSkip, modifier = Modifier.hint(HintKind.CHOOSE)) { Text(tr("Not now")) }
-        Text(tr(": plain subtitles, change it in Settings"), color = Colors.dim, fontSize = 14.sp)
     }
 }

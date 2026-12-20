@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie.mobile
 
+import io.github.pedrubik2000.kumapie.data.RdAccount
+
 import io.github.pedrubik2000.kumapie.lang.followHachidori
 import android.os.Build
 import android.os.Bundle

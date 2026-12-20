@@ -1,5 +1,8 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.data.RdAuth
+import io.github.pedrubik2000.kumapie.data.RdAccount
+
 import com.sun.net.httpserver.HttpServer
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.Settings

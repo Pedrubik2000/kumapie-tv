@@ -1,5 +1,7 @@
 package io.github.pedrubik2000.kumapie
 
+import io.github.pedrubik2000.kumapie.data.RdAccount
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -143,7 +145,7 @@ fun App(settings: Settings) {
             onboarded = false
         }
     }
-    LaunchedEffect(Unit) { io.github.pedrubik2000.kumapie.ui.RdAccount.keepFresh(settings) }
+    LaunchedEffect(Unit) { RdAccount.keepFresh(settings) }
     var update by remember { mutableStateOf<Updater.Release?>(null) }
 
     LaunchedEffect(Unit) {

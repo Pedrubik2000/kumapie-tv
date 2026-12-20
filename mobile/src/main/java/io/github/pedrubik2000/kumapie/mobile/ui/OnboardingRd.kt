@@ -1,5 +1,8 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import io.github.pedrubik2000.kumapie.data.RdAuth
+import io.github.pedrubik2000.kumapie.data.RdAccount
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
-import io.github.pedrubik2000.kumapie.mobile.RdAccount
-import io.github.pedrubik2000.kumapie.mobile.RdAuth
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 import kotlinx.coroutines.CancellationException
@@ -32,7 +33,7 @@ internal fun RdCodeLogin(settings: Settings, onToken: (String) -> Unit) {
     var device by remember { mutableStateOf<RdAuth.Device?>(null) }
     var said by remember { mutableStateOf("") }
     var job by remember { mutableStateOf<Job?>(null) }
-    var done by remember { mutableStateOf(RdAccount.loggedIn(settings)) }
+    var done by remember { mutableStateOf((RdAccount.state(settings) == RdAccount.State.OURS)) }
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     val d = device
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

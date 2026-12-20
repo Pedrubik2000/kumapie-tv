@@ -1,9 +1,10 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import io.github.pedrubik2000.kumapie.data.RdAuth
+import io.github.pedrubik2000.kumapie.data.RdAccount
+
 import io.github.pedrubik2000.kumapie.data.Onboarding
 import io.github.pedrubik2000.kumapie.data.Settings
-import io.github.pedrubik2000.kumapie.mobile.RdAccount
-import io.github.pedrubik2000.kumapie.mobile.RdAuth
 import io.github.pedrubik2000.kumapie.mobile.ui.SourcesRule.Need
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,8 +67,8 @@ class OnboardingRulesTest {
         RdAccount.store(settings, RdAuth.Tokens("acc", "ref", "id", "sec", 0))
         assertEquals("acc", settings.rdToken)
         assertTrue(settings.addons.any { "realdebrid=acc" in it })
-        assertTrue(RdAccount.loggedIn(settings))
+        assertTrue((RdAccount.state(settings) == RdAccount.State.OURS))
         settings.rdToken = "typed"
-        assertFalse(RdAccount.loggedIn(settings))
+        assertFalse((RdAccount.state(settings) == RdAccount.State.OURS))
     }
 }

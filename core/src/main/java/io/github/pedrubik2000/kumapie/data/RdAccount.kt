@@ -1,8 +1,6 @@
-package io.github.pedrubik2000.kumapie.desktop
+package io.github.pedrubik2000.kumapie.data
 
 import io.github.pedrubik2000.kumapie.i18n.tr
-import io.github.pedrubik2000.kumapie.data.Addons
-import io.github.pedrubik2000.kumapie.data.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

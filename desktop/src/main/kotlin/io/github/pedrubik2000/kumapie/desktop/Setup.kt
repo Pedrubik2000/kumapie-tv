@@ -1,5 +1,8 @@
 package io.github.pedrubik2000.kumapie.desktop
 
+import io.github.pedrubik2000.kumapie.data.RdAuth
+import io.github.pedrubik2000.kumapie.data.RdAccount
+
 import io.github.pedrubik2000.kumapie.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState

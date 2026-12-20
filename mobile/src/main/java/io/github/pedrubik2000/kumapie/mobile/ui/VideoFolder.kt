@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -31,6 +32,7 @@ import io.github.pedrubik2000.kumapie.mobile.local.VideoFolder
 import io.github.pedrubik2000.kumapie.mobile.local.VideoNames.Group
 import io.github.pedrubik2000.kumapie.ui.Colors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun FolderRow(folder: VideoFolder) {
@@ -101,6 +103,7 @@ internal fun FolderTitles(folder: VideoFolder, edge: Dp, open: (Found) -> Unit, 
 private fun FixFolderMatch(folder: VideoFolder, group: Group, close: () -> Unit) {
     var text by remember { mutableStateOf(group.query) }
     var results by remember { mutableStateOf<List<Found>?>(null) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(text) {
         results = null
         delay(500)
@@ -113,7 +116,7 @@ private fun FixFolderMatch(folder: VideoFolder, group: Group, close: () -> Unit)
                 LookTextField(text, { text = it }, placeholder = tr("Search"), singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (results.isNullOrEmpty()) Text(if (results == null) tr("Matching…") else tr("No match yet"), color = Colors.dim)
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(results.orEmpty()) { f -> OpenRow(f.name, f.year) { folder.match(group.key, f); close() } }
+                    items(results.orEmpty()) { f -> OpenRow(f.name, f.year) { scope.launch { folder.fix(group.key, f) }; close() } }
                 }
             }
         },

@@ -8,51 +8,58 @@ object Onboarding {
     const val COPIED = "onb_copied"
     const val HUB = "onb_hub"
 
-    const val LANGUAGE = "language"
-    const val MAIN = "main"
-    const val ANILIST = "anilist"
-    const val VIDEOS = "videos"
-    const val COLOURING = "colouring"
-    const val POPUP = "popup"
-    const val DOWNLOADS = "downloads"
-    val STEPS = listOf(MAIN, LANGUAGE, ANILIST, VIDEOS, COLOURING, POPUP, DOWNLOADS)
+    const val SYNC = "sync"
+    const val WATCHING = "watching"
+    const val LOOKUP = "lookup"
+    const val REVIEW = "review"
+    const val SHOWS = "shows"
+    const val SOURCES = "sources"
+    const val DEVICE = "device"
+    val STEPS = listOf(SYNC, WATCHING, LOOKUP, REVIEW, SHOWS, SOURCES, DEVICE)
+    val FORCED = setOf(LOOKUP, SHOWS, SOURCES)
+
+    private val PARTS = mapOf(
+        "sync" to listOf(SYNC), "colouring" to listOf(WATCHING, REVIEW), "anilist" to listOf(SHOWS),
+        "keys" to listOf(SOURCES), "languages" to listOf(DEVICE),
+    )
+
+    fun stepsOf(parts: Collection<String>): Set<String> = parts.flatMap { PARTS[it] ?: listOfNotNull(it.takeIf(STEPS::contains)) }.toSet()
 
     enum class State { DONE, COPIED, NEEDED, OPTIONAL }
 
     data class Item(val step: String, val label: String, val state: State, val sub: String)
 
-    private fun applies(step: String, learningJa: Boolean, phone: Boolean) = (step != COLOURING || learningJa) && (step != POPUP || phone)
+    private fun applies(step: String, learningJa: Boolean) = learningJa || (step != WATCHING && step != REVIEW)
 
-    fun next(done: Set<String>, copied: Set<String>, learningJa: Boolean, phone: Boolean = false): String? =
-        STEPS.firstOrNull { it !in done && it !in copied && applies(it, learningJa, phone) }
+    fun next(done: Set<String>, learningJa: Boolean): String? = STEPS.firstOrNull { it !in done && applies(it, learningJa) }
 
-    fun counted(learningJa: Boolean, phone: Boolean = false): List<String> = STEPS.filter { it != LANGUAGE && applies(it, learningJa, phone) }
+    fun counted(learningJa: Boolean): List<String> = STEPS.filter { applies(it, learningJa) }
 
-    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, phone: Boolean = false, hub: String = ""): List<Item> =
-        STEPS.filter { applies(it, learningJa, phone) }.map { s ->
+    fun list(done: Set<String>, copied: Set<String>, learningJa: Boolean, detail: Map<String, String> = emptyMap(), current: String? = null, hub: String = ""): List<Item> =
+        STEPS.filter { applies(it, learningJa) }.map { s ->
             val state = when {
-                s in copied -> State.COPIED
                 s in done -> State.DONE
-                s == MAIN || s == COLOURING || s == POPUP || s == DOWNLOADS -> State.OPTIONAL
-                else -> State.NEEDED
+                s in copied -> State.COPIED
+                s in FORCED -> State.NEEDED
+                else -> State.OPTIONAL
             }
             val sub = if (s == current && s in detail) detail.getValue(s) else when (state) {
-                State.COPIED -> if (hub.isEmpty()) tr("copied") else tr("copied from %s", hub)
+                State.COPIED -> detail[s] ?: if (hub.isEmpty()) tr("copied") else tr("copied from %s", hub)
                 State.DONE -> detail[s] ?: tr("Done")
-                State.OPTIONAL -> if (s == DOWNLOADS) tr("Automatic") else tr("Optional")
+                State.OPTIONAL -> tr("Optional")
                 State.NEEDED -> tr("Needed")
             }
             Item(s, label(s), state, sub)
         }
 
-    private fun label(step: String) = when (step) {
-        LANGUAGE -> tr("Language")
-        MAIN -> tr("Main server")
-        ANILIST -> tr("AniList")
-        VIDEOS -> tr("Videos")
-        COLOURING -> tr("Word colouring")
-        POPUP -> tr("Popup")
-        else -> tr("Downloads")
+    fun label(step: String) = when (step) {
+        SYNC -> tr("Sync")
+        WATCHING -> tr("Watching")
+        LOOKUP -> tr("Looking up words")
+        REVIEW -> tr("Review")
+        SHOWS -> tr("Shows")
+        SOURCES -> tr("Video sources")
+        else -> tr("On this device")
     }
 
     fun done(prefs: SharedPreferences): Set<String> = prefs.getStringSet(DONE, emptySet()).orEmpty()
@@ -65,7 +72,7 @@ object Onboarding {
         prefs.edit().putStringSet(COPIED, copied(prefs) + steps).apply()
 
     fun startFresh(prefs: SharedPreferences) =
-        prefs.edit().putStringSet(DONE, done(prefs) + MAIN).remove(COPIED).apply()
+        prefs.edit().putStringSet(DONE, done(prefs) + SYNC).remove(COPIED).apply()
 
     fun reset(prefs: SharedPreferences) = prefs.edit().remove(DONE).remove(COPIED).apply()
 }

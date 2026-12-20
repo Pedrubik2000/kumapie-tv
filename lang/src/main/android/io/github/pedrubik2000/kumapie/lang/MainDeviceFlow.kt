@@ -53,14 +53,14 @@ class MainDeviceFlow(private val prefs: SharedPreferences, private val pairing: 
     val phase: StateFlow<Phase> get() = state
 
     suspend fun start() {
-        if (state.value is Phase.Looking && Onboarding.MAIN in Onboarding.done(prefs)) {
+        if (state.value is Phase.Looking && Onboarding.SYNC in Onboarding.done(prefs)) {
             state.value = Phase.Done(hub(prefs), Onboarding.copied(prefs))
             return
         }
         when (val now = state.value) {
             is Phase.Ready, is Phase.Pick, is Phase.Done -> return
             is Phase.Waiting -> if (now.code.isBlank()) look() else poll(now.hub, now.code, now.old)
-            is Phase.Looking -> if (pairing.peer() != null && !pairing.hasKey() && Onboarding.MAIN !in Onboarding.done(prefs)) look(tr("Pair again: the app was closed while waiting")) else look()
+            is Phase.Looking -> if (pairing.peer() != null && !pairing.hasKey() && Onboarding.SYNC !in Onboarding.done(prefs)) look(tr("Pair again: the app was closed while waiting")) else look()
         }
     }
 
@@ -137,21 +137,14 @@ class MainDeviceFlow(private val prefs: SharedPreferences, private val pairing: 
         if (state.value !is Phase.Ready) return
         val ok = got as? SetupBundle.Got.Ok ?: SetupBundle.Got.Ok(emptyMap(), emptyMap())
         pairing.apply(ok, ticked)
-        val keys = ok.parts["keys"]
-        val steps = Onboarding.copied(prefs).mapNotNull {
-            when (it) {
-                "languages" -> Onboarding.LANGUAGE
-                "keys" -> Onboarding.VIDEOS.takeIf { keys != null && keys.has("jimaku_key") && keys.has("rd_token") && keys.has("addons") }
-                else -> it
-            }
-        }
-        prefs.edit().putStringSet(Onboarding.COPIED, steps.toSet()).putString(HUB, hub.name).commit()
-        Onboarding.markDone(prefs, Onboarding.MAIN)
+        val steps = Onboarding.stepsOf(Onboarding.copied(prefs))
+        prefs.edit().putStringSet(Onboarding.COPIED, steps).putString(HUB, hub.name).commit()
+        Onboarding.markDone(prefs, Onboarding.SYNC)
         state.value = Phase.Done(hub.name, Onboarding.copied(prefs))
     }
 
     fun fresh() {
-        if (state.value is Phase.Done || Onboarding.MAIN in Onboarding.done(prefs)) return
+        if (state.value is Phase.Done || Onboarding.SYNC in Onboarding.done(prefs)) return
         pairing.forget()
         Onboarding.startFresh(prefs)
         state.value = Phase.Done("", emptySet())

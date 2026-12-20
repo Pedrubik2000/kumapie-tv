@@ -258,7 +258,7 @@ fun App(library: Library) {
             Screen.Review -> io.github.pedrubik2000.kumapie.mobile.ui.ReviewScreen(remember(homeLang) { io.github.pedrubik2000.kumapie.lang.ownReview(context, homeLang) })
         }
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.APP && stack.last().let { it == Screen.Home || it is Screen.Discover })
-            io.github.pedrubik2000.kumapie.mobile.ui.RdMissingLine(settings, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) { stack += Screen.Settings("sources") }
+            io.github.pedrubik2000.kumapie.mobile.ui.RdMissingLine(settings, library.videos.tree != null, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)) { stack += Screen.Settings("sources") }
         update?.let { UpdateDialog(it, onClose = { update = null }) }
     }
     }

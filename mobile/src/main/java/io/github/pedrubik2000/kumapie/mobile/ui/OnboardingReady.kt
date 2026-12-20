@@ -37,7 +37,7 @@ internal fun ReadyPage(library: Library, caption: String, ja: Boolean, onStart: 
     val lines = Ready.lines(
         sync = DeviceSync.with(settings)?.name ?: MainDeviceFlow.hub(settings.prefs), ja = ja, plainWords = settings.plainWords,
         dictionaries = installed.let { dicts.of(Lang.JAPANESE).isNotEmpty() }, knownWords = library.languages.japanese.known.ready,
-        anilist = if (settings.anilistToken.isNotEmpty()) settings.anilist else "", rd = settings.rdToken.isNotBlank(), torrents = settings.torrents,
+        anilist = if (settings.anilistToken.isNotEmpty()) settings.anilist else "", rd = io.github.pedrubik2000.kumapie.data.Startup.rdKey(settings.rdToken, settings.addons).isNotEmpty(), torrents = settings.torrents,
         folder = library.videos.tree != null, jimaku = settings.jimakuKey.isNotBlank(),
     )
     val missing = lines.any { it.value == null }

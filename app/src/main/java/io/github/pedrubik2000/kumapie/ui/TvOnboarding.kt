@@ -212,7 +212,7 @@ internal fun PhonePage(settings: Settings, part: SetupPart = SetupPart.ALL, onSa
 
 @Composable
 fun RdMissingLine(settings: Settings, onSettings: () -> Unit) {
-    if (!io.github.pedrubik2000.kumapie.data.Startup.rdMissing(settings)) return
+    if (!io.github.pedrubik2000.kumapie.data.Startup.rdMissing(settings) || videoFolder(settings) != null) return
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     DisposableEffect(Unit) {
         MissingKeyLine.shown = true

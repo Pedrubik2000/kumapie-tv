@@ -19,7 +19,7 @@ internal data class ReadyLine(val label: String, val ok: Boolean, val value: Str
 
 internal data class ReadyFacts(
     val peer: String?, val colours: Boolean, val dictionaries: Boolean, val knownWords: Boolean,
-    val anilist: String?, val sources: List<String>, val jimaku: Boolean,
+    val anilist: String?, val sources: List<String>, val jimaku: Boolean, val streaming: Boolean = true,
 )
 
 internal fun readyLines(f: ReadyFacts): List<ReadyLine> = listOf(
@@ -29,7 +29,7 @@ internal fun readyLines(f: ReadyFacts): List<ReadyLine> = listOf(
     ReadyLine(tr("Known words"), f.knownWords, if (f.knownWords) tr("Set") else tr("None yet")),
     ReadyLine(tr("AniList"), f.anilist != null, f.anilist?.ifBlank { tr("Logged in") } ?: tr("Not logged in")),
     ReadyLine(tr("Video sources"), f.sources.isNotEmpty(), if (f.sources.isEmpty()) tr("None yet") else f.sources.joinToString(", ")),
-    ReadyLine(tr("Jimaku key"), f.jimaku, if (f.jimaku) tr("Set") else tr("Not set")),
+    ReadyLine(tr("Jimaku key"), f.jimaku || !f.streaming, if (f.jimaku) tr("Set") else if (!f.streaming) tr("Not needed") else tr("Not set")),
 )
 
 internal fun readyFacts(settings: Settings, dictionaries: Boolean, knownWords: Boolean) = ReadyFacts(
@@ -38,6 +38,7 @@ internal fun readyFacts(settings: Settings, dictionaries: Boolean, knownWords: B
     listOfNotNull("Real-Debrid".takeIf { Startup.rdKey(settings.rdToken, settings.addons).isNotEmpty() }, tr("Torrents").takeIf { settings.torrents },
         tr("My folder").takeIf { videoFolder(settings) != null }),
     settings.jimakuKey.isNotBlank(),
+    settings.torrents || Startup.rdKey(settings.rdToken, settings.addons).isNotEmpty(),
 )
 
 @Composable
@@ -46,7 +47,7 @@ internal fun ReadyStep(settings: Settings, onStart: () -> Unit, onSettings: () -
     val focus = remember { FocusRequester() }
     val language = remember { tvLanguages(context, settings).japanese }
     val lines = readyLines(readyFacts(settings, TvMining.yomitan.of(Lang.JAPANESE).isNotEmpty(),
-        language.known.importedCount() > 0 || language.known.elsewhereAnki.isNotEmpty()))
+        language.known.importedCount() > 0 || language.known.elsewhereAnki.isNotEmpty() || language.known.ready || language.known.ankiWords.isNotEmpty()))
     val missing = lines.count { !it.ok }
     TvStepHeader(null, tr("Ready"), if (missing == 0) tr("Everything is set.") else tr("What is set, and what is still missing. Missing parts can wait: they are all in Settings."))
     lines.forEach { l ->

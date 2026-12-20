@@ -64,6 +64,11 @@ class SetupBundleTest {
         assertEquals("Jimaku, Real-Debrid, addons", b.getJSONObject("summary").getString("keys"))
     }
 
+    @Test fun torrentsOnTravelsWithTheKeys() {
+        val p = hub().apply { map["torrents_on"] = true }
+        assertTrue(SetupBundle.build(p).getJSONObject("parts").getJSONObject("keys").getBoolean("torrents_on"))
+    }
+
     @Test fun aLoggedOutAniListIsLeftOut() {
         val p = hub().apply { map["anilist_logged_out"] = true }
         assertFalse(SetupBundle.build(p).getJSONObject("parts").has("anilist"))

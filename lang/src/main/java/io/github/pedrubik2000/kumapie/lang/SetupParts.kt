@@ -7,7 +7,7 @@ object SetupParts {
     private val ANKI = listOf("anki_decks_", "anki_word_", "anki_reading_")
     val rules: Map<String, (String) -> Boolean> = mapOf(
         "anilist" to { k -> k in setOf("anilist_token", "anilist_user", "anilist_format", "anilist_viewer") },
-        "keys" to { k -> k in setOf("rd_token", "jimaku_key", "addons") },
+        "keys" to { k -> k in setOf("rd_token", "jimaku_key", "addons", "torrents_on") },
         "colouring" to { k -> k == "plain_words" || isAnki(k) || k.startsWith("jiten_choice_") },
         "languages" to { k -> k in setOf("ui_lang", "speaks", "learning") },
     )

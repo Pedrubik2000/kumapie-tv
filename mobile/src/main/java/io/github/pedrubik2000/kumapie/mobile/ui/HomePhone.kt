@@ -160,6 +160,14 @@ private fun RowScope.PhoneTab(icon: ImageVector, label: String, selected: Boolea
     }
 
 @Composable
+internal fun RailFade(modifier: Modifier = Modifier) = Box(modifier.fillMaxHeight().width(RAIL_FADE).background(Brush.horizontalGradient(
+    0f to RAIL_INK, 0.59f to RAIL_INK, 0.68f to RAIL_INK.copy(alpha = 0.72f), 0.78f to RAIL_INK.copy(alpha = 0.42f),
+    0.88f to RAIL_INK.copy(alpha = 0.16f), 0.95f to RAIL_INK.copy(alpha = 0.04f), 1f to Color.Transparent)))
+
+private val RAIL_FADE = 136.dp
+private val RAIL_INK = Color.Black.copy(alpha = 0.93f)
+
+@Composable
 internal fun TabletRail(main: List<Dest>, selected: String?, onHome: () -> Unit, modifier: Modifier = Modifier) =
     Column(modifier.width(80.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         RailTab(Icons.Default.Home, tr("Home"), selected == "", 0, onHome)

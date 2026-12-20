@@ -210,6 +210,7 @@ fun HomeScreen(
         val haze = dev.chrisbanes.haze.rememberHazeState()
         Box(Modifier.fillMaxSize().hazeSource(haze)) { content(PaddingValues(0.dp)) }
         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.4f)))))
+        RailFade()
         androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze) {
             TabletRail(main + extra, "", {}, Modifier.align(Alignment.CenterStart))
         }

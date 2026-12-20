@@ -39,6 +39,7 @@ internal fun DeviceSection(library: Library, onUpdate: (Updater.Release) -> Unit
     ChargingSwitch()
     LookGap(Modifier.padding(top = 14.dp))
     UpdateButtons(onUpdate)
+    RunSetupAgain(library.settings)
     CheckSetupSection(library.settings)
     LookGap(Modifier.padding(top = 8.dp))
     DeviceFileSection(library)
@@ -100,4 +101,10 @@ private fun CheckSetupSection(settings: Settings) {
             }
         }
     }
+}
+
+@Composable
+private fun RunSetupAgain(settings: Settings) {
+    LookButton(onClick = { SetupAgain.start(settings.prefs, io.github.pedrubik2000.kumapie.lang.DeviceSync.with(settings)?.name.orEmpty()) }) { CapsText(tr("Run setup again")) }
+    Text(tr("Opens the setup with what you have now. Nothing is reset or unpaired."), color = Colors.dim, fontSize = 13.sp)
 }

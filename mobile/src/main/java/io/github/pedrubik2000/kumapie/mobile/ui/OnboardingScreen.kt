@@ -60,12 +60,13 @@ private fun details(settings: Settings, pairing: String): Map<String, String> = 
 }
 
 @Composable
-fun OnboardingScreen(library: Library, onDone: () -> Unit) {
+fun OnboardingScreen(library: Library, onDone: (String?) -> Unit) {
     val settings = library.settings
     val prefs = settings.prefs
     val context = LocalContext.current
     var rev by remember { mutableIntStateOf(0) }
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var opened by rememberSaveable { mutableStateOf<String?>(if (SetupAgain.active.value) Onboarding.SYNC else null) }
+    var ready by rememberSaveable { mutableStateOf(false) }
     val ja = "ja" in settings.learning()
     val done = remember(rev) { Onboarding.done(prefs) }
     val copied = remember(rev) { Onboarding.copied(prefs) }
@@ -81,14 +82,18 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
     val caption = tr("Step %1\$d of %2\$d", counted.indexOf(current) + 1, counted.size) + " · " + if (current in Onboarding.FORCED) tr("Needed") else tr("Optional")
     val previous = items.map { it.step }.let { s -> s.getOrNull(s.indexOf(current) - 1) }
     fun go(step: String?) { opened = step; rev++ }
-    androidx.activity.compose.BackHandler(enabled = previous != null) { go(previous) }
+    androidx.activity.compose.BackHandler(enabled = ready || previous != null) { if (ready) ready = false else go(previous) }
     fun complete(step: String) { Onboarding.markDone(prefs, step); go(null) }
     fun finish() {
         Onboarding.markDone(prefs, Onboarding.DEVICE)
         if (Onboarding.next(Onboarding.done(prefs), ja) != null) return go(null)
+        ready = true
+    }
+    fun start(section: String?) {
         MainDeviceFlow.clear(prefs)
+        CopiedList.clear(prefs)
         Startup.onboard(prefs)
-        onDone()
+        onDone(section)
     }
     Scaffold { pad ->
         BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
@@ -99,18 +104,18 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
                 val scroll = rememberScrollState()
                 Column(Modifier.weight(1f).fadeTop(16.dp, scroll).verticalScroll(scroll).padding(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                   CompositionLocalProvider(LocalStepBar provides bar) {
-                    when (current) {
+                    if (ready) ReadyPage(library, "", ja) { start(it) } else when (current) {
                         Onboarding.SYNC -> MainDeviceStep(flow, settings, hostScope, caption, Onboarding.SYNC !in done) { if (stepNow == Onboarding.SYNC) go(null) else rev++ }
                         Onboarding.WATCHING -> WatchingPage(library, caption, { complete(current) }) { complete(current) }
                         Onboarding.LOOKUP -> LookupPage(caption) { complete(current) }
                         Onboarding.REVIEW -> ReviewPage(library, caption, { complete(current) }) { complete(current) }
                         Onboarding.SHOWS -> ShowsPage(settings, caption) { complete(current) }
-                        Onboarding.SOURCES -> SourcesPage(settings, caption) { complete(current) }
-                        else -> DevicePage(caption, { MenuLanguage(settings) }) { finish() }
+                        Onboarding.SOURCES -> SourcesPage(library, caption) { complete(current) }
+                        else -> DevicePage(caption, { MenuLanguage(settings); AccentPicker(settings) }) { finish() }
                     }
                   }
                 }
-                BarHost(bar, previous?.let { p -> { go(p) } })
+                BarHost(bar, if (ready) ({ ready = false }) else previous?.let { p -> { go(p) } })
                 }
             }
             val open = { step: String -> items.first { it.step == step }.state.let { if (it == State.DONE || it == State.COPIED) go(step) } }

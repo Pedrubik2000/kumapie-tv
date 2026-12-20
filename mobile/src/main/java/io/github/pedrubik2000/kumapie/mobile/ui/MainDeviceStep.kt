@@ -82,7 +82,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, settings: Settings, host: Coro
                 scope.launch { flow.look() }
             }
             is Phase.Waiting -> WaitingHub(shown)
-            is Phase.Done -> { DoneCard(shown); ColourDevicePick(settings, tr("Which device is the main one?")) }
+            is Phase.Done -> { DoneCard(shown, settings.prefs); ColourDevicePick(settings, tr("Which device is the main one?")) }
             is Phase.Ready -> Unit
         }
         val target = if (typing) typed.trim().takeIf { it.isNotEmpty() }?.let { Hub("", it) } else (shown as? Phase.Pick)?.hubs?.firstOrNull { it.address == (picked ?: shown.auto) }
@@ -102,7 +102,9 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, settings: Settings, host: Coro
                             busy = true
                             host.launch {
                                 withContext(Dispatchers.IO) {
-                                    flow.finish(hub, got, MainDeviceFlow.ROWS.filter { available(it, got) }.toSet())
+                                    val rows = MainDeviceFlow.ROWS.filter { available(it, got) }.toSet()
+                                    (got as? Got.Ok)?.let { CopiedList.save(settings.prefs, it.summary, rows) }
+                                    flow.finish(hub, got, rows)
                                 }
                                 OnboardingDicts.start(context)
                             }
@@ -157,12 +159,18 @@ private fun WaitingHub(w: Phase.Waiting) {
 }
 
 @Composable
-private fun DoneCard(done: Phase.Done) {
+private fun DoneCard(done: Phase.Done, prefs: android.content.SharedPreferences) {
     val copied = io.github.pedrubik2000.kumapie.data.Onboarding.list(emptySet(), done.copied, true).filter { it.state == io.github.pedrubik2000.kumapie.data.Onboarding.State.COPIED }.joinToString { it.label }
+    val parts = CopiedList.lines(prefs)
     val line = when {
+        SetupAgain.active.value -> if (done.hub.isEmpty()) tr("This device is set up") else tr("Paired with %s", done.hub)
         done.hub.isEmpty() -> tr("Set up fresh")
+        parts.isNotEmpty() -> tr("Copied from %s:", done.hub)
         copied.isEmpty() -> tr("Paired with %s", done.hub)
         else -> tr("Copied from %1\$s: %2\$s", done.hub, copied)
     }
-    Text(line, color = Colors.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().background(block(6)).padding(16.dp))
+    Column(Modifier.fillMaxWidth().background(block(6)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(line, color = Colors.text, fontSize = 15.sp)
+        parts.forEach { Text("✓ $it", color = Colors.text, fontSize = 14.sp) }
+    }
 }

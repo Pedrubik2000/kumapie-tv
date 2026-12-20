@@ -163,7 +163,7 @@ fun App(library: Library) {
         update = io.github.pedrubik2000.kumapie.data.Startup.update(BuildConfig.DEBUG)
     }
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(onboarded)
+    val gate = io.github.pedrubik2000.kumapie.data.Startup.gate(onboarded && !io.github.pedrubik2000.kumapie.mobile.ui.SetupAgain.active.value)
     LaunchedEffect(gate) {
         if (gate != io.github.pedrubik2000.kumapie.data.Gate.APP) return@LaunchedEffect
         val dicts = io.github.pedrubik2000.kumapie.lang.YomitanDictionaries.get(appContext)
@@ -171,7 +171,7 @@ fun App(library: Library) {
             runCatching { dicts.installRecommended(io.github.pedrubik2000.kumapie.data.Lang.JAPANESE) {} }
                 .onSuccess { it.forEach { l -> android.util.Log.i("kumapie", "ja dictionary: $l") } }
     }
-    LaunchedEffect(Unit) { library.syncProgress() }
+    LaunchedEffect(Unit) { library.syncProgress(); RdAccount.keepFresh(settings) }
     LaunchedEffect(library.videos.revision) { library.videos.refresh(library.discovery) }
     LaunchedEffect(wanted, toAnki) {
         (context as? android.app.Activity)?.let(HachidoriMode::route)
@@ -203,7 +203,7 @@ fun App(library: Library) {
     }
     Box(Modifier.weight(1f).fillMaxHeight()) {
         if (gate == io.github.pedrubik2000.kumapie.data.Gate.ONBOARDING) {
-            io.github.pedrubik2000.kumapie.mobile.ui.OnboardingScreen(library, onDone = { onboarded = true })
+            io.github.pedrubik2000.kumapie.mobile.ui.OnboardingScreen(library, onDone = { s -> onboarded = true; io.github.pedrubik2000.kumapie.mobile.ui.SetupAgain.active.value = false; if (s != null) top(Screen.Settings(s)) })
         } else when (val screen = stack.last()) {
             Screen.Home -> HomeScreen(
                 library,

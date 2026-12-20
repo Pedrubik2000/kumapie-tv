@@ -75,6 +75,7 @@ internal fun ReviewPage(library: Library, caption: String, onContinue: () -> Uni
     val learning = remember { library.languages.all.filter { it.lang.code in settings.learning() }.ifEmpty { listOf(library.languages.japanese) } }
     PageHead(caption, tr("Review"), tr("Anki: kumapie asks Android for access to AnkiDroid only to read which words your cards already know."))
     ColourRight(library, learning)
+    CardsToSection(library)
     StepButtons(onContinue, onLater)
 }
 

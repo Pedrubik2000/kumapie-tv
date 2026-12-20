@@ -57,5 +57,5 @@ internal fun DevicePage(caption: String, menu: @Composable () -> Unit, onFinish:
     AllowRow(tr("Install updates"), tr("So kumapie can install its own new versions."), install) {
         runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }
     }
-    StepButtons(onFinish, onFinish, label = tr("Start watching"))
+    StepButtons(onFinish, onFinish)
 }

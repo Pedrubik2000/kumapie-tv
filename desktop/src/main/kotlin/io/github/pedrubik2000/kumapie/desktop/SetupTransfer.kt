@@ -26,13 +26,11 @@ internal class SetupTransfer(private val hub: String, private val device: String
             }
             val reply = JSONObject(connection.inputStream.use { String(it.readNBytes(8192)) })
             if (status == 202) return PeerSync.PairState.Waiting(PeerSync.code(secret, if (reply.optBoolean("setup")) pub else ""))
-            when (val got = SetupCopy.fetch(hub, device, secret, keys)) {
-                is SetupCopy.Got.Failed -> return PeerSync.PairState.Failed(tr(got.message))
-                is SetupCopy.Got.Ok -> copySetup(Settings(Context()).prefs, got.bundle)
-                SetupCopy.Got.Old -> Unit
-            }
+            val got = SetupCopy.fetch(hub, device, secret, keys)
+            if (got is SetupCopy.Got.Failed) return PeerSync.PairState.Failed(tr(got.message))
             val name = reply.optString("device", "kumapie")
             adopt(hub, secret, name, reply.optString("app").ifEmpty { null })
+            if (got is SetupCopy.Got.Ok) copySetup(Settings(Context()).prefs, got.bundle)
             return PeerSync.PairState.Paired(name)
         } finally {
             connection.disconnect()

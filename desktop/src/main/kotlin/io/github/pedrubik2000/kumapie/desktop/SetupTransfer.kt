@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.desktop
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.data.AniListSync
+import io.github.pedrubik2000.kumapie.data.Onboarding
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.SetupParts
@@ -59,4 +60,5 @@ internal fun copySetup(prefs: SharedPreferences, bundle: SetupCopy.Bundle) {
         }
     }
     edit.commit()
+    Onboarding.markCopied(prefs, Onboarding.stepsOf(parts.keys))
 }

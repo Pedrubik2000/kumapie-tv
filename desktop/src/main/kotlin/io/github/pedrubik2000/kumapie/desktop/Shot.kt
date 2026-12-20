@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import io.github.pedrubik2000.kumapie.data.Addons
 import io.github.pedrubik2000.kumapie.data.AniListLists
+import io.github.pedrubik2000.kumapie.data.Onboarding
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.lang.newProfile
 import io.github.pedrubik2000.kumapie.lang.profiles
@@ -53,12 +54,13 @@ fun shot(args: Array<String>) = runBlocking {
         "update-banner" to { remember { PcUpdate.tag = "desktop-1.0.62" }; Box(Modifier.fillMaxSize()) { UpdateBanner(Modifier.align(androidx.compose.ui.Alignment.BottomEnd)) } },
         "my-words" to { remember { listOf("壬氏" to "月の宮を出るのは初めてだ", "猫猫" to "毒見役の猫猫です").forEach { (w, s) -> wordLog().look(io.github.pedrubik2000.kumapie.lang.LoggedWord(w, s, "", "kitsu:1:1", "Demo", "Ep 1", 71.0, 0L, 0, false)) } }; Box(Modifier.fillMaxSize().padding(48.dp)) { Column(Modifier.widthIn(max = 1200.dp)) { MyWords() } } },
         "personal-entry" to { PersonalEditor("壬氏") {} },
-        *(0..5).map { "setup-${it + 1}" to @Composable { SetupScreen(settings, it) } }.toTypedArray(),
-        "setup-rd-code" to { SetupScreen(settings, 2, RdAuth.Device("x", "ABCD1234EFGH", "https://real-debrid.com/device", 5, 600)) },
-        "setup-folder" to { remember { LocalFiles.setFolder(settings, demo) }; SetupScreen(settings, 2) },
+        *Onboarding.STEPS.mapIndexed { i, key -> "setup-$key" to @Composable { SetupScreen(settings, i) } }.toTypedArray(),
+        "setup-rd-code" to { SetupScreen(settings, 5, RdAuth.Device("x", "ABCD1234EFGH", "https://real-debrid.com/device", 5, 600)) },
+        "setup-folder" to { remember { LocalFiles.setFolder(settings, demo) }; SetupScreen(settings, 5) },
         "setup-pair" to { SetupScreen(settings, 0, stage0 = 1) },
         "setup-main" to { SetupScreen(settings, 0, stage0 = 2, from0 = "Living room tablet") },
-        "setup-copied" to { SetupScreen(settings, 2, from0 = "Living room tablet") },
+        "setup-copied" to { remember { Onboarding.markCopied(settings.prefs, setOf(Onboarding.WATCHING, Onboarding.REVIEW, Onboarding.SHOWS, Onboarding.SOURCES)) }; SetupScreen(settings, 5, from0 = "Living room tablet") },
+        "setup-all-set" to { SetupScreen(settings, 7) },
         "settings-addons" to @Composable { SettingsScreen("sources", "addons") },
         *SECTIONS.map { (key, _) -> "settings-$key" to @Composable { SettingsScreen(key) } }.toTypedArray(),
     ).map { (name, page) -> Triple(name, 160) @Composable { Box(Modifier.fillMaxSize().background(Color.Black)) { page() } } }

@@ -75,6 +75,7 @@ object DictsCopy {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var job: kotlinx.coroutines.Job? = null
+    val active: Boolean get() = job?.isActive == true
 
     fun start() {
         if (job?.isActive == true || PcHub.on) return

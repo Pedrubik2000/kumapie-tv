@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pedrubik2000.kumapie.i18n.tr
@@ -96,7 +95,7 @@ fun WordColouringScreen(library: Library, onBack: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, colours: Boolean, onColours: (Boolean) -> Unit) {
+internal fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, colours: Boolean, showDevice: Boolean = true, onColours: (Boolean) -> Unit) {
     Text(tr("Colour words in the subtitles by what you know, so new words stand out while you watch."), color = Glass.dim, fontSize = 15.sp)
     Column(Modifier.fillMaxWidth().glass(androidx.compose.ui.graphics.RectangleShape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).toggleable(colours, role = Role.Switch, onValueChange = onColours), verticalAlignment = Alignment.CenterVertically) {
@@ -116,13 +115,13 @@ private fun ColourLeft(settings: io.github.pedrubik2000.kumapie.data.Settings, c
             }
         }
     }
-    if (colours) ColourDevicePick(settings)
+    if (colours && showDevice) ColourDevicePick(settings)
 }
 
 @Composable
-private fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Settings) {
+internal fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Settings, title: String = tr("This device")) {
     val context = LocalContext.current
-    ColourCaption(tr("This device"), Modifier.padding(top = 8.dp))
+    ColourCaption(title, Modifier.padding(top = 8.dp))
     var answers by remember { mutableStateOf(ColourDevice.answers(settings)) }
     var then by remember { mutableStateOf<(() -> Unit)?>(null) }
     val lan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { then?.invoke(); then = null }
@@ -155,7 +154,7 @@ private fun ColourDevicePick(settings: io.github.pedrubik2000.kumapie.data.Setti
 }
 
 @Composable
-private fun ColourRight(library: Library, learning: List<io.github.pedrubik2000.kumapie.lang.Language>) {
+internal fun ColourRight(library: Library, learning: List<io.github.pedrubik2000.kumapie.lang.Language>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             ColourCaption(tr("Known words come from"), Modifier.weight(1f))
@@ -176,29 +175,5 @@ internal fun WordColouringRow(settings: io.github.pedrubik2000.kumapie.data.Sett
                 fontFamily = io.github.pedrubik2000.kumapie.ui.LookFonts.mono)
         }
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ChevronRight, null, tint = Glass.dim)
-    }
-}
-
-@OptIn(DelicateCoroutinesApi::class)
-@Composable
-internal fun ColouringPage(library: Library, caption: String, onContinue: () -> Unit) {
-    val settings = library.settings
-    var colours by remember { mutableStateOf(!settings.plainWords) }
-    val learning = remember { library.languages.all.filter { it.lang.code in settings.learning() }.ifEmpty { listOf(library.languages.japanese) } }
-    PageHead(caption, tr("Word colouring"), "")
-    ColourLeft(settings, colours) {
-        colours = it
-        settings.plainWords = !it
-        if (it) GlobalScope.launch(Dispatchers.IO) { library.refreshWordColours() }
-    }
-    if (colours) ColourRight(library, learning)
-    StepBar {
-        Pill(tr("Continue"), onContinue, primary = true)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("or") + " ", color = Glass.dim, fontSize = 14.sp)
-            Text(tr("Not now"), color = Glass.dim, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
-                modifier = Modifier.sizeIn(minHeight = 48.dp).clickable(role = Role.Button) { settings.plainWords = true; onContinue() }.padding(vertical = 14.dp))
-            Text(tr(": plain subtitles, change it in Settings"), color = Glass.dim, fontSize = 14.sp)
-        }
     }
 }

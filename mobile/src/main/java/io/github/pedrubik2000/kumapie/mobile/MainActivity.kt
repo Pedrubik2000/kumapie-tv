@@ -1,7 +1,6 @@
 package io.github.pedrubik2000.kumapie.mobile
 
 import io.github.pedrubik2000.kumapie.lang.followHachidori
-import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -83,7 +82,6 @@ class MainActivity : ComponentActivity() {
         val voices = io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices(applicationContext)
         io.github.pedrubik2000.kumapie.lang.Voice.neural = { l, t, r, f -> voices.say(l, t, f, r) }
         if (savedInstanceState == null) addonsAndKey(intent, settings)
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val library = Library(applicationContext, settings)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.start(applicationContext) }, 5000)

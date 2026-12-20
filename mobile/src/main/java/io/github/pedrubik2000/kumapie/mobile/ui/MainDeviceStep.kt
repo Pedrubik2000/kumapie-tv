@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.data.Onboarding
+import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.MainDeviceFlow
 import io.github.pedrubik2000.kumapie.lang.OnboardingDicts
@@ -49,7 +51,7 @@ private fun available(row: String, got: Got?) = when (got) {
 }
 
 @Composable
-internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption: String, canFresh: Boolean, onDone: () -> Unit) {
+internal fun MainDeviceStep(flow: MainDeviceFlow, settings: Settings, host: CoroutineScope, caption: String, canFresh: Boolean, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var busy by remember { mutableStateOf(false) }
@@ -57,32 +59,39 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var typing by rememberSaveable { mutableStateOf(false) }
     var typed by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(flow) { flow.start() }
+    val lanPermission = "android.permission.ACCESS_LOCAL_NETWORK"
+    var lan by remember { mutableStateOf(android.os.Build.VERSION.SDK_INT < 37 || Onboarding.SYNC in Onboarding.done(settings.prefs) || context.checkSelfPermission(lanPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    val askLan = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { lan = it }
+    LaunchedEffect(flow, lan) { if (lan) flow.start() }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OnbCaption(caption)
-            Text(tr("Do you already use kumapie on another device?"), color = Colors.text, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Sync"), color = Colors.text, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(tr("A kumapie on the home Wi-Fi already has your AniList, keys and known words."), color = Glass.dim, fontSize = 13.sp, lineHeight = 18.sp)
         val shown = phase
         val hub = (shown as? Phase.Ready)?.hub
         val got = (shown as? Phase.Ready)?.got
+        if (!lan) {
+            Text(tr("To find your other devices, kumapie needs the local network permission."), color = Glass.dim, fontSize = 13.sp)
+            Pill(tr("Allow local network"), { askLan.launch(lanPermission) }, primary = true)
+        }
         when (shown) {
-            is Phase.Looking -> Text(tr("Looking for kumapie on this network…"), color = Glass.dim)
+            is Phase.Looking -> if (lan) Text(tr("Looking for kumapie on this network…"), color = Glass.dim)
             is Phase.Pick -> PickHub(shown, picked ?: shown.auto, typing, typed, { picked = it; typing = false }, { typing = true; picked = null }, { typed = it }) {
                 scope.launch { flow.look() }
             }
             is Phase.Waiting -> WaitingHub(shown)
-            is Phase.Done -> DoneCard(shown)
+            is Phase.Done -> { DoneCard(shown); ColourDevicePick(settings, tr("Which device is the main one?")) }
             is Phase.Ready -> Unit
         }
         val target = if (typing) typed.trim().takeIf { it.isNotEmpty() }?.let { Hub("", it) } else (shown as? Phase.Pick)?.hubs?.firstOrNull { it.address == (picked ?: shown.auto) }
-        val fresh = { if (!busy) { busy = true; host.launch { withContext(Dispatchers.IO) { flow.fresh() }; onDone() } } }
+        val fresh = { if (!busy) { busy = true; host.launch { withContext(Dispatchers.IO) { flow.fresh() } } } }
         StepBar {
             val primary: String? = when {
                 shown is Phase.Done -> tr("Continue")
                 got != null && hub != null -> tr("Continue")
-                shown is Phase.Pick && target != null -> tr("Yes, pair with it")
+                shown is Phase.Pick && target != null -> tr("Copy from another device")
                 else -> null
             }
             if (primary != null) {
@@ -96,7 +105,6 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                                     flow.finish(hub, got, MainDeviceFlow.ROWS.filter { available(it, got) }.toSet())
                                 }
                                 OnboardingDicts.start(context)
-                                onDone()
                             }
                         }
                         target != null -> scope.launch { flow.pair(target) }
@@ -104,11 +112,11 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, host: CoroutineScope, caption:
                 }, primary = true)
                 if (canFresh && shown !is Phase.Done) {
                     Text(tr("or"), color = Glass.dim, fontSize = 14.sp)
-                    TextCaps(tr("No, this is my first"), { fresh() })
+                    TextCaps(tr("This is my first device"), { fresh() })
                 }
-            } else if (canFresh && shown is Phase.Pick) Pill(tr("No, this is my first"), { fresh() }, primary = true)
+            } else if (canFresh && shown is Phase.Pick) Pill(tr("This is my first device"), { fresh() }, primary = true)
             else if (canFresh && shown !is Phase.Done) {
-                TextCaps(tr("No, this is my first"), { fresh() })
+                TextCaps(tr("This is my first device"), { fresh() })
             }
         }
     }

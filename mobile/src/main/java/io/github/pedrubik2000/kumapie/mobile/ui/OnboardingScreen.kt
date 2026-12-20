@@ -51,11 +51,12 @@ import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.LookFonts
 import io.github.pedrubik2000.kumapie.ui.block
 
-private val SAVES = setOf(Onboarding.ANILIST, Onboarding.VIDEOS, Onboarding.COLOURING)
-
 private fun details(settings: Settings, pairing: String): Map<String, String> = buildMap {
-    put(Onboarding.LANGUAGE, when (settings.menuLanguage) { "en" -> "English"; "es" -> "Español"; else -> tr("Automatic") })
-    pairing.ifEmpty { MainDeviceFlow.hub(settings.prefs) }.takeIf { it.isNotEmpty() }?.let { put(Onboarding.MAIN, it) }
+    pairing.ifEmpty { MainDeviceFlow.hub(settings.prefs) }.takeIf { it.isNotEmpty() }?.let { put(Onboarding.SYNC, it) }
+    put(Onboarding.WATCHING, if (settings.plainWords) tr("Plain subtitles") else tr("Colours on"))
+    if (settings.anilistToken.isNotEmpty()) put(Onboarding.SHOWS, settings.anilist)
+    val sources = listOfNotNull("Real-Debrid".takeIf { settings.rdToken.isNotBlank() }, tr("Torrents").takeIf { settings.torrents })
+    if (sources.isNotEmpty()) put(Onboarding.SOURCES, sources.joinToString(" + "))
 }
 
 @Composable
@@ -68,22 +69,26 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
     val ja = "ja" in settings.learning()
     val done = remember(rev) { Onboarding.done(prefs) }
     val copied = remember(rev) { Onboarding.copied(prefs) }
-    val current = opened ?: Onboarding.next(done, copied, ja, phone = true) ?: Onboarding.DOWNLOADS
+    val current = opened ?: Onboarding.next(done, ja) ?: Onboarding.DEVICE
     val hostScope = androidx.compose.runtime.rememberCoroutineScope()
     var stepNow by remember { mutableStateOf("") }
     val flow = remember { MainDeviceFlow(prefs, LivePairing(context.applicationContext)) }
     val phase by flow.phase.collectAsState()
     val pairing = ((phase as? MainDeviceFlow.Phase.Waiting)?.hub ?: (phase as? MainDeviceFlow.Phase.Ready)?.hub)?.let { it.name.ifEmpty { it.address } }.orEmpty()
-    val items = remember(rev, current, pairing) { Onboarding.list(done, copied, ja, details(settings, pairing), current, phone = true, hub = MainDeviceFlow.hub(prefs)) }
-    val counted = Onboarding.counted(ja, phone = true)
+    val items = remember(rev, current, pairing) { Onboarding.list(done, copied, ja, details(settings, pairing), current, MainDeviceFlow.hub(prefs)) }
+    val counted = Onboarding.counted(ja)
     SideEffect { stepNow = current }
-    val caption = tr("Step %1\$d of %2\$d", counted.indexOf(current) + 1, counted.size) + " · " +
-        if (current == Onboarding.MAIN) (if ((phase as? MainDeviceFlow.Phase.Pick)?.let { it.hubs.isNotEmpty() } ?: (phase is MainDeviceFlow.Phase.Ready || phase is MainDeviceFlow.Phase.Waiting)) tr("Optional · saves %d steps", counted.count { it in SAVES }) else tr("Optional")) else if (current == Onboarding.DOWNLOADS) tr("Automatic") else if (items.first { it.step == current }.state == State.OPTIONAL) tr("Optional") else tr("Needed")
+    val caption = tr("Step %1\$d of %2\$d", counted.indexOf(current) + 1, counted.size) + " · " + if (current in Onboarding.FORCED) tr("Needed") else tr("Optional")
     val previous = items.map { it.step }.let { s -> s.getOrNull(s.indexOf(current) - 1) }
     fun go(step: String?) { opened = step; rev++ }
     androidx.activity.compose.BackHandler(enabled = previous != null) { go(previous) }
     fun complete(step: String) { Onboarding.markDone(prefs, step); go(null) }
-    val from = MainDeviceFlow.hub(prefs).takeIf { it.isNotEmpty() }
+    fun finish() {
+        Onboarding.markDone(prefs, Onboarding.DEVICE)
+        MainDeviceFlow.clear(prefs)
+        Startup.onboard(prefs)
+        onDone()
+    }
     Scaffold { pad ->
         BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
             val wide = maxWidth >= 840.dp && maxHeight >= 600.dp
@@ -94,17 +99,13 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
                 Column(Modifier.weight(1f).fadeTop(16.dp, scroll).verticalScroll(scroll).padding(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                   CompositionLocalProvider(LocalStepBar provides bar) {
                     when (current) {
-                        Onboarding.LANGUAGE -> LanguagePage(settings) { complete(current) }
-                        Onboarding.MAIN -> MainDeviceStep(flow, hostScope, caption, Onboarding.MAIN !in done) { if (stepNow == Onboarding.MAIN) go(null) else rev++ }
-                        Onboarding.ANILIST -> AniListPage(settings, caption, from.takeIf { Onboarding.ANILIST in copied }) { complete(current) }
-                        Onboarding.POPUP -> PopupPage(caption) { complete(current) }
-                        Onboarding.VIDEOS -> VideosPage(settings, caption, from.takeIf { Onboarding.VIDEOS in copied }) { complete(current) }
-                        Onboarding.COLOURING -> ColouringPage(library, caption) { complete(current) }
-                        else -> DownloadsPage(library, caption) {
-                            MainDeviceFlow.clear(prefs)
-                            Startup.onboard(prefs)
-                            onDone()
-                        }
+                        Onboarding.SYNC -> MainDeviceStep(flow, settings, hostScope, caption, Onboarding.SYNC !in done) { if (stepNow == Onboarding.SYNC) go(null) else rev++ }
+                        Onboarding.WATCHING -> WatchingPage(library, caption, { complete(current) }) { complete(current) }
+                        Onboarding.LOOKUP -> LookupPage(caption) { complete(current) }
+                        Onboarding.REVIEW -> ReviewPage(library, caption, { complete(current) }) { complete(current) }
+                        Onboarding.SHOWS -> ShowsPage(settings, caption) { complete(current) }
+                        Onboarding.SOURCES -> SourcesPage(settings, caption) { complete(current) }
+                        else -> DevicePage(caption) { finish() }
                     }
                   }
                 }

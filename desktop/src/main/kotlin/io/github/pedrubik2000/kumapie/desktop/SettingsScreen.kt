@@ -169,12 +169,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
         }
         "device" -> {
             Part(tr("Language and look"))
-            val menus = listOf("" to tr("Windows' language"), "en" to "English", "es" to "Español")
-            var menu by remember { mutableStateOf(settings.menuLanguage) }
-            Choice(tr("Menu language"), tr("Language of the menus"), (menus.firstOrNull { it.first == menu } ?: menus[0]).second) {
-                menu = menus[(menus.indexOfFirst { it.first == menu } + 1) % menus.size].first
-                settings.menuLanguage = menu
-            }
+            MenuLanguageRow(settings)
             AccentRow(settings)
             Part(tr("Storage"))
             Choice(tr("Store"), tr("Where your cards are kept"), Store.dbFile.path, null)
@@ -190,7 +185,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
 }
 
 @Composable
-private fun AccentRow(settings: Settings) {
+internal fun AccentRow(settings: Settings) {
     Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {

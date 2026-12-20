@@ -42,7 +42,7 @@ private fun AllowRow(title: String, why: String, allowed: Boolean, onAllow: () -
     }
 
 @Composable
-internal fun DevicePage(caption: String, onFinish: () -> Unit) {
+internal fun DevicePage(caption: String, menu: @Composable () -> Unit, onFinish: () -> Unit) {
     val context = LocalContext.current
     var notify by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
     var install by remember { mutableStateOf(context.packageManager.canRequestPackageInstalls()) }
@@ -52,6 +52,7 @@ internal fun DevicePage(caption: String, onFinish: () -> Unit) {
         onPauseOrDispose {}
     }
     PageHead(caption, tr("On this device"), "")
+    menu()
     AllowRow(tr("Notifications"), tr("To show the progress of downloads and syncing while kumapie is in the background."), notify) { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
     AllowRow(tr("Install updates"), tr("So kumapie can install its own new versions."), install) {
         runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) }

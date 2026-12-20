@@ -40,6 +40,7 @@ internal fun SourcesPage(settings: Settings, caption: String, onContinue: () -> 
     var rd by remember { mutableStateOf(Startup.rdKey(settings.rdToken, settings.addons)) }
     var torrents by remember { mutableStateOf(settings.torrents) }
     var english by remember { mutableStateOf(settings.addons.let { it.isEmpty() || Addons.OPENSUBTITLES in it }) }
+    val first = remember { rd to english }
     var said by remember { mutableStateOf("") }
     var failed by remember { mutableIntStateOf(0) }
     val checking = tr("Checking with %s…", "Real-Debrid")
@@ -67,7 +68,7 @@ internal fun SourcesPage(settings: Settings, caption: String, onContinue: () -> 
     if (line.isNotEmpty()) Text(line, color = if (said.isEmpty() || said == checking) Glass.dim else Colors.unknown, fontSize = 13.sp)
     StepButtons({
         if (said != checking) scope.launch {
-            settings.setSources(settings.hasKitsu(), english, rd)
+            if (settings.addons.isEmpty() || first != (rd to english)) settings.setSources(settings.hasKitsu(), english, rd)
             said = checking
             val g = Startup.rdCheck(settings, failed)
             if (g == RdGate.UNREACHABLE) failed++

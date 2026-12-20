@@ -77,7 +77,7 @@ internal fun lookupFacts(): Pair<Boolean, Boolean> {
 internal fun LookupStep() {
     val all by PcDicts.yomitan.all.collectAsState()
     val mine = all.filter { it.lang == Lang.JAPANESE.code && it.enabled }
-    LaunchedEffect(Unit) { Japanese.fetchInBackground() }
+    LaunchedEffect(Unit) { if (System.getProperty("kumapie.shot") == null) Japanese.fetchInBackground() }
     val working = SetupDicts.busy || DictsCopy.active
     Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         mine.forEach { Choice(it.title, it.kinds, tr("Installed"), null) }
@@ -109,9 +109,21 @@ internal fun ReviewStep(settings: Settings) {
 }
 
 @Composable
-internal fun DeviceStep() {
+internal fun MenuLanguageRow(settings: Settings) {
+    val menus = listOf("" to tr("Windows' language"), "en" to "English", "es" to "Español")
+    var menu by remember { mutableStateOf(settings.menuLanguage) }
+    Choice(tr("Menu language"), tr("Language of the menus"), (menus.firstOrNull { it.first == menu } ?: menus[0]).second) {
+        menu = menus[(menus.indexOfFirst { it.first == menu } + 1) % menus.size].first
+        settings.menuLanguage = menu
+    }
+}
+
+@Composable
+internal fun DeviceStep(settings: Settings) {
     val free = remember(PcShare.root) { PcShare.store.freeBytes() }
     Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        MenuLanguageRow(settings)
+        AccentRow(settings)
         SavedFolderRow()
         if (lowSpace(free)) {
             Choice(tr("Free space"), tr("Copies wait when less than %d GB is free", ShareClient.MIN_FREE shr 30), "${free shr 30} GB", null)

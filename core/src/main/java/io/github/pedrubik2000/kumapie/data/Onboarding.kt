@@ -62,7 +62,7 @@ object Onboarding {
         else -> tr("On this device")
     }
 
-    fun done(prefs: SharedPreferences): Set<String> = prefs.getStringSet(DONE, emptySet()).orEmpty()
+    fun done(prefs: SharedPreferences): Set<String> = prefs.getStringSet(DONE, emptySet()).orEmpty().map { if (it == "main") SYNC else it }.toSet()
     fun copied(prefs: SharedPreferences): Set<String> = prefs.getStringSet(COPIED, emptySet()).orEmpty()
 
     fun markDone(prefs: SharedPreferences, step: String) =

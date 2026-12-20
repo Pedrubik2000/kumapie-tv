@@ -48,7 +48,7 @@ internal fun StepBody(settings: Settings, pairing: Pairing, nav: StepNav, step: 
         Onboarding.REVIEW -> ReviewStep(settings, nav)
         Onboarding.SHOWS -> ShowsStep(settings, nav)
         Onboarding.SOURCES -> SourcesStep(settings, nav)
-        else -> DeviceStep(settings, nav)
+        else -> DeviceStep(settings, nav, onLang)
     }
 }
 
@@ -138,6 +138,7 @@ private fun ShowsStep(settings: Settings, nav: StepNav) {
     } else {
         Text(tr("No AniList account? Make a free one at anilist.co, then log in here."), color = Colors.accent, fontSize = 18.sp)
         PhonePage(settings, SetupPart.ANILIST, onSaved = { logged = settings.anilistToken.isNotBlank() }, heading = false)
+        TypedAniList(settings) { logged = settings.anilistToken.isNotBlank() }
         Text(tr("Waiting for your login…"), color = Colors.dim, fontSize = 16.sp)
     }
 }
@@ -152,6 +153,7 @@ private fun SourcesStep(settings: Settings, nav: StepNav) {
     TvStepHeader(nav.caption(Onboarding.SOURCES), Onboarding.label(Onboarding.SOURCES),
         tr("Real-Debrid (paid) or torrents on this device stream the files Torrentio finds; Jimaku brings the Japanese subtitles."))
     PhonePage(settings, SetupPart.KEYS, onSaved = { said = "" }, heading = false)
+    TypedSources(settings) { said = "" }
     Text(tr("Needed: Real-Debrid or torrents, and your Jimaku key."), color = Colors.dim, fontSize = 16.sp)
     if (said.isNotEmpty()) Text(said, color = Colors.accent, fontSize = 18.sp)
     StepFoot(tr("Continue") + " ›", focus, {
@@ -170,11 +172,12 @@ private fun SourcesStep(settings: Settings, nav: StepNav) {
 }
 
 @Composable
-private fun DeviceStep(settings: Settings, nav: StepNav) {
+private fun DeviceStep(settings: Settings, nav: StepNav, onLang: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     val accent = remember { FocusRequester() }
     val accentHint = remember { Any() }
     TvStepHeader(nav.caption(Onboarding.DEVICE), Onboarding.label(Onboarding.DEVICE))
+    MenuLanguageStep(settings, onLang)
     Box(Modifier.width(640.dp).onFocusChanged { if (it.hasFocus) Hints.focus(accentHint, HintKind.VALUE) else Hints.blur(accentHint) }) { AccentRow(settings, Modifier.focusRequester(accent)) }
     StepFoot(tr("Start watching") + " ›", focus, { nav.advance(Onboarding.DEVICE) }, { nav.advance(Onboarding.DEVICE) }, autofocus = false)
     LaunchedEffect(Unit) { runCatching { accent.requestFocus() } }

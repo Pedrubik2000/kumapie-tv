@@ -1,5 +1,8 @@
 package io.github.pedrubik2000.kumapie.mobile.ui
 
+import io.github.pedrubik2000.kumapie.player.AppScope
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +26,9 @@ import io.github.pedrubik2000.kumapie.lang.YomitanDictionaries
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.block
 
+private val fetching = AtomicBoolean(false)
+private val splitting = AtomicBoolean(false)
+
 @Composable
 internal fun LookupPage(caption: String, onContinue: () -> Unit) {
     val context = LocalContext.current
@@ -35,22 +41,27 @@ internal fun LookupPage(caption: String, onContinue: () -> Unit) {
     val copying = taking?.takeIf { !it.failed } != null
     var started by remember { mutableStateOf(noEngine != null || ready) }
     var dictSaid by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(taking?.failed) {
         if (noEngine == null && !ready && !copying) {
             started = true
-            runCatching { dicts.installRecommended(Lang.JAPANESE) { dictSaid = it } }
-                .onSuccess { dictSaid = if (dicts.of(Lang.JAPANESE).isNotEmpty()) "" else it.joinToString("\n") }
-                .onFailure { dictSaid = it.message ?: it.toString() }
+            if (fetching.compareAndSet(false, true)) AppScope.launch {
+                runCatching { dicts.installRecommended(Lang.JAPANESE) { dictSaid = it } }
+                    .onSuccess { dictSaid = if (dicts.of(Lang.JAPANESE).isNotEmpty()) "" else it.joinToString("\n") }
+                    .onFailure { dictSaid = it.message ?: it.toString() }
+                fetching.set(false)
+            }
         }
     }
     val model = remember { JapaneseModel(context.applicationContext) }
     var modelStarted by remember { mutableStateOf(model.isReady) }
-    LaunchedEffect(Unit) { if (!model.isReady) { modelStarted = true; model.download() } }
+    LaunchedEffect(Unit) {
+        if (!model.isReady) { modelStarted = true; if (splitting.compareAndSet(false, true)) AppScope.launch { runCatching { model.download() }; splitting.set(false) } }
+    }
     val modelState by remember { model.state() }.collectAsState(initial = null)
     val dictLine = noEngine?.let { tr("Dictionaries can't run on this device: %s", it) }
         ?: if (ready) tr("✓ ready") else dictSaid.ifEmpty { tr("Starting…") }
     Text(tr("Dictionaries: %s", dictLine), color = Colors.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().background(block(6)).padding(14.dp))
     taking?.let { Text(it.line, color = Colors.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(14.dp)) }
     Text(tr("Word splitter: %s", modelState ?: if (model.isReady) tr("✓ ready") else tr("Starting…")), color = Colors.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().padding(14.dp))
-    StepButtons(onContinue, null, enabled = (started || copying) && (modelStarted || model.isReady))
+    StepButtons(onContinue, null, enabled = (ready || started || copying) && (modelStarted || model.isReady))
 }

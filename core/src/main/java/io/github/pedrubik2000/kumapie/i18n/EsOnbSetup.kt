@@ -42,4 +42,8 @@ internal val esOnbSetup: Map<String, String> = mapOf(
     "None" to "Ninguno",
     "Reads decks from Anki on this PC" to "Lee los mazos de Anki en esta PC",
     "Change these in Settings › Review." to "Cámbialos en Ajustes › Repaso.",
+    "Or type your AniList token" to "O escribe tu token de AniList",
+    "With the remote, if your phone can't open the page" to "Con el control remoto, si tu teléfono no puede abrir la página",
+    "That token didn't work. Check it and try again." to "Ese token no funcionó. Revísalo e inténtalo de nuevo.",
+    "Or type it with the remote" to "O escríbelo con el control remoto",
 )

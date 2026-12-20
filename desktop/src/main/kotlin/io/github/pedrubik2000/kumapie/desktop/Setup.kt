@@ -133,7 +133,7 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
                         }
                         if (facts.streaming) Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) { JimakuRows(settings) { jimaku = settings.jimakuKey.isNotEmpty() } }
                     }
-                    Onboarding.DEVICE -> DeviceStep()
+                    Onboarding.DEVICE -> DeviceStep(settings)
                     else -> Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Choice("AniList", if (anilist) tr("Progress and scores go to your list") else tr("Not logged in"), if (Onboarding.SHOWS in copied) tr("Copied from %s", from) else if (anilist) tr("Logged in as %s", settings.anilist) else tr("Not logged in"), null)
                         Choice(tr("Videos"), tr("Plays the first source that has the episode"),

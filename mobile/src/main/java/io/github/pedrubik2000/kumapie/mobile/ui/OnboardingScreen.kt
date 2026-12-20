@@ -85,6 +85,7 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
     fun complete(step: String) { Onboarding.markDone(prefs, step); go(null) }
     fun finish() {
         Onboarding.markDone(prefs, Onboarding.DEVICE)
+        if (Onboarding.next(Onboarding.done(prefs), ja) != null) return go(null)
         MainDeviceFlow.clear(prefs)
         Startup.onboard(prefs)
         onDone()
@@ -105,7 +106,7 @@ fun OnboardingScreen(library: Library, onDone: () -> Unit) {
                         Onboarding.REVIEW -> ReviewPage(library, caption, { complete(current) }) { complete(current) }
                         Onboarding.SHOWS -> ShowsPage(settings, caption) { complete(current) }
                         Onboarding.SOURCES -> SourcesPage(settings, caption) { complete(current) }
-                        else -> DevicePage(caption) { finish() }
+                        else -> DevicePage(caption, { MenuLanguage(settings) }) { finish() }
                     }
                   }
                 }

@@ -60,16 +60,16 @@ import io.github.pedrubik2000.kumapie.lang.LivePairing
 import io.github.pedrubik2000.kumapie.lang.Pairing
 
 @Composable
-fun TvOnboarding(settings: Settings, again: Boolean = false, onSettings: () -> Unit = {}, onDone: () -> Unit) =
-    TvOnboarding(settings, LivePairing(LocalContext.current.applicationContext), onDone, again, onSettings)
+internal fun TvOnboarding(settings: Settings, again: Boolean = false, atReady: Boolean = false, onSettings: (SettingsCat) -> Unit = {}, onDone: () -> Unit) =
+    TvOnboarding(settings, LivePairing(LocalContext.current.applicationContext), onDone, again, onSettings, atReady)
 
 @Composable
-internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Unit, again: Boolean = false, onSettings: () -> Unit = {}) {
+internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Unit, again: Boolean = false, onSettings: (SettingsCat) -> Unit = {}, atReady: Boolean = false) {
     val prefs = settings.prefs
     var changed by remember { mutableIntStateOf(0) }
     remember { if (again) prefs.edit().putStringSet(Onboarding.DONE, Onboarding.STEPS.toSet()).apply() }
     var step by remember { mutableStateOf(if (again) Onboarding.SYNC else Onboarding.next(Onboarding.done(prefs), true) ?: Onboarding.DEVICE) }
-    var ready by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(atReady) }
     var lang by remember { mutableStateOf(settings.menuLanguage) }
     remember(lang) { Tr.use(lang) }
     val nav = remember { StepNav(settings, { step }, { step = it; changed++ }, { ready = true; changed++ }, again) }
@@ -80,7 +80,7 @@ internal fun TvOnboarding(settings: Settings, pairing: Pairing, onDone: () -> Un
         Box(Modifier.weight(1f).fillMaxHeight()) {
             key(step, ready) {
                 TvStepPage(Modifier.fillMaxSize()) {
-                    if (ready) ReadyStep(settings, onStart = { io.github.pedrubik2000.kumapie.lang.CopiedList.clear(prefs); Startup.onboard(prefs); onDone() }, onSettings = { io.github.pedrubik2000.kumapie.lang.CopiedList.clear(prefs); Startup.onboard(prefs); onSettings() })
+                    if (ready) ReadyStep(settings, onStart = { io.github.pedrubik2000.kumapie.lang.CopiedList.clear(prefs); Startup.onboard(prefs); onDone() }, onSettings = { io.github.pedrubik2000.kumapie.lang.CopiedList.clear(prefs); Startup.onboard(prefs); onSettings(it) })
                     else StepBody(settings, pairing, nav, step, again) { lang = it }
                 }
             }

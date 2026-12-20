@@ -303,6 +303,12 @@ class TvOnboardingFlowTest {
         rule.onNodeWithText("Later").assertDoesNotExist()
     }
 
+    @Test fun eachMissingReadyLineOpensItsOwnSettingsSection() {
+        val bare = readyLines(ReadyFacts(null, false, false, false, null, emptyList(), false))
+        assertEquals(listOf(SettingsCat.SYNC, SettingsCat.WATCHING, SettingsCat.LOOKUP, SettingsCat.REVIEW, SettingsCat.SHOWS, SettingsCat.SOURCES, SettingsCat.SOURCES),
+            bare.map { it.cat })
+    }
+
     @Test fun readyLinesListSevenThingsAndMarkTheMissingOnes() {
         val set = readyLines(ReadyFacts("Tab S7+", true, true, true, "Pedrubik", listOf("Real-Debrid", "My folder"), true))
         assertEquals(listOf("Sync", "Word colouring", "Dictionaries", "Known words", "AniList", "Video sources", "Jimaku key"), set.map { it.label })

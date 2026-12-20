@@ -15,7 +15,7 @@ import io.github.pedrubik2000.kumapie.data.Startup
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.ColourDevice
 
-internal data class ReadyLine(val label: String, val ok: Boolean, val value: String)
+internal data class ReadyLine(val label: String, val ok: Boolean, val value: String, val cat: SettingsCat)
 
 internal data class ReadyFacts(
     val peer: String?, val colours: Boolean, val dictionaries: Boolean, val knownWords: Boolean,
@@ -23,13 +23,13 @@ internal data class ReadyFacts(
 )
 
 internal fun readyLines(f: ReadyFacts): List<ReadyLine> = listOf(
-    ReadyLine(tr("Sync"), true, if (f.peer != null) tr("Paired with %s", f.peer) else tr("This is my first device")),
-    ReadyLine(tr("Word colouring"), f.colours, if (f.colours) tr("Colours on") else tr("Off: plain subtitles")),
-    ReadyLine(tr("Dictionaries"), f.dictionaries, if (f.dictionaries) tr("Installed") else tr("Not installed yet")),
-    ReadyLine(tr("Known words"), f.knownWords, if (f.knownWords) tr("Set") else tr("None yet")),
-    ReadyLine(tr("AniList"), f.anilist != null, f.anilist?.ifBlank { tr("Logged in") } ?: tr("Not logged in")),
-    ReadyLine(tr("Video sources"), f.sources.isNotEmpty(), if (f.sources.isEmpty()) tr("None yet") else f.sources.joinToString(", ")),
-    ReadyLine(tr("Jimaku key"), f.jimaku || !f.streaming, if (f.jimaku) tr("Set") else if (!f.streaming) tr("Not needed") else tr("Not set")),
+    ReadyLine(tr("Sync"), true, if (f.peer != null) tr("Paired with %s", f.peer) else tr("This is my first device"), SettingsCat.SYNC),
+    ReadyLine(tr("Word colouring"), f.colours, if (f.colours) tr("Colours on") else tr("Off: plain subtitles"), SettingsCat.WATCHING),
+    ReadyLine(tr("Dictionaries"), f.dictionaries, if (f.dictionaries) tr("Installed") else tr("Not installed yet"), SettingsCat.LOOKUP),
+    ReadyLine(tr("Known words"), f.knownWords, if (f.knownWords) tr("Set") else tr("None yet"), SettingsCat.REVIEW),
+    ReadyLine(tr("AniList"), f.anilist != null, f.anilist?.ifBlank { tr("Logged in") } ?: tr("Not logged in"), SettingsCat.SHOWS),
+    ReadyLine(tr("Video sources"), f.sources.isNotEmpty(), if (f.sources.isEmpty()) tr("None yet") else f.sources.joinToString(", "), SettingsCat.SOURCES),
+    ReadyLine(tr("Jimaku key"), f.jimaku || !f.streaming, if (f.jimaku) tr("Set") else if (!f.streaming) tr("Not needed") else tr("Not set"), SettingsCat.SOURCES),
 )
 
 internal fun readyFacts(settings: Settings, dictionaries: Boolean, knownWords: Boolean) = ReadyFacts(
@@ -42,7 +42,7 @@ internal fun readyFacts(settings: Settings, dictionaries: Boolean, knownWords: B
 )
 
 @Composable
-internal fun ReadyStep(settings: Settings, onStart: () -> Unit, onSettings: () -> Unit) {
+internal fun ReadyStep(settings: Settings, onStart: () -> Unit, onSettings: (SettingsCat) -> Unit) {
     val context = LocalContext.current
     val focus = remember { FocusRequester() }
     val language = remember { tvLanguages(context, settings).japanese }
@@ -52,7 +52,7 @@ internal fun ReadyStep(settings: Settings, onStart: () -> Unit, onSettings: () -
     TvStepHeader(null, tr("Ready"), if (missing == 0) tr("Everything is set.") else tr("What is set, and what is still missing. Missing parts can wait: they are all in Settings."))
     lines.forEach { l ->
         if (l.ok) Text("✓ ${l.label}: ${l.value}", color = Colors.text, fontSize = 18.sp)
-        else TvLink("· ${l.label}: ${l.value}. " + tr("Open Settings"), onClick = onSettings)
+        else TvLink("· ${l.label}: ${l.value}. " + tr("Open Settings"), onClick = { onSettings(l.cat) })
     }
     StepFoot(tr("Start watching") + " ›", focus, onStart)
 }

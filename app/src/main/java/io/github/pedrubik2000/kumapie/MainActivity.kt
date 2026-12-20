@@ -136,6 +136,14 @@ fun App(settings: Settings) {
     LaunchedEffect(onboarded) { if (onboarded) io.github.pedrubik2000.kumapie.ui.startJapaneseDictionaries(context, settings) }
     val stack = remember { mutableStateListOf<Screen>(Screen.Home).apply { if (reopen) add(Screen.Settings) } }
     var again by remember { mutableStateOf(false) }
+    var atReady by remember { mutableStateOf(false) }
+    var fromReady by remember { mutableStateOf(false) }
+    LaunchedEffect(stack.size, stack.lastOrNull()) {
+        if (fromReady && Screen.Settings !in stack) {
+            fromReady = false
+            if (stack.size == 1) { atReady = true; onboarded = false }
+        }
+    }
     val askedAgain = io.github.pedrubik2000.kumapie.ui.SetupAgain.pending
     LaunchedEffect(askedAgain) {
         if (askedAgain) {
@@ -163,7 +171,10 @@ fun App(settings: Settings) {
     Box(Modifier.fillMaxSize().background(Colors.background)
         .onBackKey(enabled = stack.size > 1) { stack.pop() }) {
         when {
-            gate == Gate.ONBOARDING -> io.github.pedrubik2000.kumapie.ui.TvOnboarding(settings, again, onSettings = { again = false; onboarded = true; stack.add(Screen.Settings) }, onDone = { again = false; onboarded = true })
+            gate == Gate.ONBOARDING -> io.github.pedrubik2000.kumapie.ui.TvOnboarding(settings, again, atReady, onSettings = {
+                io.github.pedrubik2000.kumapie.ui.SettingsFocus.run { returning = true; toButtons = false; group = it.ordinal }
+                again = false; atReady = false; fromReady = true; onboarded = true; stack.add(Screen.Settings)
+            }, onDone = { again = false; atReady = false; onboarded = true })
             else -> AloneScreens(settings, stack, onUpdate = { update = it })
         }
         update?.let { UpdateDialog(it, onClose = { update = null }) }

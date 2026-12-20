@@ -168,7 +168,7 @@ private fun SlotView(c: SlotCard, modifier: Modifier) = Column(modifier.padding(
 
 @Composable
 internal fun HomeCard(poster: String, pictureKey: String, banner: @Composable (Boolean) -> String, title: String, progress: Float?, hint: HintKind, modifier: Modifier,
-                      info: @Composable () -> Unit, logo: @Composable () -> String? = { "" }, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+                      info: @Composable () -> Unit, logo: @Composable () -> String? = { "" }, onLongClick: (() -> Unit)? = null, line: String? = null, onClick: () -> Unit) {
     val slot = LocalSlot.current
     var focused by remember { mutableStateOf(false) }
     if (slot != null && (focused || slot.card == null)) {
@@ -183,7 +183,9 @@ internal fun HomeCard(poster: String, pictureKey: String, banner: @Composable (B
                 if (!focused) progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth()) }
             }
         }
-        Spacer(Modifier.height(INFO_H))
+        if (line == null) Spacer(Modifier.height(INFO_H))
+        else Text(line, color = Colors.dim, fontFamily = LookFonts.mono, fontSize = 14.sp, maxLines = 1,
+            modifier = Modifier.height(INFO_H).padding(top = 8.dp))
     }
 }
 

@@ -57,6 +57,7 @@ import androidx.tv.material3.Text
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Found
+import io.github.pedrubik2000.kumapie.data.HomeSort
 import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.data.shortTitle
 import io.github.pedrubik2000.kumapie.data.shown
@@ -267,16 +268,17 @@ private fun SoonDivider(card: @Composable () -> Unit) = Box {
         modifier = Modifier.align(Alignment.TopStart).offset(y = (-16).dp))
 }
 
-private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: Int, mines: List<io.github.pedrubik2000.kumapie.data.Mine>, watching: Boolean) = item(key = key) {
+private fun LazyListScope.minesRow(c: RowCtx, key: String, label: String, row: Int, source: List<io.github.pedrubik2000.kumapie.data.Mine>, watching: Boolean) = item(key = key) {
     WithTvScroll { Column {
         RowHead(label, rowNav(c.d.names, row), c.focus, row == 0)
-        val state = remember(mines) { LazyListState().also { c.focus.rows[row] = it } }
-        BoxedRow(c, row, mines.map { it.anilistId }, { mines[it].anilistId }, { "kitsu:${mines[it].kitsuId}" }, state) { i, home, key, copy ->
-            val m = mines[home]
-            val target = { ListTarget(m) }
-            HomeCard(m.cover, "kitsu:${m.kitsuId}", { f -> cardBanner("kitsu:${m.kitsuId}", m.banner.ifEmpty { m.cover }, "series", c.api, f) }, m.shown(),
-                m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }, HintKind.COVER, c.card(row, i, key, target).then(copy),
-                { TargetInfo(remember { target() }, c.levels) }, { heroLogo(remember { target() }, c.api) }) { c.focus.leaving(row, home, m.anilistId); c.onDiscovered(m.found()) }
+        SortedPosters(source, watching, c.focus, row, c.scrollTo) { mines, sort, state ->
+            BoxedRow(c, row, mines.map { it.anilistId }, { mines[it].anilistId }, { "kitsu:${mines[it].kitsuId}" }, state) { i, home, key, copy ->
+                val m = mines[home]
+                val target = { ListTarget(m) }
+                HomeCard(m.cover, "kitsu:${m.kitsuId}", { f -> cardBanner("kitsu:${m.kitsuId}", m.banner.ifEmpty { m.cover }, "series", c.api, f) }, m.shown(),
+                    m.episodes?.takeIf { watching && it > 0 }?.let { m.progress.toFloat() / it }, HintKind.COVER, c.card(row, i, key, target).then(copy),
+                    { TargetInfo(remember { target() }, c.levels) }, { heroLogo(remember { target() }, c.api) }, line = HomeSort.line(m, sort)) { c.focus.leaving(row, home, m.anilistId); c.onDiscovered(m.found()) }
+            }
         }
     } }
 }

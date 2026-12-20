@@ -104,7 +104,7 @@ internal fun SetupScreen(settings: Settings, start: Int = 0, rdShowing: RdAuth.D
         Line(sub, Look.body.copy(color = Look.muted, fontSize = 18.sp), Modifier.padding(top = 10.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.TopCenter) {
             when (step) {
-                0 -> DevicesStep(stage, { stage = it }, from, { from = it; anilist = settings.anilistToken.isNotEmpty(); rd = RdAccount.state(settings) != RdAccount.State.OUT; torrents = settings.torrents; jimaku = settings.jimakuKey.isNotEmpty() }) { go(1) }
+                0 -> DevicesStep(stage, { stage = it }, from, { from = it; colours = !settings.plainWords; anilist = settings.anilistToken.isNotEmpty(); rd = RdAccount.state(settings) != RdAccount.State.OUT; torrents = settings.torrents; jimaku = settings.jimakuKey.isNotEmpty() }) { go(1) }
                 1 -> Column(Modifier.widthIn(max = 760.dp)) { AniListRows(settings) { anilist = settings.anilistToken.isNotEmpty() } }
                 2 -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if ("Videos" in copied) Line(tr("Real-Debrid, torrents and add-ons copied from %s. The folder is per device.", from), Look.body.copy(color = Look.muted, fontSize = 16.sp))

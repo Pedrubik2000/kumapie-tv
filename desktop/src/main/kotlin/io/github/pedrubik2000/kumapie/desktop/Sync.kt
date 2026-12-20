@@ -73,6 +73,7 @@ object PcSync {
     private fun took(answer: JSONObject) {
         val before = Settings(android.content.Context()).prefs.getString(AudioSources.KEY, null)
         parts.takeAll(answer)
+        io.github.pedrubik2000.kumapie.ui.Colors.accent = io.github.pedrubik2000.kumapie.ui.accentPreset(Settings(android.content.Context()).accent).color
         PcHub.follow()
         CardsTo.refresh()
         val after = Settings(android.content.Context()).prefs.getString(AudioSources.KEY, null)
@@ -98,14 +99,16 @@ object PcSync {
 
     suspend fun find(): String? = withContext(Dispatchers.IO) { HubScan.find().firstOrNull() }
 
-    fun pair(address: String, done: (String?) -> Unit = {}) {
+    fun pair(address: String, setup: Boolean = false, done: (String?) -> Unit = {}) {
         scope.launch {
             if (running.get() > 0) { show(tr("Syncing, try again in a moment")); done(tr("Syncing, try again in a moment")); return@launch }
             var error: String? = tr("Pairing did not finish")
             try { working {
                 val until = System.currentTimeMillis() + WAIT_MS
+                val hub = address.trim().let { if (':' in it) it else "$it:${HubScan.PORT}" }
+                val transfer = if (setup) SetupTransfer(hub, peer.deviceName()) else null
                 while (true) {
-                    when (val s = peer.pair(address.trim().let { if (':' in it) it else "$it:${HubScan.PORT}" })) {
+                    when (val s = transfer?.poll(peer::adopt) ?: peer.pair(hub)) {
                         is PeerSync.PairState.Paired -> { show(tr("Paired with %s. Syncing…", s.name)); syncing().sync(); error = null; break }
                         is PeerSync.PairState.Waiting -> show(tr("On the other device, allow %1\$s (code %2\$s)", peer.deviceName(), s.code))
                         is PeerSync.PairState.Failed -> { show(s.why); error = s.why; return@working }

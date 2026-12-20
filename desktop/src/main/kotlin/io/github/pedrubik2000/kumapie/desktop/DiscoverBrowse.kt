@@ -43,6 +43,7 @@ private val GENRES = listOf("Action", "Adventure", "Comedy", "Drama", "Ecchi", "
 @Composable
 fun DiscoverBrowse(settings: Settings, openFound: (Found) -> Unit) {
     var genre by remember { mutableStateOf<String?>(null) }
+    var limit by remember { mutableStateOf(settings.browseLimit) }
     var sort by remember { mutableStateOf(SORTS.first()) }
     var items by remember { mutableStateOf<List<Mine>>(emptyList()) }
     var page by remember { mutableStateOf(1) }
@@ -58,15 +59,18 @@ fun DiscoverBrowse(settings: Settings, openFound: (Found) -> Unit) {
     }
     val reset = { g: String?, s: Pair<String, String> -> if (g != genre || s != sort || page != 1) { genre = g; sort = s; page = 1; items = emptyList(); loaded = false } }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Caps(tr("Sort"), Modifier.padding(end = 12.dp))
             SORTS.forEach { s -> Chip(tr(s.first), s == sort) { reset(genre, s) } }
+            Difficulty(limit) { limit = it; settings.browseLimit = it }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Chip(tr("Any"), genre == null) { reset(null, sort) }
             GENRES.forEach { g -> Chip(g, g == genre) { reset(if (g == genre) null else g, sort) } }
         }
-        val shown = items.filter { it.kitsuId.isNotEmpty() }
+        val ids = remember(items) { items.map { it.kitsuId }.filter(String::isNotEmpty) }
+        val level = titleLevels(items, ids, limit > 0)
+        val shown = items.filter { it.kitsuId.isNotEmpty() && withinLimit(level(it.kitsuId), limit) }
         if (failed != null && items.isEmpty()) Row(Modifier.padding(top = 30.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Line(tr("Couldn't load more: %s", failed ?: ""), Look.body.copy(color = Look.muted))
             Button(tr("Try again")) { attempt++ }

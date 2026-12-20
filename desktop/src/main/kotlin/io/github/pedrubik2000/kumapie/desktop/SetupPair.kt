@@ -65,7 +65,7 @@ private fun PairRows(back: () -> Unit, paired: () -> Unit) {
             Button(if (finding) tr("Looking…") else tr("Find")) {
                 if (!finding) { finding = true; scope.launch { PcSync.find()?.let { address = it }; finding = false } }
             }
-            Button(if (started) tr("Pairing…") else tr("Pair"), primary = true) { if (!started && address.isNotBlank()) { failed = null; started = true; PcSync.pair(address) { err -> if (err == null) paired() else { failed = err; started = false } } } }
+            Button(if (started) tr("Pairing…") else tr("Pair"), primary = true) { if (!started && address.isNotBlank()) { failed = null; started = true; PcSync.pair(address, setup = true) { err -> if (err == null) paired() else { failed = err; started = false } } } }
         }
         if (started) Line(PcSync.status, Look.body.copy(fontSize = 16.sp), maxLines = 2)
         else if (failed != null) Line(tr("Couldn't pair: %s. Check the address and that kumapie is open on the other device.", failed), Look.body.copy(fontSize = 16.sp), maxLines = 2)

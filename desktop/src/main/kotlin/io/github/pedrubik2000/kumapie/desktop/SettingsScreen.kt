@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import io.github.pedrubik2000.kumapie.ui.AccentPresets
+import io.github.pedrubik2000.kumapie.ui.Colors
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -141,6 +145,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
                 characters = !characters; settings.seriesCharacters = characters; PcCharacters.prune(settings)
             }
             Field("TMDB key", settings.tmdbKey, mask = true) { settings.tmdbKey = it }
+            Line(io.github.pedrubik2000.kumapie.lang.TitleDifficulty.credit(), Look.mono, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
         "sources" -> {
             Part(tr("Accounts and addons"))
@@ -167,6 +172,7 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
                 menu = menus[(menus.indexOfFirst { it.first == menu } + 1) % menus.size].first
                 settings.menuLanguage = menu
             }
+            AccentRow(settings)
             Part(tr("Storage"))
             Choice(tr("Store"), tr("Where your cards are kept"), Store.dbFile.path, null)
             FirewallRows()
@@ -176,6 +182,26 @@ private fun SectionContent(settings: Settings, key: String, openPage: (String) -
                 runCatching { java.awt.Desktop.getDesktop().open(logFile.parentFile.apply { mkdirs() }) }
             }
             Line(tr("version %s", System.getProperty("jpackage.app-version") ?: "dev"), Look.mono, Modifier.padding(start = 20.dp, top = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun AccentRow(settings: Settings) {
+    Row(Modifier.fillMaxWidth().background(block(6)).padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Line(tr("Accent colour"), Look.body.copy(fontSize = 16.sp))
+            Line(tr("Focus, tabs, progress"), Look.body.copy(color = Look.muted, fontSize = 12.sp))
+        }
+        Line(tr(AccentPresets.first { it.color == Look.accent }.name), Look.mono.copy(color = Look.accent))
+        AccentPresets.forEach { preset ->
+            Box(Modifier.size(32.dp).background(preset.color).clicks {
+                settings.accent = preset.key
+                Colors.accent = preset.color
+            }, contentAlignment = Alignment.Center) {
+                if (Look.accent == preset.color) Line("✓", Look.body.copy(color = androidx.compose.ui.graphics.Color.Black))
+            }
         }
     }
 }

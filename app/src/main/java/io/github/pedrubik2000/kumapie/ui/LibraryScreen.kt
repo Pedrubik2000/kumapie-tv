@@ -48,7 +48,7 @@ fun LibraryScreen(api: Discovery, settings: Settings, onHome: () -> Unit, onDisc
     val live = remember { Live() }
     Box(live.track(Modifier.fillMaxSize())) {
         val lists = all
-        val empty = !loggedIn && lists?.isEmpty() == true
+        val empty = !loggedIn && lists?.isEmpty() == true && videoFolder(settings) == null
         when {
             empty -> LoggedOut(onSettings, entry)
             lists == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = CONTENT_START, top = 100.dp))
@@ -87,6 +87,9 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
     val nav = remember { GridNav() }
     var seen by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf<PickerKind?>(null) }
+    val folder = videoFolder(settings)
+    var files by remember { mutableStateOf(false) }
+    if (files && folder != null) VideoFolderDialog(folder) { files = false }
     var last by remember { mutableStateOf<PickerKind?>(null) }
     val links = remember { PickerLinks(FocusRequester(), FocusRequester()) { k -> inGrid = false; picker = k; last = k } }
     LaunchedEffect(picker == null) { last?.takeIf { picker == null }?.let { (if (it == PickerKind.GENRES) links.genres else links.tags).focusSoon(); last = null } }
@@ -102,7 +105,8 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
             LibraryPicker(open, { picker = it; last = it }, librarySource(current, current.of(all), filters, apply), line, items.size.toString()) { picker = null }
         } else {
             LibraryColumn(all, current, filters, entry, nav.grid.takeIf { items.isNotEmpty() }, { rail[tr("Library")] ?: FocusRequester.Default },
-                { l -> if (list != null || l != LibraryList.WATCHING) { list = l; LibraryMemory.list = l } }, apply, links, Modifier.padding(start = RAIL, top = PAGE_BODY, bottom = 16.dp), onLogin)
+                { l -> if (list != null || l != LibraryList.WATCHING) { list = l; LibraryMemory.list = l } }, apply, links, Modifier.padding(start = RAIL, top = PAGE_BODY, bottom = 16.dp), onLogin,
+                onFolder = if (folder == null) null else ({ files = true }))
             LibraryGrid(display, items, grid, focus, nav, entry, levels, settings, current, { inGrid = it }, onOpen)
             LookCaption(tr("Library"), Modifier.padding(start = RAIL), line?.toString())
         }

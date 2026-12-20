@@ -119,6 +119,8 @@ internal fun SourcesSection(settings: Settings, first: FocusRequester) {
     SourcesGroup(settings, first)
     SetPart(tr("Subtitle sources"))
     JimakuRows(settings)
+    SetPart(tr("Files"))
+    VideoFolderRow(settings)
 }
 
 @Composable

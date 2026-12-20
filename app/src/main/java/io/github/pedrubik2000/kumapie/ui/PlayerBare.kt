@@ -38,8 +38,9 @@ internal fun BareTopBar(ctl: SceneController, title: String) {
             Column(Modifier.weight(1f).padding(end = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Caps(barTitle(title, ctl.episode.title), color = Colors.text, fontSize = 16.sp)
                 val modes = listOfNotNull(
+                    if (ctl.pauseAtSceneStart) tr("pauses before each line") else null,
                     if (ctl.pauseAtSceneEnd) tr("pauses after each line") else tr("no pause after each line"),
-                    if (ctl.pauseAtSceneEnd && ctl.playThroughKnown) tr("i+0 plays through") else null,
+                    if ((ctl.pauseAtSceneEnd || ctl.pauseAtSceneStart) && ctl.playThroughKnown) tr("i+0 plays through") else null,
                     if (ctl.slow) "0.75x" else null,
                 ).joinToString(" · ")
                 Text(modes, color = Colors.text, fontFamily = LookFonts.mono, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

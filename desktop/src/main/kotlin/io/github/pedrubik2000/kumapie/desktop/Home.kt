@@ -43,6 +43,7 @@ import io.github.pedrubik2000.kumapie.data.ContinueHidden
 import io.github.pedrubik2000.kumapie.data.Discovery
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Found
+import io.github.pedrubik2000.kumapie.data.HomeSort
 import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
@@ -50,6 +51,7 @@ import io.github.pedrubik2000.kumapie.data.continueRow
 import io.github.pedrubik2000.kumapie.data.resumeLine
 import io.github.pedrubik2000.kumapie.data.shown
 import io.github.pedrubik2000.kumapie.ui.block
+import io.github.pedrubik2000.kumapie.ui.planningOrder
 
 private fun label(s: Show, e: Episode) = tr("Episode %d", e.number ?: (s.episodes.indexOfFirst { it.id == e.id } + 1))
 
@@ -65,9 +67,11 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
         tr("Change picture") to { picture = s to e },
         tr("Remove from Continue watching") to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, "", s, e)) },
         (tr("Download series") to { PcShare.series(addons, s.found(), e.id) }).takeIf { s.kind == "stream" && e.number != null })
-    val lists = listOf(tr("Watching on AniList") to mines.filter { it.watching }, tr("Planning") to mines.filter { it.status == "PLANNING" }).map { (name, list) ->
-        name to list.mapNotNull { m -> m.found()?.let { m to it } }.distinctBy { it.second.id }
-    }.filter { it.second.isNotEmpty() }
+    val lists = remember(mines) {
+        listOf(true to mines.filter { it.watching }, false to planningOrder(mines)).map { (watching, list) ->
+            watching to list.filter { it.kitsuId.isNotEmpty() }
+        }.filter { it.second.isNotEmpty() }
+    }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
         going.firstOrNull()?.let { (s, e) -> item("hero") {
@@ -86,13 +90,8 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
                 }
             }
         }
-        lists.forEach { (name, found) ->
-            item(name) {
-                Section(name, "${found.size}")
-                DragRow {
-                    items(found, key = { it.second.id }) { (m, f) -> Tile(f.shownName, m.cover, mineLine(m), Modifier.width(140.dp), caption = false) { openFound(f) } }
-                }
-            }
+        lists.forEach { (watching, list) ->
+            item(watching) { AniListRow(settings, watching, list, openFound) }
         }
         if (going.isEmpty() && lists.isEmpty()) item("new") { NewHome(settings, openFound, playFound) }
     }
@@ -119,6 +118,34 @@ private fun ContinueMenu(s: Show, e: Episode, onDismiss: () -> Unit, actions: Li
                 Line(label(s, e), Look.mono)
             }
             actions.forEach { (name, run) -> Line(name, Look.body, Modifier.fillMaxWidth().background(block(6)).clicks { onDismiss(); run() }.padding(horizontal = 16.dp, vertical = 11.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun AniListRow(settings: Settings, watching: Boolean, list: List<Mine>, openFound: (Found) -> Unit) {
+    val prefs = settings.prefs
+    val words = if (watching) HomeSort.WATCHING else HomeSort.PLANNING
+    var sort by remember(prefs, watching, PcSync.busy) {
+        mutableStateOf(if (watching) HomeSort.watching(prefs) else HomeSort.planning(prefs))
+    }
+    val found = remember(list, sort) {
+        HomeSort.sort(list, sort).mapNotNull { m -> m.found()?.let { m to it } }.distinctBy { it.second.id }
+    }
+    Section(if (watching) tr("Watching on AniList") else tr("Planning on AniList"), "${found.size}")
+    DragRow {
+        items(words) { word ->
+            Caps(word.label(), Modifier.clicks {
+                HomeSort.choose(prefs, watching, word)
+                sort = word
+            }.padding(end = 8.dp, bottom = 12.dp), if (word == sort) Look.ink else Look.muted, 12.sp)
+        }
+    }
+    androidx.compose.runtime.key(sort) {
+        DragRow {
+            items(found, key = { it.second.id }) { (m, f) ->
+                Tile(f.shownName, m.cover, HomeSort.line(m, sort) ?: mineLine(m), Modifier.width(140.dp), caption = false) { openFound(f) }
+            }
         }
     }
 }

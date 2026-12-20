@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.HomeSort
 import io.github.pedrubik2000.kumapie.data.Mine
-import io.github.pedrubik2000.kumapie.data.shown
+import io.github.pedrubik2000.kumapie.ui.shown
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.ui.Colors
 import io.github.pedrubik2000.kumapie.ui.found

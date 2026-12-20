@@ -165,7 +165,7 @@ internal fun RailFade(modifier: Modifier = Modifier) = Box(modifier.fillMaxHeigh
     0.88f to RAIL_INK.copy(alpha = 0.16f), 0.95f to RAIL_INK.copy(alpha = 0.04f), 1f to Color.Transparent)))
 
 private val RAIL_FADE = 136.dp
-private val RAIL_INK = Color.Black.copy(alpha = 0.93f)
+private val RAIL_INK = Color.Black.copy(alpha = 0.97f)
 
 @Composable
 internal fun TabletRail(main: List<Dest>, selected: String?, onHome: () -> Unit, modifier: Modifier = Modifier) =

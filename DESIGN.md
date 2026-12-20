@@ -188,7 +188,7 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
 - **Current tab** (phone bottom bar, tablet rail, TV rail). Accent bar on its edge, accent icon and label; the
   others muted. No line above or beside the bar.
 - **Fade behind a rail.** Where pictures pass under a side rail (tablet Home, TV), one even column of black sits
-  behind it from the top of the screen to the bottom: about 93 % behind the icons and labels, the same at every
+  behind it from the top of the screen to the bottom: about 97 % behind the icons and labels, the same at every
   height, so no poster under it can be read; past the rail's right edge it thins smoothly to nothing over about
   half a rail width. No line, no step, no box. The hero still reaches the left edge, dimmed by the column.
 - **Dialogs, sheets, prompts, snackbars: no box.** Phone and tablet: the lower part of the screen in true black,

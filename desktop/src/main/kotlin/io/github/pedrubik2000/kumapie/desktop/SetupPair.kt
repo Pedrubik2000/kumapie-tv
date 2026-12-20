@@ -21,33 +21,53 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.pedrubik2000.kumapie.data.Onboarding
+import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.ui.block
 import kotlinx.coroutines.launch
 import kumahub.srs.PeerSync
 
 @Composable
-internal fun DevicesStep(stage: Int, setStage: (Int) -> Unit, from: String?, joined: (String) -> Unit, next: () -> Unit) {
+internal fun DevicesStep(settings: Settings, stage: Int, setStage: (Int) -> Unit, from: String?, joined: (String) -> Unit, next: () -> Unit) {
     var before by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
     val back = { PcHub.restore(before); setStage(0) }
     when (stage) {
-        0 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tile(tr("Yes, pair with it"), false, null, tr("Copy your settings, cards and dictionaries from kumapie on your tablet, phone or another PC.")) {
-                Button(tr("Find my device"), primary = true) { before = PcHub.snapshot(); if (PcHub.on) PcHub.turnOff(); setStage(1) }
-            }
-            Tile(tr("No, this is my first"), false, null, tr("This PC becomes the main device. Pair your other devices with it later.")) {
-                Button(tr("Continue")) { if (!PcHub.on && !PcSync.peer.paired()) PcHub.turnOn(); next() }
+        0 -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            currentSync()?.let { Line(it, Look.mono) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Tile(tr("Yes, pair with it"), false, null, tr("Copy your settings, cards and dictionaries from kumapie on your tablet, phone or another PC.")) {
+                    Button(tr("Find my device"), primary = true) { before = PcHub.snapshot(); if (PcHub.on) PcHub.turnOff(); setStage(1) }
+                }
+                Tile(tr("No, this is my first"), false, null, tr("This PC becomes the main device. Pair your other devices with it later.")) {
+                    Button(tr("Continue")) { if (!PcHub.on && !PcSync.peer.paired()) PcHub.turnOn(); next() }
+                }
             }
         }
         1 -> PairRows(back) { joined(PcSync.prefsForHub.get(PeerSync.NAME) ?: tr("your other device")); DictsCopy.start(); setStage(2) }
-        else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tile(tr("Keep %s as the main device", from ?: tr("it")), true, tr("recommended"), tr("This PC syncs through it. Nothing changes on your other devices.")) {
-                Button(tr("Keep %s", from ?: tr("it")), primary = true) { next() }
-            }
-            Tile(tr("Make this PC the main device"), false, null, tr("This PC then has to stay on. Then pair your other devices with this PC (%s) in their sync settings.", PcHub.addresses.joinToString(tr(" or ")))) {
-                Button(tr("Make this PC main")) { PcHub.turnOn(lan = true); next() }
+        else -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            copiedLine(settings, from)?.let { Line(it, Look.body.copy(color = Look.muted, fontSize = 16.sp)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Tile(tr("Keep %s as the main device", from ?: tr("it")), true, tr("recommended"), tr("This PC syncs through it. Nothing changes on your other devices.")) {
+                    Button(tr("Keep %s", from ?: tr("it")), primary = true) { next() }
+                }
+                Tile(tr("Make this PC the main device"), false, null, tr("This PC then has to stay on. Then pair your other devices with this PC (%s) in their sync settings.", PcHub.addresses.joinToString(tr(" or ")))) {
+                    Button(tr("Make this PC main")) { PcHub.turnOn(lan = true); next() }
+                }
             }
         }
     }
+}
+
+private fun currentSync(): String? = when {
+    PcHub.on -> tr("Right now: this PC is the main device.")
+    PcSync.peer.paired() -> tr("Right now: syncing through %s.", PcSync.prefsForHub.get(PeerSync.NAME) ?: tr("your other device"))
+    else -> null
+}
+
+private fun copiedLine(settings: Settings, from: String?): String? {
+    if (from == null) return null
+    val names = Onboarding.list(emptySet(), Onboarding.copied(settings.prefs), true).filter { it.state == Onboarding.State.COPIED }.joinToString { it.label }
+    return if (names.isEmpty()) tr("Paired with %s", from) else tr("Copied from %1\$s: %2\$s", from, names)
 }
 
 @Composable

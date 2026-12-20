@@ -48,7 +48,7 @@ internal fun RdLoginRow(settings: Settings, modifier: Modifier = Modifier, onSav
     }
     device?.let {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(tr("Go to %1\$s and type", it.url.substringAfter("//").substringBefore('?')) + "  ", color = Colors.text, fontSize = 18.sp)
+            Text(tr("Go to %1\$s and type", "real-debrid.com/device") + "  ", color = Colors.text, fontSize = 18.sp)
             Text(it.user, color = Colors.accent, fontSize = 22.sp)
         }
     }

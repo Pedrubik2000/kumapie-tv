@@ -40,10 +40,11 @@ class RdAuth(private val base: String = "https://api.real-debrid.com", private v
             pause(d.interval * 1000L)
             val (code, j) = try { withContext(Dispatchers.IO) { call("GET", "/oauth/v2/device/credentials", mapOf("client_id" to client, "code" to d.code)) } } catch (e: Failed) { continue }
             if (code == 200 && j?.has("client_secret") == true) return token(j.getString("client_id"), j.getString("client_secret"), d.code, now)
-            val pending = code == 403 && j?.optString("error") == PENDING
-            if (first && !pending) android.util.Log.w("RdAuth", "first poll: status $code, error ${j?.optString("error")}")
+            val error = j?.takeUnless { it.isNull("error") }?.optString("error").orEmpty()
+            val pending = code == 403 && (error.isEmpty() || error == PENDING)
+            if (first && !pending) android.util.Log.w("RdAuth", "first poll: status $code, error $error")
             first = false
-            if (!pending && !transient(code)) throw Failed(tr("Real-Debrid stopped the login (%s). Try again.", j?.optString("error").orEmpty().ifEmpty { tr("error %d", code) }))
+            if (!pending && !transient(code)) throw Failed(tr("Real-Debrid stopped the login (%s). Try again.", error.ifEmpty { tr("error %d", code) }))
         }
         throw Failed(tr("The code expired. Try again."))
     }

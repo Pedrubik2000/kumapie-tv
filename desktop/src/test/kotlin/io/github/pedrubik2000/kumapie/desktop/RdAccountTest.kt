@@ -48,6 +48,13 @@ class RdAccountTest {
         server.stop(0)
     }
 
+    @Test fun aWaitingAnswerWithANullErrorKeepsPolling() = runBlocking {
+        credentials = 403 to """{"error":null,"error_code":null}"""
+        assertEquals("ACC1", auth.waitFor(auth.start(), pause = {}).access)
+        assertEquals(3, polls)
+        server.stop(0)
+    }
+
     @Test fun expiredCodeFails() = runBlocking {
         val d = RdAuth.Device("DEV", "ABC123", "u", 1, 0)
         assertFailsWith<RdAuth.Failed> { auth.waitFor(d, pause = {}) }

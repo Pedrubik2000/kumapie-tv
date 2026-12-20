@@ -208,7 +208,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     var mines by remember { mutableStateOf<List<Mine>>(emptyList()) }
     var screen by remember { mutableStateOf(first) }
     var hidden by remember { mutableStateOf(ContinueHidden.read(settings.prefs, "")) }
-    LaunchedEffect(Unit) { anilistLists(settings) { mines = it } }
+    LaunchedEffect(Setup.open, settings.anilist) { if (!Setup.open) anilistLists(settings) { mines = it } }
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
     LaunchedEffect(Unit) { PcUpdate.check(settings.prefs) }
     val playing = screen is Screen.Stream
@@ -243,7 +243,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                 when (s) {
                     is Screen.Tabbed -> when (s.tab) {
                         Tab.HOME -> Home(addons, streams, mines, hidden, { hidden = it }, settings, openFound = { open(it, Tab.HOME) }, play = ::play, playFound = { f, n -> screen = Screen.Stream(StreamPick(f, "${f.id}:$n", pickName(f.name, n)), screen) })
-                        Tab.LIBRARY -> Library(mines, (saved + LocalFiles.founds).distinctBy { it.id }, playedAt) { open(it, Tab.LIBRARY) }
+                        Tab.LIBRARY -> Library(settings, mines, (saved + LocalFiles.founds).distinctBy { it.id }, playedAt) { open(it, Tab.LIBRARY) }
                         Tab.DISCOVER -> DiscoverScreen(addons, settings, mines) { open(it, Tab.DISCOVER) }
                         Tab.REVIEW -> ReviewScreen()
                         Tab.STATS -> StatsScreen()

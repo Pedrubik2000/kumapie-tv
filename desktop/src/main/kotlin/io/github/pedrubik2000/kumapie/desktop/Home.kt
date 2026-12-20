@@ -58,9 +58,11 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
                   onHidden: (Map<String, Long>) -> Unit, settings: Settings, openFound: (Found) -> Unit, play: (Show, Episode) -> Unit, playFound: (Found, Int) -> Unit) {
     val going = ContinueHidden.row(emptyList(), streams, hidden, mines)
     var menu by remember { mutableStateOf<String?>(null) }
+    var picture by remember { mutableStateOf<Pair<Show, Episode>?>(null) }
     var removed by remember { mutableStateOf<Show?>(null) }
     LaunchedEffect(removed) { if (removed != null) { kotlinx.coroutines.delay(5_000); removed = null } }
     fun actions(s: Show, e: Episode) = listOfNotNull(tr("Open title page") to { openFound(s.found()) },
+        tr("Change picture") to { picture = s to e },
         tr("Remove from Continue watching") to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, "", s, e)) },
         (tr("Download series") to { PcShare.series(addons, s.found(), e.id) }).takeIf { s.kind == "stream" && e.number != null })
     val lists = listOf(tr("Watching on AniList") to mines.filter { it.watching }, tr("Planning") to mines.filter { it.status == "PLANNING" }).map { (name, list) ->
@@ -94,6 +96,7 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
         }
         if (going.isEmpty() && lists.isEmpty()) item("new") { NewHome(settings, openFound, playFound) }
     }
+    picture?.let { (show, episode) -> ChangePicture(show, episode, addons) { picture = null } }
     removed?.let { s ->
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black)) {
             Box(Modifier.fillMaxWidth().height(2.dp).background(Look.accent))

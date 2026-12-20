@@ -61,7 +61,7 @@ object Look {
         Colors.text = ink
         Colors.dim = muted
         Colors.surface = ink.copy(alpha = 0.06f)
-        Colors.accent = Color(0xFFFF7A1A)
+        Colors.accent = io.github.pedrubik2000.kumapie.ui.accentPreset(io.github.pedrubik2000.kumapie.data.Settings(prefsContext).accent).color
         Colors.picked = ink
     }
 
@@ -153,17 +153,19 @@ class ShowArt(val banner: String, val logo: String?)
 
 @Composable
 fun showArt(s: io.github.pedrubik2000.kumapie.data.Show, api: io.github.pedrubik2000.kumapie.data.Discovery, fallback: String): ShowArt {
-    val key = s.id.takeIf { it.startsWith("kitsu:") } ?: return ShowArt(fallback, null)
+    val key = s.id
     val c = prefsContext
-    var banner by remember(key) { mutableStateOf(io.github.pedrubik2000.kumapie.data.Backdrops.chosen(c, key) ?: io.github.pedrubik2000.kumapie.data.Logos.backdrop(c, key) ?: io.github.pedrubik2000.kumapie.data.Backdrops.saved(c, key)) }
+    val chosen = remember(key, pictureVersion) { io.github.pedrubik2000.kumapie.data.Backdrops.chosen(c, key) }
+    if (!key.startsWith("kitsu:")) return ShowArt(chosen ?: fallback, null)
+    var banner by remember(key, pictureVersion) { mutableStateOf(io.github.pedrubik2000.kumapie.data.Logos.backdrop(c, key) ?: io.github.pedrubik2000.kumapie.data.Backdrops.saved(c, key)) }
     var logo by remember(key) { mutableStateOf(io.github.pedrubik2000.kumapie.data.Logos.tmdbSaved(c, key) ?: io.github.pedrubik2000.kumapie.data.Logos.saved(c, key)?.ifEmpty { null }) }
-    androidx.compose.runtime.LaunchedEffect(key) {
+    androidx.compose.runtime.LaunchedEffect(key, pictureVersion) {
         if (banner != null && io.github.pedrubik2000.kumapie.data.Logos.settled(c, key)) return@LaunchedEffect
         val type = if (s.episodes.singleOrNull()?.id == s.id) "movie" else "series"
         logo = io.github.pedrubik2000.kumapie.data.Logos.lookup(c, key) { api.discoverMeta(type, key) }
         banner = io.github.pedrubik2000.kumapie.data.Logos.backdrop(c, key) ?: io.github.pedrubik2000.kumapie.data.Backdrops.get(c, api, type, key) ?: banner
     }
-    return ShowArt(banner ?: fallback, logo)
+    return ShowArt(chosen ?: banner ?: fallback, logo)
 }
 
 private val logos = lru<ImageBitmap>(30)

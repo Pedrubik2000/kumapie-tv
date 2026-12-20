@@ -40,7 +40,12 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.github.pedrubik2000.kumapie.data.Found
 import io.github.pedrubik2000.kumapie.data.Mine
-import io.github.pedrubik2000.kumapie.data.shown
+import io.github.pedrubik2000.kumapie.data.Settings
+import io.github.pedrubik2000.kumapie.ui.LibraryFilters
+import io.github.pedrubik2000.kumapie.ui.LibrarySort
+import io.github.pedrubik2000.kumapie.ui.library
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import io.github.pedrubik2000.kumapie.ui.block
 
 private enum class Filter(private val text: () -> String) {
@@ -48,16 +53,17 @@ private enum class Filter(private val text: () -> String) {
     val label get() = text()
 }
 
-private enum class Sort(private val text: () -> String) {
-    RECENT({ tr("Recently watched") }), TITLE({ tr("Title") }), SCORE({ tr("Score") });
-    val label get() = text()
+private class Entry(val found: Found, val mine: Mine?, val filters: Set<Filter>, val watchedAt: Long) {
+    val key = found.id
+    val kitsu = key.removePrefix("kitsu:")
+    val name = found.shownName
+    val format = mine?.format.orEmpty()
+    val genres = mine?.genres.orEmpty()
+    val year = mine?.year ?: found.year.toIntOrNull() ?: 0
 }
 
-private class Entry(val key: String, val name: String, val other: String, val poster: String, val line: String, val filters: Set<Filter>, val watchedAt: Long = 0,
-                    val score: Int = 0, val format: String = "", val genres: List<String> = emptyList(), val open: () -> Unit)
-
 @Composable
-private fun DropPick(name: String, value: String?, options: List<Pair<String, () -> Unit>>) {
+internal fun DropPick(name: String, value: String?, options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(Modifier.clicks { open = !open }.background(if (value != null && name != tr("Sort")) Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp)) {
@@ -73,29 +79,45 @@ private fun DropPick(name: String, value: String?, options: List<Pair<String, ()
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Library(mines: List<Mine>, saved: List<Found>, playedAt: Map<String, Long>, openFound: (Found) -> Unit) {
+internal fun Library(settings: Settings, mines: List<Mine>, saved: List<Found>, playedAt: Map<String, Long>, openFound: (Found) -> Unit) {
     val entries = remember(mines, saved, playedAt) {
         val kept = saved.map { it.id }.toSet()
-        mines.mapNotNull { m ->
+        val tracked = mines.mapNotNull { m ->
             val f = m.found() ?: return@mapNotNull null
             val list = when { m.watching -> Filter.WATCHING; m.status == "PLANNING" -> Filter.PLANNING; m.status == "COMPLETED" -> Filter.COMPLETED; else -> null }
-            Entry(f.id, f.shownName, m.romaji, m.cover, mineLine(m), setOfNotNull(Filter.ALL, list, Filter.SAVED.takeIf { f.id in kept }), playedAt[f.id] ?: 0, m.average, m.format, m.genres) { openFound(f) }
-        } + saved.map { f -> Entry(f.id, f.shownName, f.name, f.poster, f.year, setOf(Filter.ALL, Filter.SAVED), playedAt[f.id] ?: 0) { openFound(f) } }
-    }.sortedBy { e -> listOf(Filter.WATCHING, Filter.SAVED, Filter.PLANNING, Filter.COMPLETED).indexOfFirst { it in e.filters }.let { if (it < 0) 9 else it } }.distinctBy { it.key }
+            Entry(f, m, setOfNotNull(Filter.ALL, list, Filter.SAVED.takeIf { f.id in kept }), playedAt[f.id] ?: 0)
+        }
+        (tracked + saved.map { Entry(it, null, setOf(Filter.ALL, Filter.SAVED), playedAt[it.id] ?: 0) }).distinctBy { it.key }
+    }
     var filter by remember { mutableStateOf(Filter.ALL) }
     var query by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf(Sort.RECENT) }
+    var filters by remember { mutableStateOf(settings.library) }
+    var recent by remember { mutableStateOf(settings.prefs.getBoolean("desktop_library_recent", false)) }
+    fun update(value: LibraryFilters) { filters = value; settings.library = value }
+    fun sort(value: LibrarySort?) {
+        recent = value == null
+        settings.prefs.edit().putBoolean("desktop_library_recent", recent).apply()
+        if (value != null) update(filters.copy(sort = value))
+    }
     var format by remember { mutableStateOf<String?>(null) }
     var genre by remember { mutableStateOf<String?>(null) }
-    val active = filter != Filter.ALL || query.isNotBlank() || format != null || genre != null
-    val shown = entries.filter { filter in it.filters && (query.isBlank() || it.name.contains(query, true) || it.other.contains(query, true)) &&
-        (format == null || it.format == format) && (genre == null || genre in it.genres) }.let { list ->
-        when (sort) {
-            Sort.RECENT -> list.sortedByDescending { it.watchedAt }
-            Sort.TITLE -> list.sortedBy { it.name.lowercase() }
-            Sort.SCORE -> list.sortedByDescending { it.score }
-        }
+    val active = filter != Filter.ALL || query.isNotBlank() || format != null || genre != null || filters.inProgress || filters.limit > 0
+    val ids = remember(entries) { entries.filter { it.key.startsWith("kitsu:") }.map { it.kitsu } }
+    val level = titleLevels(mines, ids, filters.limit > 0 || (!recent && filters.sort == LibrarySort.EASIEST))
+    val matches = entries.filter { e ->
+        filter in e.filters && (query.isBlank() || e.name.contains(query, true) || e.found.name.contains(query, true)) &&
+            (format == null || e.format == format) && (genre == null || genre in e.genres) &&
+            (!filters.inProgress || (e.mine?.progress ?: 0) > 0) && withinLimit(level(e.kitsu), filters.limit)
+    }
+    val shown = when (if (recent) null else filters.sort) {
+        null -> matches.sortedByDescending { it.watchedAt }
+        LibrarySort.MINE -> matches
+        LibrarySort.EASIEST -> matches.sortedBy { level(it.kitsu)?.raw ?: Double.MAX_VALUE }
+        LibrarySort.TITLE -> matches.sortedBy { it.name.lowercase() }
+        LibrarySort.SCORE -> matches.sortedByDescending { it.mine?.average ?: 0 }
+        LibrarySort.YEAR -> matches.sortedByDescending { it.year }
     }
     Column(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 36.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -115,22 +137,25 @@ internal fun Library(mines: List<Mine>, saved: List<Found>, playedAt: Map<String
             BasicTextField(query, { query = it }, singleLine = true, textStyle = Look.body, cursorBrush = SolidColor(Look.accent),
                 modifier = Modifier.width(260.dp).background(block(8)).padding(horizontal = 12.dp, vertical = 9.dp),
                 decorationBox = { inner -> Box { if (query.isEmpty()) Line(tr("Search your shows"), Look.body.copy(color = Look.muted)); inner() } })
-            Spacer(Modifier.width(8.dp))
-            DropPick(tr("Sort"), sort.label, Sort.entries.map { it.label to { sort = it } })
         }
         val formats = remember(entries) { entries.map { it.format }.filter { it.isNotEmpty() }.distinct().sorted() }
         val genres = remember(entries) { entries.flatMap { it.genres }.distinct().sorted() }
-        if (formats.isNotEmpty()) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            DropPick(tr("Format"), format, listOf(tr("Any") to { format = null }) + formats.map { it to { format = it } })
-            DropPick(tr("Genre"), genre, listOf(tr("Any") to { genre = null }) + genres.map { it to { genre = it } })
+        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            DropPick(tr("Sort"), if (recent) tr("Recently watched") else filters.sort.label(),
+                LibrarySort.entries.map { it.label() to { sort(it) } } + (tr("Recently watched") to { sort(null) }))
+            Difficulty(filters.limit) { update(filters.copy(limit = it)) }
+            if (formats.isNotEmpty()) DropPick(tr("Format"), format, listOf(tr("Any") to { format = null }) + formats.map { it to { format = it } })
+            if (genres.isNotEmpty()) DropPick(tr("Genre"), genre, listOf(tr("Any") to { genre = null }) + genres.map { it to { genre = it } })
+            DropPick(tr("Show only"), tr("In progress").takeIf { filters.inProgress },
+                listOf(tr("All") to { update(filters.copy(inProgress = false)) }, tr("In progress") to { update(filters.copy(inProgress = true)) }))
         }
         if (shown.isEmpty()) Column(Modifier.padding(top = 40.dp)) {
             Caps(when { !active -> tr("Nothing here yet"); query.isNotBlank() -> tr("No show matches \"%s\"", query); else -> tr("Nothing here with these filters") })
-            if (active) Button(tr("Clear filters"), Modifier.padding(top = 14.dp), primary = true) { filter = Filter.ALL; query = ""; format = null; genre = null }
+            if (active) Button(tr("Clear filters"), Modifier.padding(top = 14.dp), primary = true) { filter = Filter.ALL; query = ""; format = null; genre = null; update(filters.copy(inProgress = false, limit = 0)) }
         }
         LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(bottom = 40.dp)) {
-            items(shown, key = { it.key }) { e -> Tile(e.name, e.poster, e.line, Modifier, caption = true, onClick = e.open) }
+            items(shown, key = { it.key }) { e -> Tile(e.name, e.found.poster, e.mine?.let(::mineLine) ?: e.found.year, Modifier, caption = true) { openFound(e.found) } }
         }
     }
 }

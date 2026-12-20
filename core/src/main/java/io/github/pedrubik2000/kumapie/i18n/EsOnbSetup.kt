@@ -47,4 +47,5 @@ internal val esOnbSetup: Map<String, String> = mapOf(
     "That token didn't work. Check it and try again." to "Ese token no funcionó. Revísalo e inténtalo de nuevo.",
     "Or type it with the remote" to "O escríbelo con el control remoto",
     "First device" to "Primer dispositivo",
+    "Menus, colour, and where copied episodes are kept." to "Menús, color y dónde se guardan los episodios copiados.",
 )

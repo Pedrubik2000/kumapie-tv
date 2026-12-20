@@ -68,7 +68,7 @@ private fun titleOf(key: String, stage: Int) = when (key) {
     Onboarding.REVIEW -> tr("Which words do you already know?")
     Onboarding.SHOWS -> tr("Log in to AniList")
     Onboarding.SOURCES -> tr("Where do your videos come from?")
-    else -> tr("Where do your episodes go?")
+    else -> tr("This PC")
 }
 
 private fun subOf(key: String, stage: Int) = when (key) {
@@ -78,7 +78,7 @@ private fun subOf(key: String, stage: Int) = when (key) {
     Onboarding.REVIEW -> tr("Words you know stay uncoloured. Set this up now or later.")
     Onboarding.SHOWS -> tr("Your progress and scores are saved to your list. You can't go on without logging in.")
     Onboarding.SOURCES -> tr("Pick at least one. kumapie plays the first one that has the episode.")
-    else -> tr("Episodes copied from your other devices stay on this PC.")
+    else -> tr("Menus, colour, and where copied episodes are kept.")
 }
 
 @Composable

@@ -105,7 +105,7 @@ same folder (their CSS is the reference implementation). The brief that led here
 ## What he decided, in his order
 
 1. **"Full signal" on true black.** His TVs are OLED: the ground is `#000000`, never a dark grey.
-2. **One accent, chosen by the user in setup** (and in Settings): Signal orange `#FF7A1A` (default), Paper
+2. **One accent, chosen by the user in Settings** (and in setup, step On this device): Signal orange `#FF7A1A` (default), Paper
    `#EDE5D3`, Signal pink `#FF4FA0`, Amber `#FFB020`.
 3. **Fonts (picked 2026-12-01, round kumapie-fonts2 B):** Inter (UI), Oswald (caps labels and buttons), IBM Plex Mono
    (numbers and meta lines), Noto Serif JP (big Japanese: Mincho), IBM Plex Sans JP (small Japanese).
@@ -200,7 +200,7 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
   ABOUT THIS SHOW), a muted line "Words in the subtitles need a free Jimaku key." with ADD IT, which opens the
   Settings key block in place (its button secondary there), then POPULAR NOW. With AniList and nothing played on
   this PC, the hero is CONTINUE WATCHING with the next aired episode of the first Watching show.
-- **Accent picker.** A row of square swatches in setup (Language step) and in Settings; the chosen one carries a
+- **Accent picker.** A row of square swatches in setup (On this device step) and in Settings; the chosen one carries a
   black check and its name is marked (phone: light underline; TV: accent caption block).
 
 ## Screens that are decided
@@ -296,6 +296,12 @@ no visible edge or step. Pictures (posters, stills, thumbnails) have no frame.
 - The other kumapie a device sets up from or syncs with is **"main kumapie"** ("Asking the main kumapie…",
   "This TV and the main kumapie", "Use without a main kumapie"), never "the PC".
 - Phone setup never offers typing a server address (the QR code or pairing sets everything); the TV may.
+- **First setup (his decision 2026-12-20):** the same seven steps on every device, named and ordered like the
+  Settings sections: Sync, Watching, Looking up words, Review, Shows, Video sources, On this device, in the side
+  list of steps. "Which device is the main one?" is asked once, in Sync. After a copy every step is still shown,
+  filled in. Looking up words (dictionaries), Shows (AniList login) and Video sources (one source, plus the Jimaku
+  key when streaming) cannot be skipped; every other step has Later. No menu-language step: the device language,
+  then the synced one. A permission is asked inside the step that needs it, with one line why.
 
 ## Do / Don't
 
@@ -310,4 +316,3 @@ see-through panels over the video; the accent on or near subtitle words; a secon
 - Contrast of the 5-16 % blocks was never seen on a real OLED or on the bedroom TV's LCD.
 - "Fix match" as a third button on every title page (also for a Discover title) is Pía's reading of "no
   difference"; so is dropping the phone's season chips and "Listen condensed" button from the page itself.
-- Setup step counts differ (phone and tablet "of 5", TV "of 6": the TV counts Language).

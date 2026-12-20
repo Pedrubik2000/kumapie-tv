@@ -5,7 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -42,19 +45,22 @@ internal fun readyFacts(settings: Settings, dictionaries: Boolean, knownWords: B
 )
 
 @Composable
-internal fun ReadyStep(settings: Settings, onStart: () -> Unit, onSettings: (SettingsCat) -> Unit) {
+internal fun ReadyStep(settings: Settings, back: SettingsCat?, onStart: () -> Unit, onSettings: (SettingsCat) -> Unit) {
     val context = LocalContext.current
     val focus = remember { FocusRequester() }
     val language = remember { tvLanguages(context, settings).japanese }
     val lines = readyLines(readyFacts(settings, TvMining.yomitan.of(Lang.JAPANESE).isNotEmpty(),
         language.known.importedCount() > 0 || language.known.elsewhereAnki.isNotEmpty() || language.known.ready || language.known.ankiWords.isNotEmpty()))
     val missing = lines.count { !it.ok }
+    val link = remember { FocusRequester() }
+    val backTo = lines.firstOrNull { !it.ok && it.cat == back }
     TvStepHeader(null, tr("Ready"), if (missing == 0) tr("Everything is set.") else tr("What is set, and what is still missing. Missing parts can wait: they are all in Settings."))
     lines.forEach { l ->
         if (l.ok) Text("✓ ${l.label}: ${l.value}", color = Colors.text, fontSize = 18.sp)
-        else TvLink("· ${l.label}: ${l.value}. " + tr("Open Settings"), onClick = { onSettings(l.cat) })
+        else TvLink("· ${l.label}: ${l.value}. " + tr("Open Settings"), if (l === backTo) Modifier.focusRequester(link) else Modifier, onClick = { onSettings(l.cat) })
     }
-    StepFoot(tr("Start watching") + " ›", focus, onStart)
+    StepFoot(tr("Start watching") + " ›", focus, onStart, autofocus = backTo == null)
+    if (backTo != null) LaunchedEffect(Unit) { runCatching { link.requestFocus() } }
 }
 
 internal object SetupAgain {

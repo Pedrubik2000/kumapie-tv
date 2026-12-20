@@ -91,7 +91,7 @@ internal fun MainDeviceStep(flow: MainDeviceFlow, settings: Settings, host: Coro
             val primary: String? = when {
                 shown is Phase.Done -> tr("Continue")
                 got != null && hub != null -> tr("Continue")
-                shown is Phase.Pick && target != null -> tr("Copy from another device")
+                shown is Phase.Pick && target != null -> tr("Copy from it")
                 else -> null
             }
             if (primary != null) {

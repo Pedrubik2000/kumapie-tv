@@ -65,6 +65,20 @@ object AniList {
         return ids.associateWith { cache.optString(it.toString()) }.filterValues { it.isNotEmpty() }
     }
 
+    internal suspend fun kitsuOf(anilist: Int, mal: Int, store: SharedPreferences): String? = withContext(Dispatchers.IO) {
+        fun cache() = JSONObject(store.getString(CACHE, "{}") ?: "{}")
+        cache().optString(anilist.toString()).takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        val k = kitsuBy("anilist/anime", anilist) ?: mal.takeIf { it > 0 }?.let { kitsuBy("myanimelist/anime", it) }
+        if (k != null) store.edit().putString(CACHE, cache().put(anilist.toString(), k).toString()).putString("anilist_of_kitsu_$k", anilist.toString()).apply()
+        k
+    }
+
+    private suspend fun kitsuBy(site: String, id: Int): String? {
+        val url = "https://kitsu.io/api/edge/mappings?filter[externalSite]=$site&filter[externalId]=$id&include=item&fields[anime]=id"
+        return JSONObject(cancellable { open -> get(url, open, short = true) }).getJSONArray("data").objects()
+            .firstNotNullOfOrNull { it.getJSONObject("relationships").getJSONObject("item").optJSONObject("data")?.optString("id")?.takeIf(String::isNotEmpty) }
+    }
+
     suspend fun <T> cancellable(call: ((HttpURLConnection) -> Unit) -> T): T = suspendCancellableCoroutine { cont ->
         val conn = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)

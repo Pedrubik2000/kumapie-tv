@@ -25,6 +25,8 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 
+private const val LINKED_SAMPLE = 154587
+
 fun shot(args: Array<String>) = runBlocking {
     if (System.getenv("KUMAPIE_TEST_APPDATA").isNullOrBlank()) return@runBlocking println("--shots writes settings: set KUMAPIE_TEST_APPDATA to a scratch folder first")
     Look.apply()
@@ -35,13 +37,14 @@ fun shot(args: Array<String>) = runBlocking {
     val going = addons.going().take(1)
     val found = going.firstOrNull()?.first?.found() ?: addons.saved().firstOrNull() ?: AniListLists.cached(settings.prefs, settings.anilist).firstNotNullOfOrNull { it.found() }
     val screens = listOf("home" to Screen.Tabbed(Tab.HOME), "library" to Screen.Tabbed(Tab.LIBRARY), "review" to Screen.Tabbed(Tab.REVIEW), "stats" to Screen.Tabbed(Tab.STATS), "discover" to Screen.Tabbed(Tab.DISCOVER), "settings" to Screen.Tabbed(Tab.SETTINGS)) +
+        ("linked" to Screen.Linked(LINKED_SAMPLE)) +
         listOfNotNull(found?.let { "title" to Screen.StreamTitle(it, Tab.HOME) }) +
         going.map { (sh, e) -> "player" to Screen.Stream(StreamPick(sh.found(), e.id, pickName(sh.title, e.number)), Screen.Tabbed(Tab.HOME)) }
     if (!settings.prefs.contains(Settings.TORRENTS)) settings.streamTorrents(true)
     val demo = File(out, "demo-videos").apply { File(this, "Frieren").mkdirs(); (1..3).forEach { File(this, "Frieren/Frieren - 0$it.mkv").writeText("x") } }
     val sample = found ?: io.github.pedrubik2000.kumapie.data.Found("kitsu:1", "series", "Death Note", "", "")
     val pages: List<Triple<String, Int, @Composable () -> Unit>> = screens.map { (name, screen) ->
-        Triple(name, when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed -> 250; else -> 160 }) @Composable { App(screen) }
+        Triple(name, when (screen) { is Screen.Stream -> 1500; is Screen.Tabbed, is Screen.Linked -> 250; else -> 160 }) @Composable { App(screen) }
     } + listOf<Pair<String, @Composable () -> Unit>>(
         "finish" to { found?.let { FinishScreen(settings, it.id, "Episode 4 finished", {}, {}, {}) } },
         "wait-steps" to { WaitScreen(sample, 1, remember { Wait(listOf(Stage.SOURCES, Stage.SUBS, Stage.WORDS)).apply {

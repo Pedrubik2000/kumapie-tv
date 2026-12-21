@@ -159,6 +159,9 @@ internal val esHome: Map<String, String> = mapOf(
     "~%1\$d min first" to "~%1\$d min antes",
     "Episode %1\$d starts in %2\$d" to "El episodio %1\$d empieza en %2\$d",
     "Starts in %1\$d" to "Empieza en %1\$d",
+    "Opening the anime…" to "Abriendo el anime…",
+    "kumapie has no page for this anime yet" to "kumapie todavía no tiene página para este anime",
+    "Couldn't open this anime. Is this device online?" to "No se pudo abrir este anime. ¿Está conectado este dispositivo?",
     "Back to Home" to "Volver al inicio",
     "Looking for a file…" to "Buscando un archivo…",
 )

@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.pedrubik2000.kumapie.data.AnimeLink
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
@@ -46,6 +47,7 @@ import io.github.pedrubik2000.kumapie.mobile.ui.MobileTheme
 import io.github.pedrubik2000.kumapie.mobile.ui.PlayerScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.DiscoverScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.LibraryScreen
+import io.github.pedrubik2000.kumapie.mobile.ui.LinkedAnime
 import io.github.pedrubik2000.kumapie.mobile.ui.WatchScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.SettingsScreen
 import io.github.pedrubik2000.kumapie.mobile.ui.ShowScreen
@@ -59,7 +61,8 @@ sealed interface Screen {
     data object Home : Screen
     data class ShowEpisodes(val showId: String) : Screen
     data class Player(val show: Show, val episode: Episode, val startAt: Double? = null) : Screen
-    data class Discover(val open: io.github.pedrubik2000.kumapie.data.Found? = null) : Screen { var keep: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep? = null }
+    data class Linked(val anilistId: Int) : Screen
+    data class Discover(val open: io.github.pedrubik2000.kumapie.data.Found? = null, val linked: Boolean = false) : Screen { var keep: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep? = null }
     data class Watch(val query: Map<String, String>) : Screen
     data class Settings(val section: String? = null) : Screen
     data object Stats : Screen
@@ -84,6 +87,7 @@ class MainActivity : ComponentActivity() {
         val voices = io.github.pedrubik2000.kumapie.mobile.local.NeuralVoices(applicationContext)
         io.github.pedrubik2000.kumapie.lang.Voice.neural = { l, t, r, f -> voices.say(l, t, f, r) }
         if (savedInstanceState == null) addonsAndKey(intent, settings)
+        if (savedInstanceState == null && intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) animeLink(intent)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val library = Library(applicationContext, settings)
         window.decorView.postDelayed({ io.github.pedrubik2000.kumapie.lang.DeviceSync.start(applicationContext) }, 5000)
@@ -132,8 +136,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        if (aniListLogin(intent)) return
+        if (aniListLogin(intent) || animeLink(intent)) return
         if (addonsAndKey(intent, Settings(this))) recreate()
+    }
+
+    private fun animeLink(intent: android.content.Intent): Boolean {
+        AnimeLink.asked = AnimeLink.id(intent.dataString) ?: return false
+        return true
     }
 
     private fun addonsAndKey(intent: android.content.Intent?, settings: Settings): Boolean {
@@ -182,10 +191,12 @@ fun App(library: Library) {
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
 
     fun top(s: Screen?) { while (stack.size > 1) stack.removeAt(stack.lastIndex); if (s != null) stack += s }
+    fun leaveLinked() { top(null); (context as? android.app.Activity)?.moveTaskToBack(true) }
+    LaunchedEffect(AnimeLink.asked) { AnimeLink.asked?.let { AnimeLink.asked = null; top(Screen.Linked(it)) } }
     val (main, extra) = destinations(homeLang, { top(Screen.Discover()) }, { top(Screen.Library) },
         { top(Screen.Stats) }, { top(Screen.Review) }.takeUnless { toAnki }, refresh = stack.last()) { top(Screen.Settings(null)) }
     val tab: String? = when (stack.last()) {
-        is Screen.Discover -> tr("Discover")
+        is Screen.Discover, is Screen.Linked -> tr("Discover")
         Screen.Library -> tr("Library")
         Screen.Review -> tr("Review")
         Screen.Stats -> tr("Stats")
@@ -244,7 +255,8 @@ fun App(library: Library) {
                 ShowScreen(library, show, onPlay = { stack += Screen.Player(show, it) }, onBack = { stack.removeAt(stack.lastIndex) })
             }
             is Screen.Player -> PlayerScreen(library, screen.show, screen.episode, screen.startAt, onBack = { stack.removeAt(stack.lastIndex) })
-            is Screen.Discover -> DiscoverScreen(library, onWatch = { stack += Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, onTitle = { stack += Screen.Discover(it) }, start = screen.open,
+            is Screen.Linked -> LinkedAnime(settings, screen.anilistId, onFound = { stack[stack.lastIndex] = Screen.Discover(it, linked = true) }, onBack = ::leaveLinked)
+            is Screen.Discover -> DiscoverScreen(library, onWatch = { stack += Screen.Watch(it) }, onBack = { if (screen.linked) leaveLinked() else stack.removeAt(stack.lastIndex) }, onTitle = { stack += Screen.Discover(it) }, start = screen.open,
                 keep = screen.keep ?: io.github.pedrubik2000.kumapie.mobile.ui.DiscoverKeep(library.settings, screen.open).also { screen.keep = it })
             is Screen.Watch -> androidx.compose.runtime.key(screen.query) {
                 WatchScreen(library, screen.query, onNext = { stack[stack.lastIndex] = Screen.Watch(it) }, onBack = { stack.removeAt(stack.lastIndex) }, onOpen = { stack[stack.lastIndex] = Screen.Discover(it) },

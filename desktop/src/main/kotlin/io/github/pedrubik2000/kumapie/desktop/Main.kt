@@ -30,6 +30,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.pedrubik2000.kumapie.data.Addons
+import io.github.pedrubik2000.kumapie.data.AnimeLink
 import io.github.pedrubik2000.kumapie.data.ContinueHidden
 import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.Found
@@ -46,8 +47,9 @@ import kotlinx.coroutines.withContext
 fun main(args: Array<String>) {
     kotlin.concurrent.fixedRateTimer("free-skia", daemon = true, period = 10_000) { System.gc() }
     if (args.firstOrNull() == "--shots") return shot(args.drop(1).toTypedArray())
-    if (!Single.first()) return
+    if (!Single.first(args.firstNotNullOfOrNull(AnimeLink::id))) return
     logToFile()
+    LinkScheme.register()
     Runtime.getRuntime().addShutdownHook(Thread(::endChildren, "end-children"))
     Look.apply()
     Setup.open = Setup.due(Settings(android.content.Context()))
@@ -193,6 +195,7 @@ var keys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
 
 internal sealed interface Screen {
     data class Tabbed(val tab: Tab) : Screen
+    data class Linked(val anilistId: Int) : Screen
     data class StreamTitle(val title: Found, val from: Tab) : Screen
     data class Stream(val pick: StreamPick, val from: Screen) : Screen
 }
@@ -213,6 +216,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     LaunchedEffect(PcSync.taken) { hidden = ContinueHidden.read(settings.prefs) }
     LaunchedEffect(Setup.open, settings.anilist) { if (!Setup.open) anilistLists(settings) { mines = it } }
     LaunchedEffect(Setup.goto) { if (Setup.goto != null) screen = Screen.Tabbed(Tab.SETTINGS) }
+    LaunchedEffect(AnimeLink.asked) { AnimeLink.asked?.let { AnimeLink.asked = null; screen = Screen.Linked(it) } }
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }
     LaunchedEffect(Unit) { PcUpdate.check(settings.prefs) }
     val playing = screen is Screen.Stream
@@ -253,6 +257,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
                         Tab.STATS -> StatsScreen()
                         Tab.SETTINGS -> SettingsScreen(remember { Setup.goto.also { Setup.goto = null } } ?: SECTIONS.first().first)
                     }
+                    is Screen.Linked -> LinkedAnime(settings, s.anilistId, onFound = { open(it, Tab.HOME) }) { screen = Screen.Tabbed(Tab.HOME) }
                     is Screen.StreamTitle -> StreamTitlePage(addons, settings, s.title, onBack = { screen = Screen.Tabbed(s.from) }) { screen = Screen.Stream(it, s) }
                     else -> Unit
                 }

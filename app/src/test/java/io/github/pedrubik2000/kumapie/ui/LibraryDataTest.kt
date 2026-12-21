@@ -26,6 +26,21 @@ class LibraryDataTest {
         assertEquals(listOf(5), ids(view(LibraryList.PLANNING, LibraryFilters(inProgress = true))))
     }
 
+    @Test fun inProgressLeavesOutFinishedAndDroppedTitles() {
+        val titles = listOf(mine(1, "CURRENT", 3), mine(2, "CURRENT", 12), mine(3, "CURRENT", 0), mine(4, "REPEATING", 5), mine(5, "COMPLETED", 12),
+            mine(6, "PAUSED", 4), mine(7, "DROPPED", 4), mine(8, "CURRENT", 40, episodes = null), mine(9, "COMPLETED", 3))
+        assertEquals(listOf(1, 4, 6, 8), titles.filter { it.inProgress }.map { it.anilistId })
+        LibraryList.entries.filter { it.over }.forEach { assertEquals(emptyList<Int>(), libraryView(titles, it, LibraryFilters(inProgress = true)) { null }.items) }
+    }
+
+    @Test fun inProgressAndAFinishedListNeverStayTogether() {
+        val on = LibraryFilters(inProgress = true, limit = 2)
+        assertEquals(LibraryList.WATCHING, LibraryList.COMPLETED.with(on))
+        assertEquals(LibraryList.PLANNING, LibraryList.PLANNING.with(on))
+        assertEquals(LibraryList.COMPLETED, LibraryList.COMPLETED.with(LibraryFilters(limit = 2)))
+        assertEquals(LibraryFilters(limit = 2), on.on(LibraryList.COMPLETED))
+        assertEquals(on, on.on(LibraryList.WATCHING))
+    }
 
     @Test fun aLimitKeepsRatedTitlesAtOrBelowItAndUnratedTitlesAndCountsTheUnrated() {
         val v = view(LibraryList.PLANNING, LibraryFilters(limit = 3))

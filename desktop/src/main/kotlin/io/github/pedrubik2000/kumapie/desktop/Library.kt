@@ -43,6 +43,7 @@ import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.ui.LibraryFilters
 import io.github.pedrubik2000.kumapie.ui.LibrarySort
+import io.github.pedrubik2000.kumapie.ui.inProgress
 import io.github.pedrubik2000.kumapie.ui.library
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -109,7 +110,7 @@ internal fun Library(settings: Settings, mines: List<Mine>, saved: List<Found>, 
     val matches = entries.filter { e ->
         filter in e.filters && (query.isBlank() || e.name.contains(query, true) || e.found.name.contains(query, true)) &&
             (format == null || e.format == format) && (genre == null || genre in e.genres) &&
-            (!filters.inProgress || (e.mine?.progress ?: 0) > 0) && withinLimit(level(e.kitsu), filters.limit)
+            (!filters.inProgress || e.mine?.inProgress == true) && withinLimit(level(e.kitsu), filters.limit)
     }
     val shown = when (if (recent) null else filters.sort) {
         null -> matches.sortedByDescending { it.watchedAt }
@@ -126,7 +127,7 @@ internal fun Library(settings: Settings, mines: List<Mine>, saved: List<Found>, 
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Filter.entries.forEach { f ->
                     val on = f == filter
-                    Row(Modifier.clicks { filter = f }.background(if (on) Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp),
+                    Row(Modifier.clicks { filter = f; if (f == Filter.COMPLETED && filters.inProgress) update(filters.copy(inProgress = false)) }.background(if (on) Look.accent else block(10)).padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Line(f.label.uppercase(), Look.caps(11.sp, if (on) Color.Black else Look.ink, true))
                         Line("${entries.count { f in it.filters }}", Look.mono.copy(color = if (on) Color.Black else Look.muted, fontSize = 11.sp))
@@ -147,7 +148,7 @@ internal fun Library(settings: Settings, mines: List<Mine>, saved: List<Found>, 
             if (formats.isNotEmpty()) DropPick(tr("Format"), format, listOf(tr("Any") to { format = null }) + formats.map { it to { format = it } })
             if (genres.isNotEmpty()) DropPick(tr("Genre"), genre, listOf(tr("Any") to { genre = null }) + genres.map { it to { genre = it } })
             DropPick(tr("Show only"), tr("In progress").takeIf { filters.inProgress },
-                listOf(tr("All") to { update(filters.copy(inProgress = false)) }, tr("In progress") to { update(filters.copy(inProgress = true)) }))
+                listOf(tr("All") to { update(filters.copy(inProgress = false)) }, tr("In progress") to { if (filter == Filter.COMPLETED) filter = Filter.WATCHING; update(filters.copy(inProgress = true)) }))
         }
         if (shown.isEmpty()) Column(Modifier.padding(top = 40.dp)) {
             Caps(when { !active -> tr("Nothing here yet"); query.isNotBlank() -> tr("No show matches \"%s\"", query); else -> tr("Nothing here with these filters") })

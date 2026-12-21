@@ -115,8 +115,16 @@ fun LibraryScreen(library: io.github.pedrubik2000.kumapie.mobile.offline.Library
         when {
             all == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(edge))
             settings.anilistToken.isEmpty() -> NothingToPick(tr("Log in with AniList to see your lists here"), "", onLogin, tr("Log in"))
-            else -> LibraryBody(all, list, filters, edge, wide, { list = it; LibraryMemory.list = it },
-                { filters = it; LibraryMemory.filters = it; settings.library = it }, onOpen)
+            else -> {
+                val pick = { l: LibraryList, f: LibraryFilters ->
+                    list = l
+                    LibraryMemory.list = l
+                    filters = f
+                    LibraryMemory.filters = f
+                    settings.library = f
+                }
+                LibraryBody(all, list, filters, edge, wide, { pick(it, filters.on(it)) }, { pick(list.with(it), it) }, onOpen)
+            }
         }
     }
 }

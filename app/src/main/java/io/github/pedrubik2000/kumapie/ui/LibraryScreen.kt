@@ -97,6 +97,7 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
     KeepFocus(display, restore, { d, id -> d.view.items.indexOfFirst { it.anilistId == id } }, grid, focus, nav, entry, live)
     Asks(levels, all, current, filters.needsLevels, grid, items)
     val apply: (LibraryFilters) -> Unit = { f -> filters = f; if (onLogin == null) { settings.library = f; LibraryMemory.filters = f } }
+    val show: (LibraryList) -> Unit = { l -> list = l; LibraryMemory.list = l }
     Box(Modifier.fillMaxSize()) {
         LibraryHero(items, focus, api, levels)
         val open = picker
@@ -105,7 +106,8 @@ private fun LibraryBody(all: List<Mine>, settings: Settings, entry: FocusRequest
             LibraryPicker(open, { picker = it; last = it }, librarySource(current, current.of(all), filters, apply), line, items.size.toString()) { picker = null }
         } else {
             LibraryColumn(all, current, filters, entry, nav.grid.takeIf { items.isNotEmpty() }, { rail[tr("Library")] ?: FocusRequester.Default },
-                { l -> if (list != null || l != LibraryList.WATCHING) { list = l; LibraryMemory.list = l } }, apply, links, Modifier.padding(start = RAIL, top = PAGE_BODY, bottom = 16.dp), onLogin,
+                { l -> if (list != null || l != LibraryList.WATCHING) { show(l); if (filters.on(l) != filters) apply(filters.on(l)) } },
+                { f -> if (current.with(f) != current) show(current.with(f)); apply(f) }, links, Modifier.padding(start = RAIL, top = PAGE_BODY, bottom = 16.dp), onLogin,
                 onFolder = if (folder == null) null else ({ files = true }))
             LibraryGrid(display, items, grid, focus, nav, entry, levels, settings, current, { inGrid = it }, onOpen)
             LookCaption(tr("Library"), Modifier.padding(start = RAIL), line?.toString())

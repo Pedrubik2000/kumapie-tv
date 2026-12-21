@@ -12,7 +12,11 @@ enum class LibraryList(private val statuses: Set<String>) {
     WATCHING(setOf("CURRENT", "REPEATING")), PLANNING(setOf("PLANNING")), COMPLETED(setOf("COMPLETED")),
     PAUSED(setOf("PAUSED")), DROPPED(setOf("DROPPED"));
 
+    val over: Boolean get() = this == COMPLETED || this == DROPPED
+
     fun of(all: List<Mine>): List<Mine> = all.filter { it.status in statuses }
+
+    fun with(f: LibraryFilters): LibraryList = if (f.inProgress && over) WATCHING else this
 
     fun label(): String = when (this) {
         WATCHING -> tr("Watching")
@@ -112,6 +116,9 @@ data class ChipPicks(val include: Set<String> = emptySet(), val exclude: Set<Str
     fun allows(have: List<String>): Boolean = include.all { it in have } && exclude.none { it in have }
 }
 
+val Mine.inProgress: Boolean
+    get() = progress > 0 && status != "COMPLETED" && status != "DROPPED" && progress < (episodes?.takeIf { it > 0 } ?: Int.MAX_VALUE)
+
 data class LibraryFilters(
     val inProgress: Boolean = false, val limit: Int = 0, val sort: LibrarySort = LibrarySort.MINE, val query: String = "",
     val genres: ChipPicks = ChipPicks(), val tags: ChipPicks = ChipPicks(), val format: FormatBand = FormatBand.ANY, val episodes: EpisodeBand = EpisodeBand.ANY,
@@ -121,8 +128,10 @@ data class LibraryFilters(
         episodes != EpisodeBand.ANY || year != YearBand.ANY || airing != AiringBand.ANY
     val needsLevels: Boolean get() = sort == LibrarySort.EASIEST || limit > 0
 
-    fun matches(m: Mine): Boolean = (!inProgress || m.progress > 0) && matchesQuery(m) && genres.allows(m.genres) && tags.allows(m.tags) &&
+    fun matches(m: Mine): Boolean = (!inProgress || m.inProgress) && matchesQuery(m) && genres.allows(m.genres) && tags.allows(m.tags) &&
         format.matches(m) && episodes.matches(m) && year.matches(m) && airing.matches(m)
+
+    fun on(list: LibraryList): LibraryFilters = if (list.over) copy(inProgress = false) else this
 
     private fun matchesQuery(m: Mine): Boolean {
         val q = query.trim().lowercase()

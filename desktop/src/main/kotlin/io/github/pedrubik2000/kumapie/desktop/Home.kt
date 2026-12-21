@@ -65,7 +65,7 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
     LaunchedEffect(removed) { if (removed != null) { kotlinx.coroutines.delay(5_000); removed = null } }
     fun actions(s: Show, e: Episode) = listOfNotNull(tr("Open title page") to { openFound(s.found()) },
         tr("Change picture") to { picture = s to e },
-        tr("Remove from Continue watching") to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, "", s, e)) },
+        tr("Remove from Continue watching") to { removed = s; onHidden(ContinueHidden.hide(settings.prefs, s, e)) },
         (tr("Download series") to { PcShare.series(addons, s.found(), e.id) }).takeIf { s.kind == "stream" && e.number != null })
     val lists = remember(mines) {
         listOf(true to mines.filter { it.watching }, false to planningOrder(mines)).map { (watching, list) ->
@@ -101,7 +101,7 @@ internal fun Home(addons: Discovery, streams: List<Pair<Show, Episode>>, mines: 
             Box(Modifier.fillMaxWidth().height(2.dp).background(Look.accent))
             Row(Modifier.padding(start = 48.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Line(tr("%s removed from Continue watching", s.shown), Look.body, Modifier.weight(1f))
-                Caps(tr("Undo"), Modifier.clicks { removed = null; onHidden(ContinueHidden.unhide(settings.prefs, "", s.id)) }.padding(horizontal = 16.dp, vertical = 16.dp), Look.ink, 14.sp)
+                Caps(tr("Undo"), Modifier.clicks { removed = null; onHidden(ContinueHidden.unhide(settings.prefs, s.id)) }.padding(horizontal = 16.dp, vertical = 16.dp), Look.ink, 14.sp)
             }
         }
     }

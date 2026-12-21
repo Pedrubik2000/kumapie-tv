@@ -33,6 +33,8 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         rule.waitUntil(5_000) { focusedIsRemove() }
     }
 
+    private fun removals() = Settings(RuntimeEnvironment.getApplication()).prefs.all.keys.any { it.startsWith("continue_removed_") }
+
     @Test fun holdingOkOnAContinueCardOpensTheMenuWithRemoveFocused() {
         openRemoveMenu(DOWN, RIGHT, card = "Beta")
         rule.onNodeWithText("Cancel").assertExists()
@@ -44,7 +46,7 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         press(BACK)
         rule.waitUntil(5_000) { focused() == "Beta" }
         rule.onAllNodesWithText("Cancel").fetchSemanticsNodes().let { assertEquals(0, it.size) }
-        assertEquals(false, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_"))
+        assertEquals(false, removals())
     }
 
     @Test fun cancelInTheMenuLeavesTheCardInTheRow() {
@@ -70,7 +72,7 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         rule.waitUntil(5_000) { focused() == "Beta" }
         rule.onAllNodesWithContentDescription("Alpha").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         rule.onNodeWithText("Alpha removed from Continue watching").assertExists()
-        assertEquals(true, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_"))
+        assertEquals(true, removals())
     }
 
     @Test fun removingTheLastCardFocusesThePreviousOne() {
@@ -90,7 +92,7 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         assertEquals("Alpha", focused())
         rule.onAllNodesWithText("Alpha removed from Continue watching").fetchSemanticsNodes().let { assertEquals(0, it.size) }
         assertEquals(1, rule.onAllNodesWithContentDescription("Beta").fetchSemanticsNodes().size)
-        assertEquals("{}", Settings(RuntimeEnvironment.getApplication()).prefs.getString("continue_hidden_", null))
+        assertEquals(false, removals())
     }
 
     @Test fun afterHoldThenBackTheFirstOkOnTheCardPlaysIt() {
@@ -109,7 +111,7 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         rule.onRoot().performKeyInput { keyDown(Key(OK)); advanceEventTime(1000); keyUp(Key(OK)) }
         rule.waitForIdle()
         rule.waitUntil(5_000) { focusedIsRemove() }
-        assertEquals(false, Settings(RuntimeEnvironment.getApplication()).prefs.contains("continue_hidden_"))
+        assertEquals(false, removals())
     }
 
     @Test fun theUndoKeysReleaseDoesNotPlayTheCardEvenWithTheToastGone() {
@@ -132,7 +134,7 @@ class TvHomeContinueMenuTest : TvHomeFixture() {
         openRemoveMenu(DOWN, card = "Alpha")
         press(OK)
         rule.waitUntil(5_000) { focused() == "Beta" }
-        showsBody = """{"shows":[${show("a", "Alpha", "anime", episode("a1", 300.0, 900))},${show("b", "Beta", "anime", episode("b1", 500.0, 100))}]}"""
+        showsBody = """{"shows":[${show("a", "Alpha", "anime", episode("a1", 300.0, System.currentTimeMillis() / 1000 + 60))},${show("b", "Beta", "anime", episode("b1", 500.0, 100))}]}"""
         home = false
         rule.waitForIdle()
         home = true

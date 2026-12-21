@@ -21,7 +21,7 @@ object SettingsSync {
         "frequency_style", "accent", "series_characters", "show_help", "blur_unwatched", "anki_known_days", AudioSources.KEY,
         io.github.pedrubik2000.kumapie.data.HomeSort.WATCHING_KEY, io.github.pedrubik2000.kumapie.data.HomeSort.PLANNING_KEY,
     )
-    private val PREFIXES = listOf(DictFollow.REMOVED, "anki_decks_", "anki_word_", "anki_reading_", "jiten_choice_", io.github.pedrubik2000.kumapie.data.JimakuRelease.ALWAYS, io.github.pedrubik2000.kumapie.data.JimakuRelease.ENTRY)
+    private val PREFIXES = listOf(DictFollow.REMOVED, io.github.pedrubik2000.kumapie.data.ContinueHidden.PREFIX, "anki_decks_", "anki_word_", "anki_reading_", "jiten_choice_", io.github.pedrubik2000.kumapie.data.JimakuRelease.ALWAYS, io.github.pedrubik2000.kumapie.data.JimakuRelease.ENTRY)
 
     fun name(key: String): String? = SHARED[key] ?: if (key in MINE || PREFIXES.any { key.startsWith(it) }) APP + key else null
 

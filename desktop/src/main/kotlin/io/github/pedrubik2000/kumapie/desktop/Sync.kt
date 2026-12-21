@@ -70,9 +70,13 @@ object PcSync {
         req.optJSONObject("carded")?.optJSONObject(req.optString("device"))?.put("anki", org.json.JSONArray(KnownSources.anki.sorted()))
     }
 
+    var taken by mutableStateOf(0)
+        private set
+
     private fun took(answer: JSONObject) {
         val before = Settings(android.content.Context()).prefs.getString(AudioSources.KEY, null)
         parts.takeAll(answer)
+        taken++
         io.github.pedrubik2000.kumapie.ui.Colors.accent = io.github.pedrubik2000.kumapie.ui.accentPreset(Settings(android.content.Context()).accent).color
         PcHub.follow()
         CardsTo.refresh()

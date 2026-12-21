@@ -139,7 +139,12 @@ fun HomeScreen(
     var more by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<ContinuePick?>(null) }
     var removed by remember { mutableStateOf<ContinuePick?>(null) }; var picking by remember { mutableStateOf<ContinuePick?>(null) }
-    var hidden by remember { mutableStateOf(ContinueHidden.read(library.settings.prefs, "")) }
+    var hidden by remember { mutableStateOf(ContinueHidden.read(library.settings.prefs)) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val follow = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, k -> if (k?.startsWith(ContinueHidden.PREFIX) == true) hidden = ContinueHidden.read(p) }
+        library.settings.prefs.registerOnSharedPreferenceChangeListener(follow)
+        onDispose { library.settings.prefs.unregisterOnSharedPreferenceChangeListener(follow) }
+    }
     val mines by rememberLists(library.settings)
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -221,7 +226,7 @@ fun HomeScreen(
     ) { content(it) }
 
     menu?.let { m ->
-        ContinueMenu(m, wide, onOpen = { menu = null; onShow(m.show) }, onRemove = { menu = null; removed = m; hidden = ContinueHidden.hide(library.settings.prefs, "", m.show, m.episode) },
+        ContinueMenu(m, wide, onOpen = { menu = null; onShow(m.show) }, onRemove = { menu = null; removed = m; hidden = ContinueHidden.hide(library.settings.prefs, m.show, m.episode) },
             onClose = { menu = null }, onPicture = { menu = null; picking = m },
             onSeries = { menu = null; io.github.pedrubik2000.kumapie.mobile.local.Share.series(context.applicationContext, library.discovery, io.github.pedrubik2000.kumapie.data.streamFound(m.show, m.episode), m.episode.id) }
                 .takeIf { m.show.kind == "stream" && m.episode.number != null })
@@ -229,7 +234,7 @@ fun HomeScreen(
     picking?.let { PictureBand(it, library) { picking = null } }
     removed?.let { m ->
         Box(Modifier.fillMaxSize()) {
-            RemovedBand(m, onUndo = { removed = null; hidden = ContinueHidden.unhide(library.settings.prefs, "", m.show.id) }, onExpire = { removed = null },
+            RemovedBand(m, onUndo = { removed = null; hidden = ContinueHidden.unhide(library.settings.prefs, m.show.id) }, onExpire = { removed = null },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 0.dp else 72.dp).navigationBarsPadding())
         }
     }

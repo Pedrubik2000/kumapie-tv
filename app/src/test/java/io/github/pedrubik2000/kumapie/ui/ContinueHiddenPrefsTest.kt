@@ -22,17 +22,30 @@ class ContinueHiddenPrefsTest {
     private val show = Show("kitsu:7", "A", "anime", "", listOf(e), "ja")
 
     @Test fun hideThenUndoIsKeptOnTheDevice() {
-        assertEquals(mapOf("kitsu:7" to 50L), ContinueHidden.hide(prefs, "p", show, e))
-        assertEquals(mapOf("kitsu:7" to 50L), ContinueHidden.read(prefs, "p"))
-        assertEquals(emptyMap<String, Long>(), ContinueHidden.unhide(prefs, "p", "kitsu:7"))
-        assertEquals(emptyMap<String, Long>(), ContinueHidden.read(prefs, "p"))
+        assertEquals(mapOf("kitsu:7" to 55L), ContinueHidden.hide(prefs, show, e, now = 55))
+        assertEquals(mapOf("kitsu:7" to 55L), ContinueHidden.read(prefs))
+        assertEquals(emptyMap<String, Long>(), ContinueHidden.unhide(prefs, "kitsu:7"))
+        assertEquals(emptyMap<String, Long>(), ContinueHidden.read(prefs))
     }
 
     @Test fun playingTheShowAgainBringsItBack() {
-        ContinueHidden.hide(prefs, "p", show, e)
+        ContinueHidden.hide(prefs, show, e, now = 55)
         val played = e.copy(resumedAt = 60)
-        assertEquals(listOf(played), ContinueHidden.shown(listOf(show to played), ContinueHidden.read(prefs, "p")).map { it.second })
-        assertEquals(emptyList<Episode>(), ContinueHidden.shown(listOf(show to e), ContinueHidden.read(prefs, "p")).map { it.second })
+        assertEquals(listOf(played), ContinueHidden.shown(listOf(show to played), ContinueHidden.read(prefs)).map { it.second })
+        assertEquals(emptyList<Episode>(), ContinueHidden.shown(listOf(show to e), ContinueHidden.read(prefs)).map { it.second })
+    }
+
+    @Test fun olderHistoryArrivingLateDoesNotBringItBack() {
+        val hidden = ContinueHidden.hide(prefs, show, e, now = 100)
+        assertEquals(0, ContinueHidden.shown(listOf(show to e.copy(resumedAt = 90)), hidden).size)
+        assertEquals(1, ContinueHidden.shown(listOf(show to e.copy(resumedAt = 101)), hidden).size)
+    }
+
+    @Test fun removalsFromBeforeTheUpdateStayUnlessTheShowWasPlayedSince() {
+        prefs.edit().putString("continue_hidden_", """{"kitsu:1":10,"kitsu:2":10,"kitsu:3":0}""")
+            .putString("alone_last_kitsu:1", """{"id":"kitsu:1:1","at":10}""").putString("alone_last_kitsu:2", """{"id":"kitsu:2:4","at":20}""").commit()
+        assertEquals(mapOf("kitsu:1" to 10L, "kitsu:3" to 0L), ContinueHidden.read(prefs))
+        assertEquals(false, prefs.contains("continue_hidden_"))
     }
 
     @Test fun theNextAiringEpisodeSurvivesTheListsCache() {

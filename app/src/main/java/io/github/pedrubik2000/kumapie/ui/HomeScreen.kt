@@ -110,7 +110,12 @@ fun HomeScreen(api: Discovery, settings: Settings, onShow: (Show) -> Unit,
             tvLanguages(context, settings).of(l).known.knownCount().also { settings.prefs.edit().putInt("home_known_$l", it).apply() }
         } }.getOrNull() ?: value
     }
-    var hidden by remember(settings) { mutableStateOf(ContinueHidden.read(settings.prefs, "")) }
+    var hidden by remember(settings) { mutableStateOf(ContinueHidden.read(settings.prefs)) }
+    androidx.compose.runtime.DisposableEffect(settings) {
+        val follow = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, k -> if (k?.startsWith(ContinueHidden.PREFIX) == true) hidden = ContinueHidden.read(p) }
+        settings.prefs.registerOnSharedPreferenceChangeListener(follow)
+        onDispose { settings.prefs.unregisterOnSharedPreferenceChangeListener(follow) }
+    }
     val data = rememberHomeData(settings, lists, shows, lang, streams, hidden)
     val focus = remember(data != null) { HomeFocus(if (settings.homeClassic) data?.resume else data?.top, memory, data != null && !settings.homeClassic && data.going.isEmpty() && data.names.isNotEmpty(), settings.homeClassic) }
     val railFocus = remember { mutableMapOf<String, FocusRequester>() }
@@ -134,7 +139,7 @@ fun HomeScreen(api: Discovery, settings: Settings, onShow: (Show) -> Unit,
             when {
                 streams == null -> Text(tr("Loading…"), color = Colors.dim, modifier = Modifier.padding(start = RAIL, top = 100.dp))
                 data != null && (reviewFirst == null || due != null) -> androidx.compose.runtime.CompositionLocalProvider(LocalReviewFirst provides rf) { LaunchedEffect(Unit) { startMark("home body") }; HomeBody(data, focus, api, rememberLevels(rememberQueue(jiten)), first, railFocus, onShow, onPlay, onDiscovered, onSettings, onDiscover,
-                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, "", s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, "", it.id) }, onPlayNow = onPlayNow) { contentFocused || railFocused } }
+                    onHide = { s, e -> hidden = ContinueHidden.hide(settings.prefs, s, e) }, onUnhide = { hidden = ContinueHidden.unhide(settings.prefs, it.id) }, onPlayNow = onPlayNow) { contentFocused || railFocused } }
             }
         }
         RailBackdrop()

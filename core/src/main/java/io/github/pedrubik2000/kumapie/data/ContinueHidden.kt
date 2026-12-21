@@ -9,23 +9,36 @@ import io.github.pedrubik2000.kumapie.i18n.Tr
 import java.util.Locale
 
 object ContinueHidden {
-    private fun key(profile: String) = "continue_hidden_$profile"
+    const val PREFIX = "continue_removed_"
+    private const val OLD = "continue_hidden_"
     private const val WEEK_S = 7 * 86400L
 
-    fun read(prefs: SharedPreferences, profile: String): Map<String, Long> = runCatching {
-        JSONObject(prefs.getString(key(profile), "{}").orEmpty()).let { o -> o.keys().asSequence().associateWith { o.getLong(it) } }
-    }.getOrDefault(emptyMap())
+    fun read(prefs: SharedPreferences): Map<String, Long> {
+        moveOld(prefs)
+        return prefs.all.mapNotNull { (k, v) -> if (k.startsWith(PREFIX)) (v as? String)?.toLongOrNull()?.let { k.removePrefix(PREFIX) to it } else null }.toMap()
+    }
 
-    fun hide(prefs: SharedPreferences, profile: String, show: Show, episode: Episode): Map<String, Long> = save(prefs, profile, read(prefs, profile) + (show.id to episode.resumedAt))
+    fun hide(prefs: SharedPreferences, show: Show, episode: Episode, now: Long = System.currentTimeMillis() / 1000): Map<String, Long> {
+        prefs.edit().putString(PREFIX + show.id, maxOf(now, episode.resumedAt).toString()).apply()
+        return read(prefs)
+    }
 
-    fun unhide(prefs: SharedPreferences, profile: String, id: String): Map<String, Long> = save(prefs, profile, read(prefs, profile) - id)
+    fun unhide(prefs: SharedPreferences, id: String): Map<String, Long> {
+        prefs.edit().remove(PREFIX + id).apply()
+        return read(prefs)
+    }
 
     fun shown(row: List<Pair<Show, Episode>>, hidden: Map<String, Long>): List<Pair<Show, Episode>> =
         if (hidden.isEmpty()) row else row.filter { (s, e) -> hidden[s.id]?.let { e.resumedAt > it } ?: true }
 
-    private fun save(prefs: SharedPreferences, profile: String, map: Map<String, Long>): Map<String, Long> {
-        prefs.edit().putString(key(profile), JSONObject(map).toString()).apply()
-        return map
+    private fun moveOld(prefs: SharedPreferences) {
+        val text = prefs.getString(OLD, null) ?: return
+        val old = runCatching { JSONObject(text).let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } }.getOrDefault(emptyMap())
+        val played = Addons.lastPlays(prefs.all)
+        prefs.edit().apply {
+            old.filter { (id, at) -> !prefs.contains(PREFIX + id) && (played[id] ?: 0L) <= at }.forEach { (id, at) -> putString(PREFIX + id, at.toString()) }
+            remove(OLD)
+        }.apply()
     }
 
     fun airsAt(mine: Mine?, s: Show, e: Episode, now: Long): Long? =

@@ -2,8 +2,11 @@ package io.github.pedrubik2000.kumapie.desktop
 
 import android.content.Context
 import android.content.SharedPreferences
+import io.github.pedrubik2000.kumapie.data.ContinueHidden
+import io.github.pedrubik2000.kumapie.data.Episode
 import io.github.pedrubik2000.kumapie.data.HomeSort
 import io.github.pedrubik2000.kumapie.data.HomeSort.Sort
+import io.github.pedrubik2000.kumapie.data.Show
 import io.github.pedrubik2000.kumapie.lang.SettingsSync
 import kumahub.settings.QuickSettings
 import kumahub.srs.SyncProtocol
@@ -16,7 +19,7 @@ import kotlin.test.assertTrue
 
 class HomeSortSyncTest {
     @Test
-    fun quickSyncCarriesBothHomeSorts() {
+    fun quickSyncCarriesHomeSortsAndContinueWatchingRemovals() {
         val root = Context.dataDir.resolve("prefs").apply { mkdirs() }
         val dir = Files.createTempDirectory(root.toPath(), "home-sort-").toFile()
         val address = "127.0.0.1"
@@ -50,6 +53,17 @@ class HomeSortSyncTest {
             sync("B")
             assertEquals(Sort.RATED, HomeSort.watching(b))
             assertEquals(Sort.SHORTEST, HomeSort.planning(b))
+            val episode = Episode("kitsu:7:1", "Episode 1", 1, 1, 1400.0, "", 0, 0, 0, 300.0, resumedAt = 50)
+            val show = Show("kitsu:7", "A", "stream", "", listOf(episode), "ja")
+            ContinueHidden.hide(prefs("A"), show, episode, now = 100)
+            sync("A")
+            sync("B")
+            assertEquals(mapOf("kitsu:7" to 100L), ContinueHidden.read(b))
+            assertEquals(1, ContinueHidden.shown(listOf(show to episode.copy(resumedAt = 101)), ContinueHidden.read(b)).size)
+            ContinueHidden.unhide(b, "kitsu:7")
+            sync("B")
+            sync("A")
+            assertEquals(emptyMap(), ContinueHidden.read(prefs("A")))
             println("B after quick sync from A: watching=${HomeSort.watching(b)}, planning=${HomeSort.planning(b)}")
         } finally {
             hub.stop()

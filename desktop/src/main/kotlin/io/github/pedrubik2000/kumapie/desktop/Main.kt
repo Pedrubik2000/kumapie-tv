@@ -209,7 +209,8 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
     var playedAt by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     var mines by remember { mutableStateOf<List<Mine>>(emptyList()) }
     var screen by remember { mutableStateOf(first) }
-    var hidden by remember { mutableStateOf(ContinueHidden.read(settings.prefs, "")) }
+    var hidden by remember { mutableStateOf(ContinueHidden.read(settings.prefs)) }
+    LaunchedEffect(PcSync.taken) { hidden = ContinueHidden.read(settings.prefs) }
     LaunchedEffect(Setup.open, settings.anilist) { if (!Setup.open) anilistLists(settings) { mines = it } }
     LaunchedEffect(Setup.goto) { if (Setup.goto != null) screen = Screen.Tabbed(Tab.SETTINGS) }
     LaunchedEffect(Unit) { LocalFiles.refresh(settings) }

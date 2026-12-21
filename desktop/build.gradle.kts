@@ -51,7 +51,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "kumapie"
-            packageVersion = "1.0.88"
+            packageVersion = "1.0.89"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
             vendor = "kumapie"
             modules("jdk.unsupported", "java.sql", "jdk.httpserver")

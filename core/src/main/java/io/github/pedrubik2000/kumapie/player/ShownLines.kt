@@ -13,6 +13,6 @@ fun SceneController.englishNow(): List<Line> {
     }.sortedBy { it.start }
 }
 
-private fun SceneController.shownAt(): Double = if (!playing && heldEnd >= 0) heldEnd - 0.01 else position
+private fun SceneController.shownAt(): Double = preview.time ?: if (!playing && heldEnd >= 0) heldEnd - 0.01 else position
 
 private fun SceneController.nearScenes() = (index - 1..index + 1).mapNotNull(scenes::getOrNull)

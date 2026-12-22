@@ -33,6 +33,7 @@ class SceneController(
     private val player: Player,
     val settings: Settings,
     private val api: Backend,
+    private val reversibleTiming: Boolean = false,
 ) {
     var scenes by mutableStateOf(episode.scenes)
         private set
@@ -43,7 +44,6 @@ class SceneController(
     var index by mutableIntStateOf(startIndex())
         private set
     val scene: Scene get() = scenes[index]
-
     var position by mutableDoubleStateOf(scenes.firstOrNull()?.start ?: 0.0)
         private set
     var playing by mutableStateOf(false)
@@ -161,16 +161,15 @@ class SceneController(
         player.play()
         playing = true
     }
-
     fun seekBy(seconds: Double) = seekTo(player.currentPosition / 1000.0 + seconds)
 
-    fun seekTo(seconds: Double) {
+    fun seekTo(seconds: Double, precise: Boolean = false) {
         if (scenes.isEmpty()) return
-        val to = seconds.coerceIn(0.0, (duration() - 0.5).coerceAtLeast(0.0))
+        val to = seconds.coerceIn(0.0, (duration() - (if (precise) 0.001 else 0.5)).coerceAtLeast(0.0))
         beforeFirst = to < scenes[0].start
         index = scenes.indexOfLast { it.start <= to }.coerceAtLeast(0)
         atSceneEnd = false
-        seek(to)
+        seek(to, precise)
         if (playing && to < scene.end) stopAtSceneEnd() else stopAt = null
         showBanner()
     }
@@ -181,7 +180,6 @@ class SceneController(
     private val autoSkipped = mutableSetOf<Double>()
 
     fun useSongs(list: List<Song>) { if (list.isNotEmpty()) found = list }
-
     fun skipTarget(): Double? = songAt(songs, position)?.takeIf { position - it.start <= SONG_PILL_S }?.end
 
     fun skip() { songAt(songs, position)?.let { seekTo(it.end) } }
@@ -234,8 +232,8 @@ class SceneController(
     }
 
     fun shift(by: Double, from: Double = 0.0) {
-        fun t(x: Double) = (x + by).coerceAtLeast(0.0)
-        scenes = scenes.map { s -> if (s.start < from) s else
+        fun t(x: Double) = if (reversibleTiming && from == 0.0) x + by else (x + by).coerceAtLeast(0.0)
+        scenes = scenes.map { s -> if (s.start < from && (!reversibleTiming || from != 0.0)) s else
             s.copy(start = t(s.start), end = t(s.end), cues = s.cues.map { it.copy(start = t(it.start), end = t(it.end)) },
                 english = s.english.map { it.copy(start = t(it.start), end = t(it.end)) })
         }.sortedBy { it.start }
@@ -308,9 +306,10 @@ class SceneController(
     private var clockAt = 0L
 
     fun showBanner(ms: Long = 3_000) { bannerUntil = SystemClock.uptimeMillis() + ms }
-
+    val preview = LinePreview(player)
     fun tick() {
         val now = SystemClock.uptimeMillis()
+        if (preview.origin != null) { lastTick = now; preview.tick(); return }
         position = player.currentPosition / 1000.0
         playing = player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
         val dt = now - lastTick
@@ -377,8 +376,10 @@ class SceneController(
         io.github.pedrubik2000.kumapie.data.Pending.track(AppScope.launch { runCatching { api.progress(episode.id, pos, watched, ranges, done) } })
     }
 
-    private fun seek(seconds: Double) {
-        if (kotlin.math.abs(player.currentPosition - (seconds * 1000).toLong()) >= 200) player.seekTo((seconds * 1000).toLong())
+    private fun seek(target: Double, precise: Boolean = false) {
+        val seconds = target.coerceAtLeast(0.0)
+        val ms = if (precise) Math.round(seconds * 1000) else (seconds * 1000).toLong()
+        if (precise || kotlin.math.abs(player.currentPosition - ms) >= 200) player.seekTo(ms)
         position = seconds
         heldEnd = -1.0
     }

@@ -106,8 +106,8 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
                 io.github.pedrubik2000.kumapie.lang.PcReports.ready(context); a.addon = query["addon"].orEmpty() } }
     }
     val live = remember { s?.live ?: LiveLines(player) { emptyList() } }
-    DisposableEffect(Unit) { onDispose { s?.leave(); s?.close() } }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { s?.leave() }
+    DisposableEffect(Unit) { onDispose { ctl?.preview?.stop(); s?.leave(); s?.close() } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { ctl?.preview?.stop(); s?.leave() }
     LaunchedEffect(live) { live.run() }
     val fix = remember(live) { io.github.pedrubik2000.kumapie.player.JimakuFix(live, library.settings.prefs, query["show"].orEmpty(), io.github.pedrubik2000.kumapie.lang.AloneStream.episodeNumber(query["id"].orEmpty()), file, query["id"]) }
     var why by remember(live) { mutableStateOf<String?>(null) }
@@ -117,7 +117,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) loaded = true
                 if (state == Player.STATE_READY && !folderVideo && s?.keepsPlace == true && !io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration) && s.firstFile() && !io.github.pedrubik2000.kumapie.lang.EpisodeSource.ours(query["url"])) library.settings.prefs.rememberFile(query)
-                if (state != Player.STATE_ENDED) return
+                if (state != Player.STATE_ENDED || ctl?.preview?.origin != null) return
                 io.github.pedrubik2000.kumapie.lang.SavedEpisodes.of(context.applicationContext).sweep(library.settings.prefs, query["id"])
                 if (last) { s?.leave(); (library.discovery as? io.github.pedrubik2000.kumapie.data.Addons)?.finished(query["id"].orEmpty(), query["type"] ?: "series"); finished = true; return }
                 if (io.github.pedrubik2000.kumapie.data.notAnEpisode(player.duration)) { error = io.github.pedrubik2000.kumapie.data.notReady(); return }
@@ -162,7 +162,7 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
             player.setMediaItem(MediaItem.fromUri(s.video), ((alone?.resumeAt ?: 0.0) * 1000).toLong())
             player.prepare()
             playing = true
-            s.keepPlace()
+            s.keepPlace { ctl?.preview?.origin != null }
         }
         var late by remember { mutableStateOf(false) }
         LaunchedEffect(loaded) { if (loaded || !torrent) { delay(HOLD_MAX_MS); late = true } }
@@ -173,8 +173,9 @@ fun WatchScreen(library: Library, query: Map<String, String>, onNext: (Map<Strin
         }
         LaunchedEffect(live.lines) {
             if (live.lines.isEmpty()) return@LaunchedEffect
+            ctl?.preview?.stop()
             detail = runCatching {
-                s.build(context, library.languages, (player.duration.takeIf { it > 0 } ?: 0L) / 1000.0, { player.currentPosition / 1000.0 }) {
+                s.build(context, library.languages, (player.duration.takeIf { it > 0 } ?: 0L) / 1000.0, { (ctl?.preview?.origin ?: player.currentPosition) / 1000.0 }) {
                     dictWait = tr("Words: downloading the Japanese dictionary (once)…")
                 }
             }.getOrElse { if (!videoFailed) error = it.message ?: it.toString(); return@LaunchedEffect }
@@ -232,7 +233,9 @@ private fun Stage(library: Library, player: androidx.media3.exoplayer.ExoPlayer,
                   playing: Boolean, error: String?, step: String, onBack: () -> Unit, fix: io.github.pedrubik2000.kumapie.player.JimakuFix, onController: (io.github.pedrubik2000.kumapie.player.SceneController) -> Unit) {
     if (d != null) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            androidx.compose.runtime.key(d) { ScenePlayer(library, library.settings, library.backend(d.lang), d, startPaused = false, onBack, preloaded = player, ownsPlayer = false, onController = onController, fix = fix.takeIf { live.source == "jimaku" }) }
+            val wide = tabletLandscape()
+            val replacing = remember { d } !== d
+            androidx.compose.runtime.key(d) { ScenePlayer(library, library.settings, library.backend(d.lang), d, startPaused = wide && replacing && !player.playWhenReady, onBack, preloaded = player, ownsPlayer = false, onController = onController, fix = fix.takeIf { live.source == "jimaku" }) }
             error?.let {
                 Text(it, color = Color.White, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.TopCenter).padding(12.dp).background(Color(0x99000000), RoundedCornerShape(18.dp)).border(1.dp, Glass.line, RoundedCornerShape(18.dp)).padding(14.dp, 6.dp))

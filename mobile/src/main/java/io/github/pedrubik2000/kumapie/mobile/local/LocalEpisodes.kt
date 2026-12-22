@@ -41,9 +41,9 @@ class LocalEpisodes(context: Context) {
     }
 
     @Synchronized
-    fun shift(id: String, seconds: Double): Double {
+    fun shift(id: String, seconds: Double, reversible: Boolean = false): Double {
         val o = JSONObject(json(id).readText())
-        fun moved(t: Double) = Math.round((t + seconds).coerceAtLeast(0.0) * 1000) / 1000.0
+        fun moved(t: Double) = (Math.round((t + seconds) * 1000) / 1000.0).let { if (reversible) it else it.coerceAtLeast(0.0) }
         val scenes = o.getJSONArray("scenes")
         for (i in 0 until scenes.length()) {
             val sc = scenes.getJSONObject(i)

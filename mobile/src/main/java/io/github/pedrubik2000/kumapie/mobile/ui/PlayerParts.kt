@@ -102,10 +102,10 @@ internal fun TopBar(ctl: SceneController, onBack: () -> Unit, onOptions: () -> U
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Timeline(position: Double, total: Double, onSeek: (Double) -> Unit, modifier: Modifier) {
+internal fun Timeline(position: Double, total: Double, onSeek: (Double) -> Unit, modifier: Modifier, wide: Boolean = false) {
     var drag by remember { mutableStateOf<Float?>(null) }
     val at = drag?.let { it * total } ?: position
-    Row(modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().background(if (wide) Color.Black else Color.Transparent).padding(horizontal = if (wide) 18.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(clock(at), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 12.sp)
         val colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = Colors.text, activeTrackColor = Colors.accent,
             inactiveTrackColor = Colors.text.copy(alpha = 0.25f))
@@ -117,7 +117,7 @@ internal fun Timeline(position: Double, total: Double, onSeek: (Double) -> Unit,
             thumb = { Box(Modifier.size(width = 8.dp, height = 18.dp).background(Colors.text)) },
             track = { androidx.compose.material3.SliderDefaults.Track(it, Modifier.height(3.dp), colors = colors,
                 drawStopIndicator = null, thumbTrackGapSize = 0.dp) },
-            modifier = Modifier.weight(1f).height(36.dp).padding(horizontal = 16.dp),
+            modifier = Modifier.weight(1f).height(if (wide) 48.dp else 36.dp).padding(horizontal = 16.dp),
         )
         Text(clock(total), color = Colors.text, fontFamily = LookFonts.mono, fontSize = 12.sp)
     }

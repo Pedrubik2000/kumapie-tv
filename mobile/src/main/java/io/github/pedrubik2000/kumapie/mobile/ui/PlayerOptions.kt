@@ -97,7 +97,7 @@ internal fun audioChoices(tracks: Tracks) = tracks.groups.filter { it.type == C.
 }
 
 @Composable
-private fun AudioTracks(player: Player) {
+internal fun AudioTracks(player: Player, wide: Boolean = false) {
     val current = remember(player) { mutableStateOf(player.currentTracks) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -107,6 +107,20 @@ private fun AudioTracks(player: Player) {
         onDispose { player.removeListener(listener) }
     }
     val choices = remember(current.value) { audioChoices(current.value) }
+    if (wide) {
+        val labels = choices.mapIndexed { n, (group, i) ->
+            val format = group.getTrackFormat(i)
+            val language = format.language?.let { java.util.Locale.forLanguageTag(it).displayLanguage }
+            listOfNotNull(language, format.label).distinct().joinToString(" · ").ifBlank { "#${n + 1}" }
+        }
+        val currentIndex = choices.indexOfFirst { (group, i) -> group.isTrackSelected(i) }
+        if (choices.isNotEmpty()) PanelChoices(tr("Audio"), labels, currentIndex) { n ->
+            val (group, i) = choices[n]
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i)).build()
+        }
+        return
+    }
     if (choices.size < 2) return
     CapsLabel(tr("Audio"), Modifier.padding(top = 14.dp, bottom = 4.dp), Colors.dim)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {

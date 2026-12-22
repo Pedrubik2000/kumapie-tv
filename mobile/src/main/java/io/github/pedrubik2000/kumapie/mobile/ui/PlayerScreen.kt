@@ -6,44 +6,16 @@ import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Forward30
-import androidx.compose.material.icons.filled.Forward5
-import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Replay30
-import androidx.compose.material.icons.filled.Replay5
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,12 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -89,7 +58,6 @@ import io.github.pedrubik2000.kumapie.mobile.offline.Library
 import io.github.pedrubik2000.kumapie.player.SceneController
 import io.github.pedrubik2000.kumapie.player.WordPicker
 import io.github.pedrubik2000.kumapie.ui.Colors
-import io.github.pedrubik2000.kumapie.ui.MeaningCard
 import io.github.pedrubik2000.kumapie.ui.SubtitleTap
 import io.github.pedrubik2000.kumapie.ui.Subtitles
 import kotlinx.coroutines.delay
@@ -188,13 +156,15 @@ internal fun ScenePlayer(
             prepare()
         }
     }
-    val ctl = remember { SceneController(episode, player, settings, backend) }
+    val wide = tabletLandscape()
+    val ctl = remember { SceneController(episode, player, settings, backend, reversibleTiming = wide) }
     LaunchedEffect(ctl) { io.github.pedrubik2000.kumapie.lang.findSongs(ctl, player, settings.prefs) }
     remember(ctl) { onController(ctl) }
     remember(ctl) { library.languages.of(ctl.lang).known.listen(ctl, library.settings) }
     ColoursBackOn(library, ctl)
     val picker = remember { WordPicker(ctl, backend, scope) }
     var anchor by remember { mutableStateOf<Rect?>(null) }
+    var subs by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf(false) }
     var sceneList by remember { mutableStateOf(false) }
     var resumeAfter by remember { mutableStateOf(false) }
@@ -225,6 +195,7 @@ internal fun ScenePlayer(
         onDispose {
             WordMining.leave(episode.id)
             io.github.pedrubik2000.kumapie.data.Playing.on = false
+            ctl.preview.stop()
             ctl.tick()
             ctl.report()
             picker.release()
@@ -237,6 +208,7 @@ internal fun ScenePlayer(
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
+                ctl.preview.stop()
                 player.pause()
                 ctl.tick()
                 ctl.report()
@@ -287,79 +259,69 @@ internal fun ScenePlayer(
                 else -> ctl.togglePlay()
             }
         }
-        Box(
-            Modifier.fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { videoTap() },
-                        onDoubleTap = { p ->
-                            picker.close()
-                            ctl.replayLine(); flash(tr("↺ line"))
-                        },
-                    )
-                }
-                .pointerInput(Unit) {
-                    var d = 0f
-                    val end = {
-                        val min = 60.dp.toPx()
-                        if (d < -min) { picker.close(); ctl.nextScene() }
-                        if (d > min) { picker.close(); ctl.previousScene() }
-                    }
-                    detectHorizontalDragGestures(onDragStart = { d = 0f }, onDragEnd = end) { _, amount -> d += amount }
-                },
-        )
+        val panel = options && wide
+        val panelWidth = tabletPanelWidth()
+        if (!panel) VideoGestures(ctl, picker, wide, videoTap, ::flash)
+        Box(Modifier.fillMaxSize().padding(end = if (panel) panelWidth else 0.dp)) {
+            val barVisible = picker.isOpen || !ctl.playing
+            if (barVisible && wide) TabletHeader(ctl, panel, onBack, { sceneList = true },
+                { ctl.pause(); subs = true; options = true }, { ctl.pause(); subs = false; options = true })
+            else if (barVisible) Column {
+                TopBar(ctl, onBack = onBack, onOptions = { options = true }, onScenes = { sceneList = true })
+            }
+            if (barVisible && !picker.isOpen && !panel) {
+                if (wide) TabletTransport(seekStep, ctl::togglePlay) { ctl.seekTo(player.currentPosition / 1000.0 + it, precise = true) } else CompactTransport(ctl, seekStep)
+            }
+            if (barVisible && !picker.isOpen) {
+                val total = player.duration.takeIf { it > 0 }?.div(1000.0) ?: ctl.scenes.lastOrNull()?.end?.takeIf { it > 0 }
+                if (total != null) Timeline(ctl.position, total, { ctl.seekTo(it, precise = wide) }, Modifier.align(Alignment.BottomCenter), wide)
+            }
+            if (!panel && !picker.isOpen) SkipButton(ctl, Modifier.align(Alignment.BottomEnd).padding(24.dp).padding(bottom = if (barVisible) 32.dp else 0.dp), onEnding = onBack)
 
-        val barVisible = picker.isOpen || !ctl.playing
-        if (barVisible) Column {
-            TopBar(ctl, onBack = onBack, onOptions = { options = true }, onScenes = { sceneList = true })
-        }
-        if (barVisible && !picker.isOpen) {
-            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                val (back, forward) = when (seekStep) {
-                    5 -> Icons.Default.Replay5 to Icons.Default.Forward5
-                    30 -> Icons.Default.Replay30 to Icons.Default.Forward30
-                    else -> Icons.Default.Replay10 to Icons.Default.Forward10
+            Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { tap ->
+                when (tap) {
+                    is SubtitleTap.Word -> if (hachidoriTap?.invoke(tap) == true) hdOpen = true else { val was = ctl.playing; if (tapWord(ctl, picker, tap.line, tap.seg)) resumeAfter = was }
+                    SubtitleTap.Box -> videoTap()
                 }
-                IconButton(onClick = { ctl.step(false) }, Modifier.size(64.dp).then(OverVideo)) {
-                    Icon(back, tr("Back %d s").format(seekStep), tint = Colors.text, modifier = Modifier.size(32.dp))
-                }
-                Box(Modifier.size(80.dp).then(if (ctl.playing) Modifier else OverVideo), contentAlignment = Alignment.Center) {
-                    if (!ctl.playing) Icon(Icons.Default.PlayArrow, null, tint = Colors.text, modifier = Modifier.size(48.dp))
-                }
-                IconButton(onClick = { ctl.step(true) }, Modifier.size(64.dp).then(OverVideo)) {
-                    Icon(forward, tr("Forward %d s").format(seekStep), tint = Colors.text, modifier = Modifier.size(32.dp))
-                }
+            }, onSelect = { selected = it }, bottomGap = if (wide && barVisible) 56.dp else 40.dp, lift = if (!wide && settings.subtitleStyleOpen) (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp else 0.dp,
+                marks = WordMining.marks)
+            if (picker.isOpen && picker.cardOpen) anchor?.let {
+                WordCardA(library, ctl, picker, it, { playerView[0] }, ratings, rateFlow, queueScope, queueBusy, closeCard)
+            }
+            if (!panel && !picker.isOpen) MiningChip(context.applicationContext, library, ctl, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 100.dp))
+
+            if (flash != null && now - flashAt < 900) {
+                Text(flash ?: "", color = Colors.text, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center)
+                    .background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 8.dp))
             }
         }
-        if (barVisible && !picker.isOpen) {
-            val total = player.duration.takeIf { it > 0 }?.div(1000.0) ?: ctl.scenes.lastOrNull()?.end?.takeIf { it > 0 }
-            if (total != null) Timeline(ctl.position, total, ctl::seekTo, Modifier.align(Alignment.BottomCenter))
-        }
-        if (!picker.isOpen) SkipButton(ctl, Modifier.align(Alignment.BottomEnd).padding(24.dp).padding(bottom = if (barVisible) 32.dp else 0.dp), onEnding = onBack)
-
-        Subtitles(ctl, picker, onAnchor = { anchor = it }, onTap = { tap ->
-            when (tap) {
-                is SubtitleTap.Word -> if (hachidoriTap?.invoke(tap) == true) hdOpen = true else { val was = ctl.playing; if (tapWord(ctl, picker, tap.line, tap.seg)) resumeAfter = was }
-                SubtitleTap.Box -> videoTap()
-            }
-        }, onSelect = { selected = it }, lift = if (settings.subtitleStyleOpen) (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp else 0.dp,
-            marks = WordMining.marks)
-        if (picker.isOpen && picker.cardOpen) anchor?.let {
-            WordCardA(library, ctl, picker, it, { playerView[0] }, ratings, rateFlow, queueScope, queueBusy, closeCard)
-        }
-        if (!picker.isOpen) MiningChip(context.applicationContext, library, ctl, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 100.dp))
-
-        if (flash != null && now - flashAt < 900) {
-            Text(flash ?: "", color = Colors.text, fontSize = 20.sp, modifier = Modifier.align(Alignment.Center)
-                .background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 8.dp))
-        }
+        if (panel) Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) {
+            ctl.preview.stop(); options = false
+        })
     }
 
     val shiftsHere = onShift == null && io.github.pedrubik2000.kumapie.data.StreamedEpisode.isOne(episode.id)
-    var shiftedHere by remember { androidx.compose.runtime.mutableDoubleStateOf(if (shiftsHere) io.github.pedrubik2000.kumapie.lang.AloneStream.nudge(settings.prefs, episode.id) else 0.0) }
+    var shiftedHere by remember { androidx.compose.runtime.mutableDoubleStateOf(if (shiftsHere) io.github.pedrubik2000.kumapie.lang.AloneStream.nudge(settings.prefs, episode.id) else if (onShift != null) library.local.shifted(episode.id) else 0.0) }
     var reporting by remember { mutableStateOf(false) }
-    if (options) {
+    if (options && wide) {
+        val close = { ctl.preview.stop(); options = false }
+        Box(Modifier.fillMaxSize()) {
+            val width = tabletPanelWidth()
+            TabletPanel(ctl, player, Modifier.align(Alignment.CenterEnd).width(width), subs, { subs = true }, close,
+                seekStep, { seekStep = it; settings.seekStep = it }, onUpright?.let { { close(); it() } },
+                discussion ?: remember(episode.id) { io.github.pedrubik2000.kumapie.player.EpisodeDiscussion.of(episode.show, episode.id) },
+                fix, if (onShift != null || shiftsHere) shiftedHere else null,
+                { delta ->
+                    if (onShift != null) shiftedHere = library.local.shift(episode.id, delta, reversible = true).also { ctl.shift(delta) }
+                    else { io.github.pedrubik2000.kumapie.lang.AloneStream.shift(ctl, settings.prefs, delta); shiftedHere += delta }
+                },
+                {
+                    if (onShift != null) { library.local.shift(episode.id, -shiftedHere, reversible = true); ctl.shift(-shiftedHere) }
+                    else io.github.pedrubik2000.kumapie.lang.AloneStream.reset(ctl, settings.prefs)
+                    shiftedHere = 0.0
+                }, { reporting = true })
+        }
+    } else if (options) {
         StyleAwareSheet(settings, { options = false }) {
             if (settings.subtitleStyleOpen) SubtitleStyleList(ctl) else Options(ctl, player, seekStep, { seekStep = it; settings.seekStep = it }, if (onUpright == null) null else ({ options = false; onUpright() }), uprightNow,
                 onShift?.let { f -> { secs: Double -> options = false; ctl.report(); f(secs, ctl.position) } }
@@ -396,5 +358,3 @@ private fun SkipButton(ctl: SceneController, modifier: Modifier, onEnding: () ->
     if (target == null) return
     Pill(if (ending) tr("Skip ending") else tr("Skip intro"), { ctl.skip(); if (ctl.nearEnd()) onEnding() }, modifier, primary = true)
 }
-
-private val OverVideo = Modifier.background(Color(0xB3000000))

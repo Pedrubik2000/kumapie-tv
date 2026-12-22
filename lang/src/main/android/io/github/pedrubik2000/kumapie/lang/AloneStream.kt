@@ -196,8 +196,8 @@ class AloneStream(
         prefs.edit().putString(fileKey(id), file).apply()
     }
 
-    suspend fun keepPlace() {
-        while (true) { delay(PLACE_EVERY); savePlace(player.currentPosition, player.duration) }
+    suspend fun keepPlace(suspended: () -> Boolean = { false }) {
+        while (true) { delay(PLACE_EVERY); if (!suspended()) savePlace(player.currentPosition, player.duration) }
     }
 
     fun leave() {

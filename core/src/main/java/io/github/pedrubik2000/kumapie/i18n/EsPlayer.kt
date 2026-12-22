@@ -1,6 +1,9 @@
 package io.github.pedrubik2000.kumapie.i18n
 
 internal val esPlayer: Map<String, String> = mapOf(
+    "Reddit discussion" to "Debate en Reddit",
+    "Finding discussion…" to "Buscando el debate…",
+    "Couldn’t open Reddit. Try again" to "No se pudo abrir Reddit. Reintentar",
     "Skip" to "Saltar",
     "Its spoken audio (%1\$s) can't play on this device: choose another source" to "Su audio hablado (%1\$s) no se puede reproducir en este dispositivo: elige otra fuente",
     "Try again" to "Reintentar",

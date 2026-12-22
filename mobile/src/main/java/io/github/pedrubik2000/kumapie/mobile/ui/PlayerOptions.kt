@@ -35,9 +35,11 @@ import io.github.pedrubik2000.kumapie.ui.block
 @Composable
 internal fun Options(ctl: SceneController, player: Player, seekStep: Int, onSeekStep: (Int) -> Unit, onUpright: (() -> Unit)? = null, uprightNow: Boolean = false,
                     onShift: ((Double) -> Unit)? = null, shifted: Double? = null, onReset: (() -> Unit)? = null,
-                    onReport: (() -> Unit)? = null, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null) {
+                    onReport: (() -> Unit)? = null, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null,
+                    discussion: io.github.pedrubik2000.kumapie.player.EpisodeDiscussion? = null) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).navigationBarsPadding()
         .padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        io.github.pedrubik2000.kumapie.player.DiscussionButton(discussion, ctl::pause) { label, open -> GlassChip(label, false, open) }
         OptionRow(tr("Primed Listening: wait before each line (read, then play)"), ctl.pauseAtSceneStart, ctl::togglePauseAtSceneStart)
         OptionRow(tr("Pause after each line"), ctl.pauseAtSceneEnd, ctl::togglePauseAtSceneEnd)
         OptionRow(tr("Wait only on lines with a new or due word"), ctl.playThroughKnown, ctl::togglePlayThroughKnown)

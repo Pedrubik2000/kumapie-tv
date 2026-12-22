@@ -64,7 +64,7 @@ private const val HOVER_REST_MS = 250L
 
 @Composable
 internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: String, onNext: (() -> Unit)?, onClose: () -> Unit, backend: StreamBackend, last: Boolean, onOpen: (Found) -> Unit, titleId: String? = null, fit: PcFit? = null,
-                         fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null, onFile: (Pair<String, String>) -> Unit = {}) {
+                         show: String, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null, onFile: (Pair<String, String>) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val player = remember { VlcPlayer() }
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
@@ -374,7 +374,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             Button(if (s.ending) tr("Skip ending") else tr("Skip intro"), Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 96.dp), primary = true) { skip(s) }
         }
         if ((chrome || menu) && !picker.isOpen) BottomBar(ctl, player, volume, ::setVolume, menu, { Hd.pc.hidePopup(); menu = !menu }, Modifier.align(Alignment.BottomCenter))
-        if (menu && !picker.isOpen) PlayerMenu(ctl, player, timing, actions, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 72.dp), fix, onFile) { typing = it }
+        if (menu && !picker.isOpen) PlayerMenu(ctl, player, timing, actions, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 72.dp), fix, onFile, show) { typing = it }
         if (last && ctl.index == ctl.scenes.lastIndex && ctl.atSceneEnd && !picker.isOpen) {
             FinishScreen(settings, titleId, tr("%s finished", label.ifEmpty { tr("Episode") }), onNext, onClose, onOpen, Modifier.pointerInput(Unit) { detectTapGestures { } })
         }

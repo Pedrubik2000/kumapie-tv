@@ -367,7 +367,7 @@ fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (s != null && ready) {
             ScenePlayer(settings, s.episode, pick.name.removePrefix(pick.title.name).trim().let { if (it.isEmpty()) "" else tr("Episode %s", it) }, next?.let { n -> { onPlay(n) } }, onClose,
-                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, titleId = pick.title.id, fit = s.fit,
+                remember(s) { StreamBackend(addons, settings.prefs, s.query) }, last, onOpen, show = pick.title.name, titleId = pick.title.id, fit = s.fit,
                 fix = remember(s) { io.github.pedrubik2000.kumapie.player.JimakuFix(null, settings.prefs, s.query["show"] ?: pick.title.name, pick.episode.substringAfterLast(':').toIntOrNull(), s.query["file"].orEmpty(), pick.episode).takeIf { s.jimaku } },
                 onFile = { f -> onPlay(StreamPick(pick.title, pick.episode, pick.name, s.query + (JIMAKU_NAME to f.first) + (JIMAKU_URL to f.second))) })
             if (s.unaligned && s.subsProblem == null) AlignNote(Modifier.align(Alignment.TopCenter).padding(top = 72.dp))

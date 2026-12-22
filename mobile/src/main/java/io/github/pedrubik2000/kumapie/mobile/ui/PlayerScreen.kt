@@ -127,6 +127,7 @@ fun PlayerScreen(library: Library, show: Show, episode: Episode, startAt: Double
             else -> key(System.identityHashCode(d)) {
                 ScenePlayer(library, library.settings, library.backend(d.lang), d, startPaused = startAt != null, onBack,
                     onUpright = { upright = !upright; library.settings.upright = upright }, uprightNow = upright,
+                    discussion = io.github.pedrubik2000.kumapie.player.EpisodeDiscussion.numbered(show.title, episode.number, episode.season),
                     onShift = if (!io.github.pedrubik2000.kumapie.mobile.local.LocalEpisodes.isLocal(d.id)) null else ({ secs, at ->
                         library.local.shift(d.id, secs)
                         detail = null
@@ -170,14 +171,13 @@ internal fun ScenePlayer(
     settings: Settings,
     backend: Backend,
     episode: EpisodeDetail,
-    startPaused: Boolean,
-    onBack: () -> Unit,
-    onUpright: (() -> Unit)? = null,
-    uprightNow: Boolean = false,
+    startPaused: Boolean, onBack: () -> Unit,
+    onUpright: (() -> Unit)? = null, uprightNow: Boolean = false,
     onShift: ((Double, Double) -> Unit)? = null,
     preloaded: ExoPlayer? = null,
     ownsPlayer: Boolean = true,
     onController: (SceneController) -> Unit = {}, fix: io.github.pedrubik2000.kumapie.player.JimakuFix? = null,
+    discussion: io.github.pedrubik2000.kumapie.player.EpisodeDiscussion? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -368,7 +368,7 @@ internal fun ScenePlayer(
                     }) else null,
                 onShift?.let { library.local.shifted(episode.id) } ?: shiftedHere.takeIf { shiftsHere },
                 if (shiftsHere) ({ io.github.pedrubik2000.kumapie.lang.AloneStream.reset(ctl, settings.prefs); shiftedHere = 0.0 }) else null,
-                { options = false; reporting = true }, fix)
+                { options = false; reporting = true }, fix, discussion ?: remember(episode.id) { io.github.pedrubik2000.kumapie.player.EpisodeDiscussion.of(episode.show, episode.id) })
         }
     }
     if (reporting) SubReportDialog(ctl, settings.prefs, onShift?.let { library.local.shifted(episode.id) }) { reporting = false }

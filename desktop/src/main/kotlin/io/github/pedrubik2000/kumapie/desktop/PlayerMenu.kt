@@ -54,12 +54,16 @@ internal class MenuActions(val togglePause: () -> Unit, val togglePrimed: () -> 
 
 @Composable
 internal fun PlayerMenu(ctl: SceneController, player: VlcPlayer, timing: Double, act: MenuActions, modifier: Modifier, fix: JimakuFix? = null,
-                        onFile: (Pair<String, String>) -> Unit = {}, onTyping: (Boolean) -> Unit = {}) {
+                        onFile: (Pair<String, String>) -> Unit = {}, show: String, onTyping: (Boolean) -> Unit = {}) {
     Column(modifier.width(500.dp).background(Color.Black).pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Caps(tr("Player"), color = Look.accent, size = 12.sp)
             Spacer(Modifier.weight(1f))
             Line(tr("M opens and closes"), Look.mono)
+        }
+        val discussion = remember(show, ctl.episode.id) { io.github.pedrubik2000.kumapie.player.EpisodeDiscussion.of(show, ctl.episode.id) }
+        io.github.pedrubik2000.kumapie.player.DiscussionButton(discussion, ctl::pause) { label, open ->
+            MenuRow(label, null, Modifier.clicks(open)) {}
         }
         MenuRow(tr("Pause after each line"), "P") {
             MenuChip(if (ctl.pauseAtSceneEnd) tr("On") else tr("Off"), ctl.pauseAtSceneEnd, act.togglePause)

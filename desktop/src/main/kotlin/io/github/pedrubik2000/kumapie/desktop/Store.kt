@@ -105,12 +105,25 @@ class StreamBackend(private val addons: Addons, private val prefs: SharedPrefere
     private fun place(pos: Double, durationMs: Long) {
         if (durationMs > 0) lengthMs = durationMs
         val length = lengthMs / 1000.0
-        if (pos <= 0 || lengthMs <= 0 || notAnEpisode(lengthMs)) return
+        if (finished || pos <= 0 || lengthMs <= 0 || notAnEpisode(lengthMs)) return
         addons.played(id, if (pos > length - 120) 0.0 else pos, length)
         addons.sync.watchingAt(id, type, (pos * 1000).toLong(), lengthMs)
     }
 
+    @Volatile private var finished = false
+
+    fun reachedEnd(durationMs: Long, requestSync: () -> Unit = PcSync::syncNow) {
+        if (finished) return
+        if (durationMs > 0) lengthMs = durationMs
+        if (lengthMs <= 0 || notAnEpisode(lengthMs)) return
+        finished = true
+        addons.played(id, 0.0, lengthMs / 1000.0)
+        addons.done(id, type)
+        requestSync()
+    }
+
     fun leave(pos: Double, durationMs: Long, requestSync: () -> Unit = PcSync::syncNow) {
+        if (finished) return
         place(pos, durationMs)
         addons.left(id, type, (pos * 1000).toLong(), lengthMs)
         if (lengthMs > 0 && !notAnEpisode(lengthMs)) requestSync()

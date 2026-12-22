@@ -44,11 +44,14 @@ val aniListLogins = mutableIntStateOf(0)
 @Composable
 fun AniListPill(settings: Settings, media: Int?, titleId: String? = null, sync: AniListSync = remember { AniListSync(settings.prefs) }) {
     val login by aniListLogins
-    var entry by remember { mutableStateOf<AniList.Entry?>(null) }
+    var entry by remember(media, titleId, login) { mutableStateOf<AniList.Entry?>(null) }
     var editing by remember { mutableStateOf(false) }
-    LaunchedEffect(media, login) {
-        entry = null
-        if (media != null) entry = runCatching { settings.withAniList { t -> titleId?.let { sync.read(t, it).entry } ?: AniList.entry(t, media) } }.getOrNull()
+    val revision = streamRevision(settings.prefs)
+    LaunchedEffect(media, titleId, login, revision, editing) {
+        if (media != null && !editing) {
+            val latest = runCatching { settings.withAniList { t -> titleId?.let { sync.read(t, it).entry } ?: AniList.entry(t, media) } }.getOrNull()
+            if (latest != null && latest.updatedAt >= (entry?.updatedAt ?: 0L)) entry = latest
+        }
     }
     val e = entry ?: return
     val format = settings.anilistFormat

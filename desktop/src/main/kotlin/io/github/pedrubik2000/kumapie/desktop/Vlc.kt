@@ -54,6 +54,8 @@ private val JAPANESE_AUDIO = Regex("""(?i)japanese|\bjpn\b|\bja\b|日本語""")
 internal fun japaneseAudio(tracks: List<Pair<Int, String>>): Int? = tracks.firstOrNull { JAPANESE_AUDIO.containsMatchIn(it.second) }?.first
 
 class VlcPlayer : ExoPlayer {
+    @Volatile var reachedEnd = false
+        private set
     private val mp = Vlc.factory.mediaPlayers().newEmbeddedMediaPlayer()
     var frame: Image? = null
         private set
@@ -147,6 +149,8 @@ class VlcPlayer : ExoPlayer {
 
     init {
         mp.events().addMediaPlayerEventListener(object : uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter() {
+            override fun finished(mediaPlayer: MediaPlayer) { reachedEnd = true }
+
             override fun elementaryStreamSelected(mediaPlayer: MediaPlayer, type: uk.co.caprica.vlcj.media.TrackType, id: Int) {
                 if (type == uk.co.caprica.vlcj.media.TrackType.TEXT && id != -1 && !showSubs) mediaPlayer.submit { mediaPlayer.subpictures().setTrack(-1) }
             }

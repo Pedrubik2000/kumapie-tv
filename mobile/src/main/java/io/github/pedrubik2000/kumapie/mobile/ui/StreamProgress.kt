@@ -19,7 +19,7 @@ import io.github.pedrubik2000.kumapie.data.TitlePage
 import io.github.pedrubik2000.kumapie.data.goingThatExist
 
 @Composable
-private fun streamRevision(prefs: SharedPreferences): Int {
+internal fun streamRevision(prefs: SharedPreferences): Int {
     var revision by remember(prefs) { mutableIntStateOf(0) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->

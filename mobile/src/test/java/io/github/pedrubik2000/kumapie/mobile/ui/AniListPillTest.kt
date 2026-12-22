@@ -20,6 +20,33 @@ import java.io.IOException
 class AniListPillTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun aSyncedCompletionRefreshesTheOpenPanel() {
+        val settings = Settings(RuntimeEnvironment.getApplication())
+        settings.prefs.edit().putString("anilist_token", "t").commit()
+        AniListSync.resetState()
+        var progress = 7
+        val api = AniListSync.Api(
+            lookup = { 195516 },
+            entry = { _, _ -> AniList.Entry("CURRENT", progress = progress, episodes = 12, updatedAt = progress.toLong()) },
+            save = { _, _, _, _ -> error("read only") },
+            format = { "POINT_10" },
+        )
+        val sync = AniListSync(settings.prefs, api)
+        rule.setContent { AniListPill(settings, 195516, "kitsu:50021", sync) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("7/12") == 1 }
+        rule.runOnIdle {
+            progress = 9
+            settings.prefs.edit().putStringSet("alone_seen", setOf("kitsu:50021:9")).apply()
+        }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("9/12") == 1 }
+        rule.runOnIdle {
+            progress = 7
+            settings.prefs.edit().putFloat("alone_pos_kitsu:50021:9", 416f).apply()
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("9/12").assertExists()
+    }
+
     @Test fun theCountIncludesTheEpisodeWhoseWriteIsStillWaiting() {
         val settings = Settings(RuntimeEnvironment.getApplication())
         settings.prefs.edit().putString("anilist_token", "t").commit()

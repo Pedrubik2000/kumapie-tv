@@ -257,7 +257,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
         started = true
     }
     LaunchedEffect(Hd.showing) { if (!Hd.showing && resumeAfter && !picker.isOpen) { resumeAfter = false; if (!ctl.playing) ctl.togglePlay() } }
-    LaunchedEffect(Unit) { while (true) { ctl.tick(); fit?.landed(ctl); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
+    LaunchedEffect(Unit) { while (true) { ctl.tick(); if (player.reachedEnd) backend.reachedEnd(player.duration); fit?.landed(ctl); now = android.os.SystemClock.uptimeMillis(); delay(40) } }
     LaunchedEffect(picker.line, picker.seg, picker.isOpen) { status = null }
     LaunchedEffect(CardRemoval.minedAt) { if (System.currentTimeMillis() - CardRemoval.minedAt < 1_000) say(tr("Added · U to undo"), CardRemoval.UNDO_MS) }
     LaunchedEffect(CardRemoval.changed) {
@@ -329,7 +329,7 @@ internal fun ScenePlayer(settings: Settings, episode: EpisodeDetail, label: Stri
             keys = null
             ctl.tick()
             ctl.report()
-            backend.leave(ctl.position, player.duration)
+            if (player.reachedEnd) backend.reachedEnd(player.duration) else backend.leave(ctl.position, player.duration)
             runCatching { PcPlays.played(play()) }.onFailure { System.err.println("kumapie: play log: $it") }
             picker.release()
             player.release()

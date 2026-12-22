@@ -88,7 +88,13 @@ object PcSync {
         .replace("tap to pair", "use Pair below").replace("tap Allow", "allow").replace("then tap here again", "then click Pair again")
 
     fun start() {
-        AniListSync(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs).retry()
+        val aniList = AniListSync(io.github.pedrubik2000.kumapie.data.Settings(android.content.Context()).prefs)
+        scope.launch {
+            while (true) {
+                if (aniList.waiting() > 0) aniList.retry()
+                delay(EVERY_MS)
+            }
+        }
         scope.launch { for (ask in asks) sync() }
         scope.launch {
             var last = 0L

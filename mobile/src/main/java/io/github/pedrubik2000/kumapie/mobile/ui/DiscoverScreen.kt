@@ -152,6 +152,7 @@ private fun TitleScreen(library: Library, title: Found, onWatch: (Map<String, St
     var more by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var menu by remember { mutableStateOf<String?>(null) }
+    FollowProgress(page, library.settings.prefs)
     LaunchedEffect(page) { page.load() }
     LaunchedEffect(page) { page.loadKept() }
     var media by remember { mutableStateOf<Int?>(null) }

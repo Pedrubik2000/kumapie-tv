@@ -110,9 +110,10 @@ class StreamBackend(private val addons: Addons, private val prefs: SharedPrefere
         addons.sync.watchingAt(id, type, (pos * 1000).toLong(), lengthMs)
     }
 
-    fun leave(pos: Double, durationMs: Long) {
+    fun leave(pos: Double, durationMs: Long, requestSync: () -> Unit = PcSync::syncNow) {
         place(pos, durationMs)
         addons.left(id, type, (pos * 1000).toLong(), lengthMs)
+        if (lengthMs > 0 && !notAnEpisode(lengthMs)) requestSync()
     }
 
     override suspend fun progress(episode: String, pos: Double, watched: Double, ranges: List<Span>, done: Boolean) = withContext(Dispatchers.IO) {

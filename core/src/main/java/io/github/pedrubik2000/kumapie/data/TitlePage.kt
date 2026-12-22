@@ -50,6 +50,14 @@ class TitlePage(
 
     suspend fun back() { resuming = resumingNow(); load() }
 
+    fun refreshProgress(seen: Set<String>) {
+        resuming = resumingNow()
+        if (episodes.none { it.optBoolean("watched") != (it.optString("id") in seen) }) return
+        val updated = JSONObject(meta.toString())
+        updated.getJSONArray("episodes").objects().forEach { it.put("watched", it.optString("id") in seen) }
+        meta = updated
+    }
+
     suspend fun retry() { error = null; load() }
 
     suspend fun loadKept() { kept = runCatching { d.saved().any { it.id == title.id } }.getOrNull() }

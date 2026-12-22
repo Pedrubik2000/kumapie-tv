@@ -166,7 +166,7 @@ fun HomeScreen(
     val langs = io.github.pedrubik2000.kumapie.data.Lang.SHOWN
     val lang = if (shows == null || all.any { it.lang == homeLang }) homeLang else langs.firstOrNull()?.code ?: homeLang
     LaunchedEffect(lang) { if (lang != homeLang) onHomeLang(lang) }
-    val streams by androidx.compose.runtime.produceState(emptyList<Pair<Show, Episode>>(), lang) { if (lang == "ja") io.github.pedrubik2000.kumapie.data.goingThatExist(library.discovery, context, library.settings) { value = it } else value = emptyList() }
+    val streams = rememberStreams(library.discovery, library.settings, lang)
 
     val top = @Composable {
         Box(Modifier.fillMaxWidth().statusBarsPadding()) {
@@ -266,7 +266,7 @@ private fun Rows(library: Library, shows: List<Show>, streams: List<Pair<Show, E
     }
 
     if (wide) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
-        if (going.isNotEmpty()) item(key = "hero") { going[0].let { (s, e) -> HoldMenu({ onHold(ContinuePick(s, e, it)) }) { hold -> Hero(library, s, e, { onShow(s) }, { onPlay(s, e) }, hold, top, header) } } }
+        if (going.isNotEmpty()) item(key = "hero") { going[0].let { (s, e) -> HoldMenu({ onHold(ContinuePick(s, e, it)) }) { hold -> Hero(heroArt(library, s, e), s, e, { onShow(s) }, { onPlay(s, e) }, hold, top, header) } } }
         else item(key = "card") { Column { top(); Box(Modifier.padding(start = GUTTER, top = 8.dp)) { header() } } }
         if (going.size > 1) item(key = "going") {
             Column {
@@ -317,14 +317,14 @@ internal fun art(library: Library, s: Show, e: Episode): Any? =
     if (library.settings.blurUnwatched && !e.watched) s.poster else e.thumb
 
 @Composable
-private fun Hero(library: Library, s: Show, e: Episode, onShow: () -> Unit, onPlay: () -> Unit, onHold: () -> Unit, top: @Composable () -> Unit, stats: @Composable () -> Unit) {
+internal fun Hero(art: Any?, s: Show, e: Episode, onShow: () -> Unit, onPlay: () -> Unit, onHold: () -> Unit, top: @Composable () -> Unit, stats: @Composable () -> Unit) {
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val roomy = config.screenWidthDp >= 1100
     Box(Modifier.fillMaxWidth().height((config.screenHeightDp * 0.62f).dp).pointerInput(s, e) { detectTapGestures(onLongPress = { onHold() }) }) {
         val haze = dev.chrisbanes.haze.rememberHazeState()
         Box(Modifier.matchParentSize().hazeSource(haze)) {
             NeutralPoster(s.title, Modifier.matchParentSize(), showTitle = false)
-            AsyncImage(heroArt(library, s, e), null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize())
+            AsyncImage(art, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Glass.page.copy(alpha = 0.85f), 0.6f to Color.Transparent)))
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Glass.page.copy(alpha = 0.5f), 0.2f to Color.Transparent, 0.6f to Color.Transparent, 1f to Glass.page)))
         }

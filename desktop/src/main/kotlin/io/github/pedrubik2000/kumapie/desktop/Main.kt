@@ -225,7 +225,7 @@ internal fun App(first: Screen = Screen.Tabbed(Tab.HOME)) {
         if (playing) io.github.pedrubik2000.kumapie.data.Playing.on = true
         onDispose { if (playing) io.github.pedrubik2000.kumapie.data.Playing.on = false }
     }
-    LaunchedEffect(playing, addons) {
+    LaunchedEffect(playing, addons, PcSync.taken) {
         if (playing) return@LaunchedEffect
         while (io.github.pedrubik2000.kumapie.data.Pending.busy) kotlinx.coroutines.delay(50)
         dueNow = withContext(Dispatchers.IO) { runCatching { Store.own.due().size }.getOrDefault(0) }

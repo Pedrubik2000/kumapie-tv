@@ -44,17 +44,20 @@ private const val LISTS_EVERY_MS = 10 * 60 * 1000L
 suspend fun goingThatExist(
     discovery: Discovery, context: Context, settings: Settings, now: Long = System.currentTimeMillis(),
     refresh: suspend (String) -> List<Mine> = { AniListLists.refresh(settings.prefs, settings.anilist, it) },
-    publish: (List<Pair<Show, Episode>>) -> Unit,
+    localFirst: Boolean = false, publish: (List<Pair<Show, Episode>>) -> Unit,
 ) {
     val prefs = settings.prefs
     val user = settings.anilist
-    val going = runCatching { discovery.going() }.getOrDefault(emptyList())
-    suspend fun filtered(lists: List<Mine>) = withContext(Dispatchers.IO) {
+    suspend fun filtered(going: List<Pair<Show, Episode>>, lists: List<Mine>) = withContext(Dispatchers.IO) {
         streamsThatExist(going, lists, savedEpisodeIds(context, going), lastPlayedIds(prefs.all), savedEnded(context, going))
     }
-    publish(filtered(if (user.isEmpty()) emptyList() else withContext(Dispatchers.IO) { AniListLists.cached(prefs, user) }))
+    val lists = if (user.isEmpty()) emptyList() else withContext(Dispatchers.IO) { AniListLists.cached(prefs, user) }
+    val local = if (localFirst) withContext(Dispatchers.IO) { discovery.goingNow() } else null
+    if (local != null) publish(filtered(local, lists))
+    val going = runCatching { discovery.going() }.getOrDefault(local.orEmpty())
+    if (going != local) publish(filtered(going, lists))
     val key = "anilist_lists_at_$user"
     if (user.isEmpty() || settings.anilistToken.isEmpty() || now - prefs.getLong(key, 0L) < LISTS_EVERY_MS || Playing.holds()) return
     prefs.edit().putLong(key, now).apply()
-    try { settings.withAniList(refresh)?.let { publish(filtered(it)) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
+    try { settings.withAniList(refresh)?.let { publish(filtered(going, it)) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
 }

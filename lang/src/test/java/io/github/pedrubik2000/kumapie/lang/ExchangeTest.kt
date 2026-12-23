@@ -58,6 +58,38 @@ class ExchangeTest {
         assertEquals(0, hub.sent[1].getJSONArray("events").length())
     }
 
+    @Test fun failedSettingsWriteRetriesWithoutRepeatingReviews() {
+        val tv = files.chromecast()
+        val hub = Hub()
+        exchange(tv, hub)
+        val before = bookmark.readText()
+        hub.dev.events.put(files.event(4_000_000, "ja|retry"))
+        val events = ids(hub.dev.events)
+        val prefs = SetupBundleTest.Prefs(mapOf("seek_step" to 5))
+        val state = File(dir, "settings.json")
+        val blocker = File(dir, "settings.json.part")
+        assertTrue(blocker.mkdir())
+        val side = object : Exchange.Side by DevSide(tv) {
+            override fun settle(answer: JSONObject) {
+                SettingsSync.incoming(prefs, state, answer.getJSONObject("settings"))
+            }
+        }
+        fun runSync() = Exchange(side, bookmark) {
+            hub.answer(it).put("settings", JSONObject().put("kumapie.seek_step", JSONObject().put("v", 10).put("t", 42).put("by", "hub")))
+        }.run(hub.dev.name)
+        val failure = runCatching { runSync() }
+        assertTrue(failure.exceptionOrNull() is java.io.IOException)
+        assertTrue(!SettingsSync.took("seek_step"))
+        assertEquals(before, bookmark.readText())
+        assertEquals(events, ids(tv.events))
+        assertTrue(blocker.delete())
+        runSync()
+        assertEquals(42L, JSONObject(state.readText()).getJSONObject("kumapie.seek_step").getLong("t"))
+        assertEquals(hub.sent[1].getJSONObject("since").getLong("seq"), hub.sent[2].getJSONObject("since").getLong("seq"))
+        assertEquals(events, ids(tv.events))
+        assertEquals(events, ids(hub.dev.events))
+    }
+
     @Test fun aFailedAnswerLeavesTheBookmarkAsItWas() {
         val tv = files.chromecast()
         val hub = Hub()

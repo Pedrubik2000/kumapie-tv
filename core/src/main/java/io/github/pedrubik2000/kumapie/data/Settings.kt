@@ -9,8 +9,17 @@ class Settings(context: Context) {
     val prefs = context.getSharedPreferences("kumapie", Context.MODE_PRIVATE)
 
     init {
-        if (!prefs.contains(PLAIN_WORDS)) prefs.edit().putBoolean(PLAIN_WORDS, prefs.all.isEmpty()).apply()
-        if (!prefs.contains(PAUSE_END_DEFAULT)) prefs.edit().putBoolean(PAUSE_END_DEFAULT, prefs.contains("onboarded") || prefs.contains("desktop_setup_done")).apply()
+        try {
+            if (!prefs.contains(PLAIN_WORDS) || !prefs.contains(PAUSE_END_DEFAULT)) {
+                val edit = prefs.edit()
+                val saved = prefs.all
+                if (PLAIN_WORDS !in saved) edit.putBoolean(PLAIN_WORDS, saved.isEmpty())
+                if (PAUSE_END_DEFAULT !in saved) edit.putBoolean(PAUSE_END_DEFAULT, "onboarded" in saved || "desktop_setup_done" in saved)
+                edit.apply()
+            }
+        } catch (failure: java.io.IOException) {
+            System.err.println("Cannot save initial preferences: ${failure.javaClass.simpleName}")
+        }
         io.github.pedrubik2000.kumapie.i18n.Tr.use(menuLanguage)
         Lang.speaker = speaks
     }

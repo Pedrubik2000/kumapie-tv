@@ -36,6 +36,8 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation("org.json:json:20260814")
     implementation(project(":kumahub"))
+    implementation(project(":settings-persistence"))
+    testImplementation(testFixtures(project(":settings-persistence")))
     implementation(project(":hachidori-pc"))
     implementation("org.xerial:sqlite-jdbc:3.46.1.3")
     implementation("com.worksap.nlp:sudachi:0.8.2")

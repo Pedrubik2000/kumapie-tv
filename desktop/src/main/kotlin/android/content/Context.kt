@@ -1,11 +1,13 @@
 package android.content
 
-import io.github.pedrubik2000.kumapie.lang.readParsed
 import io.github.pedrubik2000.kumapie.lang.replaceText
+import io.github.pedrubik2000.kumapie.settings.SettingsStore
 
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 open class Context {
     fun getSharedPreferences(name: String, mode: Int): SharedPreferences = SharedPreferences.open(name)
@@ -21,12 +23,56 @@ open class Context {
     }
 }
 
-class SharedPreferences private constructor(private val file: File) {
-    private val read = runCatching { file.readParsed { JSONObject(it).toMap() } }.onFailure { System.err.println("kumapie: prefs: $it (not saved until restart)") }
-    private val map: MutableMap<String, Any?> = read.getOrNull() ?: mutableMapOf()
+class SharedPreferences internal constructor(private val file: File) : SettingsStore {
+    private val map = mutableMapOf<String, Any?>()
+    private var loaded = Files.notExists(file.toPath())
 
-    val all: Map<String, *> get() = synchronized(map) { map.mapValues { (_, v) -> if (v is List<*>) v.map { it.toString() }.toSet() else v } }
-    fun contains(key: String) = synchronized(map) { key in map }
+    init {
+        load()
+    }
+
+    private fun load(): Boolean {
+        if (!loaded) {
+            try {
+                map.putAll(JSONObject(file.readText()).toMap())
+                loaded = true
+            } catch (e: Exception) {
+                System.err.println("kumapie: cannot read ${file.name}: ${e.javaClass.simpleName}")
+            }
+        }
+        return loaded
+    }
+
+    override fun snapshot(): Map<String, Any?> = synchronized(map) {
+        if (!load()) throw IOException("Cannot read ${file.name}")
+        all
+    }
+
+    override fun commit(changes: Map<String, Any?>): Boolean = synchronized(map) {
+        if (!load()) return false
+        save(map.toMutableMap(), changes)
+    }
+
+    private fun save(next: MutableMap<String, Any?>, changes: Map<String, Any?>): Boolean {
+        changes.forEach { (k, v) ->
+            if (v == null) next.remove(k) else next[k] = if (v is Set<*>) v.toList() else v
+        }
+        try {
+            file.replaceText(JSONObject(next.mapValues { (_, v) -> if (v is List<*>) JSONArray(v) else v }).toString())
+        } catch (e: IOException) {
+            System.err.println("kumapie: cannot save ${file.name}: ${e.javaClass.simpleName}")
+            return false
+        }
+        map.clear()
+        map.putAll(next)
+        return true
+    }
+
+    val all: Map<String, *> get() = synchronized(map) {
+        load()
+        map.mapValues { (_, v) -> if (v is List<*>) v.map { it.toString() }.toSet() else v }
+    }
+    fun contains(key: String) = synchronized(map) { load() && key in map }
     fun getString(key: String, default: String?): String? = get(key) as? String ?: default
     fun getBoolean(key: String, default: Boolean): Boolean = get(key) as? Boolean ?: default
     fun getInt(key: String, default: Int): Int = (get(key) as? Number)?.toInt() ?: default
@@ -35,9 +81,10 @@ class SharedPreferences private constructor(private val file: File) {
     fun getStringSet(key: String, default: Set<String>?): Set<String>? = (get(key) as? List<*>)?.map { it.toString() }?.toSet() ?: default
     fun edit() = Editor()
 
-    private fun get(key: String) = synchronized(map) { map[key] }
+    private fun get(key: String) = synchronized(map) { load(); map[key] }
 
     inner class Editor {
+        private val readable = synchronized(map) { loaded }
         private val puts = mutableMapOf<String, Any?>()
         private var clear = false
         fun putString(key: String, value: String?) = apply { puts[key] = value }
@@ -49,12 +96,11 @@ class SharedPreferences private constructor(private val file: File) {
         fun remove(key: String) = apply { puts[key] = null }
         fun clear() = apply { clear = true }
         fun commit(): Boolean = synchronized(map) {
-            if (clear) map.clear()
-            puts.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v }
-            if (read.isSuccess) file.replaceText(JSONObject(map.mapValues { (_, v) -> if (v is List<*>) JSONArray(v) else v }).toString())
-            true
+            readable && save(if (clear) mutableMapOf() else map.toMutableMap(), puts)
         }
-        fun apply() { commit() }
+        fun apply() {
+            if (!commit()) throw IOException("Cannot save ${file.name}")
+        }
     }
 
     companion object {

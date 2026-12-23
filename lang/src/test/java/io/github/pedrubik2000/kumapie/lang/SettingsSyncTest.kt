@@ -40,6 +40,23 @@ class SettingsSyncTest {
         assertFalse(SettingsSync.took("seek_step"))
     }
 
+    @Test fun publicSettingsRoundTripThroughQuickSyncTracking() {
+        val values = mapOf("anki_known_days" to 7, "home_sort_watching" to "recent", "home_sort_planning" to "added",
+            "dict_removed_example" to "100", "continue_removed_show" to "200")
+        val out = SettingsSync.outgoing(Prefs(values), state(), "pc", 1)
+        assertEquals(values.keys.map { "kumapie.$it" }.toSet(), out.keys().asSequence().toSet())
+        val prefs = Prefs()
+        val local = state()
+        assertEquals(values.keys, SettingsSync.incoming(prefs, local, out))
+        assertEquals(values, prefs.all)
+        for (key in values.keys) {
+            assertTrue(SettingsSync.took(key))
+            assertFalse(SettingsSync.pending(prefs, local, key))
+            prefs.map.remove(key)
+            assertTrue(SettingsSync.pending(prefs, local, key))
+        }
+    }
+
     @Test fun onlyAboutYouSettingsTravel() {
         val p = Prefs(mapOf("rd_token" to "RD", "seek_step" to 5, "learning" to setOf("ja"), "anki_decks_ja" to "Core", "popup_height" to 300, "popup_width" to 500, "server" to "x", "alone_saved" to "[]"))
         val out = SettingsSync.outgoing(p, state(), "tab", 1000)

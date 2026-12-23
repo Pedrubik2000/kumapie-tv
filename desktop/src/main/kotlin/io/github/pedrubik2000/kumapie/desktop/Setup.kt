@@ -52,13 +52,20 @@ object Setup {
     var open by mutableStateOf(false)
     var goto by mutableStateOf<String?>(null)
 
-    fun due(s: Settings): Boolean {
-        val p = s.prefs
+    fun due(s: Settings): Boolean = due(s.prefs) {
+        s.anilistToken.isEmpty() && LocalFiles.folder(s) == null &&
+            listOf(Settings.TORRENTS, "addons", "rd_token").none(s.prefs::contains)
+    }
+
+    internal fun due(p: android.content.SharedPreferences, fresh: () -> Boolean): Boolean {
+        try {
+            p.snapshot()
+        } catch (failure: java.io.IOException) {
+            return false
+        }
         if (p.getBoolean(DONE, false)) return false
         if (p.getBoolean(PENDING, false)) return true
-        val fresh = s.anilistToken.isEmpty() && LocalFiles.folder(s) == null && listOf(Settings.TORRENTS, "addons", "rd_token").none(p::contains)
-        if (fresh) p.edit().putBoolean(PENDING, true).apply()
-        return fresh
+        return fresh() && p.edit().putBoolean(PENDING, true).commit()
     }
 
     fun finish(s: Settings) { s.prefs.edit().putBoolean(DONE, true).apply(); open = false }

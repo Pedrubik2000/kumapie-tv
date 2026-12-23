@@ -101,6 +101,8 @@ class VlcPlayer : ExoPlayer {
     override val currentPosition: Long get() = mp.status().time().coerceAtLeast(0)
     override val isPlaying: Boolean get() = mp.status().isPlaying
     override val duration: Long get() = mp.status().length()
+    override val playerError: Throwable? get() =
+        if (mp.status().state() == uk.co.caprica.vlcj.player.base.State.ERROR) IllegalStateException("VLC playback failed") else null
     override val playbackState: Int get() = when {
         mp.status().state() == uk.co.caprica.vlcj.player.base.State.ENDED -> Player.STATE_ENDED
         playWhenReady && !isPlaying -> Player.STATE_BUFFERING

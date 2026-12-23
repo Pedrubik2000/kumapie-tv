@@ -3,6 +3,7 @@ package io.github.pedrubik2000.kumapie.desktop
 import io.github.pedrubik2000.kumapie.i18n.tr
 import android.content.SharedPreferences
 import io.github.pedrubik2000.kumapie.data.Addons
+import io.github.pedrubik2000.kumapie.data.isLast
 import io.github.pedrubik2000.kumapie.data.Backend
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Scene
@@ -83,6 +84,12 @@ object Store {
         it.delete()
         name
     }
+}
+
+internal suspend fun Addons.checkFinale(type: String, episode: String): Boolean {
+    val last = isLast(type, episode)
+    if (last) lastOfSeries(episode)
+    return last
 }
 
 class StreamBackend(private val addons: Addons, private val prefs: SharedPreferences, private val query: Map<String, String>) : Backend by NoAudio {

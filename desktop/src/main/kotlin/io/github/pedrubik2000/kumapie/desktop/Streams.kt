@@ -58,7 +58,6 @@ import io.github.pedrubik2000.kumapie.data.Segment
 import io.github.pedrubik2000.kumapie.data.StreamedEpisode
 import io.github.pedrubik2000.kumapie.data.EpisodeDetail
 import io.github.pedrubik2000.kumapie.data.Found
-import io.github.pedrubik2000.kumapie.data.isLast
 import io.github.pedrubik2000.kumapie.data.Mine
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
@@ -319,7 +318,7 @@ private fun plainScene(start: Double, end: Double, text: String) =
 @Composable
 fun StreamPlayer(addons: Addons, settings: Settings, pick: StreamPick, onClose: () -> Unit, onOpen: (Found) -> Unit, onPlay: (StreamPick) -> Unit) {
     var last by remember(pick) { mutableStateOf(false) }
-    LaunchedEffect(pick) { last = addons.isLast(pick.title.type, pick.episode) }
+    LaunchedEffect(pick) { last = addons.checkFinale(pick.title.type, pick.episode) }
     var next by remember(pick) { mutableStateOf<StreamPick?>(null) }
     LaunchedEffect(pick) { next = runCatching { nextPick(addons, pick) }.getOrNull() }
     var started by remember(pick) { mutableStateOf<Started?>(null) }

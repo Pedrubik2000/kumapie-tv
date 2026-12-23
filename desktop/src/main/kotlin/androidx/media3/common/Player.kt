@@ -8,6 +8,7 @@ interface Player {
     val isPlaying: Boolean
     val playWhenReady: Boolean
     val playbackState: Int
+    val playerError: Throwable? get() = null
     val playbackParameters: PlaybackParameters
     fun seekTo(positionMs: Long)
     fun play()

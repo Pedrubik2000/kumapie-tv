@@ -37,6 +37,14 @@ class ContinueSyncTest {
             StreamsMerge.write(tablet, StreamsMerge.streams(StreamsMerge.mine(tablet), received))
             assertEquals("$id:10", android.goingNow().single().second.id)
             assertEquals(null, android.goingNow().single().second.resume)
+            val finale = "$id:10"
+            val desktop = Addons(emptyList(), pc)
+            desktop.lastOfSeries(finale)
+            val player = StreamBackend(desktop, pc, mapOf("id" to finale))
+            player.reachedEnd(1440000) { send("pc", pc) }
+            assertEquals(emptyList(), desktop.goingNow())
+            StreamsMerge.write(tablet, StreamsMerge.streams(StreamsMerge.mine(tablet), send("tablet", tablet)))
+            assertEquals(emptyList(), android.goingNow())
         } finally {
             dir.deleteRecursively()
         }

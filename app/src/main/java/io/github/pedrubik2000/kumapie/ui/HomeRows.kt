@@ -222,15 +222,15 @@ private fun LazyListScope.goingRow(c: RowCtx, nav: RowNav?) = item(key = "going"
     val going = c.d.going
     WithTvScroll { Column {
         RowHead(tr("Continue watching"), nav, c.focus, true)
-        val state = remember(going) { LazyListState().also { c.focus.rows[0] = it } }
-        BoxedRow(c, 0, going.map { it.first.id }, { going[it].second.id }, { going[it].first.id }, state) { i, home, key, copy ->
+        val state = remember { LazyListState().also { c.focus.rows[0] = it } }
+        BoxedRow(c, 0, going.map { it.first.id }, { going[it].first.id }, { going[it].first.id }, state) { i, home, key, copy ->
             val (s, e) = going[home]
             val target = { ContinueTarget(s, e, home, going.size, c.d.mineFor(s, e)) }
             val hold = rememberOpenOnRelease { c.onMenu(ContinueMenu(s, e, home)) }
             val card = @Composable {
                 HomeCard(s.poster, s.id, { f -> cardBanner(s.id, s.poster, if (e.id == s.id) "movie" else "series", c.api, f && s.kitsuId() != null) }, shortTitle(s.shown),
                     e.duration.takeIf { it > 0 }?.let { ((e.resume ?: 0.0) / it).toFloat() }, HintKind.CONTINUE, c.card(0, i, key, target).then(hold.key).then(copy),
-                    { TargetInfo(remember { target() }, c.levels) }, { heroLogo(remember { target() }, c.api) }, onLongClick = hold::arm) { c.open(s, e, home) }
+                    { TargetInfo(target(), c.levels) }, { heroLogo(target(), c.api) }, onLongClick = hold::arm) { c.open(s, e, home) }
             }
             if (i == c.d.soonFrom) SoonDivider(card) else card()
         }

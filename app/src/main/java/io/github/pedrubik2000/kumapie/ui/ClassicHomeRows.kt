@@ -206,8 +206,8 @@ private fun LazyListScope.goingRow(c: ClassicRowCtx, nav: RowNav?) = item(key = 
     val dim = remember { RowDim() }
     WithTvScroll { Column {
         RowHead(tr("Continue watching"), nav, c.focus, true)
-        LazyRow(state = remember(going) { LazyListState().also { c.focus.rows[0] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
-            itemsIndexed(going, key = { _, p -> p.second.id }) { i, (s, e) ->
+        LazyRow(state = remember { LazyListState().also { c.focus.rows[0] = it } }, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = ROW_PADDING) {
+            itemsIndexed(going, key = { _, p -> p.first.id }) { i, (s, e) ->
                 val target = { ContinueTarget(s, e, i, going.size, c.d.mineFor(s, e)) }
                 val at = c.d.soon[s.id]
                 val hold = rememberOpenOnRelease { c.onMenu(ContinueMenu(s, e, i)) }

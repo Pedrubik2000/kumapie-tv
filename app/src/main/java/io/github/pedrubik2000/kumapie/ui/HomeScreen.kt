@@ -66,6 +66,7 @@ import io.github.pedrubik2000.kumapie.data.savedEpisodeIds
 import io.github.pedrubik2000.kumapie.data.streamsThatExist
 import io.github.pedrubik2000.kumapie.data.Settings
 import io.github.pedrubik2000.kumapie.data.Show
+import io.github.pedrubik2000.kumapie.data.StreamKeys
 import io.github.pedrubik2000.kumapie.BuildConfig
 import io.github.pedrubik2000.kumapie.data.TitleLevels
 import io.github.pedrubik2000.kumapie.data.ContinueHidden
@@ -74,6 +75,7 @@ import io.github.pedrubik2000.kumapie.data.libraryRows
 import io.github.pedrubik2000.kumapie.i18n.tr
 import io.github.pedrubik2000.kumapie.lang.JitenQueue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -100,7 +102,8 @@ fun HomeScreen(api: Discovery, settings: Settings, onShow: (Show) -> Unit,
     val anki = rememberCardsToAnki(settings)
     val due = if (reviewFirst != null && !anki) rememberReviewDue(api, lang) else null
     val rf = remember(due, reviewFirst) { if (reviewFirst != null && due != null && due > 0) ReviewFirst(due, reviewFirst) else null }
-    val streams = loadStreams(api, lang, shows)
+    var progressRevision by remember { mutableIntStateOf(0) }
+    val streams = loadStreams(api, lang, shows, progressRevision)
     val context = LocalContext.current
     val totals by produceState<LangTotal?>(null, lang) {
         val l = lang ?: return@produceState
@@ -112,12 +115,23 @@ fun HomeScreen(api: Discovery, settings: Settings, onShow: (Show) -> Unit,
     }
     var hidden by remember(settings) { mutableStateOf(ContinueHidden.read(settings.prefs)) }
     androidx.compose.runtime.DisposableEffect(settings) {
-        val follow = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, k -> if (k?.startsWith(ContinueHidden.PREFIX) == true) hidden = ContinueHidden.read(p) }
+        val follow = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, k ->
+            if (k?.startsWith(ContinueHidden.PREFIX) == true) hidden = ContinueHidden.read(p)
+            if (k != null && (k == StreamKeys.SAVED || k == StreamKeys.SEEN || k.startsWith(StreamKeys.LAST) ||
+                    k.startsWith("alone_pos_") || k.startsWith("alone_len_") || k.startsWith("alone_final_"))) progressRevision++
+        }
         settings.prefs.registerOnSharedPreferenceChangeListener(follow)
         onDispose { settings.prefs.unregisterOnSharedPreferenceChangeListener(follow) }
     }
     val data = rememberHomeData(settings, lists, shows, lang, streams, hidden)
     val focus = remember(data != null) { HomeFocus(if (settings.homeClassic) data?.resume else data?.top, memory, data != null && !settings.homeClassic && data.going.isEmpty() && data.names.isNotEmpty(), settings.homeClassic) }
+    LaunchedEffect(data) {
+        val d = data ?: return@LaunchedEffect
+        val card = focus.target as? ContinueTarget ?: return@LaunchedEffect
+        val index = d.going.indexOfFirst { it.first.id == card.key }
+        focus.target = d.going.getOrNull(index)?.let { (s, e) -> ContinueTarget(s, e, index, d.going.size, d.mineFor(s, e)) }
+            ?: if (focus.classic) d.resume else d.top
+    }
     val railFocus = remember { mutableMapOf<String, FocusRequester>() }
     val first = remember { FocusRequester() }
     val rail = RailNav({}, onLibrary, onDiscover, { lang?.let(onReview) }, onStats, onSettings)
@@ -259,16 +273,18 @@ private suspend fun aloneTotal(context: android.content.Context, lang: String, s
 }
 
 @Composable
-private fun loadStreams(api: Discovery, lang: String?, shows: List<Show>?): List<Pair<Show, Episode>>? {
+private fun loadStreams(api: Discovery, lang: String?, shows: List<Show>?, progressRevision: Int): List<Pair<Show, Episode>>? {
     var streams by remember { mutableStateOf(runCatching { api.goingNow() }.getOrNull()) }
     var streamsLang by remember { mutableStateOf(if (streams != null) "ja" else null) }
     var resumes by remember { mutableStateOf(0) }
     var opened by remember { mutableStateOf(false) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { if (opened) resumes++ else opened = true }
-    LaunchedEffect(lang, shows == null, resumes) {
+    LaunchedEffect(lang, shows == null, resumes, progressRevision) {
         if (shows == null) return@LaunchedEffect
         if (streamsLang != lang) streams = null
-        val fresh = if (lang == "ja") runCatching { api.going() }.getOrDefault(emptyList()) else emptyList()
+        if (lang == "ja" && progressRevision > 0) runCatching { api.goingNow() }.getOrNull()?.let { streams = it }
+        val fresh = if (lang == "ja") runCatching { api.going() }.getOrDefault(streams.orEmpty()) else emptyList()
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (fresh != streams) streams = fresh
         streamsLang = lang
     }
